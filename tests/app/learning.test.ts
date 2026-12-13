@@ -1,0 +1,170 @@
+import "fake-indexeddb/auto";
+import { beforeEach, describe, expect, it } from "vitest";
+import { createProfile, deleteProfile, emptyState, ensureAdventure, exportBackup, importBackup, introduce, loadLearning, migrate, practice, recordEvent, renameProfile, resetProfile, retainHelp, saveLearning, validateState, weekKey, type LearningState, type RecordInput } from "../../src/learning";
+import { catalog, missionById, skills } from "../../src/engine";
+
+const scout = () => createProfile(emptyState(), "Scout", "owl");
+const event = (activityId: string, sessionId = "session-one", more: Partial<RecordInput> = {}): RecordInput => ({
+  id: crypto.randomUUID(), activityId, sessionId, outcome: "completed", assistance: "independent", now: new Date("2026-12-13T12:00:00"), ...more,
+});
+const learner = (state: LearningState) => state.profiles.find(p => p.id === state.activeId)!;
+beforeEach(async () => {
+  await new Promise<void>((resolve, reject) => {
+    const request = indexedDB.deleteDatabase("squarelark");
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error);
+  });
+});
+
+describe("evidence-backed learning", () => {
+  it("retains hint assistance across reload until completion without counting a hint as practice", async () => {
+    let state = scout();
+    const id = state.activeId!;
+    state = retainHelp(state, id, "knight-01", "demonstrated");
+    state = retainHelp(state, id, "knight-01", "hinted");
+    expect(practice(learner(state)).days).toBe(0);
+    await saveLearning(state);
+    state = recordEvent(await loadLearning(), id, event("knight-01"));
+    expect(learner(state).history[0].assistance).toBe("demonstrated");
+    expect(learner(state).pendingHelp).toEqual({});
+    expect(learner(state).completed["knight-01"]).toBe("demonstrated");
+    state = recordEvent(state, id, event("knight-01", "later-session"));
+    expect(learner(state).history[1].assistance).toBe("independent");
+  });
+  it("makes all ten badges achievable from real catalog variants without rewarding assisted completion", () => {
+    let state = scout();
+    const id = state.activeId!;
+    for (const m of catalog) state = recordEvent(state, id, event(m.id, "assisted", { assistance: "demonstrated" }));
+    expect(learner(state).badges).toEqual([]);
+    for (const [index, m] of catalog.entries()) state = recordEvent(state, id, event(m.id, index % 2 ? "independent-one" : "independent-two"));
+    expect(learner(state).badges.map(b => b.id).sort()).toEqual(skills.map(s => s.id).sort());
+    expect(validateState(state)).toEqual(state);
+  });
+  it("requires three distinct independent variants and two sessions; stores qualifying event links once", () => {
+    let state = scout();
+    const id = state.activeId!;
+    for (const mission of ["rook-01", "rook-02", "rook-03"]) state = recordEvent(state, id, event(mission));
+    expect(learner(state).badges).toEqual([]);
+    state = recordEvent(state, id, event("rook-03", "session-two", { assistance: "hinted" }));
+    expect(learner(state).badges).toEqual([]);
+    const independent = event("rook-01", "session-two");
+    state = recordEvent(state, id, independent);
+    expect(learner(state).badges.map(b => b.id)).toEqual(["rook"]);
+    const badge = learner(state).badges[0];
+    expect(badge.evidence).toHaveLength(4);
+    expect(badge.evidence.every(id => learner(state).history.some(e => e.id === id && e.assistance === "independent"))).toBe(true);
+    expect(recordEvent(state, id, independent)).toEqual(state);
+    state = recordEvent(state, id, event("bishop-01", "session-two"));
+    expect(learner(state).badges.map(b => b.id)).toEqual(["rook", "route-planner"]);
+    expect(validateState(state)).toEqual(state);
+    const corrupt = structuredClone(state);
+    corrupt.profiles[0].badges[0].evidence.push("not-an-event");
+    expect(() => validateState(corrupt)).toThrow("Broken badge");
+  });
+  it("counts submitted practice, deduplicates dates/weeks and never resets milestones after a break", () => {
+    let state = scout();
+    const id = state.activeId!;
+    for (const day of ["2026-12-28", "2026-12-29", "2027-01-01", "2027-01-01", "2027-01-20", "2027-02-01"]) {
+      state = recordEvent(state, id, event("piece-01", "visit", { outcome: "practice", assistance: "demonstrated", now: new Date(`${day}T12:00:00`) }));
+    }
+    expect(practice(learner(state))).toEqual({ dates: ["2026-12-28", "2026-12-29", "2027-01-01", "2027-01-20", "2027-02-01"], days: 5, weeks: 3 });
+    expect(weekKey("2027-01-03")).toBe("2026-12-28");
+    expect(weekKey("2027-01-04")).toBe("2027-01-04");
+    expect(learner(state).milestones).toEqual(["days-1", "weeks-2", "days-5"]);
+    expect(learner(state).completed).toEqual({});
+    expect(practice(learner(importBackup(exportBackup(state), state.revision)))).toEqual(practice(learner(state)));
+  });
+  it("keeps captured local dates across timezone changes and rejects contradictory backup dates", () => {
+    let state = scout();
+    state = recordEvent(state, state.activeId!, event("piece-01"));
+    const e = learner(state).history[0];
+    e.timestamp = "2026-12-31T23:30:00.000Z";
+    e.timezoneOffset = -120;
+    e.localDate = "2027-01-01";
+    const restored = importBackup(exportBackup(state), state.revision);
+    expect(practice(learner(restored)).dates).toEqual(["2027-01-01"]);
+    e.localDate = "2026-12-31";
+    expect(() => validateState(state)).toThrow("recorded timezone");
+  });
+  it("never mixes late events, profile renames/deletion or introductory skips", () => {
+    let state = scout();
+    const firstId = state.activeId!;
+    state = createProfile(state, "Other", "fox");
+    const secondId = state.activeId!;
+    state = recordEvent(state, firstId, event("knight-01", "first"));
+    expect(learner(state).history).toEqual([]);
+    state = introduce(state, secondId, ["knight", "rook"]);
+    expect(learner(state).badges).toEqual([]);
+    state = renameProfile(state, firstId, "Renamed", "frog");
+    expect(state.profiles[0].history).toHaveLength(1);
+    state = resetProfile(state, firstId);
+    expect(state.profiles[0].history).toEqual([]);
+    expect(learner(state).introduced).toEqual(["knight", "rook"]);
+    state = deleteProfile(state, firstId);
+    expect(state.profiles).toHaveLength(1);
+    expect(state.activeId).toBe(secondId);
+    expect(() => recordEvent(state, firstId, event("knight-01"))).toThrow("no longer exists");
+  });
+});
+
+describe("daily adventures", () => {
+  it("persists four/five stops, at most one new activity skill, natural finish and date-boundary resume", () => {
+    let state = scout();
+    const id = state.activeId!;
+    const secondCopy = ensureAdventure(state, id, "2026-12-13");
+    state = ensureAdventure(state, id, "2026-12-13");
+    expect(learner(state).adventure!.missionIds).toEqual(learner(secondCopy).adventure!.missionIds);
+    expect(learner(state).adventure!.missionIds).toHaveLength(4);
+    expect(new Set(learner(state).adventure!.missionIds.map(id => missionById(id).kind))).toEqual(new Set(["piece"]));
+    expect(ensureAdventure(state, id, "2026-12-14")).toEqual(state);
+    const daily = learner(state).adventure!;
+    for (const activityId of daily.missionIds) state = recordEvent(state, id, event(activityId, daily.id, { adventureId: daily.id }));
+    expect(learner(state).adventure!.cursor).toBe(4);
+    expect(ensureAdventure(state, id, "2026-12-13")).toEqual(state);
+    expect(validateState(state)).toEqual(state);
+    state.profiles[0].settings.sessionLength = 5;
+    state = ensureAdventure(state, id, "2026-12-14");
+    expect(learner(state).adventure!.missionIds).toHaveLength(5);
+    expect(learner(state).adventure!.introducedKind).toBe("coordinate");
+    expect(new Set(learner(state).adventure!.missionIds.map(id => missionById(id).kind))).toEqual(new Set(["piece", "coordinate"]));
+    expect(() => recordEvent(state, id, event(daily.missionIds[0], daily.id, { adventureId: daily.id }))).toThrow("adventure has changed");
+    const broken = structuredClone(state);
+    broken.profiles[0].adventure!.cursor = 1;
+    expect(() => validateState(broken)).toThrow("no completion evidence");
+  });
+  it("keeps practice separate from cursor advancement and rejects paused learning", () => {
+    let state = scout();
+    state = ensureAdventure(state, state.activeId!);
+    const daily = learner(state).adventure!;
+    state = recordEvent(state, state.activeId!, event(daily.missionIds[0], daily.id, { adventureId: daily.id, outcome: "practice" }));
+    expect(learner(state).adventure!.cursor).toBe(0);
+    state.profiles[0].settings.paused = true;
+    expect(() => recordEvent(state, state.activeId!, event(daily.missionIds[0]))).toThrow("paused");
+  });
+});
+
+describe("storage, migration and backups", () => {
+  it("preserves old keepsakes without fabricating historical evidence and rejects unsupported data", () => {
+    const old = { version: 1, activeId: "one", profiles: [{ id: "one", name: "Scout", avatar: "owl", completed: { "knight-01": "hinted" } }] };
+    const migrated = migrate(old);
+    expect(migrated.profiles[0].completed).toEqual(old.profiles[0].completed);
+    expect(migrated.profiles[0].history).toEqual([]);
+    expect(migrated.profiles[0].badges).toEqual([]);
+    expect(() => migrate({ ...old, activeId: "missing" })).toThrow("Invalid profile");
+    expect(() => migrate({ ...old, version: 99 })).toThrow();
+    expect(() => importBackup('{"format":"squarelark-backup","version":99}', 0)).toThrow();
+  });
+  it("atomically rejects stale tabs without replacing saved progress, and imports only validated replacement data", async () => {
+    const saved = await saveLearning(scout());
+    const otherTab = await loadLearning();
+    const updated = await saveLearning(recordEvent(saved, saved.activeId!, event("knight-01")));
+    await expect(saveLearning(renameProfile(otherTab, otherTab.activeId!, "Stale", "fox"))).rejects.toThrow("Another tab");
+    expect(await loadLearning()).toEqual(updated);
+    const backup = exportBackup(updated);
+    const restored = importBackup(backup, updated.revision);
+    expect(await saveLearning(restored)).toEqual({ ...updated, revision: updated.revision + 1 });
+    expect(() => importBackup(backup.replace('"activityId": "knight-01"', '"activityId": "unknown"'), 0)).toThrow("Unknown activity");
+    expect(() => importBackup("x".repeat(10_000_001), 0)).toThrow("10 MB");
+    expect((await loadLearning()).profiles[0].history).toHaveLength(1);
+  });
+});

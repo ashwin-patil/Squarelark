@@ -2,7 +2,7 @@
 
 **Your first chess moves, at your pace.**
 
-Squarelark is a tablet- and phone-first chess adventure for beginners. The first playable slice introduces the knight and board coordinates, then offers six short knight puzzles. Optional nicknames, avatars, and progress stay in the current browser. No account is needed.
+Squarelark is a tablet- and phone-first chess adventure for beginners. Start with the guided Knight Trail, or explore 50 activities across piece recognition, board coordinates, knight jumps, rook routes, bishop paths, danger spotting, forks, and pawn races. Optional nicknames, avatars, and progress stay in the current browser. No account is needed.
 
 ## Run locally
 
@@ -19,7 +19,11 @@ Open `http://localhost:3000`. If Playwright reports missing system dependencies 
 
 Run `python scripts/verify.py` for governance, lint, type checks, unit/content tests, static build, and the browser suite. `npm run validate:content` runs the focused content checks on their own. `npm run build` writes the static site to `out/`; run it before a standalone `npm run test:e2e`.
 
-This slice is not yet installable or offline-capable. Browser profiles do not sync across devices and can be lost when browser data is cleared. Spoken instructions use the browser's available voices; text is always available. See [implementation scope and evidence](docs/IMPLEMENTATION_PLAN.md) and [technical decisions](docs/DECISIONS.md).
+The production build includes a web manifest and offline cache. Development mode does not install a service worker. Wait for **Ready for offline play** before disconnecting. Installation controls vary by browser; ordinary browser play does not require installation. See [offline delivery and device review](docs/PWA_AND_DEVICE_REVIEW.md).
+
+Each explorer has four- or five-stop daily adventures, replayable worlds, history, a practice calendar, and ten evidence-linked mastery badges. Days and weeks accumulate without streak loss. A grown-up area provides nickname/avatar changes, introductory overrides, pause/session settings, backup, restore, reset, and deletion. Its entry challenge discourages accidental changes; it is not authentication.
+
+Browser profiles do not sync across devices and can be lost when browser data is cleared. Backups contain chosen nicknames and learning history; keep them private. Spoken instructions use only available local English voices; text is always available. See [implementation scope and evidence](docs/IMPLEMENTATION_PLAN.md), [content rules](docs/CONTENT_AND_RULES.md), and [technical decisions](docs/DECISIONS.md).
 
 ## Repository governance
 

@@ -59,7 +59,7 @@ test("learns the foundations, earns one keepsake, and isolates resumed progress"
   await expect(heading("Nicely explored!")).toBeVisible();
   await expect(heading("Your first knight trophy!")).toHaveCount(0);
   await button("Back to Today").click();
-  await page.locator("summary").click();
+  await page.locator("summary").filter({ hasText: "Parent summary" }).click();
   await expect(page.getByText("With a demonstration", { exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("progress.png"), fullPage: true });
 

@@ -1,0 +1,249 @@
+import { z } from "zod";
+import { catalog, kinds, missionById, missionSkills, skills, type Kind, type SkillId } from "./engine";
+
+const assistance = z.enum(["independent", "hinted", "demonstrated"]);
+export type Assistance = z.infer<typeof assistance>;
+const dateKey = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(s => {
+  const parsed = new Date(`${s}T12:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === s;
+}, "Invalid calendar date");
+const eventSchema = z.strictObject({
+  id: z.string().min(1), activityId: z.string().min(1), contentVersion: z.literal(1),
+  title: z.string().min(1), skills: z.array(z.string()).min(1),
+  timestamp: z.string().datetime(), localDate: dateKey, timezoneOffset: z.number().int().min(-840).max(840),
+  sessionId: z.string().min(1), assistance, outcome: z.enum(["completed", "practice"]), mode: z.literal("digital"),
+});
+const badgeSchema = z.strictObject({ id: z.string(), evidence: z.array(z.string()).min(3), awardedAt: z.string().datetime() });
+const adventureSchema = z.strictObject({
+  id: z.string().min(1), localDate: dateKey, missionIds: z.array(z.string()).min(4).max(5),
+  cursor: z.number().int().min(0), introducedKind: z.enum(kinds as [Kind, ...Kind[]]).nullable(),
+});
+const profileSchema = z.strictObject({
+  id: z.string().min(1), name: z.string().max(24), avatar: z.enum(["owl", "fox", "frog"]),
+  completed: z.record(z.string(), assistance),
+  pendingHelp: z.record(z.string(), assistance),
+  history: z.array(eventSchema), introduced: z.array(z.enum(kinds as [Kind, ...Kind[]])),
+  badges: z.array(badgeSchema), milestones: z.array(z.string()),
+  adventure: adventureSchema.nullable(),
+  settings: z.strictObject({ paused: z.boolean(), sessionLength: z.union([z.literal(4), z.literal(5)]) }),
+});
+const stateSchema = z.strictObject({
+  version: z.literal(2), revision: z.number().int().nonnegative(), activeId: z.string().nullable(),
+  profiles: z.array(profileSchema),
+});
+export type Learner = z.infer<typeof profileSchema>;
+export type LearningEvent = z.infer<typeof eventSchema>;
+export type LearningState = z.infer<typeof stateSchema>;
+export const emptyState = (): LearningState => ({ version: 2, revision: 0, activeId: null, profiles: [] });
+export function localDate(now = new Date()): string {
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+export function weekKey(day: string): string {
+  const d = new Date(`${day}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7);
+  return d.toISOString().slice(0, 10);
+}
+export function practice(profile: Learner) {
+  const dates = [...new Set(profile.history.map(e => e.localDate))].sort();
+  return { dates, days: dates.length, weeks: new Set(dates.map(weekKey)).size };
+}
+export const milestoneRules = [
+  { id: "days-1", label: "First practice day", unit: "days", count: 1 },
+  { id: "days-5", label: "Five practice days", unit: "days", count: 5 },
+  { id: "days-10", label: "Ten practice days", unit: "days", count: 10 },
+  { id: "weeks-2", label: "Two practice weeks", unit: "weeks", count: 2 },
+  { id: "weeks-4", label: "Four practice weeks", unit: "weeks", count: 4 },
+] as const;
+function qualifyingEvidence(profile: Learner, skill: string): LearningEvent[] {
+  const matching = skill === "route-planner" ? ["rook", "bishop"] : skill === "threat-reader" ? ["danger", "fork"] : [skill];
+  return profile.history.filter(e => e.outcome === "completed" && e.assistance === "independent" && matching.some(s => e.skills.includes(s)));
+}
+function evidenceReady(events: LearningEvent[], skill: string) {
+  const required = skill === "route-planner" ? ["rook", "bishop"] : skill === "threat-reader" ? ["danger", "fork"] : [skill];
+  return new Set(events.map(e => e.activityId)).size >= 3 && new Set(events.map(e => e.sessionId)).size >= 2 && required.every(s => events.some(e => e.skills.includes(s)));
+}
+function awards(profile: Learner, timestamp: string): Learner {
+  const badges = [...profile.badges];
+  for (const skill of skills) {
+    const evidence = qualifyingEvidence(profile, skill.id);
+    if (!badges.some(b => b.id === skill.id) && evidenceReady(evidence, skill.id)) {
+      badges.push({ id: skill.id, evidence: evidence.map(e => e.id), awardedAt: timestamp });
+    }
+  }
+  const totals = practice(profile);
+  return { ...profile, badges, milestones: [...new Set([...profile.milestones, ...milestoneRules.filter(m => totals[m.unit] >= m.count).map(m => m.id)])] };
+}
+export function validateState(input: unknown): LearningState {
+  const state = stateSchema.parse(input);
+  const unique = (values: string[]) => new Set(values).size === values.length;
+  if (!unique(state.profiles.map(p => p.id)) || (state.activeId !== null && !state.profiles.some(p => p.id === state.activeId))) throw new Error("Invalid profile references.");
+  for (const p of state.profiles) {
+    if (!unique(p.history.map(e => e.id)) || !unique(p.badges.map(b => b.id)) || !unique(p.introduced) || !unique(p.milestones)) throw new Error("Duplicate learning evidence.");
+    for (const id of Object.keys(p.completed)) missionById(id);
+    for (const id of Object.keys(p.pendingHelp)) missionById(id);
+    for (const e of p.history) {
+      const mission = missionById(e.activityId);
+      if (!unique(e.skills) || e.skills.length !== missionSkills(mission).length || e.skills.some(s => !missionSkills(mission).includes(s as SkillId))) throw new Error("Unknown skill evidence.");
+      const recordedDate = new Date(new Date(e.timestamp).getTime() - e.timezoneOffset * 60_000).toISOString().slice(0, 10);
+      if (recordedDate !== e.localDate) throw new Error("Practice date does not match its recorded timezone.");
+    }
+    for (const badge of p.badges) {
+      const evidence = qualifyingEvidence(p, badge.id).filter(e => badge.evidence.includes(e.id));
+      if (!skills.some(s => s.id === badge.id) || !unique(badge.evidence) || evidence.length !== badge.evidence.length || !evidenceReady(evidence, badge.id)) throw new Error("Broken badge evidence.");
+    }
+    const totals = practice(p);
+    for (const id of p.milestones) {
+      const rule = milestoneRules.find(m => m.id === id);
+      if (!rule || totals[rule.unit] < rule.count) throw new Error("Invalid practice milestone.");
+    }
+    if (p.adventure) {
+      if (p.adventure.cursor > p.adventure.missionIds.length) throw new Error("Invalid adventure cursor.");
+      for (const id of p.adventure.missionIds) missionById(id);
+      for (const id of p.adventure.missionIds.slice(0, p.adventure.cursor)) {
+        if (!p.history.some(e => e.sessionId === p.adventure!.id && e.activityId === id && e.outcome === "completed")) throw new Error("Adventure cursor has no completion evidence.");
+      }
+    }
+  }
+  return state;
+}
+export function createProfile(state: LearningState, name: string, avatar: string): LearningState {
+  const profile: Learner = { id: crypto.randomUUID(), name: name.trim().slice(0, 24) || `Explorer ${state.profiles.length + 1}`,
+    avatar: z.enum(["owl", "fox", "frog"]).parse(avatar), completed: {}, pendingHelp: {}, history: [], introduced: [], badges: [], milestones: [],
+    adventure: null, settings: { paused: false, sessionLength: 4 } };
+  return { ...state, activeId: profile.id, profiles: [...state.profiles, profile] };
+}
+export function updateProfile(state: LearningState, id: string, change: (profile: Learner) => Learner): LearningState {
+  if (!state.profiles.some(p => p.id === id)) throw new Error("Explorer no longer exists.");
+  return { ...state, profiles: state.profiles.map(p => p.id === id ? change(p) : p) };
+}
+export function renameProfile(state: LearningState, id: string, name: string, avatar: Learner["avatar"]) {
+  return updateProfile(state, id, p => ({ ...p, name: name.trim().slice(0, 24) || "Explorer", avatar }));
+}
+export function deleteProfile(state: LearningState, id: string) {
+  if (!state.profiles.some(p => p.id === id)) throw new Error("Explorer no longer exists.");
+  return { ...state, activeId: state.activeId === id ? null : state.activeId, profiles: state.profiles.filter(p => p.id !== id) };
+}
+export function resetProfile(state: LearningState, id: string) {
+  return updateProfile(state, id, p => ({ ...p, completed: {}, pendingHelp: {}, history: [], introduced: [], badges: [], milestones: [], adventure: null }));
+}
+const helpRank: Assistance[] = ["independent", "hinted", "demonstrated"];
+export function retainHelp(state: LearningState, id: string, activityId: string, mode: Assistance) {
+  missionById(activityId);
+  return updateProfile(state, id, p => ({ ...p, pendingHelp: { ...p.pendingHelp,
+    [activityId]: helpRank[Math.max(helpRank.indexOf(p.pendingHelp[activityId] ?? "independent"), helpRank.indexOf(mode))],
+  } }));
+}
+export function introduce(state: LearningState, id: string, introduced: Kind[]) {
+  return updateProfile(state, id, p => ({ ...p, introduced: [...new Set([...p.introduced, ...introduced])] }));
+}
+function hash(text: string) {
+  let n = 0;
+  for (const c of text) n = (Math.imul(31, n) + c.charCodeAt(0)) >>> 0;
+  return n;
+}
+export function ensureAdventure(state: LearningState, id: string, today = localDate()): LearningState {
+  return updateProfile(state, id, profile => {
+    const existing = profile.adventure;
+    if (existing && (existing.cursor < existing.missionIds.length || existing.localDate === today)) return profile;
+    // Coordinates never gate visual movement; the first discovery is pieces, then board, then movement.
+    const nextKind = kinds.find(k => !profile.introduced.includes(k)) ?? null;
+    const available = catalog.filter(m => profile.introduced.includes(m.kind) || m.kind === nextKind);
+    const score = (id: string) => {
+      const events = profile.history.filter(e => e.activityId === id);
+      const recent = events.slice(-3);
+      const frustration = recent.filter(e => e.outcome === "practice").length;
+      return events.length * 10 + frustration * 100 + (hash(`${profile.id}:${today}:${id}`) % 10);
+    };
+    const ordered = available.toSorted((a, b) => score(a.id) - score(b.id) || a.id.localeCompare(b.id));
+    const discover = nextKind ? ordered.find(m => m.kind === nextKind) : null;
+    const chosen = discover ? [discover, ...ordered.filter(m => m.id !== discover.id)] : ordered;
+    if (!chosen.length) throw new Error("No activities are available.");
+    const missionIds = Array.from({ length: profile.settings.sessionLength }, (_, i) => chosen[i % chosen.length].id);
+    return { ...profile, introduced: nextKind ? [...profile.introduced, nextKind] : profile.introduced,
+      adventure: { id: crypto.randomUUID(), localDate: today, missionIds, cursor: 0, introducedKind: nextKind } };
+  });
+}
+export type RecordInput = {
+  id: string; activityId: string; sessionId: string; assistance: Assistance; outcome: "completed" | "practice";
+  now?: Date; adventureId?: string;
+};
+export function recordEvent(state: LearningState, profileId: string, input: RecordInput): LearningState {
+  const mission = missionById(input.activityId), now = input.now ?? new Date();
+  return updateProfile(state, profileId, p => {
+    if (p.history.some(e => e.id === input.id)) return p;
+    if (p.settings.paused) throw new Error("This explorer is paused in grown-up settings.");
+    if (input.adventureId && (p.adventure?.id !== input.adventureId || p.adventure.missionIds[p.adventure.cursor] !== mission.id)) throw new Error("This adventure has changed. Return to Today.");
+    const effectiveHelp = helpRank[Math.max(helpRank.indexOf(p.pendingHelp[mission.id] ?? "independent"), helpRank.indexOf(input.assistance))];
+    const pendingHelp = { ...p.pendingHelp };
+    if (input.outcome === "completed") delete pendingHelp[mission.id];
+    else pendingHelp[mission.id] = effectiveHelp;
+    const event: LearningEvent = { id: input.id, activityId: mission.id, contentVersion: 1, title: mission.title,
+      skills: missionSkills(mission), timestamp: now.toISOString(), localDate: localDate(now), timezoneOffset: now.getTimezoneOffset(),
+      sessionId: input.sessionId, assistance: effectiveHelp, outcome: input.outcome, mode: "digital" };
+    return awards({ ...p, pendingHelp, history: [...p.history, event], introduced: [...new Set([...p.introduced, mission.kind])],
+      completed: input.outcome === "completed" && !Object.hasOwn(p.completed, mission.id) ? { ...p.completed, [mission.id]: effectiveHelp } : p.completed,
+      adventure: input.adventureId && input.outcome === "completed" && p.adventure ? { ...p.adventure, cursor: p.adventure.cursor + 1 } : p.adventure,
+    }, event.timestamp);
+  });
+}
+export function migrate(input: unknown): LearningState {
+  if (input === undefined) return emptyState();
+  if (typeof input === "object" && input !== null && "version" in input && input.version === 1) {
+    const old = z.strictObject({
+      version: z.literal(1), activeId: z.string().nullable(),
+      profiles: z.array(z.strictObject({ id: z.string(), name: z.string(), avatar: z.string(), completed: z.record(z.string(), assistance) })),
+    }).parse(input);
+    // Legacy completions have no timestamps or sessions. Preserve keepsakes, never invent mastery/calendar evidence.
+    return validateState({ version: 2, revision: 0, activeId: old.activeId, profiles: old.profiles.map(p => ({
+      ...p, pendingHelp: {}, history: [], badges: [], milestones: [], introduced: [...new Set(Object.keys(p.completed).map(id => missionById(id).kind))],
+      adventure: null, settings: { paused: false, sessionLength: 4 },
+    })) });
+  }
+  return validateState(input);
+}
+export function exportBackup(state: LearningState): string {
+  return JSON.stringify({ format: "squarelark-backup", version: 1, state: validateState(state) }, null, 2);
+}
+export function importBackup(text: string, revision: number): LearningState {
+  if (text.length > 10_000_000) throw new Error("Backup exceeds the 10 MB limit.");
+  const envelope = z.strictObject({ format: z.literal("squarelark-backup"), version: z.literal(1), state: z.unknown() }).parse(JSON.parse(text));
+  return { ...migrate(envelope.state), revision };
+}
+function openDatabase(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open("squarelark", 1);
+    request.onupgradeneeded = () => request.result.createObjectStore("progress");
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error("Close other Squarelark tabs and reload."));
+    request.onsuccess = () => { const db = request.result; db.onversionchange = () => db.close(); resolve(db); };
+  });
+}
+export async function loadLearning(): Promise<LearningState> {
+  const db = await openDatabase();
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction("progress", "readonly"), request = tx.objectStore("progress").get("local");
+      tx.oncomplete = () => { try { resolve(migrate(request.result)); } catch (error) { reject(error); } };
+      tx.onabort = () => reject(tx.error ?? new Error("Cannot read local progress."));
+    });
+  } finally { db.close(); }
+}
+export async function saveLearning(next: LearningState): Promise<LearningState> {
+  const validated = validateState(next), db = await openDatabase();
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction("progress", "readwrite"), store = tx.objectStore("progress");
+      const read = store.get("local");
+      let failure: unknown;
+      const saved = { ...validated, revision: validated.revision + 1 };
+      read.onsuccess = () => {
+        try {
+          if (migrate(read.result).revision !== validated.revision) throw new Error("Another tab changed these explorers. Reload before saving to avoid overwriting their progress.");
+          store.put(saved, "local");
+        } catch (error) { failure = error; tx.abort(); }
+      };
+      tx.oncomplete = () => resolve(saved);
+      tx.onabort = () => reject(failure ?? tx.error ?? new Error("Could not save progress. Storage may be full or unavailable."));
+    });
+  } finally { db.close(); }
+}

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Complete the 50-activity catalog across eight beginner activity types, including rule-checked sliding paths, attacks, alternative knight forks and deterministic pawn races.
+- Add short daily adventures, per-explorer attempt history, ten evidence-linked mastery badges, permanent practice-day/week milestones, and parent profile/backup controls.
+- Migrate legacy progress without inventing mastery or timestamps; reject stale-tab writes and invalid backup references before replacing saved data.
+- Add production offline caching, install metadata and local icons, cache-readiness feedback, and waiting-worker updates that preserve saved explorers.
+- Expand engine/storage and phone/tablet browser evidence; document real-device, learner, brand and trusted-base policy gates without claiming human approval.
 - Start Squarelark with a phone/tablet-friendly chess adventure: guided piece and square recognition, six knight puzzles, and optional local learner profiles with a trophy, castle reward, and parent summary.
 - Add static app tooling, validated content, and Chromium/WebKit browser coverage alongside the existing governance verifier.
 

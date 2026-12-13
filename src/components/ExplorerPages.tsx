@@ -1,0 +1,130 @@
+import { useState } from "react";
+import { badgeCriteria, catalog, kinds, missionById, skills, worldFor, type Kind, type Mission } from "../engine";
+import { localDate, milestoneRules, practice, type Learner, type LearningEvent } from "../learning";
+import { firstKnight, Icon, PieceArt } from "./FieldGuide";
+
+export const kindNames: Record<Kind, string> = {
+  piece: "Meet the Pieces", coordinate: "Board Explorer", knight: "Hungry Knight", rook: "Rook Treasure Hunt",
+  bishop: "Bishop Maze", danger: "Danger Detective", fork: "Double Trouble", pawn: "Pawn Race",
+};
+const worlds: string[] = [...new Set(kinds.map(worldFor))];
+const worldArt = ["pawn", "knight", "rook", "bishop"] as const;
+const worldBlurb = [
+  "Meet six familiar faces and find your way around the squares.",
+  "Follow the horse-shaped piece through a forest of little jumps.",
+  "Wind around garden walls, towers, and diagonal paths.",
+  "Spot threats, plan a fork, and race pawns to the far bank.",
+];
+export function PageTitle({ eyebrow, title, children }: { eyebrow: string; title: string; children?: React.ReactNode }) {
+  return <div className="lesson-top page-heading"><p className="eyebrow"><Icon name="book" size={16} /> {eyebrow}</p>
+    <h1 id="page-title" tabIndex={-1}>{title}</h1>{children && <div className="lede">{children}</div>}</div>;
+}
+export function Worlds({ profile, world, onWorld, onStart }: { profile: Learner; world: string; onWorld: (world: string) => void; onStart: (m: Mission) => void }) {
+  return <><PageTitle eyebrow="The field atlas" title="Explore the worlds">Pick any trail. You don’t have to finish one world to visit another.</PageTitle>
+    <div className="world-grid" role="group" aria-label="Worlds">{worlds.map((w, index) => <button key={w} type="button" className="world-card" aria-pressed={world === w} onClick={() => onWorld(w)}>
+      <span className="world-emblem"><PieceArt piece={worldArt[index]} /></span><span><small>World {String(index + 1).padStart(2, "0")}</small><strong>{w}</strong></span>
+      {world === w && <Icon name="check" size={16} />}</button>)}</div>
+    <section className="paper section-gap" aria-label={`Activities in ${world}`}><p className="eyebrow"><Icon name="flag" size={16} /> World guide</p>
+      <h2>{world}</h2><p className="lede">{worldBlurb[worlds.indexOf(world)]}</p>
+      {kinds.filter(k => worldFor(k) === world).map(k => <div key={k} className="atlas-section"><h3>{kindNames[k]}</h3>
+        <div className="mission-grid">{catalog.filter(m => m.kind === k).map(m => <button className="mission-link" disabled={profile.settings.paused} key={m.id} onClick={() => onStart(m)}>
+          <strong>{m.title}</strong><span>{profile.completed[m.id] ? <><Icon name="replay" size={14} /> Revisit</> : <><Icon name="arrow" size={14} /> Explore</>}</span>
+        </button>)}</div></div>)}
+    </section></>;
+}
+
+export function Daily({ profile, onStart, onWorlds }: { profile: Learner; onStart: () => void; onWorlds: () => void }) {
+  const a = profile.adventure;
+  const complete = !!a && a.cursor === a.missionIds.length;
+  return <><PageTitle eyebrow="A little of each" title="Daily adventure">A short outing for {profile.name}. Leave between stops and your place will be waiting.</PageTitle>
+    {!a ? <div className="paper"><h2>No outing started yet</h2><p className="lede">Resume play in grown-up settings to open this explorer’s adventure.</p></div> :
+      <div className="spread"><section className="paper"><p className="eyebrow"><Icon name={complete ? "flag" : "trail"} size={16} /> {complete ? "At the trailhead" : "Your route"}</p>
+        <h2>{complete ? "Adventure complete!" : missionById(a.missionIds[a.cursor]).title}</h2>
+        <p className="lede">{complete ? "That’s the last stop. Your adventure is tucked into your journal. Rest here, or explore a favorite world for fun." : `Stop ${a.cursor + 1} of ${a.missionIds.length}. No timer and no need to finish all at once.`}</p>
+        <div className="milestones" aria-hidden="true">{a.missionIds.map((id, i) => <span key={`${id}-${i}`} className={a.cursor > i ? "filled" : ""} />)}</div>
+        <p className="progress-label">{a.cursor} of {a.missionIds.length} stops explored · Started {a.localDate}</p>
+        {complete ? <button className="primary" onClick={onWorlds}>Explore for fun <Icon name="arrow" size={16} /></button> :
+          <button className="primary" disabled={profile.settings.paused} onClick={onStart}>{a.cursor ? "Resume daily adventure" : "Start daily adventure"} <Icon name="arrow" size={16} /></button>}
+      </section><aside className="field-note"><p className="eyebrow"><Icon name="book" size={16} /> Outing map</p><h2>Your stops</h2>
+        <ol className="trail-overview">{a.missionIds.map((id, i) => <li key={`${id}-${i}`}><span>{i < a.cursor ? <Icon name="check" size={16} /> : i + 1}</span><div><strong>{missionById(id).title}</strong>
+          <small>{i < a.cursor ? "Explored" : i === a.cursor ? "Up next" : "Ahead"}</small></div></li>)}</ol>
+      </aside></div>}</>;
+}
+
+function CastleArt({ towers, pennant, lights }: { towers: number; pennant: boolean; lights: number }) {
+  return <svg className="castle-picture" viewBox="0 0 360 150" role="img" aria-label={`Your castle with ${towers} trail ${towers === 1 ? "tower" : "towers"}, ${lights} lit badge windows${pennant ? " and a golden pennant" : ""}`}>
+    <circle cx="280" cy="38" r="20" fill="#eed19a" /><path d="M0 104Q75 57 150 88T360 71v79H0Z" fill="#acbd99" /><path d="M0 127q98-47 203-21 73 12 157-3v47H0Z" fill="#7fa388" />
+    <path d="m105 133 1-52 8 1V72h10v10h12V72h10v10h12V72h10v10h12V72h10v10h12V72h10v10h12V72h10v10h13v51z" fill="#e1ce9f" stroke="#416650" strokeWidth="2" />
+    {[0, 1, 2, 3].slice(0, towers).map((_, i) => {
+      const x = [160, 88, 229, 128][i], y = [28, 62, 54, 72][i];
+      return <g key={x} transform={`translate(${x} ${y})`}><path d={`M0 0h8v6h6V0h8v6h6V0h8v18l-4 5v${111-y}H4V23l-4-5z`} fill={i ? "#e1ce9f" : "#f1e4be"} stroke="#416650" strokeWidth="2" /><path d="M14 37v-5q4-8 8 0v5z" fill="#63846b" /></g>;
+    })}
+    {pennant && <g><path d="M178 30V6" stroke="#365846" strokeWidth="2" /><path d="M179 6q12-3 23 2l-5 5 5 4q-12-5-23-1z" fill="#e8aa41" stroke="#8e642a" /></g>}
+    {Array.from({ length: 10 }, (_, i) => <rect key={i} x={112 + i * 13} y="104" width="6" height="9" rx="3" fill={i < lights ? "#ffd46e" : "#718973"} stroke="#5d775f" />)}
+    <path d="M166 135v-13q11-20 23 0v13zm-42 15q14-12 42-16h23q-21 8-24 16z" fill="#b3976a" />
+  </svg>;
+}
+export function Castle({ profile, onEvidence }: { profile: Learner; onEvidence: (id: string) => void }) {
+  const explored = new Set(catalog.filter(m => profile.completed[m.id]).map(m => worldFor(m.kind)));
+  const pennant = !!firstKnight && !!profile.completed[firstKnight.id];
+  return <><PageTitle eyebrow="The treasure room" title="Your castle">A place for keepsakes, earned skills, and the paths you’ve explored.</PageTitle>
+    <section className="castle-banner field-note"><div><p className="eyebrow"><Icon name="castle" size={16} /> {profile.name}’s keep</p>
+      <h2>{explored.size ? "Look what you’ve built" : "A little castle awaits"}</h2><p className="lede">Finish a mission in each world to add its tower. Each earned skill lights a window.</p>
+      <p className="play-note">{explored.size} of {worlds.length} world towers · {profile.badges.length} of {skills.length} badge windows{pennant && " · Knight Trail pennant"}</p></div>
+      <CastleArt towers={explored.size} pennant={pennant} lights={profile.badges.length} /></section>
+    <section className="paper section-gap"><p className="eyebrow"><Icon name="spark" size={16} /> Skills</p><h2>Mastery badges</h2>
+      <p className="lede">Earn each badge by solving three different activities for its skill independently, across at least two sessions. Hints and demonstrations still count as practice.</p>
+      <ul className="badge-grid">{skills.map(s => { const badge = profile.badges.find(b => b.id === s.id); return <li key={s.id} className={badge ? "badge earned" : "badge"}>
+        <div className="crest"><Icon name={badge ? "trophy" : "spark"} size={21} /></div><div><strong>{s.name}</strong><small>{badge ? "Earned" : "Still exploring"}</small><p>{badgeCriteria(s.id)}</p>
+          {badge && <button className="text-action" onClick={() => onEvidence(s.id)}>See evidence for {s.name} <Icon name="arrow" size={14} /></button>}</div></li>; })}</ul>
+    </section><section className="paper section-gap"><p className="eyebrow"><Icon name="leaf" size={16} /> Participation</p><h2>Practice keepsakes</h2>
+      <p className="lede">These celebrate showing up, not mastery. They stay yours after a break.</p>
+      <ul className="keepsakes">{milestoneRules.map(m => <li key={m.id}><Icon name={profile.milestones.includes(m.id) ? "check" : "leaf"} size={16} /> {m.label} <small>{profile.milestones.includes(m.id) ? "Earned" : "Not yet"}</small></li>)}</ul>
+    </section></>;
+}
+
+const englishDate = (date: Date, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en", { timeZone: "UTC", ...options }).format(date);
+function eventTime(e: LearningEvent) {
+  const wallTime = new Date(Date.parse(e.timestamp) - e.timezoneOffset * 60_000);
+  const minutes = Math.abs(e.timezoneOffset);
+  return `${englishDate(wallTime, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })} (UTC${e.timezoneOffset > 0 ? "−" : "+"}${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")})`;
+}
+const modes = { independent: "Independent", hinted: "With a hint", demonstrated: "With a demonstration" };
+export function Journal({ profile, evidence, onClear, onCastle }: { profile: Learner; evidence: string | null; onClear: () => void; onCastle: () => void }) {
+  const totals = practice(profile);
+  const [month, setMonth] = useState(() => localDate().slice(0, 7));
+  const [day, setDay] = useState("");
+  const [limit, setLimit] = useState(20);
+  const first = new Date(`${month}-01T12:00:00Z`);
+  const monthLabel = englishDate(first, { month: "long", year: "numeric" });
+  const offset = (first.getUTCDay() + 6) % 7;
+  const last = new Date(first); last.setUTCMonth(last.getUTCMonth() + 1, 0);
+  const badge = profile.badges.find(b => b.id === evidence), name = skills.find(s => s.id === evidence)?.name;
+  const entries = profile.history.filter(e => badge ? badge.evidence.includes(e.id) : !day || e.localDate === day).toReversed();
+  const sessions = new Map([...new Set(profile.history.map(e => e.sessionId))].map((id, i) => [id, i + 1]));
+  function changeMonth(n: number) { const next = new Date(first); next.setUTCMonth(next.getUTCMonth() + n); setMonth(next.toISOString().slice(0, 7)); setDay(""); setLimit(20); }
+  return <><PageTitle eyebrow="The field journal" title={badge ? `${name} evidence` : "Practice journal"}>{badge ? "The independent activities and sessions behind this badge." : `A record of ${profile.name}’s adventures. Practice days and weeks add up, even with breaks.`}</PageTitle>
+    {!badge && <section className="calendar-layout paper"><div><p className="eyebrow"><Icon name="leaf" size={16} /> Always yours</p>
+      <h2>Your practice calendar</h2><div className="practice-totals"><span><strong>{totals.days}</strong> practice {totals.days === 1 ? "day" : "days"}</span><span><strong>{totals.weeks}</strong> practice {totals.weeks === 1 ? "week" : "weeks"}</span></div>
+      <p className="lede">A dot marks a practice day. Choose a day to read its entries. Weeks run Monday to Sunday.</p></div>
+      <div className="calendar"><div className="calendar-toolbar"><button aria-label="Previous month" onClick={() => changeMonth(-1)}><Icon name="back" size={16} /></button><strong aria-live="polite">{monthLabel}</strong><button aria-label="Next month" onClick={() => changeMonth(1)}><Icon name="arrow" size={16} /></button></div>
+        <div className="calendar-grid" role="group" aria-label={monthLabel}>{["M", "T", "W", "T", "F", "S", "S"].map((s, i) => <span aria-hidden="true" key={`w${i}`}>{s}</span>)}
+          {Array.from({ length: offset }, (_, i) => <i key={`pad${i}`} />)}
+          {Array.from({ length: last.getUTCDate() }, (_, i) => {
+            const date = `${month}-${String(i + 1).padStart(2, "0")}`, active = totals.dates.includes(date);
+            return <button key={date} aria-pressed={day === date} aria-label={`${date}${active ? ", practice day" : ", no practice"}`} onClick={() => { setDay(day === date ? "" : date); setLimit(20); }}>
+              {i + 1}{active && <i aria-hidden="true" />}</button>;
+          })}</div></div></section>}
+    <section className="paper section-gap"><p className="eyebrow"><Icon name="book" size={16} /> Learning history</p><h2>{badge ? "Qualifying entries" : day ? `Entries for ${day}` : "All entries"}</h2>
+      {badge && <div className="actions-row"><button className="text-action" onClick={onCastle}>Back to badges</button><button className="text-action" onClick={onClear}>Show all history</button></div>}
+      {day && !badge && <button className="text-action" onClick={() => { setDay(""); setLimit(20); }}>Show all dates</button>}
+      {!entries.length ? <p className="lede">{day ? "No practice recorded on this date." : "Your first submitted answer or legal move will appear here. Earlier keepsakes without dates don’t create journal entries."}</p> :
+        <ol className="history-list">{entries.slice(0, limit).map(e => <li key={e.id}>
+          <div className="history-stamp"><Icon name={e.outcome === "completed" ? "flag" : "leaf"} size={16} /><span>{e.outcome === "completed" ? "Completed" : "Practice"}</span></div>
+          <div><strong>{e.title}</strong><p>{modes[e.assistance]} · Session {sessions.get(e.sessionId)}</p>
+            <p>Skills: {e.skills.map(id => skills.find(s => s.id === id)?.name ?? id).join(", ")}</p>
+            <small><time dateTime={e.timestamp}>{eventTime(e)}</time> · Digital activity v{e.contentVersion}</small></div>
+        </li>)}</ol>}
+      {entries.length > limit && <button className="secondary" onClick={() => setLimit(n => n + 20)}>Show more entries</button>}
+    </section></>;
+}

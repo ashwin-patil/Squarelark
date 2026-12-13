@@ -11,17 +11,29 @@
 | M5 | Production offline caching, installability, updates and resilience. |
 | M6 | Human UX/learner review, representative real-phone/tablet verification, and separate brand and release approvals. |
 
-M1–M2 acceptance IDs retain their plan meanings within the first-slice scope. M3–M6 are not delivered by this implementation. Product scope and first-slice issue are tracked separately in [the PRD](https://github.com/ashwin-patil/Squarelark/issues/1) and [the originating task](https://github.com/ashwin-patil/Squarelark/issues/2).
+The owner expanded [the same originating task](https://github.com/ashwin-patil/Squarelark/issues/2) on December 13, 2026 to include the remaining MVP and authorized a push and PR. [The PRD](https://github.com/ashwin-patil/Squarelark/issues/1) remains the product context. M1-M5 now have implementations and automated checks; M6's human, legal and physical-device judgments remain open. This does not authorize bypassing the standing human merge gate or public deployment.
 
 | Criterion | Evidence to review |
 |---|---|
-| AC-01, AC-15 | Foundation-to-knight journey and refresh in `tests/e2e/first-adventure.spec.ts`; beginner comprehension requires human review. |
-| AC-02 | Orientation test in `tests/app/content.test.ts`; keyboard and phone/tablet emulation in the journey; physical devices require human review. |
-| AC-04 | Catalog and validator in `content/first-adventure.json` and `src/game.ts`; negative fixtures in `tests/app/content.test.ts`. |
-| AC-05 | Assistance and replay in the journey and `tests/app/progress.test.ts`; feedback tone requires human review. |
-| AC-10 | Browser request capture in the journey exercises core play, excluding optional device speech. |
-| AC-11 | UI agent explicitly selected for Astra-class high reasoning (`gpt-6.2-astra`, `high`); actual running-app screenshots emitted by the browser journey. Visual quality is subject to human review. |
-| AC-14 | `project.config.json` and `.github/workflows/verify.yml`; run `python scripts/verify.py` on the exact revision under review. See the trusted-base mapping prerequisite in [decisions](DECISIONS.md). |
-| AC-16 | Profile switching and reload in the journey; persistence, idempotency, and invalid references in `tests/app/progress.test.ts`. |
+| AC-01 | `tests/e2e/first-adventure.spec.ts`: first trail, completion, reload, profile switch. |
+| AC-02 | `tests/app/content.test.ts`: orientation; first-adventure browser journey: arrow keys, tap, portrait/landscape. Physical touch accuracy and accessibility judgment need human review. |
+| AC-03 | `src/engine.ts`, `tests/app/engine.test.ts`: sliding blockers, captures, jumps, danger sets, alternative forks, pawn replies/passes/promotion/draws. |
+| AC-04 | `content/first-adventure.json`, `content/worlds.json`, `tests/app/engine.test.ts`: exact 50 allocation, schema negatives, bounded routes reach the real objective. |
+| AC-05 | First trail and extended mission UI; event assistance/idempotency in `tests/app/learning.test.ts`. Copy judgment needs human review. |
+| AC-06 | `ensureAdventure` in `src/learning.ts`; deterministic selection, four/five stops, discovery limit, cursor, midnight and natural-finish tests. |
+| AC-07 | `recordEvent`, badge evidence, `saveLearning`; distinct independent/session evidence, retries and transaction conflict tests. |
+| AC-08 | Parent controls, `src/learning.ts`, storage and browser tests: schema migration, backup validation, explicit replacement/reset/delete, pause and settings. |
+| AC-09 | `scripts/build.mjs`, `scripts/service-worker.js`, `src/pwa.tsx`, `tests/e2e/offline.spec.ts`: production offline reload/play and waiting-worker upgrade with preserved progress. |
+| AC-10 | Local assets/manifest, optional local speech, first-adventure request capture; no account/analytics/backend. Backups leave the device only through explicit download. |
+| AC-11 | UI work requested with `gpt-6.2-astra`, `high`; browser screenshots/keyboard checks are evidence, not visual or comprehension approval. |
+| AC-12 | [Device review matrix](PWA_AND_DEVICE_REVIEW.md): all real-device checks remain needs-human-review. |
+| AC-13 | Squarelark working name retained; original provisional icon, not final logo approval or trademark clearance. Launch markets and legal review remain open. |
+| AC-14 | `project.config.json`, `scripts/verify.py`, hosted Verify; exact revision-bound results belong on the PR/run. Trusted-base mapping and human gates remain open. |
+| AC-15 | Six piece identities, six board games, guided first trail, no-mastery introduction overrides; curriculum/content tests. Beginner comprehension needs human review. |
+| AC-16 | Captured profile IDs, isolated history/awards/adventures, switching/rename/delete/restore tests. |
+| AC-17 | `practice`, `weekKey`, milestone ledger; unique local dates, Monday weeks/year boundary, breaks and restore-deduplication tests. |
+| AC-18 | History includes title/skill snapshot and assistance; badges link to validated independent evidence, participation is separate. Parent interpretation needs human review. |
 
 The hosted Verify job retains browser artifacts under `squarelark-browser-evidence`. For a local run, use `test-results/`. No evidence from a prior revision substitutes for a run after the latest commit.
+
+The final PR records exact commands, exit codes, full tested SHA and hosted check links. `needs-human-review` is not an automated pass. No public deployment or merge has been performed by this implementation.

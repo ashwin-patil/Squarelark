@@ -6,6 +6,7 @@ const baseURL = `http://127.0.0.1:${port}`;
 export default defineConfig({
   testDir: "tests/e2e",
   outputDir: "test-results",
+  workers: 2,
   use: { baseURL },
   projects: [
     { name: "phone-chromium", use: { ...devices["Pixel 7"], viewport: { width: 360, height: 800 } } },
