@@ -1,0 +1,7 @@
+# Squarelark decisions
+
+- **Working brand:** Squarelark — “Your first chess moves, at your pace.” Public wording is age-neutral. Trademark clearance and final logo approval are separate release tasks.
+- **First slice:** The two guided foundation samples precede six original knight positions. The JSON catalog records stable IDs, validates data on load, and rejects any position without exactly one capturable pawn. These are isolated movement exercises, not standard chess positions. The PDF drills informed the curriculum but were not imported.
+- **Local progress:** Multiple learner profiles share one versioned IndexedDB store. Each first completion records assistance and contributes once to a participation reward. No claim of mastery. This slice is designed for one active tab; concurrent-tab editing, backup/import, a full attempt history, and service-worker updates are later work.
+- **Browser and assets:** Static Next.js export with no backend. The UI uses local presentation assets and optional browser speech. Do not claim real-device or offline support from an emulated browser run.
+- **Verification and policy:** The app verifier uses direct Node entrypoints so Windows and Linux keep the same `shell=False` command contract. The read-only hosted PR Policy uses trusted-base path mappings. The current base predates application paths; before opening the implementation PR, a human must approve and land a trusted-base mapping for the app surfaces. Do not bypass the policy or run PR code in its workflow.

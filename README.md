@@ -1,8 +1,31 @@
-# AI-native project template
+# Squarelark
 
-A language-neutral GitHub template for **human-supervised** AI-assisted delivery: agents propose and implement scoped work, CI verifies declared evidence, repository policy checks metadata, and people approve and merge.
+**Your first chess moves, at your pace.**
 
-## Quick start
+Squarelark is a tablet- and phone-first chess adventure for beginners. The first playable slice introduces the knight and board coordinates, then offers six short knight puzzles. Optional nicknames, avatars, and progress stay in the current browser. No account is needed.
+
+## Run locally
+
+Use Node.js 22.12 or newer and Python 3.12 or newer.
+
+```sh
+npm ci
+npx playwright install chromium webkit
+python -m pip install --requirement requirements-governance.txt
+npm run dev
+```
+
+Open `http://localhost:3000`. If Playwright reports missing system dependencies on Linux, use `npx playwright install --with-deps chromium webkit`.
+
+Run `python scripts/verify.py` for governance, lint, type checks, unit/content tests, static build, and the browser suite. `npm run validate:content` runs the focused content checks on their own. `npm run build` writes the static site to `out/`; run it before a standalone `npm run test:e2e`.
+
+This slice is not yet installable or offline-capable. Browser profiles do not sync across devices and can be lost when browser data is cleared. Spoken instructions use the browser's available voices; text is always available. See [implementation scope and evidence](docs/IMPLEMENTATION_PLAN.md) and [technical decisions](docs/DECISIONS.md).
+
+## Repository governance
+
+This repository retains its **human-supervised** delivery scaffold: agents implement scoped work, CI verifies declared evidence, repository policy checks metadata, and people approve and merge.
+
+### Governance quick start
 
 1. Create a repository from this template and configure its default branch and repository access.
 2. Review `project.config.json`; add explicit, safe argument-array commands for the consuming application's tests, lint, build, or other verification. Empty commands mean **scaffold-only validation**, never that application tests passed.
@@ -13,9 +36,9 @@ A language-neutral GitHub template for **human-supervised** AI-assisted delivery
 7. Review the agent's **draft PR** and its acceptance-audit matrix. Link exactly one originating issue with a closing reference; wait for the independent `Verify` and `PR Policy` checks, record durable evidence for human review, and handle corrections on that same PR. Neither check requires manually copying verification results into the PR body.
 8. Require independent human review and the repository's configured policy checks before merge. Enter a detailed squash commit message describing what changed, why, the originating issue, acceptance, verification, and limitations. Check the actual merge dialog: a suggested message is not a guarantee of the final commit text.
 
-## Scope
+### Governance scope
 
-This repository provides GitHub intake forms, guidance, a versioned JSON configuration contract, offline governance verification, a read-only PR metadata evaluator, and minimal workflows. It is intentionally not a runtime application or orchestration service. It does not include a website, database, embeddings, unrelated scanners, automatic dispatch/retries/evidence publishing, or StarBase-specific data or exceptions. Consuming projects may use any language.
+The governance layer provides GitHub intake forms, a versioned configuration contract, local verification, a read-only PR metadata evaluator, and least-privilege workflows. It does not provide orchestration or runtime application services.
 
 ## Bootstrap checklist
 

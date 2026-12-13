@@ -1,0 +1,50 @@
+[
+  {
+    "id": "piece-01", "kind": "piece", "title": "Meet the knight",
+    "instruction": "The knight looks like a horse. Tap the knight.",
+    "hint": "Look for the piece with a horse's head.",
+    "choices": ["rook", "knight", "bishop"], "answer": "knight"
+  },
+  {
+    "id": "square-01", "kind": "coordinate", "title": "Find a square",
+    "instruction": "A letter finds the column. A number finds the row. Tap the marked square, d4.",
+    "hint": "Start at letter d and follow its column up to row 4.",
+    "target": "d4"
+  },
+  {
+    "id": "knight-01", "kind": "knight", "title": "The hungry knight",
+    "instruction": "Tap the knight, then jump to a pawn. Go two squares one way and one square sideways.",
+    "hint": "From the knight, count two squares up and one to the right.",
+    "from": "d4", "target": "e6", "decoys": ["d5", "f4"]
+  },
+  {
+    "id": "knight-02", "kind": "knight", "title": "A sideways snack",
+    "instruction": "Find the pawn your knight can reach in one L-shaped jump.",
+    "hint": "Try counting two squares left, then one up.",
+    "from": "e4", "target": "c5", "decoys": ["e5", "g4"]
+  },
+  {
+    "id": "knight-03", "kind": "knight", "title": "Down the trail",
+    "instruction": "The knight can jump backward too. Find a pawn below the knight.",
+    "hint": "Count two squares down, then one to the left.",
+    "from": "e5", "target": "d3", "decoys": ["e4", "d4"]
+  },
+  {
+    "id": "knight-04", "kind": "knight", "title": "Over the fence",
+    "instruction": "A knight can jump over other pieces. Find the pawn one knight jump away.",
+    "hint": "Count two squares right and one up, even if a pawn is in the way.",
+    "from": "c3", "target": "e4", "decoys": ["d3", "e3"]
+  },
+  {
+    "id": "knight-05", "kind": "knight", "title": "A jump from the edge",
+    "instruction": "Your knight is near the edge. Jump inward to collect the pawn.",
+    "hint": "From the edge, count two squares right and one down.",
+    "from": "a5", "target": "c4", "decoys": ["a6", "b4"]
+  },
+  {
+    "id": "knight-06", "kind": "knight", "title": "Around the corner",
+    "instruction": "Can you find the pawn your knight can reach from the corner?",
+    "hint": "Stay on the board: count two rows up and one column right.",
+    "from": "a1", "target": "b3", "decoys": ["a2", "b2"]
+  }
+]
