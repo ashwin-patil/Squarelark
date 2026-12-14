@@ -36,6 +36,64 @@ class ConfigValidationTests(unittest.TestCase):
         validate_config(self.config, self.schema)
         validate_schema_contract(self.schema)
 
+    def test_application_mapping_is_optional_for_schema_version_one(self) -> None:
+        del self.config["paths"]["application"]
+        validate_config(self.config, self.schema)
+
+    def test_application_mapping_rejects_malformed_unsafe_and_conflicting_patterns(self) -> None:
+        cases = [
+            (None, "non-empty array"),
+            ([], "non-empty array"),
+            ("src/**", "non-empty array"),
+            ([False], "unsafe path"),
+            (["src/**", "src/**"], "duplicate path"),
+            (["docs/**"], "conflicting path"),
+        ]
+        cases.extend(
+            ([pattern], "unsafe path")
+            for pattern in (
+                "../app", "/src/**", "C:/src/**", "src\\app.ts",
+                "src/../app", "src//app", "src/./app", "src/*",
+                "**", "*", "src/[ab]", "src/?", "src/\napp",
+            )
+        )
+        for patterns, message in cases:
+            with self.subTest(patterns=patterns):
+                broken = copy.deepcopy(self.config)
+                broken["paths"]["application"] = patterns
+                with self.assertRaisesRegex(VerificationError, message):
+                    validate_config(broken, self.schema)
+
+    def test_unknown_path_category_and_missing_required_category_fail(self) -> None:
+        broken = copy.deepcopy(self.config)
+        broken["paths"]["unknown"] = broken["paths"].pop("application")
+        with self.assertRaisesRegex(VerificationError, "paths must define"):
+            validate_config(broken)
+        del self.config["paths"]["tests"]
+        with self.assertRaisesRegex(VerificationError, "paths must define"):
+            validate_config(self.config)
+
+    def test_application_schema_contract_drift_fails(self) -> None:
+        for mutation in (
+            lambda paths: paths["required"].append("application"),
+            lambda paths: paths["properties"].pop("application"),
+            lambda paths: paths["properties"].update(unknown={"type": "array"}),
+            lambda paths: paths["properties"].update(application={"type": "array"}),
+        ):
+            schema = copy.deepcopy(self.schema)
+            mutation(schema["properties"]["paths"])
+            with self.subTest(schema=schema), self.assertRaisesRegex(
+                VerificationError, "configuration schema"
+            ):
+                validate_schema_contract(schema)
+        for field, value in (("minItems", 0), ("uniqueItems", False), ("type", "string")):
+            schema = copy.deepcopy(self.schema)
+            schema["$defs"]["pathPatterns"][field] = value
+            with self.subTest(field=field), self.assertRaisesRegex(
+                VerificationError, "path patterns"
+            ):
+                validate_schema_contract(schema)
+
     def test_missing_extra_and_duplicate_fields_fail(self) -> None:
         broken = copy.deepcopy(self.config)
         del broken["recovery"]

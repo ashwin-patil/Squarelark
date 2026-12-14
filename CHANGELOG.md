@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Integrate the reviewed application-surface mapping repair from main while retaining all five MVP verification commands and the existing Node/Playwright setup; refresh revision-bound PR evidence after a fresh hosted evaluation.
 - Export the latest committed explorers across tabs, with a separate temporary-play rescue download; reject backups exceeding the shared 10 MB UTF-8 byte limit before download or restore without discarding history.
 - Stop counting practice that led to a completed route as daily-adventure frustration, while retaining subsequent unfinished-attempt penalties and practice history.
 - Merge the governance dependency and Copilot setup corrections into the MVP branch, preserving Node/Playwright installation and extending setup regression expectations for the combined workflow.
@@ -15,6 +16,7 @@
 
 ## 2026-12-14
 
+- Add optional, explicitly declared application-surface mappings across the configuration schema, validator, and metadata policy; preserve scaffold-only compatibility and fail-closed checks. Document reviewed-base merge before a fresh PR #3 policy event.
 - Correct the required `copilot-setup-steps` job identifier, exercise installed governance dependencies with the CLI smoke check, and document that the default-branch fix must merge before a Copilot retry.
 - Install pinned governance dependencies before PR Policy evaluation, fixing the missing PyYAML import while preserving trusted-base checkout and read-only permissions.
 

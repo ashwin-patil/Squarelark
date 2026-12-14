@@ -28,7 +28,7 @@ The owner expanded [the same originating task](https://github.com/ashwin-patil/S
 | AC-11 | UI work requested with `gpt-6.2-astra`, `high`; browser screenshots/keyboard checks are evidence, not visual or comprehension approval. |
 | AC-12 | [Device review matrix](PWA_AND_DEVICE_REVIEW.md): all real-device checks remain needs-human-review. |
 | AC-13 | Squarelark working name retained; original provisional icon, not final logo approval or trademark clearance. Launch markets and legal review remain open. |
-| AC-14 | `project.config.json`, `scripts/verify.py`, hosted Verify; exact revision-bound results belong on the PR/run. Trusted-base mapping and human gates remain open. |
+| AC-14 | `project.config.json`, `scripts/verify.py`, hosted Verify and PR Policy; integrates the reviewed explicit application mappings from PR #9 while retaining five app commands. Exact tested revision, policy checkout SHA and live path/criteria counts belong on PR #3/run logs. Human acceptance and merge approval remain open. |
 | AC-15 | Six piece identities, six board games, guided first trail, no-mastery introduction overrides; curriculum/content tests. Beginner comprehension needs human review. |
 | AC-16 | Captured profile IDs, isolated history/awards/adventures, switching/rename/delete/restore tests. |
 | AC-17 | `practice`, `weekKey`, milestone ledger; unique local dates, Monday weeks/year boundary, breaks and restore-deduplication tests. |

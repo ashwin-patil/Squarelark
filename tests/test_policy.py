@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+import json
 import subprocess
 import sys
 import tempfile
@@ -131,6 +132,60 @@ class PolicyTests(unittest.TestCase):
     def test_valid_metadata_passes_without_pr_body_or_manual_evidence(self) -> None:
         result = evaluate(make_payload(), base_config())
         self.assertEqual(result, {"changed_paths": 3, "criteria": 2})
+
+    def test_explicit_application_surfaces_pass_in_evaluator_and_cli(self) -> None:
+        payload = make_payload()
+        application_paths = [
+            "src/engine.ts", "src/app/lessons/page.tsx", "content/lessons/basics.json",
+            "public/icons/pieces/king.svg", "package.json", "package-lock.json",
+            "eslint.config.mjs", "next.config.ts", "playwright.config.ts",
+            "postcss.config.mjs", "tsconfig.json", "vitest.config.mts",
+        ]
+        payload["snapshot_before"]["files"].extend(
+            {"path": path, "status": "added", "previous_path": None}
+            for path in application_paths
+        )
+        payload["snapshot_after"] = copy.deepcopy(payload["snapshot_before"])
+        expected_count = 3 + len(application_paths)
+        self.assertEqual(
+            evaluate(copy.deepcopy(payload), base_config()),
+            {"changed_paths": expected_count, "criteria": 2},
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            input_path = Path(directory) / "policy.json"
+            input_path.write_text(json.dumps(payload), encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, "scripts/pr_policy.py", "--input", str(input_path)],
+                cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                check=False,
+            )
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn(f"PASS: {expected_count} changed paths; 2 linked-issue criteria", result.stdout)
+
+    def test_omitted_application_mapping_grants_no_implicit_coverage(self) -> None:
+        config = base_config()
+        del config["paths"]["application"]
+        self.assertEqual(evaluate(make_payload(), config)["changed_paths"], 3)
+        for path in ("src/engine.ts", "content/lesson.json", "public/icon.svg", "package.json"):
+            payload = make_payload()
+            payload["snapshot_before"]["files"][0]["path"] = path
+            payload["snapshot_after"] = copy.deepcopy(payload["snapshot_before"])
+            with self.subTest(path=path), self.assertRaisesRegex(
+                VerificationError, "no configured surface mapping"
+            ):
+                evaluate(payload, config)
+
+    def test_application_mapping_does_not_cover_unknown_or_unsafe_paths(self) -> None:
+        for path, message in (
+            ("unreviewed.config.ts", "no configured surface mapping"),
+            ("src-other/engine.ts", "no configured surface mapping"),
+            ("src/../escape.ts", "unsafe"),
+        ):
+            payload = make_payload()
+            payload["snapshot_before"]["files"][0]["path"] = path
+            payload["snapshot_after"] = copy.deepcopy(payload["snapshot_before"])
+            with self.subTest(path=path), self.assertRaisesRegex(VerificationError, message):
+                evaluate(payload, base_config())
 
     def test_linked_issue_must_be_distinct_open_and_have_criteria(self) -> None:
         for issue, message in (
