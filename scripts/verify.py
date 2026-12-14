@@ -32,6 +32,9 @@ REQUIRED_PATH_CATEGORIES = {
     "governance",
 }
 REQUIRED_PATH_KEYS = REQUIRED_PATH_CATEGORIES | {"learning_index"}
+OPTIONAL_PATH_CATEGORIES = {"application"}
+PATH_CATEGORIES = REQUIRED_PATH_CATEGORIES | OPTIONAL_PATH_CATEGORIES
+PATH_KEYS = REQUIRED_PATH_KEYS | OPTIONAL_PATH_CATEGORIES
 RECURSION_GUARD = "AI_NATIVE_VERIFY_COMMAND_ACTIVE"
 
 
@@ -141,13 +144,19 @@ def validate_config(config: Any, schema: Any | None = None) -> None:
             )
 
     paths = config["paths"]
-    if not isinstance(paths, dict) or set(paths) != REQUIRED_PATH_KEYS:
-        raise VerificationError(f"paths must define exactly: {', '.join(sorted(REQUIRED_PATH_KEYS))}")
+    if (
+        not isinstance(paths, dict)
+        or not REQUIRED_PATH_KEYS <= set(paths) <= PATH_KEYS
+    ):
+        raise VerificationError(
+            f"paths must define {', '.join(sorted(REQUIRED_PATH_KEYS))}; "
+            f"optional categories: {', '.join(sorted(OPTIONAL_PATH_CATEGORIES))}"
+        )
     index_path = paths["learning_index"]
     if not _safe_pattern(index_path) or any(char in index_path for char in "*?[]"):
         raise VerificationError("paths.learning_index must be one exact safe repository-relative path")
     owners: dict[str, str] = {}
-    for category in REQUIRED_PATH_CATEGORIES:
+    for category in sorted(PATH_CATEGORIES & paths.keys()):
         patterns = paths[category]
         if not isinstance(patterns, list) or not patterns:
             raise VerificationError(f"paths.{category} must be a non-empty array")
@@ -217,9 +226,10 @@ def validate_schema_contract(schema: Any) -> None:
         if fields is not None:
             if item.get("additionalProperties") is not False:
                 raise VerificationError(f"configuration schema must reject unknown {name} properties")
+            property_fields = PATH_KEYS if name == "paths" else fields
             if (
                 set(item.get("required", [])) != fields
-                or set(item.get("properties", {})) != fields
+                or set(item.get("properties", {})) != property_fields
             ):
                 raise VerificationError(f"configuration schema {name} fields do not match the validator")
     model = properties["model_preference"]["properties"]
@@ -237,9 +247,18 @@ def validate_schema_contract(schema: Any) -> None:
         raise VerificationError("configuration schema must require project command argument arrays")
     if properties["paths"]["properties"].get("learning_index", {}).get("type") != "string":
         raise VerificationError("configuration schema must make the learning index path configurable")
+    for category in PATH_CATEGORIES:
+        if properties["paths"]["properties"].get(category) != {"$ref": "#/$defs/pathPatterns"}:
+            raise VerificationError(f"configuration schema paths.{category} must use pathPatterns")
     path_schema = schema.get("$defs", {}).get("pathPatterns")
-    if not isinstance(path_schema, dict) or path_schema.get("uniqueItems") is not True:
-        raise VerificationError("configuration schema must reject duplicate path patterns")
+    if (
+        not isinstance(path_schema, dict)
+        or path_schema.get("type") != "array"
+        or path_schema.get("minItems") != 1
+        or path_schema.get("uniqueItems") is not True
+        or path_schema.get("items") != {"type": "string", "minLength": 1}
+    ):
+        raise VerificationError("configuration schema must require non-empty unique string path patterns")
 
 
 def validate_scaffold(config: dict[str, Any]) -> None:

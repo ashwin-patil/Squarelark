@@ -58,6 +58,9 @@
         "learning_index"
       ],
       "properties": {
+        "application": {
+          "$ref": "#/$defs/pathPatterns"
+        },
         "documentation": {
           "$ref": "#/$defs/pathPatterns"
         },
