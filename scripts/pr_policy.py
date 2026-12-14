@@ -16,6 +16,7 @@ if __package__ in {None, ""}:
 
 from scripts.verify import (
     CONFIG_PATH,
+    PATH_CATEGORIES,
     ROOT,
     VerificationError,
     _unique_object,
@@ -131,8 +132,8 @@ def evaluate(payload: Any, config: dict[str, Any]) -> dict[str, Any]:
     for path in paths:
         if not any(
             _matches(path, pattern)
-            for category in ("documentation", "tests", "changelog", "learnings", "governance")
-            for pattern in config["paths"][category]
+            for category in PATH_CATEGORIES
+            for pattern in config["paths"].get(category, [])
         ):
             _fail(f"changed path has no configured surface mapping: {path}; update project.config.json")
     index = config["paths"]["learning_index"]

@@ -7,6 +7,19 @@
   "project_commands": [],
   "paths": {
     "learning_index": "docs/learnings/README.md",
+    "application": [
+      "src/**",
+      "content/**",
+      "public/**",
+      "package.json",
+      "package-lock.json",
+      "eslint.config.mjs",
+      "next.config.ts",
+      "playwright.config.ts",
+      "postcss.config.mjs",
+      "tsconfig.json",
+      "vitest.config.mts"
+    ],
     "documentation": [
       "README.md",
       "AGENTS.md",

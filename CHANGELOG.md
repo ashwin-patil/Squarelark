@@ -2,6 +2,7 @@
 
 ## 2026-12-14
 
+- Add optional, explicitly declared application-surface mappings across the configuration schema, validator, and metadata policy; preserve scaffold-only compatibility and fail-closed checks. Document reviewed-base merge before a fresh PR #3 policy event.
 - Correct the required `copilot-setup-steps` job identifier, exercise installed governance dependencies with the CLI smoke check, and document that the default-branch fix must merge before a Copilot retry.
 - Install pinned governance dependencies before PR Policy evaluation, fixing the missing PyYAML import while preserving trusted-base checkout and read-only permissions.
 
