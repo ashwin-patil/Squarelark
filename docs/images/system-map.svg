@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1104" height="744" viewBox="0 0 1104 744" role="img" aria-labelledby="title description">
+<title id="title">One static app, local learning records</title>
+<desc id="description">App files arrive from a host; progress stays in this browser unless a person downloads a backup.. Credit: GitHub @ashwin-patil.</desc>
+<!-- GitHub mark: Primer Octicons, MIT. See THIRD_PARTY_NOTICES.txt. -->
+<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 8 4 0 8" fill="#698675"/></marker></defs>
+<rect width="1104" height="744" rx="20" fill="#f7f2e7"/>
+<g font-family="Segoe UI, Arial, sans-serif">
+<text x="32" y="43" font-size="26" font-weight="700" fill="#1d4739">One static app, local learning records</text>
+<text x="32" y="72" font-size="16" font-weight="400" fill="#3f5c50">App files arrive from a host; progress stays in this browser unless a person downloads a backup.</text>
+<rect x="28" y="221" width="1048" height="325" rx="18" fill="#edf2e8" stroke="#9cb39f" stroke-dasharray="6 4"/>
+<text x="48" y="246" font-size="14" font-weight="650" fill="#1d4739">BROWSER / DEVICE  —  no account or learning-data API</text>
+<path d="M190 188V272" fill="none" stroke="#698675" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M328 325H388" fill="none" stroke="#698675" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M704 325H764" fill="none" stroke="#698675" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M190 378V418" fill="none" stroke="#698675" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M704 471H764" fill="none" stroke="#698675" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M540 418L328 357" fill="none" stroke="#698675" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M328 145H354V400H540V418" fill="none" stroke="#698675" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="52" y="100" width="276" height="88" rx="14" fill="#ffffff" stroke="#b3c5b7"/>
+<text x="70" y="131" font-size="19" font-weight="650" fill="#1d4739">Static host</text>
+<text x="70" y="157" font-size="16" font-weight="400" fill="#3f5c50">Initial files + updates</text>
+<rect x="52" y="272" width="276" height="106" rx="14" fill="#ffffff" stroke="#b3c5b7"/>
+<text x="70" y="303" font-size="19" font-weight="650" fill="#1d4739">Field guide UI</text>
+<text x="70" y="329" font-size="16" font-weight="400" fill="#3f5c50">React + Next static export</text>
+<text x="70" y="351" font-size="16" font-weight="400" fill="#3f5c50">Navigation, play, settings</text>
+<rect x="390" y="272" width="314" height="106" rx="14" fill="#ffffff" stroke="#b3c5b7"/>
+<text x="408" y="303" font-size="19" font-weight="650" fill="#1d4739">Learning + storage logic</text>
+<text x="408" y="329" font-size="16" font-weight="400" fill="#3f5c50">Events, adventures, rewards</text>
+<text x="408" y="351" font-size="16" font-weight="400" fill="#3f5c50">Validation + atomic saves</text>
+<rect x="766" y="272" width="282" height="106" rx="14" fill="#ffffff" stroke="#b3c5b7"/>
+<text x="784" y="303" font-size="19" font-weight="650" fill="#1d4739">IndexedDB</text>
+<text x="784" y="329" font-size="16" font-weight="400" fill="#3f5c50">Explorers + history</text>
+<text x="784" y="351" font-size="16" font-weight="400" fill="#3f5c50">Revision-checked writes</text>
+<rect x="52" y="418" width="276" height="106" rx="14" fill="#ffffff" stroke="#b3c5b7"/>
+<text x="70" y="449" font-size="19" font-weight="650" fill="#1d4739">Mini-game engine</text>
+<text x="70" y="475" font-size="16" font-weight="400" fill="#3f5c50">Schemas + authored content</text>
+<text x="70" y="497" font-size="16" font-weight="400" fill="#3f5c50">Moves and objectives</text>
+<rect x="390" y="418" width="314" height="106" rx="14" fill="#ffffff" stroke="#b3c5b7"/>
+<text x="408" y="449" font-size="19" font-weight="650" fill="#1d4739">Production service worker</text>
+<text x="408" y="475" font-size="16" font-weight="400" fill="#3f5c50">Offline readiness</text>
+<text x="408" y="497" font-size="16" font-weight="400" fill="#3f5c50">Updates wait for old windows</text>
+<rect x="766" y="418" width="282" height="106" rx="14" fill="#ffffff" stroke="#b3c5b7"/>
+<text x="784" y="449" font-size="19" font-weight="650" fill="#1d4739">Cache Storage</text>
+<text x="784" y="475" font-size="16" font-weight="400" fill="#3f5c50">Versioned app resources</text>
+<text x="784" y="497" font-size="16" font-weight="400" fill="#3f5c50">Separate from learning data</text>
+<rect x="390" y="574" width="314" height="88" rx="14" fill="#ffffff" stroke="#b3c5b7"/>
+<text x="408" y="605" font-size="19" font-weight="650" fill="#1d4739">User-managed JSON backup</text>
+<text x="408" y="631" font-size="16" font-weight="400" fill="#3f5c50">Explicit download / restore</text>
+<path d="M704 344H738V618H710" fill="none" stroke="#698675" stroke-width="2" marker-end="url(#arrow)"/><text x="756" y="580" font-size="14" font-weight="400" fill="#1d4739">Backup / restore</text>
+<text x="52" y="622" font-size="16" font-weight="400" fill="#1d4739">Optional local English speech</text>
+<path d="M32 695H1072" stroke="#d3ddcf"/>
+<text x="32" y="721" font-size="12" font-weight="600" fill="#1d4739">SQUARELARK  /  FIELD GUIDE</text>
+<a href="https://github.com/ashwin-patil" aria-label="GitHub profile: ashwin-patil">
+<g transform="translate(911 707) scale(1.15)" fill="#1d4739"><path d="M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-.515-.172-1.609.063-2.062.625-.078 1.468.25 1.968.703.594-.187 1.219-.281 1.985-.281.765 0 1.39.094 1.953.265.484-.437 1.344-.765 1.969-.687.218.422.25 1.515.046 2.047.5.593.766 1.39.766 2.203 0 1.922-1.453 3.375-3.547 3.64.531.344.89 1.094.89 1.954v1.625c0 .468.391.734.86.547C13.781 14.359 16 11.53 16 8.03 16 3.61 12.406 0 7.984 0 3.563 0 0 3.61 0 8.031a7.88 7.88 0 0 0 5.172 7.422c.422.156.828-.125.828-.547v-1.25c-.219.094-.5.156-.75.156-1.031 0-1.64-.562-2.078-1.609-.172-.422-.36-.672-.719-.719-.187-.015-.25-.093-.25-.187 0-.188.313-.328.625-.328.453 0 .844.281 1.25.86.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656"/></g>
+<text x="940" y="721" font-size="17" font-weight="600" fill="#1d4739">@ashwin-patil</text>
+</a>
+</g></svg>

@@ -1,13 +1,42 @@
-# Documentation
+# Squarelark field guide
 
-- [Squarelark implementation plan and criteria](IMPLEMENTATION_PLAN.md)
-- [Squarelark technical decisions](DECISIONS.md)
-- [Content, curriculum and simplified rules](CONTENT_AND_RULES.md)
-- [Offline delivery and device review](PWA_AND_DEVICE_REVIEW.md)
-- [Setup and configuration](setup-and-configuration.md)
-- [Lifecycle](lifecycle.md)
-- [Acceptance audit](acceptance-audit.md)
-- [Cloud assignment and models](cloud-assignment-and-models.md)
-- [Recovery](recovery.md)
-- [Merge rules](merge-rules.md)
-- [Reusable learnings](learnings/README.md)
+[← Project home](../README.md)
+
+## 🧭 Play and understand
+
+| I want to… | Open |
+|---|---|
+| Understand the vision and current features | [Project overview](../README.md) |
+| Start playing, understand rewards or protect progress | [Visual play guide](PLAY_GUIDE.md) |
+| See child/parent perspectives and the skills practiced | [Family guide and parent prompts](FAMILY_GUIDE.md) |
+| Understand the eight activity types | [Content, curriculum and simplified rules](CONTENT_AND_RULES.md) |
+| Check offline behavior and device limitations | [Offline delivery and device review](PWA_AND_DEVICE_REVIEW.md) |
+
+## 🏗️ Design and build
+
+| I want to… | Open |
+|---|---|
+| See the components and how data moves | [Visual architecture](ARCHITECTURE.md) |
+| Understand design tradeoffs | [Technical decisions](DECISIONS.md) |
+| Run or verify the application | [Local setup and commands](../README.md#-run-locally) |
+| Map features to acceptance criteria | [Implementation plan and AC mapping](IMPLEMENTATION_PLAN.md) |
+| See what changed | [Changelog](../CHANGELOG.md) |
+
+## Review and contribute
+
+Changes remain issue-scoped and human-supervised. Follow [AGENTS.md](../AGENTS.md), preserve stable acceptance IDs, and attach executed evidence to the tested revision. Agent self-audit is not independent proof; people approve merges.
+
+![Contribution flow: agree issue scope, implement a focused change, run Verify and PR Policy, review revision-bound evidence, then merge with human approval. Credit: GitHub @ashwin-patil.](images/contribution-flow.svg)
+
+| Task | Reference |
+|---|---|
+| Configure verification and repository policy | [Setup and configuration](setup-and-configuration.md) |
+| Follow the delivery process | [Lifecycle](lifecycle.md) · [Acceptance audit](acceptance-audit.md) |
+| Assign cloud work | [Cloud assignment and models](cloud-assignment-and-models.md) |
+| Resolve failed checks or interrupted work | [Recovery](recovery.md) |
+| Understand human approval and merge rules | [Merge rules](merge-rules.md) |
+| Reuse lessons from earlier work | [Learning index](learnings/README.md) |
+
+The [merged MVP acceptance record](https://github.com/ashwin-patil/Squarelark/pull/3) supersedes historical pending-owner-acceptance wording in delivery notes. Browser evidence does not certify physical devices, assistive technology or legal clearance.
+
+Illustrations include a GitHub icon and [@ashwin-patil](https://github.com/ashwin-patil) footer credit. [Image attribution and icon license](images/THIRD_PARTY_NOTICES.txt).

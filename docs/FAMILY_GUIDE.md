@@ -1,0 +1,55 @@
+# 👨‍👩‍👧 A child's adventure, a parent's field guide
+
+[Project home](../README.md) · [Play and backup guide](PLAY_GUIDE.md) · [All docs](README.md)
+
+**Same app, two perspectives.** These are guidance views, not separate authenticated child/parent accounts. The in-app **Grown-ups** area manages settings and local records.
+
+![Child view: notice, try and reflect. Skills practiced: foundations, chess reasoning and review habits. Parent view: ask open questions, invite explanations and praise the process. GitHub credit: @ashwin-patil.](images/family-skills.svg)
+
+## 🧒 Child view: "What do I do?"
+
+| Your next step | Try this |
+|---|---|
+| **Choose your buddy** | Pick an owl, fox or frog. Your explorer keeps your own adventures and rewards. |
+| **Start small** | Open **Today** for the first trail, or **Daily adventure** for a short outing. |
+| **Notice, then try** | Read or listen to the instruction. Tap a square, or use arrow keys and Enter. |
+| **Ask for help** | Use a hint or demonstration. Help is part of learning, not a mistake. |
+| **Look back** | Visit your journal or treasure room. Try a familiar activity again when you want. |
+| **Take a break** | Finish a stop or leave and return. Earned practice milestones do not disappear. |
+
+## 👪 Parent view: "How do I help?"
+
+| When | A useful action | Avoid |
+|---|---|---|
+| **Before play** | Choose the correct explorer. Start with four stops; change the next outing length in **Grown-ups** if useful. | Treating a longer session as automatically better. |
+| **During play** | Ask "What do you notice?" or "What might happen next?" Let the child choose. | Pointing out the answer, then treating it as independent understanding. |
+| **When stuck** | Invite a hint or demonstration, revisit a familiar world, or pause play. | Speed pressure or withholding help to protect a badge. |
+| **After play** | Ask for one explanation. Look at assistance and evidence in the journal, not just the reward count. | Comparing children or treating badges as a standardized ability score. |
+| **On a shared device** | Switch explorers deliberately. Download a private backup before clearing browser data. | Assuming profiles or the arithmetic settings challenge are privacy locks. |
+
+The app records its own hints/demonstrations, **not all help given by another person**. If you supplied an answer, interpret an "independent" app record with that context.
+
+## 🌱 Which skills are practiced, and how?
+
+| Activity | What the child practices | Ask / observe |
+|---|---|---|
+| **Meet the Pieces** · 6 activities | Recognizing king, queen, rook, bishop, knight and pawn in both colors. | "What feature helped you recognize that piece?" |
+| **Board Explorer** · 6 | Distinguishing light/dark squares, files/ranks and finding coordinates. | "Can you find the same file on another rank?" |
+| **Knight jumps** · 8 | L-shaped movement, jumping over pieces and planning a short capture sequence. | "Where could the knight land? Which move helps the goal?" |
+| **Rook routes** · 6 | Horizontal/vertical movement, blockers and multi-goal route planning. | "What blocks the straight path? Where could you turn?" |
+| **Bishop paths** · 6 | Diagonal movement, color constraints and routes around blockers. | "Can a diagonal reach that square? What is in the way?" |
+| **Danger Detective** · 6 | Reading attack geometry and identifying threatened pieces without moving. | "Which piece attacks it? Can you trace that line?" |
+| **Knight forks** · 6 | Finding one legal knight move that attacks at least two targets. | "After that jump, which two pieces are threatened?" |
+| **Pawn races** · 6 | Forward moves versus diagonal captures, promotion and comparing outcomes against the published deterministic opponent. | "Does moving or capturing help this pawn reach the end?" |
+
+These are **intended chess practice opportunities**, not guaranteed learning gains. The activities may invite attention, comparison and explanation, but the project has not established broader cognitive, academic or therapeutic outcomes through learner studies.
+
+## 🏰 Read progress fairly
+
+**Participation:** recorded attempts and legal practice moves build history and non-resetting day/week totals. Trophies and castle decorations encourage participation.
+
+**Mastery badges:** require at least three distinct independent completions across two sessions for the relevant skill; combined badges also require both constituent skills. Open a badge's journal evidence to see what supports it. A badge is a curriculum milestone, not a rating or formal assessment.
+
+**Not taught as a complete ruleset:** these drills are not full chess games. They do not establish readiness in check/checkmate, castling, en passant or unrestricted competitive play. See [simplified rules](CONTENT_AND_RULES.md#explicit-simplified-rules).
+
+For settings, backup/restore and offline actions, use the [play guide](PLAY_GUIDE.md). For how records and rewards are implemented, use the [architecture guide](ARCHITECTURE.md).

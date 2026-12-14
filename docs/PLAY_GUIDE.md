@@ -1,0 +1,54 @@
+# 🧭 Play, explore and keep progress safe
+
+[Project home](../README.md) · [Child & parent views](FAMILY_GUIDE.md) · [All docs](README.md) · [Technical view](ARCHITECTURE.md)
+
+**Start small. Ask for help. Stop when you like.** No account or full chess game is needed.
+
+## Find your way
+
+![Field guide map: choose an explorer, then Today, Daily adventure, Explore worlds, Practice journal, Treasure room or Grown-ups. Credit: GitHub @ashwin-patil.](images/field-guide.svg)
+
+| Screen / control | Do this |
+|---|---|
+| **Explorer picker** | Choose an explorer or create one with an optional nickname and an owl, fox or frog buddy. Use the header switcher to change explorers. |
+| **Today** | Follow the guided first trail through pieces, squares and knight activities. |
+| **Daily adventure** | Start or continue the saved outing. Finish the set, then take a break or explore worlds. |
+| **Explore worlds** | Pick a topic and replay activities. No need to wait for another day. |
+| **On the board** | Tap squares, or use arrow keys to focus and Enter to choose. Follow each mission's objective. |
+| **Help** | Use hints, demonstrations or Listen where available. Text remains available without speech. |
+| **Grown-ups** | Open the small arithmetic challenge for settings and recovery. It prevents accidental taps, not unauthorized access. |
+
+Reload returns to the unfinished activity/outing stop, **not an exact in-puzzle move**. Help already requested remains recorded for that activity.
+
+## 🏰 Understand the rewards
+
+![Reward flow: practice builds history; helped completions count as participation; mastery needs at least three distinct independent completions across two sessions, with both skills for combined badges. Credit: GitHub @ashwin-patil.](images/reward-flow.svg)
+
+Ten badges cover eight core skills and two combined-skill achievements. Combined badges need evidence from both relevant skills. Badge thresholds are curriculum heuristics, not a certified ability assessment.
+
+**Practice is not a streak:** active days and weeks accumulate; breaks do not take them away. Opening the app alone does not count as practice.
+
+## 🔒 Keep progress safe
+
+![Backup flow: open Grown-ups, download the latest saved explorers, keep the JSON file privately, select it to restore, and explicitly confirm replacement of all explorers. Credit: GitHub @ashwin-patil.](images/backup-flow.svg)
+
+| Situation | Action |
+|---|---|
+| Before clearing browser data or changing devices | Download a backup in **Grown-ups**. On the other browser/device, select that file and confirm restore. This is manual transfer, not automatic sync. |
+| Restoring a backup | Review first: restore **replaces all explorers**, not just the selected one. It does not merge histories. |
+| Another tab changed progress | Use **Read latest saved progress**, review the updated state, then retry. Do not assume the old tab has the latest data. |
+| **Temporary play — not saved** appears | Use **Download temporary-play backup** to rescue this tab's unsaved play before reloading. Existing saved explorers are separate. |
+| Backup exceeds 10 MB | The action reports an error without trimming local history. Do not clear browser data: no usable export was created. |
+| Reset/delete | Read the confirmation. Reset keeps nickname/avatar/settings; deletion removes that explorer. Other explorers remain. |
+
+Anyone using the browser can switch explorers. A backup contains nicknames and learning history; store and share it deliberately.
+
+## 📱 Go offline or update
+
+| Before going offline | When an update is ready |
+|---|---|
+| Open the production app online. Wait for **Ready for offline play**. Install only if your browser offers it; ordinary browser play works too. | Finish and save, close **every** Squarelark tab and installed window, then reopen. The update waits rather than replacing files underneath a lesson. |
+
+If offline readiness fails, stay online and reload to retry. Local speech is optional and device-dependent. Browser cleanup/eviction can remove both app downloads and learning records, even after installation.
+
+For supported evidence and hosting details, see [offline delivery and device review](PWA_AND_DEVICE_REVIEW.md). Physical-device and assistive-technology certification are not claimed.

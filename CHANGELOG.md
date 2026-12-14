@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Replace the bootstrap-led README with Squarelark's vision, existing provisional project mark, current features and actionable setup; add child/parent skill guidance and visual learner/recovery/architecture guides, with GitHub icon and @ashwin-patil credits embedded in documentation images and contribution references retained in the documentation hub.
 - Accommodate concurrent production-page/PWA asset connections in the local preview server and retain failed browser traces; add a queued-connection regression without changing application persistence or weakening browser assertions.
 - Integrate the reviewed application-surface mapping repair from main while retaining all five MVP verification commands and the existing Node/Playwright setup; refresh revision-bound PR evidence after a fresh hosted evaluation.
 - Export the latest committed explorers across tabs, with a separate temporary-play rescue download; reject backups exceeding the shared 10 MB UTF-8 byte limit before download or restore without discarding history.
