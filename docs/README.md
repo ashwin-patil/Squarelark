@@ -31,6 +31,7 @@ Changes remain issue-scoped and human-supervised. Follow [AGENTS.md](../AGENTS.m
 
 | Task | Reference |
 |---|---|
+| Complete human review against the local MVP | [Step-by-step checklist, findings and result templates](evaluation/09_HUMAN_REVIEW_CHECKLIST.md) |
 | Configure verification and repository policy | [Setup and configuration](setup-and-configuration.md) |
 | Follow the delivery process | [Lifecycle](lifecycle.md) · [Acceptance audit](acceptance-audit.md) |
 | Assign cloud work | [Cloud assignment and models](cloud-assignment-and-models.md) |

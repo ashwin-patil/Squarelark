@@ -4,6 +4,8 @@ Origin: [#12](https://github.com/ashwin-patil/Squarelark/issues/12). AC-01/02/04
 
 Read next: [02 Journey](02_CHILD_USER_JOURNEY.md) | [03 Curriculum](03_CURRICULUM_AUDIT.md) | [04 Games](04_GAME_MECHANICS_PROPOSALS.md) | [05 Rewards](05_REWARDS_AND_MOTIVATION.md) | [06 UX](06_UX_REDESIGN.md) | [07 Backlog](07_IMPLEMENTATION_BACKLOG.md) | [08 Observation](08_PARENT_OBSERVATION_GUIDE.md).
 
+Ready to review locally? Use [09 Human review checklist](09_HUMAN_REVIEW_CHECKLIST.md) for setup, reproducible adult checks, child-observation steps, issue triage and human sign-off.
+
 ## Executive decision
 
 Squarelark is a functioning, carefully bounded **chess practice field guide with game-themed framing**, not yet a dependable non-reading learning adventure. All 50 missions completed through the rendered player. That demonstrates executable content, not that a five-year-old has been taught how to solve it.

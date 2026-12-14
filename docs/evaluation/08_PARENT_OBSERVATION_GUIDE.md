@@ -2,6 +2,8 @@
 
 AC-10. This is a practical design-observation protocol, not a clinical or standardized learning assessment. No real-child observations were collected for this audit.
 
+For local setup, adult reproduction steps, finding-to-check mapping and a results/sign-off template, start with [09 Human review checklist](09_HUMAN_REVIEW_CHECKLIST.md). Keep that adult checklist separate from the short, voluntary child session below.
+
 ## Before starting
 
 Use a caregiver who consents and a child who wants to try. Explain: "We are finding out how the game can help. You can stop whenever you want." Choose a quiet, familiar setting and the actual intended tablet/orientation. Avoid testing when tired, hungry or already frustrated.
