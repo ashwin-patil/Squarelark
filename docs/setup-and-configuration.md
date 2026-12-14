@@ -10,7 +10,11 @@ The `paths` mappings classify documentation, tests, changelog, learnings, and go
 
 ## Dependencies and extension points
 
-The governance checks use Python's standard library and `unittest`; no third-party validation dependencies are required. `.github/copilot-setup-steps.yml` is intentionally a minimal governance setup example. Add a project-specific step to install the language runtime/dependencies needed by configured commands. The setup job timeout limits that GitHub Actions job only; it does not set a total Copilot cloud-agent session timeout.
+The governance checks use Python's standard library, `unittest`, and the PyYAML version pinned in `requirements-governance.txt`. Both Verify and PR Policy install these requirements after Python setup. PR Policy needs PyYAML because its evaluator imports configuration validation from `scripts/verify.py`.
+
+PR Policy installs requirements from the exact trusted base checkout, never the PR head. A repair to that dependency setup must be reviewed and merged into the base branch before a fresh PR policy event can use it; rerunning the old failed run does not update its workflow revision. This bootstrap limitation must not be worked around by executing PR-head code in `pull_request_target`.
+
+`.github/workflows/copilot-setup-steps.yml` is intentionally a minimal governance setup example. Add a project-specific step to install the language runtime/dependencies needed by configured commands. The setup job timeout limits that GitHub Actions job only; it does not set a total Copilot cloud-agent session timeout.
 
 ## Model preference
 
