@@ -4,7 +4,7 @@
 
 ```sh
 npm run build
-python -m http.server 3140 --bind 127.0.0.1 --directory out
+python scripts/serve.py 3140 --directory out
 ```
 
 Open `http://127.0.0.1:3140`. Only the production build registers `/sw.js`. A public host must serve `out/` over HTTPS at the origin root and serve `.webmanifest` as `application/manifest+json`. Use a short/no-cache lifetime for `sw.js` and HTML; hashed `_next/static/` assets can use long immutable caching. Do not deploy yet: the owner has authorized GitHub publishing, not public hosting.
@@ -27,7 +27,30 @@ Installation is progressive enhancement. Use Install app or Add to Home Screen o
 
 Exact revision, results and screenshots belong to the PR and hosted Verify artifacts. Do not label a row passed until that command has executed on the reported revision.
 
-The browser suite uses two workers to bound simultaneous browser/cache-download load on the local static server. An initial six-worker Windows run encountered hydration/download timeouts; the same assertions passed with bounded concurrency. No retries, skipped cases or relaxed assertions are used to hide those failures.
+The browser suite uses two workers and the loopback-only `scripts/serve.py`
+production preview. Its pending-connection queue accommodates page chunks and
+service-worker precaching arriving together; merely reducing browser concurrency
+did not eliminate the original server's intermittent connection failures.
+`tests/test_preview_server.py` exercises a 24-connection burst before the accept
+loop resumes. Playwright retains failed-test traces, including console and network
+events, in `test-results/` and the hosted `squarelark-browser-evidence` artifact.
+No retries, skipped cases, longer timeouts or relaxed assertions are used.
+
+At original revision `6cb70b0ca7f759b378157a92a9abf524affde8f6`, a full
+three-repeat trace run passed 66/66, but a subsequent targeted eight-repeat run
+passed only 47/48. The failed Chromium world-mission case never reached its
+textbox: HTML returned 200 while four initial JavaScript requests failed with
+`net::ERR_CONNECTION_REFUSED` in 6-11 ms. The offline component also remained at
+its pre-hydration text. This occurrence is a script-delivery failure, not evidence
+of an IndexedDB failure. An independent frozen-revision run on port 3151 likewise
+recorded a refused initial JavaScript chunk in the daily-adventure case.
+
+The Windows Python 3.14.4 server used a pending-connection queue of five. A
+controlled 24-connection burst admitted six connections and timed out eighteen
+with that queue; the preview's queue of 128 admitted all 24. This supports a
+local server capacity correction; it does not prove that the older rename and
+offline-reload observations shared this cause, nor does a finite passing run
+certify every host or real device. Final revision-bound results belong to the PR.
 
 ## Needs-human-review checklist
 
