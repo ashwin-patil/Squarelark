@@ -9,7 +9,12 @@ async function newExplorer(p: Page, name: string) {
   await p.goto("/");
   await p.getByRole("textbox").fill(name);
   await p.getByTestId("create-profile").click();
-  await expect(heading(p, "The Knight Trail")).toBeVisible();
+  await expect(heading(p, "Your next stop")).toBeVisible();
+}
+const openTrail = (p: Page) => p.locator("summary").filter({ hasText: "The Knight Trail" }).click();
+async function startTrail(p: Page) {
+  await openTrail(p);
+  await p.getByTestId("continue-knight-trail").click();
 }
 async function grownups(p: Page) {
   await button(p, "Grown-ups").click();
@@ -120,7 +125,7 @@ test("world missions use selection, blockers, forks and pawn turns without revea
 
 test("grown-up changes protect unrelated explorers and require confirmation before backup replacement", async ({ page }, testInfo) => {
   await newExplorer(page, "Acorn");
-  await page.getByTestId("continue-adventure").click();
+  await startTrail(page);
   await button(page, "Knight").click();
   await button(page, "Back to Today").click();
   await button(page, "Switch profile: Acorn").click();
@@ -149,6 +154,7 @@ test("grown-up changes protect unrelated explorers and require confirmation befo
   await button(page, "Delete explorer").click(); await button(page, "Confirm delete").click();
   await expect(button(page, "Fern")).toHaveCount(0);
   await button(page, "Acorn").click();
+  await openTrail(page);
   await expect(heading(page, "Find a square")).toBeVisible();
   await grownups(page);
   await button(page, "Reset learning progress").click(); await button(page, "Confirm reset").click();
@@ -158,18 +164,18 @@ test("grown-up changes protect unrelated explorers and require confirmation befo
   await expect(button(page, "Switch profile: Acorn")).toBeVisible();
   await button(page, "Confirm replace all").click();
   await button(page, "Fern").click(); await button(page, "Switch profile: Fern").click();
-  await button(page, "Acorn").click(); await expect(heading(page, "Find a square")).toBeVisible();
+  await button(page, "Acorn").click(); await openTrail(page); await expect(heading(page, "Find a square")).toBeVisible();
 });
 
 test("help alone does not count as practice and survives leaving and refreshing an unfinished mission", async ({ page }) => {
   await newExplorer(page, "Pip");
-  await page.getByTestId("continue-adventure").click();
+  await startTrail(page);
   await button(page, "Get a hint").click();
   await expect(button(page, "Show me")).toBeVisible();
   await page.reload();
   await button(page, "Practice journal").click();
   await expect(page.getByText("0 practice days", { exact: true })).toBeVisible();
-  await button(page, "Today").click(); await page.getByTestId("continue-adventure").click();
+  await button(page, "Today").click(); await startTrail(page);
   await expect(button(page, "Show me")).toBeVisible();
   await button(page, "Knight").click();
   await button(page, "Back to Today").click(); await button(page, "Practice journal").click();
@@ -178,7 +184,7 @@ test("help alone does not count as practice and survives leaving and refreshing 
 
 test("a stale mission remains retryable without overwriting another tab's changes", async ({ page, context }) => {
   await newExplorer(page, "Jay");
-  await page.getByTestId("continue-adventure").click();
+  await startTrail(page);
   const other = await context.newPage(); await other.goto("/");
   await grownups(other);
   await other.getByLabel("Nickname", { exact: true }).fill("Blue jay");
@@ -199,7 +205,7 @@ test("backup from a stale tab includes another tab's saved progress and new expl
   await grownups(page);
   const other = await context.newPage();
   await other.goto("/");
-  await other.getByTestId("continue-adventure").click();
+  await startTrail(other);
   await button(other, "Knight").click();
   await expect(heading(other, "Nicely explored!")).toBeVisible();
   await button(other, "Back to Today").click();
@@ -221,7 +227,7 @@ test("backup from a stale tab includes another tab's saved progress and new expl
 
 test("oversized backups report an error without downloading or replacing explorers", async ({ page }) => {
   await newExplorer(page, "Acorn");
-  await page.getByTestId("continue-adventure").click();
+  await startTrail(page);
   await button(page, "Knight").click();
   await expect(heading(page, "Nicely explored!")).toBeVisible();
   await button(page, "Back to Today").click();
@@ -267,7 +273,7 @@ test("unavailable storage is explicit and temporary play can be rescued without 
   });
   await newExplorer(page, "Temporary explorer");
   await expect(page.getByText("Temporary play — not saved.", { exact: true })).toBeVisible();
-  await page.getByTestId("continue-adventure").click();
+  await startTrail(page);
   await button(page, "Knight").click();
   await expect(heading(page, "Nicely explored!")).toBeVisible();
   await button(page, "Back to Today").click();

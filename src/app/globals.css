@@ -252,6 +252,8 @@ fieldset, legend { margin: 0; padding: 0; border: 0; min-width: 0; }
 .world-card strong { display: block; margin-top: .15rem; font: 600 1.06rem/1.2 var(--serif); }
 .atlas-section { margin-top: 1.35rem; padding-top: 1.1rem; border-top: 1px solid var(--line); }
 .atlas-section h3 { margin-bottom: .75rem; }
+.board-topic + .board-topic { margin-top: 1.15rem; }
+.board-topic h4 { margin: 0 0 .45rem; color: var(--forest); }
 .mission-grid { grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); }
 .mission-link { display: flex; align-items: center; justify-content: space-between; gap: .8rem; min-height: 3.3rem; padding: .6rem .8rem; background: #f5f5e9; border: 1px solid var(--line); border-radius: .65rem; font-size: .91rem; text-align: left; }
 .mission-link span, .history-stamp { display: inline-flex; gap: .35rem; align-items: center; color: var(--teal); font-size: .76rem; font-weight: 650; }
@@ -259,6 +261,19 @@ fieldset, legend { margin: 0; padding: 0; border: 0; min-width: 0; }
 .selection-bar { justify-content: space-between; }
 .selection-bar span, .play-note { color: var(--muted); font-size: .84rem; }
 .play-note { margin-top: .6rem; }
+.orientation-picker { gap: .5rem; }
+.orientation-picker button[aria-pressed="true"] { border-color: var(--forest); box-shadow: inset 0 0 0 1px var(--forest); }
+.axis-clue { background: #fff3cc; color: #382912; border: 2px solid currentColor; border-radius: .25rem; padding: .13rem; }
+.placed-marker { display: grid; place-items: center; width: 65%; aspect-ratio: 1; border-radius: 50%; color: #fffbed; background: var(--forest); border: 2px solid currentColor; }
+.placed-marker svg { width: 70%; }
+.lesson-guide > .board-instructions { margin-top: .4rem; font-size: .82rem; }
+@media (min-width: 42.01rem) {
+  .board-activity .lesson-top { margin-block: .35rem .8rem; }
+  .board-activity .lesson-top h1 { font-size: clamp(2.1rem, 4vw, 3rem); }
+  .board-activity .play { padding: .9rem 1rem; }
+  .board-activity .board { max-width: clamp(22.5rem, 49svh, 29rem); }
+  .board-activity .board-wrap, .board-activity .selection-bar, .board-activity .actions-row { margin-top: .6rem; }
+}
 .rule-book { margin-top: .45rem; color: var(--muted); font-size: .85rem; }
 .rule-book summary, aside[aria-label="Offline and installation"] summary { min-height: 44px; padding-block: .7rem; cursor: pointer; font-weight: 650; color: var(--teal); }
 .rule-book p { padding: .5rem .75rem; border-left: 2px solid #b2c2a8; background: #f3f5e9; }

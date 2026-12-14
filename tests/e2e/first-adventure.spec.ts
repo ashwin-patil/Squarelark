@@ -8,7 +8,8 @@ test("learns the foundations, earns one keepsake, and isolates resumed progress"
 
   const heading = (name: string) => page.getByRole("heading", { name, exact: true });
   const button = (name: string) => page.getByRole("button", { name, exact: true });
-  const start = () => page.getByTestId("continue-adventure").click();
+  const trail = () => page.locator("summary").filter({ hasText: "The Knight Trail" }).click();
+  const start = async () => { await trail(); await page.getByTestId("continue-knight-trail").click(); };
   const square = (name: string) => page.getByTestId(`square-${name}`);
   const noHorizontalOverflow = async () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -17,7 +18,7 @@ test("learns the foundations, earns one keepsake, and isolates resumed progress"
   await page.goto("/");
   await page.getByRole("textbox").fill("Scout");
   await page.getByTestId("create-profile").click();
-  await expect(heading("The Knight Trail")).toBeVisible();
+  await expect(heading("Your next stop")).toBeVisible();
   await noHorizontalOverflow();
   await page.screenshot({ path: testInfo.outputPath("today.png"), fullPage: true });
 
@@ -51,6 +52,7 @@ test("learns the foundations, earns one keepsake, and isolates resumed progress"
   await square("e6").tap();
   await expect(heading("Your first knight trophy!")).toBeVisible();
   await button("Back to Today").click();
+  await trail();
   await expect(heading("Your first knight trophy")).toBeVisible();
 
   await button("Replay The hungry knight").click();
@@ -59,17 +61,20 @@ test("learns the foundations, earns one keepsake, and isolates resumed progress"
   await expect(heading("Nicely explored!")).toBeVisible();
   await expect(heading("Your first knight trophy!")).toHaveCount(0);
   await button("Back to Today").click();
+  await trail();
   await page.locator("summary").filter({ hasText: "Parent summary" }).click();
-  await expect(page.getByText("With a demonstration", { exact: true })).toBeVisible();
+  await expect(page.locator(".summary li").filter({ hasText: "The hungry knight" }).getByText("With a demonstration", { exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("progress.png"), fullPage: true });
 
   await button("Switch profile: Scout").click();
   await page.getByTestId("create-profile").click();
+  await trail();
   await expect(heading("Meet the knight")).toBeVisible();
   await expect(heading("A little castle awaits")).toBeVisible();
   await page.reload();
   await button("Switch profile: Explorer 2").click();
   await button("Scout").click();
+  await trail();
   await expect(heading("A sideways snack")).toBeVisible();
   await expect(heading("Your first knight trophy")).toBeVisible();
   await page.reload();

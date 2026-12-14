@@ -11,7 +11,7 @@
 | Your next step | Try this |
 |---|---|
 | **Choose your buddy** | Pick an owl, fox or frog. Your explorer keeps your own adventures and rewards. |
-| **Start small** | Open **Today** for the first trail, or **Daily adventure** for a short outing. |
+| **Start small** | Open **Today** for one suggested Foundation garden stop. Pick any other world or Vision practice anytime. |
 | **Notice, then try** | Read or listen to the instruction. Tap a square, or use arrow keys and Enter. |
 | **Ask for help** | Use a hint or demonstration. Help is part of learning, not a mistake. |
 | **Look back** | Visit your journal or treasure room. Try a familiar activity again when you want. |
@@ -34,7 +34,8 @@ The app records its own hints/demonstrations, **not all help given by another pe
 | Activity | What the child practices | Ask / observe |
 |---|---|---|
 | **Meet the Pieces** · 6 activities | Recognizing king, queen, rook, bishop, knight and pawn in both colors. | "What feature helped you recognize that piece?" |
-| **Board Explorer** · 6 | Distinguishing light/dark squares, files/ranks and finding coordinates. | "Can you find the same file on another rank?" |
+| **Board Explorer** · 16 | Four activities each for files, ranks, light/dark squares and coordinates. | "Can you find the same file on another rank?" |
+| **Vision practice** · 4 per round | Hear or read a coordinate and place a marker from either side of the board. | "Here’s a4. Can you find it after we turn the board?" |
 | **Knight jumps** · 8 | L-shaped movement, jumping over pieces and planning a short capture sequence. | "Where could the knight land? Which move helps the goal?" |
 | **Rook routes** · 6 | Horizontal/vertical movement, blockers and multi-goal route planning. | "What blocks the straight path? Where could you turn?" |
 | **Bishop paths** · 6 | Diagonal movement, color constraints and routes around blockers. | "Can a diagonal reach that square? What is in the way?" |

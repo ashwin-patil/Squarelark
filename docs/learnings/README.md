@@ -4,3 +4,4 @@ This index contains durable lessons that can guide future contributors. Add an e
 
 - [Evidence expires when the revision changes](evidence-expires-with-revision.md)
 - [Diagnose readiness before changing storage](diagnose-readiness-before-storage.md)
+- [Record visible solutions as assisted practice](visible-solutions-are-assisted.md)

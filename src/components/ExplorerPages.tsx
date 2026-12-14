@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { badgeCriteria, catalog, kinds, missionById, skills, worldFor, type Kind, type Mission } from "../engine";
+import { badgeCriteria, catalog, kinds, missionById, skills, visionRoundSize, worldFor, type Kind, type Mission } from "../engine";
+import { foundationTopics } from "../curriculum";
+import type { Orientation } from "../game";
 import { localDate, milestoneRules, practice, type Learner, type LearningEvent } from "../learning";
-import { firstKnight, Icon, PieceArt } from "./FieldGuide";
+import { firstKnight, Icon, OrientationPicker, PieceArt, titleCase } from "./FieldGuide";
 
 export const kindNames: Record<Kind, string> = {
   piece: "Meet the Pieces", coordinate: "Board Explorer", knight: "Hungry Knight", rook: "Rook Treasure Hunt",
@@ -10,7 +12,7 @@ export const kindNames: Record<Kind, string> = {
 const worlds: string[] = [...new Set(kinds.map(worldFor))];
 const worldArt = ["pawn", "knight", "rook", "bishop"] as const;
 const worldBlurb = [
-  "Meet six familiar faces and find your way around the squares.",
+  "Find your way around the squares, try Vision practice, or meet six familiar faces.",
   "Follow the horse-shaped piece through a forest of little jumps.",
   "Wind around garden walls, towers, and diagonal paths.",
   "Spot threats, plan a fork, and race pawns to the far bank.",
@@ -19,18 +21,50 @@ export function PageTitle({ eyebrow, title, children }: { eyebrow: string; title
   return <div className="lesson-top page-heading"><p className="eyebrow"><Icon name="book" size={16} /> {eyebrow}</p>
     <h1 id="page-title" tabIndex={-1}>{title}</h1>{children && <div className="lede">{children}</div>}</div>;
 }
-export function Worlds({ profile, world, onWorld, onStart }: { profile: Learner; world: string; onWorld: (world: string) => void; onStart: (m: Mission) => void }) {
+export function Worlds({ profile, world, onWorld, onStart, onVision }: { profile: Learner; world: string; onWorld: (world: string) => void; onStart: (m: Mission) => void; onVision: () => void }) {
+  function links(missions: Mission[]) {
+    return <div className="mission-grid">{missions.map(m => <button className="mission-link" disabled={profile.settings.paused} key={m.id} onClick={() => onStart(m)}>
+      <strong>{m.title}</strong><span>{profile.completed[m.id] ? <><Icon name="replay" size={14} /> Revisit</> : <><Icon name="arrow" size={14} /> Explore</>}</span>
+    </button>)}</div>;
+  }
   return <><PageTitle eyebrow="The field atlas" title="Explore the worlds">Pick any trail. You don’t have to finish one world to visit another.</PageTitle>
     <div className="world-grid" role="group" aria-label="Worlds">{worlds.map((w, index) => <button key={w} type="button" className="world-card" aria-pressed={world === w} onClick={() => onWorld(w)}>
       <span className="world-emblem"><PieceArt piece={worldArt[index]} /></span><span><small>World {String(index + 1).padStart(2, "0")}</small><strong>{w}</strong></span>
       {world === w && <Icon name="check" size={16} />}</button>)}</div>
     <section className="paper section-gap" aria-label={`Activities in ${world}`}><p className="eyebrow"><Icon name="flag" size={16} /> World guide</p>
       <h2>{world}</h2><p className="lede">{worldBlurb[worlds.indexOf(world)]}</p>
-      {kinds.filter(k => worldFor(k) === world).map(k => <div key={k} className="atlas-section"><h3>{kindNames[k]}</h3>
-        <div className="mission-grid">{catalog.filter(m => m.kind === k).map(m => <button className="mission-link" disabled={profile.settings.paused} key={m.id} onClick={() => onStart(m)}>
-          <strong>{m.title}</strong><span>{profile.completed[m.id] ? <><Icon name="replay" size={14} /> Revisit</> : <><Icon name="arrow" size={14} /> Explore</>}</span>
-        </button>)}</div></div>)}
+      {world === worldFor("coordinate") && <>
+        <div className="atlas-section"><h3>Board Explorer</h3>
+          {foundationTopics.map(topic => <section key={topic.title} className="board-topic"><h4>{topic.title}</h4>
+            {links(topic.activities.map(missionById))}</section>)}
+        </div>
+        <div className="atlas-section"><h3>Vision practice</h3><p className="lede">Put those board clues together. Play a short round from either side.</p>
+          <div className="actions-row"><button className="secondary" onClick={onVision}>Open Vision practice <Icon name="arrow" size={16} /></button></div>
+        </div>
+      </>}
+      {kinds.filter(k => k !== "coordinate" && worldFor(k) === world).map(k => <div key={k} className="atlas-section"><h3>{kindNames[k]}</h3>
+        {links(catalog.filter(m => m.kind === k))}</div>)}
     </section></>;
+}
+
+export function Vision({ profile, onStart, onOrient, onToday }: {
+  profile: Learner; onStart: () => void; onOrient: (orientation: Orientation) => void; onToday: () => void;
+}) {
+  const { orientation, round } = profile.vision;
+  const complete = round?.cursor === visionRoundSize;
+  return <><PageTitle eyebrow="Foundation garden · Play anytime" title="Vision practice">
+    Read or listen to a letter and number. Tap where they meet to place a marker. You’re finding a square, not making a chess move.
+  </PageTitle><div className="spread">
+    <section className="paper"><h2>{complete ? "Round complete!" : round ? "Your round is waiting" : "Find four squares"}</h2>
+      <p className="lede">{round ? `${round.cursor} of ${visionRoundSize} markers placed.` : "Try at your own pace. Leave anytime and pick up where you stopped."}</p>
+      <OrientationPicker orientation={orientation} onChange={onOrient} disabled={profile.settings.paused} />
+      <div className="actions-row"><button className="primary" disabled={profile.settings.paused} onClick={onStart}>
+        {complete ? "Play another round" : round ? "Resume round" : "Start round"} <Icon name="arrow" size={16} /></button>
+        <button className="text-action" onClick={onToday}>{complete ? "Done for now" : "Back to Today"}</button></div>
+    </section>
+    <aside className="field-note"><h2>Same square, new view</h2><p>Turn the board to see it from the other side. The letters and numbers turn with it, but a4 is still a4.</p>
+      <p className="lede">A grown-up can call out the square, too. You can play without sound.</p></aside>
+  </div></>;
 }
 
 export function Daily({ profile, onStart, onWorlds }: { profile: Learner; onStart: () => void; onWorlds: () => void }) {
@@ -122,7 +156,7 @@ export function Journal({ profile, evidence, onClear, onCastle }: { profile: Lea
         <ol className="history-list">{entries.slice(0, limit).map(e => <li key={e.id}>
           <div className="history-stamp"><Icon name={e.outcome === "completed" ? "flag" : "leaf"} size={16} /><span>{e.outcome === "completed" ? "Completed" : "Practice"}</span></div>
           <div><strong>{e.title}</strong><p>{modes[e.assistance]} · Session {sessions.get(e.sessionId)}</p>
-            <p>Skills: {e.skills.map(id => skills.find(s => s.id === id)?.name ?? id).join(", ")}</p>
+            <p>Skills: {e.skills.map(id => skills.find(s => s.id === id)?.name ?? id).join(", ")}{e.vision && ` · ${titleCase(e.vision.orientation)}-facing`}</p>
             <small><time dateTime={e.timestamp}>{eventTime(e)}</time> · Digital activity v{e.contentVersion}</small></div>
         </li>)}</ol>}
       {entries.length > limit && <button className="secondary" onClick={() => setLimit(n => n + 20)}>Show more entries</button>}

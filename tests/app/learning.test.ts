@@ -1,7 +1,8 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
-import { createProfile, deleteProfile, emptyState, ensureAdventure, exportBackup, importBackup, introduce, loadLearning, migrate, practice, recordEvent, renameProfile, resetProfile, retainHelp, saveLearning, validateState, weekKey, type LearningState, type RecordInput } from "../../src/learning";
-import { catalog, kinds, missionById, skills } from "../../src/engine";
+import { beginVision, createProfile, deleteProfile, emptyState, ensureAdventure, exportBackup, importBackup, introduce, loadLearning, migrate, practice, recordEvent, renameProfile, resetProfile, retainHelp, saveLearning, setVisionOrientation, validateState, weekKey, type LearningState, type RecordInput } from "../../src/learning";
+import { catalog, kinds, missionById, skills, visionRoundIds } from "../../src/engine";
+import { foundationTopics, recommend } from "../../src/curriculum";
 
 const scout = () => createProfile(emptyState(), "Scout", "owl");
 const event = (activityId: string, sessionId = "session-one", more: Partial<RecordInput> = {}): RecordInput => ({
@@ -156,6 +157,79 @@ describe("daily adventures", () => {
     expect(learner(state).adventure!.cursor).toBe(0);
     state.profiles[0].settings.paused = true;
     expect(() => recordEvent(state, state.activeId!, event(daily.missionIds[0]))).toThrow("paused");
+  });
+});
+
+describe("foundation and vision progress", () => {
+  it("recommends board practice first and a less familiar revisit after other practice or a later visit", () => {
+    let state = scout();
+    const id = state.activeId!;
+    const complete = (activityId: string, sessionId = "visit", more: Partial<RecordInput> = {}) => {
+      state = recordEvent(state, id, event(activityId, sessionId, more));
+    };
+    const next = (session = "visit") => recommend(learner(state), session);
+    complete("rook-01");
+    expect(next()).toMatchObject({ kind: "foundation", mission: { id: "file-01" } });
+    for (const topic of foundationTopics) for (const stop of topic.activities.slice(0, 2)) {
+      expect(next()).toMatchObject({ kind: "foundation", mission: { id: stop } });
+      complete(stop);
+    }
+    expect(learner(state).completed["file-01"]).toBe("demonstrated");
+    expect(next()).toEqual({ kind: "vision" });
+    state = beginVision(state, id);
+    const round = learner(state).vision.round!;
+    for (const stop of visionRoundIds(round.index)) complete(stop, "visit", { visionRoundId: round.id });
+    expect(next()).toMatchObject({ kind: "explore", mission: { id: "piece-01" } });
+    complete("piece-01");
+    expect(next()).toMatchObject({ kind: "review", mission: { id: "square-03" } });
+    complete("square-03", "visit", { assistance: "hinted" });
+    expect(next()).toMatchObject({ kind: "explore", mission: { id: "piece-02" } });
+    complete("rank-03"); complete("shade-02"); complete("place-02"); complete("file-03"); complete("square-04");
+    complete("piece-02", "after-break", { now: new Date("2027-01-20T12:00:00") });
+    expect(next("after-break")).toMatchObject({ kind: "review", mission: { id: "square-06" } });
+    expect(practice(learner(state)).days).toBe(2);
+    expect(learner(state).completed["square-03"]).toBe("hinted");
+  });
+  it("resumes a round with pending help and orientation, records assisted placement, and keeps explorers separate", async () => {
+    let state = scout();
+    const id = state.activeId!;
+    state = beginVision(state, id);
+    const { id: roundId } = learner(state).vision.round!;
+    state = retainHelp(state, id, "vision-a4", "hinted");
+    state = setVisionOrientation(state, id, "black");
+    state = await saveLearning(state);
+    expect(await loadLearning()).toEqual(state);
+    state = recordEvent(state, id, event("vision-a4", "visit", { visionRoundId: roundId }));
+    expect(learner(state).history.at(-1)).toMatchObject({ assistance: "hinted", vision: { roundId, orientation: "black" } });
+    expect(learner(state).vision.round?.cursor).toBe(1);
+    expect(learner(state).badges).toEqual([]);
+    expect(beginVision(state, id)).toEqual(state);
+    expect(() => recordEvent(state, id, event("vision-a4", "visit", { visionRoundId: roundId }))).toThrow("round has changed");
+    state = createProfile(state, "Other", "frog");
+    expect(learner(state).vision).toEqual({ orientation: "white", round: null });
+    expect(importBackup(exportBackup(state), state.revision)).toEqual(state);
+    const broken = structuredClone(state);
+    broken.profiles[0].vision.round!.cursor = 2;
+    expect(() => validateState(broken)).toThrow("completion evidence");
+  });
+  it("preserves v2 board awards without using a revealed answer as new independent evidence", () => {
+    let state = scout();
+    const id = state.activeId!;
+    for (const [i, id] of ["square-01", "square-02", "square-03"].entries()) {
+      state = recordEvent(state, state.activeId!, event(id, `visit-${i}`));
+    }
+    expect(learner(state).badges).toEqual([]);
+    const { vision, ...legacy } = learner(state);
+    const old = structuredClone(legacy);
+    old.history[0].assistance = "independent";
+    old.completed["square-01"] = "independent";
+    const oldBadge = { id: "board", evidence: old.history.map(e => e.id), awardedAt: old.history[2].timestamp };
+    old.badges.push(oldBadge);
+    const loaded = migrate({ version: 2, revision: 1, activeId: id, profiles: [old] });
+    expect(learner(loaded)).toEqual({ ...old, vision });
+    state = recordEvent(loaded, id, event("square-01", "new-visit"));
+    expect(learner(state).history.at(-1)?.assistance).toBe("demonstrated");
+    expect(learner(state).badges).toEqual([oldBadge]);
   });
 });
 

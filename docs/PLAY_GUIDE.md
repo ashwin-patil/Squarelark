@@ -6,19 +6,18 @@
 
 ## Find your way
 
-![Field guide map: choose an explorer, then Today, Daily adventure, Explore worlds, Practice journal, Treasure room or Grown-ups. Credit: GitHub @ashwin-patil.](images/field-guide.svg)
-
 | Screen / control | Do this |
 |---|---|
 | **Explorer picker** | Choose an explorer or create one with an optional nickname and an owl, fox or frog buddy. Use the header switcher to change explorers. |
-| **Today** | Follow the guided first trail through pieces, squares and knight activities. |
-| **Daily adventure** | Start or continue the saved outing. Finish the set, then take a break or explore worlds. |
-| **Explore worlds** | Pick a topic and replay activities. No need to wait for another day. |
+| **Today** | Start with Board Explorer in Foundation garden, then try Vision practice and meet the pieces. Come back to a board idea later. Open **The Knight Trail** here to continue or replay the original trail. |
+| **Vision practice** | Place a marker on each of four called squares. Choose White-facing or Black-facing before or during a round. Leave and resume, stop after a round, or play another when you want. |
+| **Daily adventure** | Optional mixed outing with its own saved route. It is not the recommended next stop on Today. |
+| **Explore worlds** | Pick any topic and replay activities, even before finishing the first foundation stop. No calendar or world locks. |
 | **On the board** | Tap squares, or use arrow keys to focus and Enter to choose. Follow each mission's objective. |
 | **Help** | Use hints, demonstrations or Listen where available. Text remains available without speech. |
 | **Grown-ups** | Open the small arithmetic challenge for settings and recovery. It prevents accidental taps, not unauthorized access. |
 
-Reload returns to the unfinished activity/outing stop, **not an exact in-puzzle move**. Help already requested remains recorded for that activity.
+Reload opens **Today**. Your next foundation activity, unfinished Knight Trail, Daily adventure stop and Vision round are still available from their entries. Transient board selections are not saved, but help already requested is kept. Turning the Vision board changes where a square appears, not its name: `a4` stays `a4`. A grown-up can call out the shown square; Listen is optional.
 
 ## 🏰 Understand the rewards
 

@@ -1,17 +1,56 @@
 import { describe, expect, it } from "vitest";
-import { actions, attacks, catalog, exactTargets, initialPosition, legalMoves, missionById, opponent, play, solution, step, targetSquares, validateCatalog, type Mission, type Piece } from "../../src/engine";
+import { actions, attacks, catalog, exactTargets, initialPosition, legalMoves, missionById, opponent, play, solution, step, targetSquares, validateCatalog, visionCatalog, visionRoundIds, type Mission, type Piece } from "../../src/engine";
+import { foundationTopics } from "../../src/curriculum";
+import { boardSquares } from "../../src/game";
 
 describe("the published curriculum", () => {
-  it("validates exactly 50 activities and every bounded route against its actual objective", () => {
-    expect(validateCatalog(catalog)).toHaveLength(50);
+  it("validates the world activities and every bounded route against its actual objective", () => {
+    expect(validateCatalog(catalog)).toHaveLength(60);
     expect(Object.fromEntries(["piece", "coordinate", "knight", "rook", "bishop", "danger", "fork", "pawn"].map(k => [k, catalog.filter(m => m.kind === k).length])))
-      .toEqual({ piece: 6, coordinate: 6, knight: 8, rook: 6, bishop: 6, danger: 6, fork: 6, pawn: 6 });
+      .toEqual({ piece: 6, coordinate: 16, knight: 8, rook: 6, bishop: 6, danger: 6, fork: 6, pawn: 6 });
     for (const m of catalog.filter(m => "pieces" in m && m.kind !== "danger")) {
       const route = solution(m);
       expect(route, m.id).not.toBeNull();
       let position = initialPosition(m);
       for (const move of route!) position = play(m, position, move);
       expect(position.result, m.id).toBe("won");
+    }
+  });
+  it("covers every board concept with four distinct tasks, guided first and varied thereafter", () => {
+    expect(foundationTopics.flatMap(topic => topic.activities).toSorted()).toEqual(catalog.filter(m => m.kind === "coordinate").map(m => m.id).toSorted());
+    const expected = [
+      [["c2", "c3", "c4"], ["f5", "f6", "f7"], ["b1", "b2", "b3", "b4", "b5", "b6", "b7", "b8"], ["h3", "h4", "h5", "h6"]],
+      [["c6", "d6", "e6"], ["e2", "f2", "g2"], ["a3", "b3", "c3", "d3", "e3", "f3", "g3", "h3"], ["a8", "b8", "c8", "d8"]],
+      [["b4", "c3"], ["a1", "b2"], ["g2", "h1"], ["d5", "e6", "f5"]],
+      [["d4"], ["b4"], ["e5"], ["g7"]],
+    ];
+    for (const [topicIndex, topic] of foundationTopics.entries()) {
+      expect(topic.activities).toHaveLength(4);
+      for (const [index, id] of topic.activities.entries()) {
+        const m = missionById(id);
+        if (m.kind !== "coordinate") throw new Error("Expected a board activity.");
+        const targets = expected[topicIndex][index];
+        expect(m.guided).toBe(index === 0);
+        expect(targetSquares(m).toSorted()).toEqual(targets.toSorted());
+        expect(exactTargets(m, targets)).toBe(true);
+        expect(exactTargets(m, targets.slice(1))).toBe(false);
+        expect(exactTargets(m, [...targets, m.region.find(s => !targets.includes(s))!])).toBe(false);
+      }
+    }
+  });
+  it("places canonical targets in both views, with distinct four-target rounds", () => {
+    expect(validateCatalog([...catalog, ...visionCatalog])).toHaveLength(72);
+    const locations = [0, 7, 24, 33, 56, 63];
+    expect(locations.map(i => boardSquares("white")[i])).toEqual(["a8", "h8", "a5", "b4", "a1", "h1"]);
+    expect(locations.map(i => boardSquares("black")[i])).toEqual(["h1", "a1", "h4", "g5", "h8", "a8"]);
+    const rounds = [0, 1, 2].map(visionRoundIds);
+    expect(rounds.map(ids => ids.length)).toEqual([4, 4, 4]);
+    expect(new Set(rounds.flat()).size).toBe(12);
+    const a4 = missionById("vision-a4");
+    for (const side of ["white", "black"] as const) {
+      const order = boardSquares(side);
+      expect(exactTargets(a4, [order[side === "white" ? 32 : 31]])).toBe(true);
+      expect(exactTargets(a4, [order[side === "white" ? 31 : 32]])).toBe(false);
     }
   });
   it("rejects overlapping, mismatched and impossible objectives", () => {

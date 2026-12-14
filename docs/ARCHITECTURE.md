@@ -17,10 +17,10 @@
 | App shell | Active explorer, screen navigation, save guard and visible persistence errors. | [`src/app/page.tsx`](../src/app/page.tsx) |
 | Field guide | Entry experience, avatars, reusable artwork/icons, Today and local speech. | [`FieldGuide.tsx`](../src/components/FieldGuide.tsx) |
 | Mission player | Board input, activity feedback, hints/demonstrations and attempt delivery. | [`MissionPlayer.tsx`](../src/components/MissionPlayer.tsx) |
-| Explorer pages | Daily outings, worlds, treasure room and practice journal. | [`ExplorerPages.tsx`](../src/components/ExplorerPages.tsx) |
+| Explorer pages | Daily outings, worlds, the Vision round lobby, treasure room and practice journal. | [`ExplorerPages.tsx`](../src/components/ExplorerPages.tsx) |
 | Grown-up area | Profile settings, pause, backup/restore and confirmed reset/deletion. | [`GrownUps.tsx`](../src/components/GrownUps.tsx) |
 | Content + rules | Original first trail/full catalog, schemas, move geometry, objectives and bounded solving. | [`content/`](../content/), [`game.ts`](../src/game.ts), [`engine.ts`](../src/engine.ts) |
-| Learning + storage | Event validation, assistance, adventure selection, badges/calendar, migration and revision-checked transactions. | [`learning.ts`](../src/learning.ts) |
+| Learning + storage | Foundation recommendations, event validation, assistance, round and adventure continuation, badges/calendar, migration and revision-checked transactions. | [`curriculum.ts`](../src/curriculum.ts), [`learning.ts`](../src/learning.ts) |
 | Offline delivery | Cache readiness, update messaging, content-hashed precache and static preview. | [`pwa.tsx`](../src/pwa.tsx), [`build.mjs`](../scripts/build.mjs), [`service-worker.js`](../scripts/service-worker.js) |
 
 The static host is a delivery dependency, not a learning-record API. Shared-browser profiles separate records but are **not an authorization boundary**.
@@ -36,6 +36,8 @@ The static host is a delivery dependency, not a learning-record API. Shared-brow
 | Hinted/demonstrated work stays marked as assisted. | Participation is not silently promoted to independent mastery. |
 | A stale revision cannot overwrite newer progress. | Another tab's committed work is protected; this is conflict detection, not live collaboration. |
 | Stable activity IDs, skill mappings and content versions persist. | Content edits must not reinterpret old evidence. |
+
+Vision records canonical target IDs and the facing used for each attempt. Orientation changes board order, labels and keyboard travel, not the coordinate passed to the rule engine. The learning state advances a round cursor only with a saved completion for its expected target. Schema v3 adds the per-explorer orientation and round; backups retain the same envelope and can import v1/v2 states without inventing Vision history.
 
 ## 4. Offline and update lifecycle
 

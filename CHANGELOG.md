@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Recommend Foundation garden after profile creation and expand Board Explorer to four activities each for files, ranks, light/dark squares and coordinates. Revisit taught concepts across later practice without locking any world or removing the original Knight Trail or Daily adventure.
+- Add reusable four-target Vision practice with White-facing and Black-facing views, optional local Listen, and per-explorer round continuation. Guided activities and requested help count as assisted practice; existing histories, badges and backups are preserved.
+
 - Replace the bootstrap-led README with Squarelark's vision, existing provisional project mark, current features and actionable setup; add child/parent skill guidance and visual learner/recovery/architecture guides, with GitHub icon and @ashwin-patil credits embedded in documentation images and contribution references retained in the documentation hub.
 - Accommodate concurrent production-page/PWA asset connections in the local preview server and retain failed browser traces; add a queued-connection regression without changing application persistence or weakening browser assertions.
 - Integrate the reviewed application-surface mapping repair from main while retaining all five MVP verification commands and the existing Node/Playwright setup; refresh revision-bound PR evidence after a fresh hosted evaluation.

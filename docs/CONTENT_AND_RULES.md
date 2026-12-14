@@ -1,11 +1,12 @@
 # Squarelark content and mini-game rules
 
-The curriculum has **50 original digital activities**, not standard chess games. The PDFs informed the learning sequence but none of their cards, text or artwork is republished. Stable first-trail IDs retain their original setups; `content/worlds.json` adds the remaining activities. Catalog content version is 1. Asset/cache versions are independent.
+The curriculum has **60 original world activities** and **12 reusable Vision targets**, not standard chess games. The PDFs informed the learning sequence but none of their cards, text or artwork is republished. Existing activity IDs retain their original setups; `content/worlds.json` and `content/foundations.json` hold the authored world activities beyond the first trail. Activity content version is 1. Asset/cache and storage versions are independent.
 
 | Source mechanic | Digital kind | IDs / count | Success rule |
 |---|---|---|---|
 | G07 Meet the Pieces | `piece` | piece-01..06 / 6 | Correct piece identity; both colors represent the same identity. |
-| G08 Board Explorer | `coordinate` | square-01..06 / 6 | Exact set: guided square, dark/light patch, file, rank, unmarked coordinate. |
+| G08 Board Explorer | `coordinate` | square-01..06, file-01..03, rank-01..03, shade-01..02, place-01..02 / 16 | Four distinct tasks each for files, ranks, light/dark and intersections. Select the exact set (or tap a single guided intersection). |
+| Vision practice | `coordinate` | `vision-<square>` / 12 | Tap the prompted canonical square to place a marker; no chess move geometry. Either orientation gives the same answer. |
 | G01 Hungry Knight | `knight` | knight-01..08 / 8 | Capture required pawns within the declared move limit; decoys are not required. Final two activities require sequential captures. |
 | G02 Rook Treasure Hunt | `rook` | rook-01..06 / 6 | Visit all empty treasure squares or capture every required pawn within the move limit; never jump blockers. |
 | G03 Bishop Maze | `bishop` | bishop-01..06 / 6 | Visit/capture all declared goals by unblocked diagonals within the move limit. |
@@ -21,9 +22,17 @@ White pawns move toward rank 8, black toward rank 1. An initial two-square move 
 
 The solver establishes a winning route against **this deterministic opponent**, not a forced win against every legal opponent. Its 30,000-state bound is explicit: exceeding it fails validation rather than accepting unchecked content. Tests also check rule geometry and known alternatives independently of solver output.
 
+## Recommended path and review
+
+Today suggests a lantern-guided activity and a less-guided example for each Board Explorer topic, then one short Vision round. All four activities per topic (including the original Board Explorer activities) are immediately available in Foundation garden. Vision is also always reachable on its own; its four-prompt rounds rotate among three authored sets. The board turns 180° without renaming any square. A hint outlines the matching edge labels; **Show me** also marks the target square. Listen can only use an available local voice.
+
+After the first round, Today recommends piece recognition and knight activities, alternating with board review. Review considers each topic's latest recorded completion (Vision also counts as coordinates). A topic is due in a different practice session, or after at least two distinct activities from outside the topic have been completed. Review picks the least recently completed eligible topic; within it, it prefers untried, then assisted, then least-recent independent examples, excluding the permanently guided opener. When no review or new piece/jump is suggested, Vision remains available to replay. This rule uses recorded practice, not time thresholds or validated learning intervals. Daily adventure still uses the original outing pool and schedule; neither route locks any world.
+
+The later thematic piece, interaction and tactics worlds are provisional. Piece-movement tracing, new queen/king lessons, attack/defend and trade/gambit games, pin/skewer/battery/discovered attacks, check/checkmate/stalemate and full king-safety rules are outside this slice. Vision does not include parent-authored hidden targets or free-board mode.
+
 ## Authoring and provenance
 
-Add schema-valid authored records, never runtime-generated content. Run `npm run validate:content`, which executes the original trail tests and the full catalog/engine suite. Validate target existence, overlaps, correct actor, exact foundation sets, IDs, limits, and objective solvability. The allocation test intentionally fails if content is silently added, removed or padded outside the approved scope.
+Add schema-valid authored records. Vision prompts use stable IDs from the authored target sets, not randomly generated content. Run `npm run validate:content`, which executes the original trail tests and the full catalog/engine suite. Validate target existence, overlaps, correct actor, exact foundation sets, IDs, limits, and objective solvability. The allocation test intentionally fails if content is silently added, removed or padded outside the approved scope.
 
 Treat IDs, skill associations and content versions as persistence contracts. A materially changed activity needs a new content version and an explicit history migration; do not silently reinterpret old mastery evidence. Version 1 progress without dates retains completion but does not invent practice calendar or mastery records.
 
@@ -33,7 +42,7 @@ Future PDF migration must retain distinct provenance such as `deck-12` versus `w
 
 Eight core skills are taught. Each of their badges needs three distinct independently completed variants across at least two sessions. A Castle route planner badge needs the same evidence threshold across rook/bishop routes including both; Tactical explorer combines danger/fork missions including both. Thus the ten badges have distinct criteria, without adding extra new skills to one daily discovery.
 
-The first knight trophy, castle decorations and calendar milestones celebrate participation separately. Hints and demonstrations remain welcome. Incorrect submitted attempts and legal moves count as practice, but cannot grant mastery. Duplicate event delivery cannot create a second reward.
+The first knight trophy, castle decorations and calendar milestones celebrate participation separately. Hints, demonstrations and activities with visible solutions remain welcome and count as assisted practice. New completions of the original guided `square-01` are recorded as demonstrated; older entries and awarded badges remain intact, but a revealed answer cannot qualify toward a new badge. Incorrect submitted attempts and legal moves count as practice, but cannot grant mastery. Duplicate event delivery cannot create a second reward.
 
 Daily selection keeps its exposure count, but its frustration window includes only the last three practice events after that activity's most recent completion. Moves leading to a successful route are not repeated failures; later unfinished attempts still receive the frustration penalty. `tests/app/learning.test.ts` compares completed three-move routes with unsuccessful attempts and subsequent practice (AC-05/AC-06).
 

@@ -25,7 +25,7 @@ Make the first steps in chess feel like exploration, not an exam. Begin with pie
 
 | | Capability | What it means |
 |---|---|---|
-| ♞ | **Learn through play** | 50 original activities across eight beginner activity types, plus a guided first Knight Trail. |
+| ♞ | **Learn through play** | 60 original world activities, plus four-target Vision practice rounds from either side of the board. Start with Foundation garden or pick any world. |
 | 🗺️ | **Take a short adventure** | Four or five stops, saved outing progress, review and at most one new activity kind. Replay worlds whenever you like. |
 | 💡 | **Get help without penalty** | Hints, demonstrations and optional local English narration; text is always available. Help is distinguished from independent mastery. |
 | 🏰 | **See progress grow** | A practice journal, castle rewards and ten evidence-linked mastery badges. Practice days and weeks accumulate without resetting after breaks. |
@@ -45,7 +45,7 @@ These are simplified learning games, not a full-game chess opponent. See [activi
 
 ## 🚶 Your first adventure
 
-![Learning journey: choose an explorer, meet pieces and squares, play the Knight Trail, explore daily adventures and worlds, then reflect on history and rewards. Credit: GitHub @ashwin-patil.](docs/images/learner-journey.svg)
+Start with **Today** for the suggested board activities, **Vision practice** for coordinate placement, or **Explore worlds** for any other activity. The original Knight Trail is still on Today.
 
 Tap squares or use the keyboard. Hints are welcome; breaks never remove earned milestones. Follow the [visual play guide](docs/PLAY_GUIDE.md) for screen-by-screen actions.
 

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { activities as firstTrail, canJump, isDark, squares } from "./game";
 import authored from "../content/worlds.json";
+import foundations from "../content/foundations.json";
 
 export const pieceNames = ["king", "queen", "rook", "bishop", "knight", "pawn"] as const;
 const squareSchema = z.string().regex(/^[a-h][1-8]$/);
@@ -52,9 +53,26 @@ const converted: Mission[] = firstTrail.map(m => {
     pieces: [{ square: m.from, type: "knight", color: "white" }, ...[m.target, ...m.decoys].map(square => ({ square, type: "pawn" as const, color: "black" as const }))] };
 });
 
-export const catalog: Mission[] = [...converted, ...z.array(missionSchema).parse(authored)];
+export const dailyCatalog: Mission[] = [...converted, ...z.array(missionSchema).parse(authored)];
+export const catalog: Mission[] = [...dailyCatalog, ...z.array(missionSchema).parse(foundations)];
+export const visionTargets = ["a4", "b4", "h8", "f2", "h1", "c6", "a8", "e3", "a1", "g7", "d5", "f8"] as const;
+export const visionRoundSize = 4;
+export const visionCatalog: Mission[] = visionTargets.map(value => ({
+  id: `vision-${value}`, kind: "coordinate", title: `Vision practice: ${value}`, objective: "square",
+  value, region: squares, guided: false,
+  introduction: "The letter names a file. The number names a rank. The names stay the same when the board turns.",
+  instruction: `Place your marker on ${value}.`,
+  hint: `Find the letter ${value[0]} along the bottom and the number ${value[1]} at the left. Follow that column and row until they meet.`,
+}));
+const visionIds = new Set(visionCatalog.map(m => m.id));
+export const isVision = (id: string) => visionIds.has(id);
+export function visionRoundIds(round: number) {
+  const start = (round % (visionTargets.length / visionRoundSize)) * visionRoundSize;
+  return visionCatalog.slice(start, start + visionRoundSize).map(m => m.id);
+}
+const missions = new Map([...catalog, ...visionCatalog].map(m => [m.id, m]));
 export const missionById = (id: string): Mission => {
-  const mission = catalog.find(m => m.id === id);
+  const mission = missions.get(id);
   if (!mission) throw new Error(`Unknown activity: ${id}`);
   return mission;
 };
