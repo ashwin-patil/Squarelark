@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-14
+
+- Install pinned governance dependencies before PR Policy evaluation, fixing the missing PyYAML import while preserving trusted-base checkout and read-only permissions.
+
 ## 2026-10-06
 
 - Replace PR-body verification declarations with linked-issue and changed-file metadata checks; rely on the separate required `Verify` check for executed evidence and human review for acceptance.

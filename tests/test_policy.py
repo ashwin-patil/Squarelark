@@ -57,6 +57,28 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(verify["permissions"], {"contents": "read"})
         self.assertIn("python scripts/verify.py", str(verify["jobs"]["verify"]))
 
+    def test_policy_installs_pinned_dependencies_before_evaluation(self) -> None:
+        policy = yaml.safe_load(
+            (ROOT / ".github/workflows/pr-policy.yml").read_text(encoding="utf-8")
+        )
+        steps = policy["jobs"]["policy"]["steps"]
+        checkout = next(i for i, step in enumerate(steps)
+                        if step.get("uses", "").startswith("actions/checkout@"))
+        setup = next(i for i, step in enumerate(steps)
+                     if step.get("uses", "").startswith("actions/setup-python@"))
+        install = next(i for i, step in enumerate(steps)
+                       if step.get("run") ==
+                       "python -m pip install --requirement requirements-governance.txt")
+        evaluations = [i for i, step in enumerate(steps)
+                       if "python scripts/pr_policy.py" in step.get("run", "")]
+        self.assertLess(checkout, setup)
+        self.assertEqual(steps[checkout]["with"]["ref"],
+                         "${{ github.event.pull_request.base.sha }}")
+        self.assertLess(setup, install)
+        self.assertEqual(len(evaluations), 2)
+        for evaluation in evaluations:
+            self.assertLess(install, evaluation)
+
     def test_policy_cli_runs_from_repository_root(self) -> None:
         result = subprocess.run(
             [sys.executable, "scripts/pr_policy.py", "--help"],
