@@ -4,7 +4,13 @@
     "value": null,
     "status": "advisory"
   },
-  "project_commands": [],
+  "project_commands": [
+    ["node", "node_modules/eslint/bin/eslint.js", "."],
+    ["node", "node_modules/typescript/bin/tsc", "--noEmit"],
+    ["node", "node_modules/vitest/vitest.mjs", "run"],
+    ["node", "scripts/build.mjs"],
+    ["node", "node_modules/@playwright/test/cli.js", "test"]
+  ],
   "paths": {
     "learning_index": "docs/learnings/README.md",
     "application": [

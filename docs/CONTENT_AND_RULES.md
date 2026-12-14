@@ -1,0 +1,44 @@
+# Squarelark content and mini-game rules
+
+The curriculum has **50 original digital activities**, not standard chess games. The PDFs informed the learning sequence but none of their cards, text or artwork is republished. Stable first-trail IDs retain their original setups; `content/worlds.json` adds the remaining activities. Catalog content version is 1. Asset/cache versions are independent.
+
+| Source mechanic | Digital kind | IDs / count | Success rule |
+|---|---|---|---|
+| G07 Meet the Pieces | `piece` | piece-01..06 / 6 | Correct piece identity; both colors represent the same identity. |
+| G08 Board Explorer | `coordinate` | square-01..06 / 6 | Exact set: guided square, dark/light patch, file, rank, unmarked coordinate. |
+| G01 Hungry Knight | `knight` | knight-01..08 / 8 | Capture required pawns within the declared move limit; decoys are not required. Final two activities require sequential captures. |
+| G02 Rook Treasure Hunt | `rook` | rook-01..06 / 6 | Visit all empty treasure squares or capture every required pawn within the move limit; never jump blockers. |
+| G03 Bishop Maze | `bishop` | bishop-01..06 / 6 | Visit/capture all declared goals by unblocked diagonals within the move limit. |
+| G04 Danger Detective | `danger` | danger-01..06 / 6 | Select every attacked white piece, and no others, without moving. Black attack geometry observes blockers and pawn direction. |
+| G05 Double Trouble | `fork` | fork-01..06 / 6 | One legal white knight move attacks at least two remaining black pieces. Any valid alternative counts. |
+| G06 Pawn Race | `pawn` | pawn-01..06 / 6 | White promotes before the published deterministic black opponent; draws/losses are practice, not wins. |
+
+## Explicit simplified rules
+
+No check, checkmate, castling or en passant is implied. Kings in identification/attack exercises are ordinary displayed targets; kingless drills must not be sent to a standard-FEN chess engine. Only the designated learner piece moves, except in pawn races where any legal white pawn can move. Friendly pieces block, the first enemy may be captured, and sliding pieces cannot jump. Empty treasure goals stay visible; identifying attacks/forks must not highlight the answer until demonstration.
+
+White pawns move toward rank 8, black toward rank 1. An initial two-square move is permitted only from rank 2/7 with both squares empty. Captures are one square diagonally. Reaching the last rank immediately ends the exercise; no promoted piece selection is needed. White starts. Black prioritizes promotion, then capture, then the most advanced destination; lexical from/to ordering resolves ties. A side passes only if it has no move. Two consecutive passes or the declared half-turn cap is a draw, never a win.
+
+The solver establishes a winning route against **this deterministic opponent**, not a forced win against every legal opponent. Its 30,000-state bound is explicit: exceeding it fails validation rather than accepting unchecked content. Tests also check rule geometry and known alternatives independently of solver output.
+
+## Authoring and provenance
+
+Add schema-valid authored records, never runtime-generated content. Run `npm run validate:content`, which executes the original trail tests and the full catalog/engine suite. Validate target existence, overlaps, correct actor, exact foundation sets, IDs, limits, and objective solvability. The allocation test intentionally fails if content is silently added, removed or padded outside the approved scope.
+
+Treat IDs, skill associations and content versions as persistence contracts. A materially changed activity needs a new content version and an explicit history migration; do not silently reinterpret old mastery evidence. Version 1 progress without dates retains completion but does not invent practice calendar or mastery records.
+
+Future PDF migration must retain distinct provenance such as `deck-12` versus `week1-p02-a`, original setup, source page/card, rules interpretation and approved corrections. Known ambiguities in cards 12, 14, 18 and 20 remain deferred; they are not solved by these original activities.
+
+## Mastery versus participation
+
+Eight core skills are taught. Each of their badges needs three distinct independently completed variants across at least two sessions. A Castle route planner badge needs the same evidence threshold across rook/bishop routes including both; Tactical explorer combines danger/fork missions including both. Thus the ten badges have distinct criteria, without adding extra new skills to one daily discovery.
+
+The first knight trophy, castle decorations and calendar milestones celebrate participation separately. Hints and demonstrations remain welcome. Incorrect submitted attempts and legal moves count as practice, but cannot grant mastery. Duplicate event delivery cannot create a second reward.
+
+Daily selection keeps its exposure count, but its frustration window includes only the last three practice events after that activity's most recent completion. Moves leading to a successful route are not repeated failures; later unfinished attempts still receive the frustration penalty. `tests/app/learning.test.ts` compares completed three-move routes with unsuccessful attempts and subsequent practice (AC-05/AC-06).
+
+## Backup safety
+
+The grown-up area's normal download reads the latest committed IndexedDB snapshot, not the current tab's possibly stale display. Storage-read failures are explicit and never fall back to an older snapshot. When storage is unavailable, the separate **Download temporary-play backup** action rescues this tab's in-memory explorers without reading or overwriting saved profiles.
+
+Export, import and the file picker share a maximum of 10,000,000 UTF-8 bytes, inclusive. Unicode is measured by encoded bytes rather than JavaScript string length. Oversized exports report an error before offering a file; they do not trim history, delete explorers or claim to have made a usable recovery copy. The limit also applies to temporary-play exports. `tests/app/learning.test.ts` covers the exact byte boundary and Unicode overflow; `tests/e2e/learning.spec.ts` covers stale-tab progress/profiles, temporary-play rescue, and visible oversize errors without replacement (AC-08).

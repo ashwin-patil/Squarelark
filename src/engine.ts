@@ -1,0 +1,209 @@
+import { z } from "zod";
+import { activities as firstTrail, canJump, isDark, squares } from "./game";
+import authored from "../content/worlds.json";
+
+export const pieceNames = ["king", "queen", "rook", "bishop", "knight", "pawn"] as const;
+const squareSchema = z.string().regex(/^[a-h][1-8]$/);
+const pieceSchema = z.strictObject({
+  square: squareSchema, type: z.enum(pieceNames), color: z.enum(["white", "black"]),
+});
+const common = {
+  id: z.string().min(1), title: z.string().min(1), instruction: z.string().min(1),
+  hint: z.string().min(1), introduction: z.string().min(1),
+};
+export const missionSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ ...common, kind: z.literal("piece"), answer: z.enum(pieceNames) }),
+  z.strictObject({
+    ...common, kind: z.literal("coordinate"),
+    objective: z.enum(["square", "file", "rank", "dark", "light"]), value: z.string(),
+    region: z.array(squareSchema).min(1), guided: z.boolean(),
+  }),
+  z.strictObject({
+    ...common, kind: z.enum(["knight", "rook", "bishop"]),
+    pieces: z.array(pieceSchema).min(1), from: squareSchema,
+    targets: z.array(squareSchema).min(1), capture: z.boolean(), maxMoves: z.number().int().min(1).max(8),
+  }),
+  z.strictObject({ ...common, kind: z.literal("danger"), pieces: z.array(pieceSchema).min(2) }),
+  z.strictObject({ ...common, kind: z.literal("fork"), pieces: z.array(pieceSchema).min(3), from: squareSchema }),
+  z.strictObject({ ...common, kind: z.literal("pawn"), pieces: z.array(pieceSchema).min(2), maxTurns: z.number().int().min(2).max(40) }),
+]);
+export type Mission = z.infer<typeof missionSchema>;
+export type Piece = z.infer<typeof pieceSchema>;
+export type Kind = Mission["kind"];
+export type Position = { pieces: Piece[]; actor: string; remaining: string[]; moves: number; passes: number; turn: "white" | "black"; result: "playing" | "won" | "lost" | "draw" };
+export type Action = { from: string; to: string } | { pass: true };
+
+export const lessons: Record<Kind, string> = {
+  piece: "Pieces have their own shapes. Either color can be any of the six pieces.",
+  coordinate: "Letters name columns, called files. Numbers name rows, called ranks. White's home row is at the bottom.",
+  knight: "The knight jumps two squares one way and one sideways. It can jump over pieces.",
+  rook: "A rook travels along a row or column. It stops at a friendly piece, or captures the first enemy in its path.",
+  bishop: "A bishop travels diagonally and stays on one square color. It cannot jump over pieces.",
+  danger: "An attack reaches a square where a piece could capture. Look along lines and count knight jumps. Black pawns attack diagonally toward row 1.",
+  fork: "A fork attacks two pieces at once. Move the knight so its next jumps reach at least two black pieces.",
+  pawn: "White pawns move toward row 8; black toward row 1. Move one empty square forward, or two from the starting row if both squares are empty. Capture one square diagonally. First promotion wins. No en passant. Pass only when no pawn can move; two passes or the turn limit is a draw.",
+};
+
+const converted: Mission[] = firstTrail.map(m => {
+  const base = { id: m.id, title: m.title, instruction: m.instruction, hint: m.hint, introduction: lessons[m.kind] };
+  if (m.kind === "piece") return { ...base, kind: m.kind, answer: m.answer };
+  if (m.kind === "coordinate") return { ...base, kind: m.kind, objective: "square", value: m.target, region: squares, guided: true };
+  return { ...base, kind: "knight", from: m.from, targets: [m.target], capture: true, maxMoves: 1,
+    pieces: [{ square: m.from, type: "knight", color: "white" }, ...[m.target, ...m.decoys].map(square => ({ square, type: "pawn" as const, color: "black" as const }))] };
+});
+
+export const catalog: Mission[] = [...converted, ...z.array(missionSchema).parse(authored)];
+export const missionById = (id: string): Mission => {
+  const mission = catalog.find(m => m.id === id);
+  if (!mission) throw new Error(`Unknown activity: ${id}`);
+  return mission;
+};
+export const skills = [
+  { id: "pieces", name: "Piece spotter", kind: "piece" },
+  { id: "board", name: "Board explorer", kind: "coordinate" },
+  { id: "knight", name: "Knight jumper", kind: "knight" },
+  { id: "rook", name: "Rook traveler", kind: "rook" },
+  { id: "bishop", name: "Diagonal explorer", kind: "bishop" },
+  { id: "danger", name: "Danger detective", kind: "danger" },
+  { id: "fork", name: "Double trouble", kind: "fork" },
+  { id: "pawn", name: "Pawn pioneer", kind: "pawn" },
+  { id: "route-planner", name: "Castle route planner", kind: "rook" },
+  { id: "threat-reader", name: "Tactical explorer", kind: "danger" },
+] as const;
+export type SkillId = (typeof skills)[number]["id"];
+export function missionSkills(m: Mission): SkillId[] {
+  const root = skills.find(s => s.kind === m.kind)!;
+  return [root.id];
+}
+export const badgeCriteria = (id: string) => id === "route-planner"
+  ? "Three distinct independent rook/bishop routes across two sessions, including both piece types."
+  : id === "threat-reader"
+    ? "Three distinct independent danger/fork missions across two sessions, including both activity types."
+    : "Three distinct independently completed activities for this skill across at least two sessions.";
+export const kinds: Kind[] = ["piece", "coordinate", "knight", "rook", "bishop", "danger", "fork", "pawn"];
+export const worldFor = (kind: Kind) => kind === "piece" || kind === "coordinate" ? "Foundation garden" : kind === "knight" ? "Knight Forest" : kind === "rook" || kind === "bishop" ? "Castle Trails" : "Detective Kingdom";
+
+const xy = (s: string) => [s.charCodeAt(0) - 97, Number(s[1])] as const;
+function clearRay(from: string, to: string, pieces: Piece[]) {
+  const [x, y] = xy(from), [tx, ty] = xy(to);
+  const dx = Math.sign(tx - x), dy = Math.sign(ty - y);
+  for (let a = x + dx, b = y + dy; a !== tx || b !== ty; a += dx, b += dy) {
+    if (pieces.some(p => p.square === String.fromCharCode(a + 97) + b)) return false;
+  }
+  return true;
+}
+export function attacks(piece: Piece, target: string, pieces: Piece[]): boolean {
+  if (piece.square === target || !squares.includes(target)) return false;
+  const [x, y] = xy(piece.square), [tx, ty] = xy(target);
+  const dx = Math.abs(tx - x), dy = Math.abs(ty - y);
+  if (piece.type === "knight") return canJump(piece.square, target);
+  if (piece.type === "king") return Math.max(dx, dy) === 1;
+  if (piece.type === "pawn") return dx === 1 && ty - y === (piece.color === "white" ? 1 : -1);
+  const line = (piece.type !== "bishop" && (dx === 0 || dy === 0)) || (piece.type !== "rook" && dx === dy);
+  return line && clearRay(piece.square, target, pieces);
+}
+export function legalMoves(piece: Piece, pieces: Piece[]): string[] {
+  return squares.filter(to => {
+    const occupant = pieces.find(p => p.square === to);
+    if (occupant?.color === piece.color) return false;
+    if (piece.type !== "pawn") return attacks(piece, to, pieces);
+    if (occupant) return attacks(piece, to, pieces);
+    const [x, y] = xy(piece.square), [tx, ty] = xy(to);
+    const direction = piece.color === "white" ? 1 : -1;
+    return x === tx && (ty - y === direction ||
+      (y === (piece.color === "white" ? 2 : 7) && ty - y === 2 * direction && clearRay(piece.square, to, pieces)));
+  });
+}
+export function targetSquares(m: Mission): string[] {
+  if (m.kind === "coordinate") return m.region.filter(s =>
+    m.objective === "square" ? s === m.value : m.objective === "file" ? s[0] === m.value :
+      m.objective === "rank" ? s[1] === m.value : isDark(s) === (m.objective === "dark"));
+  if (m.kind === "danger") return m.pieces.filter(p => p.color === "white" &&
+    m.pieces.some(enemy => enemy.color === "black" && attacks(enemy, p.square, m.pieces))).map(p => p.square);
+  return [];
+}
+export const exactTargets = (m: Mission, selection: string[]) => {
+  const targets = targetSquares(m);
+  return new Set(selection).size === selection.length && targets.length === selection.length && targets.every(s => selection.includes(s));
+};
+export function initialPosition(m: Mission): Position {
+  return { pieces: "pieces" in m ? m.pieces.map(p => ({ ...p })) : [], actor: "from" in m ? m.from : "",
+    remaining: "targets" in m ? [...m.targets] : [], moves: 0, passes: 0, turn: "white", result: "playing" };
+}
+export function actions(m: Mission, p: Position): Action[] {
+  if (p.result !== "playing" || !("pieces" in m) || m.kind === "danger") return [];
+  const movable = p.pieces.filter(piece => m.kind === "pawn" ? piece.color === p.turn : piece.square === p.actor);
+  const moves = movable.flatMap(piece => legalMoves(piece, p.pieces).map(to => ({ from: piece.square, to })));
+  return m.kind === "pawn" && !moves.length ? [{ pass: true }] : moves;
+}
+export function step(m: Mission, previous: Position, action: Action): Position {
+  if (!actions(m, previous).some(a => "pass" in a ? "pass" in action :
+    !("pass" in action) && a.from === action.from && a.to === action.to)) throw new Error("That move is not allowed.");
+  const next = { ...previous, remaining: [...previous.remaining], moves: previous.moves + 1 };
+  if ("pass" in action) next.passes++;
+  else {
+    const moving = previous.pieces.find(p => p.square === action.from)!;
+    next.pieces = previous.pieces.filter(p => p.square !== action.to).map(p => p === moving ? { ...p, square: action.to } : { ...p });
+    next.actor = action.to;
+    next.passes = 0;
+    if (m.kind === "pawn") {
+      if (action.to[1] === (moving.color === "white" ? "8" : "1")) next.result = moving.color === "white" ? "won" : "lost";
+    } else if (m.kind === "fork") {
+      const knight = next.pieces.find(p => p.square === action.to)!;
+      next.result = next.pieces.filter(p => p.color === "black" && attacks(knight, p.square, next.pieces)).length >= 2 ? "won" : "lost";
+    } else if ("targets" in m) {
+      next.remaining = next.remaining.filter(s => s !== action.to);
+      if (!next.remaining.length) next.result = "won";
+      else if (next.moves >= m.maxMoves) next.result = "lost";
+    }
+  }
+  if (m.kind === "pawn") {
+    next.turn = previous.turn === "white" ? "black" : "white";
+    if (next.result === "playing" && (next.passes >= 2 || next.moves >= m.maxTurns)) next.result = "draw";
+  }
+  return next;
+}
+export function opponent(m: Mission, p: Position): Action {
+  if (m.kind !== "pawn" || p.turn !== "black" || p.result !== "playing") throw new Error("Not a black pawn turn.");
+  const rank = (a: Action) => "pass" in a ? -1 : a.to[1] === "1" ? 100 : (p.pieces.some(piece => piece.square === a.to) ? 20 : 0) + 8 - Number(a.to[1]);
+  return actions(m, p).sort((a, b) => rank(b) - rank(a) || JSON.stringify(a).localeCompare(JSON.stringify(b)))[0];
+}
+export function play(m: Mission, p: Position, action: Action): Position {
+  const next = step(m, p, action);
+  return m.kind === "pawn" && next.result === "playing" && next.turn === "black" ? step(m, next, opponent(m, next)) : next;
+}
+// The pawn solver checks wins against the published deterministic opponent, not all possible opponents.
+export function solution(m: Mission, start = initialPosition(m), limit = 30_000): Action[] | null {
+  if (m.kind === "piece" || m.kind === "coordinate" || m.kind === "danger") return [];
+  const queue = [{ position: start, path: [] as Action[] }];
+  const seen = new Set<string>();
+  for (let cursor = 0; cursor < queue.length; cursor++) {
+    if (cursor >= limit) throw new Error(`Solver bound exceeded: ${m.id}`);
+    const { position, path } = queue[cursor];
+    if (position.result === "won") return path;
+    const key = JSON.stringify(position);
+    if (seen.has(key) || position.result !== "playing") continue;
+    seen.add(key);
+    for (const a of actions(m, position)) queue.push({ position: play(m, position, a), path: [...path, a] });
+  }
+  return null;
+}
+export function validateCatalog(input: unknown): Mission[] {
+  const missions = z.array(missionSchema).parse(input), ids = new Set<string>();
+  for (const m of missions) {
+    if (ids.has(m.id)) throw new Error(`Duplicate activity: ${m.id}`);
+    ids.add(m.id);
+    if (m.kind === "coordinate" && (new Set(m.region).size !== m.region.length || !targetSquares(m).length)) throw new Error(`Invalid board objective: ${m.id}`);
+    if ("pieces" in m) {
+      if (new Set(m.pieces.map(p => p.square)).size !== m.pieces.length) throw new Error(`Overlapping pieces: ${m.id}`);
+      if ("from" in m && !m.pieces.some(p => p.square === m.from && p.color === "white" && p.type === (m.kind === "fork" ? "knight" : m.kind))) throw new Error(`Missing learner piece: ${m.id}`);
+      if ("targets" in m) {
+        if (new Set(m.targets).size !== m.targets.length || m.targets.includes(m.from) ||
+          m.targets.some(s => m.capture ? !m.pieces.some(p => p.square === s && p.color === "black") : m.pieces.some(p => p.square === s))) throw new Error(`Invalid goals: ${m.id}`);
+      }
+      if (m.kind === "pawn" && (m.pieces.some(p => p.type !== "pawn" || ["1", "8"].includes(p.square[1])) || !["white", "black"].every(c => m.pieces.some(p => p.color === c)))) throw new Error(`Invalid pawn race: ${m.id}`);
+      if (m.kind === "danger" ? !targetSquares(m).length : solution(m) === null) throw new Error(`Unsolvable activity: ${m.id}`);
+    }
+  }
+  return missions;
+}

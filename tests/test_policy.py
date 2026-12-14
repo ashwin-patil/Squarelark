@@ -55,9 +55,11 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual([step["uses"] for step in actions], [
             "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
             "actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97",
+            "actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38",
         ])
         self.assertFalse(actions[0]["with"]["persist-credentials"])
         self.assertEqual(actions[1]["with"]["python-version"], "3.12")
+        self.assertEqual(actions[2]["with"]["node-version"], "22")
 
     def test_copilot_setup_installs_dependencies_before_governance_smoke_check(self) -> None:
         workflow = yaml.safe_load(
@@ -67,8 +69,14 @@ class PolicyTests(unittest.TestCase):
         commands = [step["run"] for step in steps if "run" in step]
         self.assertEqual(commands, [
             "python -m pip install --requirement requirements-governance.txt",
+            "npm ci\nnpx playwright install --with-deps chromium webkit\n",
             "python scripts/pr_policy.py --help",
         ])
+        node_setup = next(i for i, step in enumerate(steps)
+                          if step.get("uses", "").startswith("actions/setup-node@"))
+        app_install = next(i for i, step in enumerate(steps)
+                           if step.get("run", "").startswith("npm ci\n"))
+        self.assertLess(node_setup, app_install)
 
     def test_workflows_separate_hosted_verification_from_metadata_policy(self) -> None:
         policy_text = (ROOT / ".github/workflows/pr-policy.yml").read_text(encoding="utf-8")
