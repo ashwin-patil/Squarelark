@@ -2,6 +2,7 @@
 
 ## 2026-12-14
 
+- Correct the required `copilot-setup-steps` job identifier, exercise installed governance dependencies with the CLI smoke check, and document that the default-branch fix must merge before a Copilot retry.
 - Install pinned governance dependencies before PR Policy evaluation, fixing the missing PyYAML import while preserving trusted-base checkout and read-only permissions.
 
 ## 2026-10-06

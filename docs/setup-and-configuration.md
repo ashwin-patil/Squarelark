@@ -14,7 +14,9 @@ The governance checks use Python's standard library, `unittest`, and the PyYAML 
 
 PR Policy installs requirements from the exact trusted base checkout, never the PR head. A repair to that dependency setup must be reviewed and merged into the base branch before a fresh PR policy event can use it; rerunning the old failed run does not update its workflow revision. This bootstrap limitation must not be worked around by executing PR-head code in `pull_request_target`.
 
-`.github/workflows/copilot-setup-steps.yml` is intentionally a minimal governance setup example. Add a project-specific step to install the language runtime/dependencies needed by configured commands. The setup job timeout limits that GitHub Actions job only; it does not set a total Copilot cloud-agent session timeout.
+`.github/workflows/copilot-setup-steps.yml` must contain exactly one job with the identifier `copilot-setup-steps`; another identifier such as `setup` is not recognized by Copilot. This intentionally minimal governance setup installs pinned requirements, then runs `python scripts/pr_policy.py --help` to exercise the governance CLI and its PyYAML import without evaluating PR metadata or running application commands. Add a project-specific step to install the language runtime/dependencies needed by configured commands. The setup job timeout limits that GitHub Actions job only; it does not set a total Copilot cloud-agent session timeout.
+
+The corrected workflow must be reviewed and merged into the default branch before retrying Copilot. A manual `workflow_dispatch` run against a fix branch can validate installation and the smoke check, but does not prove that a real Copilot session recognizes or succeeds with the setup. Retry only after merge and report the actual session outcome.
 
 ## Model preference
 

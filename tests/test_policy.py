@@ -40,6 +40,35 @@ def make_payload() -> dict:
 
 
 class PolicyTests(unittest.TestCase):
+    def test_copilot_setup_has_supported_least_privilege_job(self) -> None:
+        workflow = yaml.safe_load(
+            (ROOT / ".github/workflows/copilot-setup-steps.yml").read_text(encoding="utf-8")
+        )
+        self.assertEqual(set(workflow["jobs"]), {"copilot-setup-steps"})
+        self.assertEqual(workflow["permissions"], {"contents": "read"})
+        job = workflow["jobs"]["copilot-setup-steps"]
+        self.assertEqual(job["runs-on"], "ubuntu-latest")
+        self.assertEqual(job["timeout-minutes"], 15)
+        self.assertNotIn("permissions", job)
+        actions = [step for step in job["steps"] if "uses" in step]
+        self.assertEqual([step["uses"] for step in actions], [
+            "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+            "actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97",
+        ])
+        self.assertFalse(actions[0]["with"]["persist-credentials"])
+        self.assertEqual(actions[1]["with"]["python-version"], "3.12")
+
+    def test_copilot_setup_installs_dependencies_before_governance_smoke_check(self) -> None:
+        workflow = yaml.safe_load(
+            (ROOT / ".github/workflows/copilot-setup-steps.yml").read_text(encoding="utf-8")
+        )
+        steps = next(iter(workflow["jobs"].values()))["steps"]
+        commands = [step["run"] for step in steps if "run" in step]
+        self.assertEqual(commands, [
+            "python -m pip install --requirement requirements-governance.txt",
+            "python scripts/pr_policy.py --help",
+        ])
+
     def test_workflows_separate_hosted_verification_from_metadata_policy(self) -> None:
         policy_text = (ROOT / ".github/workflows/pr-policy.yml").read_text(encoding="utf-8")
         policy = yaml.safe_load(policy_text)
