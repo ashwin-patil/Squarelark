@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { activities, type Orientation } from "../game";
 import { isParentVision, missionById, parentVisionMission, visionRoundIds, visionRoundSize, worldFor, type Mission } from "../engine";
 import {
-  beginVision, createProfile, emptyState, ensureAdventure, loadLearning, localDate, recordEvent, retainHelp, saveLearning, setVisionOrientation,
+  beginVision, createProfile, emptyState, ensureAdventure, loadLearning, localDate, recordEvent, retainHelp, saveLearning, setVisionCoordinates, setVisionOrientation,
   type Learner, type LearningState,
 } from "../learning";
 import { Avatar, Hero, Icon, ProfilePicker, Today, displayName, firstKnight } from "../components/FieldGuide";
@@ -147,6 +147,10 @@ export default function Home() {
     const p = activeLearner(current.current);
     if (p && !p.settings.paused) await persist(s => setVisionOrientation(s, p.id, orientation));
   }
+  async function coordinates(shown: boolean) {
+    const p = activeLearner(current.current);
+    if (p && !p.settings.paused) await persist(s => setVisionCoordinates(s, p.id, shown));
+  }
   async function record(a: Outing, events: AttemptEvent[]) {
     if (ongoing.current?.key !== a.key || current.current?.activeId !== a.profileId) return false;
     return persist(s => events.reduce((s, event) => recordEvent(s, a.profileId, {
@@ -190,6 +194,7 @@ export default function Home() {
             back={lesson.source === "vision" ? "Leave round" : lesson.source === "parentVision" ? "Back to Vision practice" : lesson.source === "daily" ? "Back to daily adventure" : lesson.source === "worlds" ? "Back to worlds" : "Back to Today"}
             vision={lesson.source === "parentVision" || lesson.visionCursor !== undefined ? {
               orientation: active.vision.orientation, onOrient: side => void orient(side),
+              showCoordinates: active.vision.showCoordinates, onCoordinates: shown => void coordinates(shown),
               last: lesson.source === "parentVision" || lesson.visionCursor === visionRoundSize - 1,
               mode: lesson.source === "parentVision" ? "parent" : "round",
             } : undefined}
@@ -203,7 +208,7 @@ export default function Home() {
               onVision={() => show("vision")} onTrail={a => start(missionById(a.id), "trail")} />
             : screen === "worlds" ? <Worlds profile={active} world={world} onWorld={setWorld} onStart={m => start(m, "worlds")} onVision={() => show("vision")} />
             : screen === "vision" ? <Vision profile={active} onStart={() => void startVision()} onParentTarget={target => start(parentVisionMission(target), "parentVision")}
-              onOrient={side => void orient(side)} onToday={() => show("today")} />
+              onOrient={side => void orient(side)} onCoordinates={shown => void coordinates(shown)} onToday={() => show("today")} />
             : screen === "daily" ? <Daily profile={active} onWorlds={() => show("worlds")} onStart={() => {
               const a = active.adventure; if (a && a.cursor < a.missionIds.length) start(missionById(a.missionIds[a.cursor]), "daily");
             }} />

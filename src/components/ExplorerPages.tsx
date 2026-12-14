@@ -3,7 +3,7 @@ import { badgeCriteria, catalog, challengeTopics, missionById, skillName, skills
 import { foundationTopics, pieceTopics } from "../curriculum";
 import { boardSquares, isDark, squares, type Orientation } from "../game";
 import { localDate, milestoneRules, practice, type Learner, type LearningEvent } from "../learning";
-import { firstKnight, Icon, OrientationPicker, PieceArt, titleCase } from "./FieldGuide";
+import { CoordinateLabelsToggle, firstKnight, Icon, OrientationPicker, PieceArt, titleCase } from "./FieldGuide";
 
 export const kindNames: Record<Kind, string> = {
   piece: "Meet the Pieces", movement: "Piece movement patterns", coordinate: "Board Explorer", knight: "Hungry Knight", rook: "Rook Treasure Hunt",
@@ -57,8 +57,9 @@ export function Worlds({ profile, world, onWorld, onStart, onVision }: { profile
     </section></>;
 }
 
-export function Vision({ profile, onStart, onParentTarget, onOrient, onToday }: {
+export function Vision({ profile, onStart, onParentTarget, onOrient, onCoordinates, onToday }: {
   profile: Learner; onStart: () => void; onParentTarget: (target: string) => void; onOrient: (orientation: Orientation) => void; onToday: () => void;
+  onCoordinates: (shown: boolean) => void;
 }) {
   const { orientation, round } = profile.vision;
   const complete = round?.cursor === visionRoundSize;
@@ -69,6 +70,7 @@ export function Vision({ profile, onStart, onParentTarget, onOrient, onToday }: 
     <section className="paper"><h2>{complete ? "Round complete!" : round ? "Your round is waiting" : "Find four squares"}</h2>
       <p className="lede">{round ? `${round.cursor} of ${visionRoundSize} markers placed.` : "Try at your own pace. Leave anytime and pick up where you stopped."}</p>
       <OrientationPicker orientation={orientation} onChange={onOrient} disabled={profile.settings.paused} />
+      <CoordinateLabelsToggle shown={profile.vision.showCoordinates} onChange={onCoordinates} disabled={profile.settings.paused} />
       <div className="actions-row"><button className="primary" disabled={profile.settings.paused} onClick={onStart}>
         {complete ? "Play another round" : round ? "Resume round" : "Start round"} <Icon name="arrow" size={16} /></button>
         <button className="text-action" onClick={onToday}>{complete ? "Done for now" : "Back to Today"}</button></div>
@@ -84,22 +86,25 @@ export function Vision({ profile, onStart, onParentTarget, onOrient, onToday }: 
       <div className="actions-row"><button className="primary" disabled={profile.settings.paused} onClick={() => onParentTarget(target)}>Hand over the board <Icon name="arrow" size={16} /></button></div>
       <p className="play-note">This practice is saved for {profile.name}. The target is not shown in the journal until after placement.</p>
     </section>
-    <FreeVisionBoard />
+    <FreeVisionBoard showCoordinates={profile.vision.showCoordinates} onCoordinates={onCoordinates} paused={profile.settings.paused} />
   </div></>;
 }
 
-function FreeVisionBoard() {
+function FreeVisionBoard({ showCoordinates, onCoordinates, paused }: {
+  showCoordinates: boolean; onCoordinates: (shown: boolean) => void; paused: boolean;
+}) {
   const [orientation, setOrientation] = useState<Orientation>("white");
   const [marker, setMarker] = useState<string | null>(null);
   return <details className="paper free-board-panel"><summary>Explore the board</summary><h2>Free board</h2>
     <p className="lede">Place or move a marker anywhere. Free-board play is just for exploring; it doesn’t change saved practice or mastery.</p>
     <OrientationPicker orientation={orientation} onChange={setOrientation} />
+    <CoordinateLabelsToggle shown={showCoordinates} onChange={onCoordinates} disabled={paused} />
     <div className="board free-board" role="group" aria-label={`${titleCase(orientation)}-facing free board`}>
       {boardSquares(orientation).map((square, index) => <button key={square} type="button" className={`square ${isDark(square) ? "dark" : "light"}`}
         aria-label={`${square}, ${isDark(square) ? "dark" : "light"} square${marker === square ? ", marker placed" : ""}`}
         aria-pressed={marker === square} onClick={() => setMarker(square)}>
-        {index % 8 === 0 && <span className="rank" aria-hidden="true">{square[1]}</span>}
-        {index >= 56 && <span className="file" aria-hidden="true">{square[0]}</span>}
+        {showCoordinates && index % 8 === 0 && <span className="rank" aria-hidden="true">{square[1]}</span>}
+        {showCoordinates && index >= 56 && <span className="file" aria-hidden="true">{square[0]}</span>}
         {marker === square && <span className="placed-marker"><Icon name="check" size={21} /></span>}
       </button>)}
     </div>

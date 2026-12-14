@@ -31,6 +31,7 @@ const previousProfileSchema = z.strictObject({
 });
 const visionSchema = z.strictObject({
   orientation: z.enum(orientations),
+  showCoordinates: z.boolean().default(true),
   round: z.strictObject({ id: z.string().min(1), index: z.number().int().nonnegative(), cursor: z.number().int().min(0).max(visionRoundSize) }).nullable(),
 });
 const profileSchema = previousProfileSchema.extend({ vision: visionSchema });
@@ -42,7 +43,7 @@ const previousStateSchema = stateSchema.extend({ version: z.literal(2), profiles
 export type Learner = z.infer<typeof profileSchema>;
 export type LearningEvent = z.infer<typeof eventSchema>;
 export type LearningState = z.infer<typeof stateSchema>;
-const emptyVision = (): Learner["vision"] => ({ orientation: "white", round: null });
+const emptyVision = (): Learner["vision"] => ({ orientation: "white", showCoordinates: true, round: null });
 export const emptyState = (): LearningState => ({ version: 3, revision: 0, activeId: null, profiles: [] });
 export function localDate(now = new Date()): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
@@ -150,6 +151,9 @@ export function resetProfile(state: LearningState, id: string) {
 }
 export function setVisionOrientation(state: LearningState, id: string, orientation: Orientation) {
   return updateProfile(state, id, p => ({ ...p, vision: { ...p.vision, orientation } }));
+}
+export function setVisionCoordinates(state: LearningState, id: string, showCoordinates: boolean) {
+  return updateProfile(state, id, p => ({ ...p, vision: { ...p.vision, showCoordinates } }));
 }
 export function beginVision(state: LearningState, id: string): LearningState {
   return updateProfile(state, id, p => {

@@ -22,6 +22,8 @@ Reload opens **Today**. Your next foundation activity, unfinished Knight Trail, 
 
 After foundations and Vision, Today suggests each piece's introduction and movement games, with board revisits between learning. In **Piece Parade**, use **Continue Pawn/Rook/Knight/Bishop/Queen/King** to return to that piece's first unfinished activity. You may instead pick any card. In new interaction/tactic games, choose a white piece and a destination. An incorrect legal move counts as practice; restart to try another. A king's unsafe square is not a legal move, and a pinned piece cannot expose its king. These are bounded examples only: no castling, en passant, promotion choice or full-game opponent is included.
 
+Use **File and rank labels: on/off** in Vision to hide or restore the small letters and numbers on the board edges. Labels start on and the choice is saved for each explorer across rounds, grown-up prompts and the free board. Turning them off does not hide an app-chosen target prompt, change square names for assistive technology or alter progress. You can turn the labels back on during practice.
+
 ## 🏰 Understand the rewards
 
 ![Reward flow: practice builds history; helped completions count as participation; mastery needs at least three distinct independent completions across two sessions, with both skills for combined badges. Credit: GitHub @ashwin-patil.](images/reward-flow.svg)

@@ -169,6 +169,78 @@ test("vision keeps canonical placements, assistance, orientation and round progr
   await expect(heading(page, "Find h1")).toBeVisible();
 });
 
+for (const side of ["White", "Black"]) {
+  test(`Vision labels can be hidden without changing ${side}-facing targets, controls or explorer progress`, async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.goto("/");
+    await createExplorer(page, "Label scout");
+    await button(page, "Vision practice").click();
+    const toggle = () => page.getByRole("button", { name: /^File and rank labels:/ }).first();
+    await expect(toggle()).toHaveAttribute("aria-pressed", "true");
+    await button(page, `${side}-facing`).click();
+    await toggle().click();
+    await button(page, "Start round").click();
+    const labels = page.locator(".board .file, .board .rank");
+    await expect(labels).toHaveCount(0);
+    await expect(heading(page, "Find a4")).toBeVisible();
+    await expect(page.locator(".instruction")).toContainText("a4");
+    await expect(square(page, "a4")).toHaveAccessibleName("a4, light square");
+    await square(page, "b4").tap();
+    await expect(page.getByText(/That was b4/)).toBeVisible();
+    await toggle().click();
+    await expect(labels).toHaveCount(16);
+    await expect(page.getByText(/That was b4/)).toBeVisible();
+    await toggle().click();
+    await expect(labels).toHaveCount(0);
+    await expect(toggle()).toBeEnabled();
+    await square(page, "b4").focus();
+    await page.keyboard.press(side === "White" ? "ArrowLeft" : "ArrowRight");
+    await expect(square(page, "a4")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(heading(page, "Marker placed on a4!")).toBeVisible();
+    await button(page, "Next marker").click();
+    await expect(heading(page, "Find b4")).toBeVisible();
+    await button(page, "Leave round").click();
+    await page.reload();
+    await button(page, "Vision practice").click();
+    await expect(toggle()).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByText("1 of 4 markers placed.")).toBeVisible();
+    await expect(button(page, `${side}-facing`)).toHaveAttribute("aria-pressed", "true");
+
+    await page.getByLabel("Target coordinate").selectOption("b4");
+    await button(page, "Hand over the board").click();
+    await expect(labels).toHaveCount(0);
+    await expect(heading(page, "Find the called square")).toBeVisible();
+    await toggle().click();
+    await expect(labels).toHaveCount(16);
+    await toggle().click();
+    await square(page, "b4").tap();
+    await expect(heading(page, "Marker placed on b4!")).toBeVisible();
+    await button(page, "Back to Vision practice").last().click();
+    await expect(page.getByText("1 of 4 markers placed.")).toBeVisible();
+
+    const free = page.locator(".free-board-panel");
+    await free.locator("summary").click();
+    await free.getByRole("button", { name: `${side}-facing`, exact: true }).click();
+    await expect(free.locator(".rank, .file")).toHaveCount(0);
+    await free.getByRole("button", { name: /^a4,/ }).tap();
+    await free.getByRole("button", { name: /^File and rank labels:/ }).click();
+    await expect(free.locator(".rank, .file")).toHaveCount(16);
+    await expect(free.getByText("Marker on a4.")).toBeVisible();
+    await expect(free.getByRole("button", { name: `${side}-facing`, exact: true })).toHaveAttribute("aria-pressed", "true");
+    await free.getByRole("button", { name: /^File and rank labels:/ }).click();
+
+    await button(page, "Switch profile: Label scout").click();
+    await createExplorer(page, "Other labels");
+    await button(page, "Vision practice").click();
+    await expect(toggle()).toHaveAttribute("aria-pressed", "true");
+    await button(page, "Switch profile: Other labels").click();
+    await button(page, "Label scout").click();
+    await button(page, "Vision practice").click();
+    await expect(toggle()).toHaveAttribute("aria-pressed", "false");
+  });
+}
+
 for (const [width, height] of [[768, 1024], [1024, 768], [820, 1180], [1180, 820]]) {
   test(`foundation and vision touch controls fit ${width}x${height}`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height });
@@ -213,7 +285,7 @@ for (const [width, height] of [[768, 1024], [1024, 768], [820, 1180], [1180, 820
     await button(page, "Vision practice").tap();
     await button(page, "Black-facing").tap();
     await button(page, "Start round").tap();
-    await initialViewport("vision", [button(page, "Leave round"), button(page, "Black-facing"), button(page, "Get a hint"), button(page, "Listen")]);
+    await initialViewport("vision", [button(page, "Leave round"), button(page, "Black-facing"), button(page, "File and rank labels: on"), button(page, "Get a hint"), button(page, "Listen")]);
     await square(page, "a4").tap();
     await expect(heading(page, "Marker placed on a4!")).toBeVisible();
   });

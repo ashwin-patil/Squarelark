@@ -5,7 +5,7 @@ import {
 } from "../engine";
 import { boardSquares, isDark, squares, type Orientation } from "../game";
 import type { Assistance, RecordInput } from "../learning";
-import { Icon, Listen, OrientationPicker, PieceArt, pieceClues, titleCase } from "./FieldGuide";
+import { CoordinateLabelsToggle, Icon, Listen, OrientationPicker, PieceArt, pieceClues, titleCase } from "./FieldGuide";
 
 type Props = {
   mission: Mission;
@@ -18,15 +18,15 @@ type Props = {
   onRecord: (events: AttemptEvent[]) => Promise<boolean>;
   onNext: () => void;
   onBack: () => void;
-  vision?: { orientation: Orientation; onOrient: (orientation: Orientation) => void; last: boolean; mode: "round" | "parent" };
+  vision?: { orientation: Orientation; onOrient: (orientation: Orientation) => void; showCoordinates: boolean; onCoordinates: (shown: boolean) => void; last: boolean; mode: "round" | "parent" };
 };
 export type AttemptEvent = Pick<RecordInput, "id" | "assistance" | "outcome" | "now" | "visionMode">;
 type Move = Extract<Action, { from: string }>;
 
-function Board({ mission, position, selected, marked, demo, done, onSquare, orientation, marker, clue, selectionPuzzle, drawing, patterns = [], answerPaths = [] }: {
+function Board({ mission, position, selected, marked, demo, done, onSquare, orientation, marker, clue, showCoordinates = true, selectionPuzzle, drawing, patterns = [], answerPaths = [] }: {
   mission: Mission; position: Position; selected: string[]; marked: string[];
   demo?: Action; done: boolean; onSquare: (square: string) => void;
-  orientation?: Orientation; marker?: string; clue?: string; selectionPuzzle: boolean;
+  orientation?: Orientation; marker?: string; clue?: string; showCoordinates?: boolean; selectionPuzzle: boolean;
   drawing?: { onChange: (path: string[]) => void; onCancel: () => void };
   patterns?: string[][]; answerPaths?: string[][];
 }) {
@@ -116,7 +116,7 @@ function Board({ mission, position, selected, marked, demo, done, onSquare, orie
       const piece = position.pieces.find(p => p.square === s);
       const outside = mission.kind === "coordinate" && !mission.region.includes(s);
       const target = marked.includes(s), chosen = selected.includes(s);
-      const fileClue = i >= 56 && clue?.[0] === s[0], rankClue = i % 8 === 0 && clue?.[1] === s[1];
+      const fileClue = showCoordinates && i >= 56 && clue?.[0] === s[0], rankClue = showCoordinates && i % 8 === 0 && clue?.[1] === s[1];
       const label = [s, isDark(s) ? "dark square" : "light square", piece && `${piece.color} ${piece.type}`,
         outside && "outside the patch", target && "highlighted goal", chosen && "selected",
         fileClue && "highlighted file label", rankClue && "highlighted rank label", marker === s && "marker placed",
@@ -129,8 +129,8 @@ function Board({ mission, position, selected, marked, demo, done, onSquare, orie
           if (e.detail && suppressClick.current) { suppressClick.current = false; return; }
           if (!done && !outside) onSquare(s);
         }}>
-        {i % 8 === 0 && <span className={`rank${rankClue ? " axis-clue" : ""}`} aria-hidden="true">{s[1]}</span>}
-        {i >= 56 && <span className={`file${fileClue ? " axis-clue" : ""}`} aria-hidden="true">{s[0]}</span>}
+        {showCoordinates && i % 8 === 0 && <span className={`rank${rankClue ? " axis-clue" : ""}`} aria-hidden="true">{s[1]}</span>}
+        {showCoordinates && i >= 56 && <span className={`file${fileClue ? " axis-clue" : ""}`} aria-hidden="true">{s[0]}</span>}
         {marker === s ? <span className="placed-marker"><Icon name="check" size={21} /></span>
           : piece ? <PieceArt piece={piece.type} /> : target ? <span className="square-star"><Icon name="spark" size={24} /></span> : null}
         {dots.includes(s) && <span className="demo-dot" />}
@@ -307,7 +307,8 @@ export default function MissionPlayer({ mission: m, trail, back, firstTrophy, in
       {m.kind === "coordinate" && <p className="board-instructions" id="board-help">
         {m.region.length < 64 && "Play in the clear patch. "}Tap a square, or use arrow keys and Enter.
       </p>}
-      {vision ? <OrientationPicker orientation={vision.orientation} onChange={vision.onOrient} disabled={!open} />
+      {vision ? <><OrientationPicker orientation={vision.orientation} onChange={vision.onOrient} disabled={!open} />
+        <CoordinateLabelsToggle shown={vision.showCoordinates} onChange={vision.onCoordinates} disabled={!open} /></>
         : <details className="rule-book"><summary>{showIntroduction ? "How this works" : "Revisit the introduction"}</summary><p>{!showIntroduction && introduction !== lessons[m.kind] && <>{introduction} </>}{m.kind === "movement" ? movementRules[m.piece] : lessons[m.kind]}</p></details>}
       <Listen text={[showIntroduction && introduction, m.instruction, help === 2 ? demonstration : help === 1 ? m.hint : ""].filter(Boolean).join(" ")} />
       {compact && <>{controls}<div className="feedback" aria-live="polite" aria-atomic="true">{hint}</div></>}
@@ -317,7 +318,7 @@ export default function MissionPlayer({ mission: m, trail, back, firstTrophy, in
       {m.kind === "piece" ? <><p className="play-note">Both colors have the same shapes. Choose either {m.answer}.</p>
         <PieceChoices mission={m} locked={!open} demonstrated={help === 2 || done} onPick={p => record(p === m.answer, () => setMessage(`That’s the ${p}. Let’s look for the ${m.answer} together.`))} /></> :
         <Board mission={m} position={position} selected={selected} marked={marked} demo={demo} done={!open} onSquare={chooseSquare}
-            selectionPuzzle={multi} orientation={vision?.orientation} marker={vision && done ? targets[0] : undefined}
+            selectionPuzzle={multi} orientation={vision?.orientation} showCoordinates={vision?.showCoordinates} marker={vision && done ? targets[0] : undefined}
             clue={vision && help === 1 && m.kind === "coordinate" ? m.value : undefined}
             patterns={revealMovement && m.kind === "movement" ? movementDemonstration(m) : undefined}
             answerPaths={revealMovement && m.kind === "movement" ? targets.map(to => movementPaths(m, to)[0]) : undefined}

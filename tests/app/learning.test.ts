@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
-import { beginVision, createProfile, deleteProfile, emptyState, ensureAdventure, exportBackup, importBackup, introduce, loadLearning, migrate, practice, recordEvent, renameProfile, resetProfile, retainHelp, saveLearning, setVisionOrientation, validateState, weekKey, type LearningState, type RecordInput } from "../../src/learning";
+import { beginVision, createProfile, deleteProfile, emptyState, ensureAdventure, exportBackup, importBackup, introduce, loadLearning, migrate, practice, recordEvent, renameProfile, resetProfile, retainHelp, saveLearning, setVisionCoordinates, setVisionOrientation, validateState, weekKey, type LearningState, type RecordInput } from "../../src/learning";
 import { catalog, dailyKinds, kinds, missionById, movementActivities, pieceTeachingOrder, skills, visionRoundIds } from "../../src/engine";
 import { foundationTopics, pieceTopics, recommend } from "../../src/curriculum";
 
@@ -206,7 +206,7 @@ describe("foundation and vision progress", () => {
     expect(beginVision(state, id)).toEqual(state);
     expect(() => recordEvent(state, id, event("vision-a4", "visit", { visionRoundId: roundId }))).toThrow("round has changed");
     state = createProfile(state, "Other", "frog");
-    expect(learner(state).vision).toEqual({ orientation: "white", round: null });
+    expect(learner(state).vision).toEqual({ orientation: "white", showCoordinates: true, round: null });
     expect(importBackup(exportBackup(state), state.revision)).toEqual(state);
     const broken = structuredClone(state);
     broken.profiles[0].vision.round!.cursor = 2;
@@ -225,8 +225,33 @@ describe("foundation and vision progress", () => {
     expect(() => recordEvent(state, id, event("parent-vision-b4", "visit"))).toThrow("vision round has changed");
     state = createProfile(state, "Other", "frog");
     expect(learner(state).history).toHaveLength(0);
-    expect(learner(state).vision).toEqual({ orientation: "white", round: null });
+    expect(learner(state).vision).toEqual({ orientation: "white", showCoordinates: true, round: null });
     expect(importBackup(exportBackup(state), state.revision)).toEqual(state);
+  });
+  it("persists visual coordinate preferences without changing progress and defaults older backups to visible labels", async () => {
+    let state = scout();
+    const id = state.activeId!;
+    state = beginVision(state, id);
+    state = setVisionOrientation(state, id, "black");
+    state = retainHelp(state, id, "vision-a4", "hinted");
+    const before = structuredClone(learner(state));
+    state = setVisionCoordinates(state, id, false);
+    expect(learner(state)).toEqual({ ...before, vision: { ...before.vision, showCoordinates: false } });
+    state = await saveLearning(state);
+    expect(await loadLearning()).toEqual(state);
+    expect(importBackup(exportBackup(state), state.revision)).toEqual(state);
+    state = createProfile(state, "Other", "frog");
+    expect(learner(state).vision.showCoordinates).toBe(true);
+    expect(state.profiles[0].vision.showCoordinates).toBe(false);
+    const older = {
+      ...state,
+      profiles: state.profiles.map(profile => ({
+        ...profile, vision: { orientation: profile.vision.orientation, round: profile.vision.round },
+      })),
+    };
+    const migrated = migrate(older);
+    expect(migrated.profiles[0]).toEqual({ ...before, vision: { ...before.vision, showCoordinates: true } });
+    expect(() => validateState({ ...state, profiles: [{ ...learner(state), vision: { ...learner(state).vision, showCoordinates: "off" } }] })).toThrow();
   });
   it("preserves v2 board awards without using a revealed answer as new independent evidence", () => {
     let state = scout();

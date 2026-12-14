@@ -70,6 +70,8 @@ The broad diagram-to-practice/mini-game teaching structure is inspired by the pu
 
 ## Authoring and provenance
 
+Vision's `showCoordinates` preference hides only visual file/rank edge labels, including label highlights, on app-chosen, parent-target and free boards. App prompts, accessible square names, keyboard navigation, orientation, markers and current round state are unchanged. The preference is stored per explorer; older version-3 saves/backups without the field default to `true`, and new exports retain the choice. This additive visual preference does not reinterpret existing learning evidence or bump activity content versions. AC-18 evidence: `tests/app/learning.test.ts` covers save/load, old-state defaults, backup and profile isolation; `tests/e2e/foundations.spec.ts` exercises both orientations and all three Vision modes, target/keyboard preservation and the four tablet sizes.
+
 Add schema-valid authored records. Vision prompts use stable IDs from the authored target sets, not randomly generated content. Run `npm run validate:content`, which executes the original trail tests and the full catalog/engine suite. Validate target existence, overlaps, correct actor, exact foundation sets, IDs, limits, and objective solvability. The allocation test intentionally fails if content is silently added, removed or padded outside the approved scope.
 
 Treat IDs, skill associations and content versions as persistence contracts. A materially changed activity needs a new content version and an explicit history migration; do not silently reinterpret old mastery evidence. Version 1 progress without dates retains completion but does not invent practice calendar or mastery records.

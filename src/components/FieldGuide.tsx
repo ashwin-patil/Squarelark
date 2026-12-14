@@ -205,6 +205,13 @@ export function OrientationPicker({ orientation, onChange, disabled }: {
   </div>;
 }
 
+export function CoordinateLabelsToggle({ shown, onChange, disabled }: {
+  shown: boolean; onChange: (shown: boolean) => void; disabled?: boolean;
+}) {
+  return <button type="button" className="text-action" aria-pressed={shown} disabled={disabled}
+    onClick={() => onChange(!shown)}>File and rank labels: {shown ? "on" : "off"}</button>;
+}
+
 export function Listen({ text }: { text: string }) {
   const [notice, setNotice] = useState("");
   useEffect(() => {

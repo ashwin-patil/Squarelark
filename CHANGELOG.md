@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add a default-on, per-explorer file/rank label toggle to Vision rounds, grown-up prompts and free-board exploration. Hiding visual edge labels preserves target prompts, canonical squares, keyboard access and progress; older backups keep labels on.
 - Recommend Foundation garden after profile creation and expand Board Explorer to four activities each for files, ranks, light/dark squares and coordinates. Revisit taught concepts across later practice without locking any world or removing the original Knight Trail or Daily adventure.
 - Add reusable four-target Vision practice with White-facing and Black-facing views, optional local Listen, and per-explorer round continuation. Guided activities and requested help count as assisted practice; existing histories, badges and backups are preserved.
 - Reorganize the curriculum into six open worlds, retaining existing activity IDs, records and the original Daily pool.
