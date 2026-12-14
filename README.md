@@ -25,7 +25,7 @@ Make the first steps in chess feel like exploration, not an exam. Begin with pie
 
 | | Capability | What it means |
 |---|---|---|
-| ♞ | **Learn through play** | 84 original world activities, plus four-target Vision practice rounds from either side of the board. Start with Foundation garden or pick any world. |
+| ♞ | **Learn through play** | 120 original world activities, four-target Vision rounds, grown-up-selected coordinate prompts and an unscored free board. Start with Foundation garden or pick any world. |
 | 🗺️ | **Take a short adventure** | Four or five stops, saved outing progress, review and at most one new activity kind. Replay worlds whenever you like. |
 | 💡 | **Get help without penalty** | Hints, demonstrations and optional local English narration; text is always available. Help is distinguished from independent mastery. |
 | 🏰 | **See progress grow** | A practice journal, castle rewards and ten evidence-linked mastery badges. Practice days and weeks accumulate without resetting after breaks. |
@@ -45,16 +45,16 @@ These are simplified learning games, not a full-game chess opponent. See [activi
 
 ## 🚶 Your first adventure
 
-Start with **Today** for the suggested board activities, **Vision practice** for coordinate placement, or **Explore worlds** for any other activity. Foundation garden, Piece Parade, Movement Forest, Pawn Paths, Interactions Garden and Tactics Trail organize the existing curriculum; every world stays accessible. The original Knight Trail is still on Today.
+Start with **Today** for the suggested board activities, **Vision practice** for coordinate placement, or **Explore worlds** for any other activity. Foundation garden, Piece Parade, Movement Forest, Pawn Paths, Interactions Garden and Tactics Trail organize the curriculum; every world stays accessible. Vision includes app-chosen rounds, a grown-up-chosen hidden target and an unscored free board.
 
-In **Piece Parade**, meet each piece, follow its movement arrows, then try four games per piece: guided tracing, your own paths and reachable-star choices. Draw with a finger or mouse, tap the squares in order, or use arrow keys and Enter. King practice is empty-board movement only, not king safety. Hints are welcome; breaks never remove earned milestones. Follow the [visual play guide](docs/PLAY_GUIDE.md) for screen-by-screen actions.
+In **Piece Parade**, meet each piece, follow its movement arrows, then try four games per piece: guided tracing, your own paths and reachable-star choices. **Interactions Garden** teaches attack, defense, fair trades and gambits. **Tactics Trail** explores pins, skewers, batteries, discovered attacks, check, checkmate, stalemate and safe king movement. These are bounded mini-positions, not a complete chess ruleset. Draw with a finger or mouse, tap the squares in order, or use arrow keys and Enter. Hints are welcome; breaks never remove earned milestones. Follow the [visual play guide](docs/PLAY_GUIDE.md) for screen-by-screen actions.
 
 ## 👪 Child view, parent view
 
 | For the child | For the parent |
 |---|---|
 | Notice a piece or square, try a move, ask for help, and replay at your own pace. | Ask for explanations, notice assistance, celebrate effort, and protect local progress. |
-| Practice piece recognition, board coordinates, movement, route planning, threat spotting, forks and pawn promotion. | Use the journal and badge evidence as conversation starters, not a standardized ability score. |
+| Practice piece recognition, board coordinates, movement, route planning, threats, exchanges, tactics, king safety and pawn promotion. | Use the journal and badge evidence as conversation starters, not a standardized ability score. |
 
 [See the child and parent guide](docs/FAMILY_GUIDE.md) for each activity's intended skills and practical parent prompts. These are chess practice opportunities, not guaranteed learning gains or a claim that the app teaches the complete rules of chess.
 

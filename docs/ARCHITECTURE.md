@@ -17,7 +17,7 @@
 | App shell | Active explorer, screen navigation, save guard and visible persistence errors. | [`src/app/page.tsx`](../src/app/page.tsx) |
 | Field guide | Entry experience, avatars, reusable artwork/icons, Today and local speech. | [`FieldGuide.tsx`](../src/components/FieldGuide.tsx) |
 | Mission player | Board input, activity feedback, hints/demonstrations and attempt delivery. | [`MissionPlayer.tsx`](../src/components/MissionPlayer.tsx) |
-| Explorer pages | Daily outings, worlds, the Vision round lobby, treasure room and practice journal. | [`ExplorerPages.tsx`](../src/components/ExplorerPages.tsx) |
+| Explorer pages | Daily outings, six open worlds, app-chosen/parent Vision, unscored free board, treasure room and journal. | [`ExplorerPages.tsx`](../src/components/ExplorerPages.tsx) |
 | Grown-up area | Profile settings, pause, backup/restore and confirmed reset/deletion. | [`GrownUps.tsx`](../src/components/GrownUps.tsx) |
 | Content + rules | Original first trail/full catalog, schemas, move geometry, objectives and bounded solving. | [`content/`](../content/), [`game.ts`](../src/game.ts), [`engine.ts`](../src/engine.ts) |
 | Learning + storage | Foundation recommendations, event validation, assistance, round and adventure continuation, badges/calendar, migration and revision-checked transactions. | [`curriculum.ts`](../src/curriculum.ts), [`learning.ts`](../src/learning.ts) |
@@ -37,9 +37,11 @@ The static host is a delivery dependency, not a learning-record API. Shared-brow
 | A stale revision cannot overwrite newer progress. | Another tab's committed work is protected; this is conflict detection, not live collaboration. |
 | Stable activity IDs, skill mappings and content versions persist. | Content edits must not reinterpret old evidence. |
 
-Vision records canonical target IDs and the facing used for each attempt. Orientation changes board order, labels and keyboard travel, not the coordinate passed to the rule engine. The learning state advances a round cursor only with a saved completion for its expected target. Schema v3 adds the per-explorer orientation and round; backups retain the same envelope and can import v1/v2 states without inventing Vision history.
+Vision records canonical target IDs, facing and round-versus-parent mode. Parent targets use stable per-square IDs but generic learner-facing titles and prompts; they do not advance app-chosen round cursors. Orientation changes board order, labels and keyboard travel, not the coordinate passed to the rule engine. Free-board state is ephemeral and emits no progress. The learning schema remains v3; optional event-mode defaults preserve older round history and backups.
 
 Movement activities add a discriminated `movement` content kind and distinct `movement-<piece>` practice skills, not new badge evidence. The player validates full square sequences against empty-board geometry and renders SVG movement arrows over the shared keyboard-accessible board. Pointer samples are interpolated in board coordinates; taps and keyboard choices feed the same path check. Existing v3 history/completion/help fields persist the new activities without a storage-shape change; old IDs and skill mappings are untouched. The explicit `dailyKinds`/`dailyCatalog` keep new practice out of the legacy Daily discovery schedule.
+
+Challenge kinds add 12 interaction and 24 tactic/king-safety positions in `content/deferred.json`. Objective predicates check resulting attack/defense/trade/gambit or tactic geometry; challenge-only safe-move generation prevents self-check, king capture and unsafe king destinations. Local mate/stalemate evaluation searches every opposing piece's legal safe move while intentionally omitting castling, en passant and promotion choice. `interaction-<topic>` and `tactic-<topic>` evidence is independent from legacy badges and the original Daily pool.
 
 ## 4. Offline and update lifecycle
 

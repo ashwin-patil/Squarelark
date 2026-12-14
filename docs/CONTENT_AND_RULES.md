@@ -1,6 +1,6 @@
 # Squarelark content and mini-game rules
 
-The curriculum has **84 original world activities** and **12 reusable Vision targets**, not standard chess games. The PDFs informed the learning sequence but none of their cards, text or artwork is republished. Existing activity IDs retain their original setups; `content/worlds.json`, `content/foundations.json` and `content/movement.json` hold the authored world activities beyond the first trail. Activity content version is 1. Asset/cache and storage versions are independent.
+The curriculum has **120 world activities**, 12 app-chosen Vision targets and 64 possible grown-up-selected Vision targets. The PDFs informed the learning sequence but none of their cards, text or artwork is republished. Existing activity IDs retain their original setups; `content/worlds.json`, `content/foundations.json`, `content/movement.json` and `content/deferred.json` hold authored activities beyond the first trail. Activity content version is 1. Asset/cache and storage versions are independent.
 
 | Source mechanic | Digital kind | IDs / count | Success rule |
 |---|---|---|---|
@@ -8,6 +8,10 @@ The curriculum has **84 original world activities** and **12 reusable Vision tar
 | Original movement games | `movement` | move-pawn/rook/knight/bishop/queen/king-01..04 / 24 | Trace a complete movement pattern, or select exactly the reachable offered stars on an empty board. |
 | G08 Board Explorer | `coordinate` | square-01..06, file-01..03, rank-01..03, shade-01..02, place-01..02 / 16 | Four distinct tasks each for files, ranks, light/dark and intersections. Select the exact set (or tap a single guided intersection). |
 | Vision practice | `coordinate` | `vision-<square>` / 12 | Tap the prompted canonical square to place a marker; no chess move geometry. Either orientation gives the same answer. |
+| Grown-up Vision prompt | `coordinate` | `parent-vision-<square>` / 64 | A grown-up selects and says a coordinate; the learner sees only a generic prompt, then places a marker. A successful placement reveals the square. |
+| Interaction games | `interaction` | attack/defend/trade/gambit / 12 | Three distinct positions per concept. Evaluate attacks, newly defended targets, equal-value captures with a safe recapture, and pawn offers that create a threat. |
+| Tactics and king safety | `tactic` | pin/skewer/battery/discovered/check/checkmate/stalemate/king-safety / 24 | Three distinct positions per concept. Solve by legal moves, with self-check prevention and local check, mate and stalemate evaluation. |
+| Free-board Vision | UI-only | one unscored board | Move a marker and flip orientation without creating learning or mastery evidence. |
 | G01 Hungry Knight | `knight` | knight-01..08 / 8 | Capture required pawns within the declared move limit; decoys are not required. Final two activities require sequential captures. |
 | G02 Rook Treasure Hunt | `rook` | rook-01..06 / 6 | Visit all empty treasure squares or capture every required pawn within the move limit; never jump blockers. |
 | G03 Bishop Maze | `bishop` | bishop-01..06 / 6 | Visit/capture all declared goals by unblocked diagonals within the move limit. |
@@ -17,7 +21,9 @@ The curriculum has **84 original world activities** and **12 reusable Vision tar
 
 ## Explicit simplified rules
 
-No check, checkmate, castling or en passant is implied. Kings in identification/attack exercises are ordinary displayed targets; kingless drills must not be sent to a standard-FEN chess engine. Only the designated learner piece moves, except in pawn races where any legal white pawn can move. Friendly pieces block, the first enemy may be captured, and sliding pieces cannot jump. Empty treasure goals stay visible; identifying attacks/forks must not highlight the answer until demonstration.
+Original catalog missions and pawn races retain their documented simplified rules. New challenge positions require both kings and use a bounded local legal-move evaluator: the learner cannot move a king into check, leave their king in check, capture a king, or move a pinned piece so its king is exposed. Checkmate means the black king is in check with no safe legal move; stalemate means it is not in check and has no safe legal move. These calculations do not include castling, en passant, promotion choice, repetition, fifty-move rules or a full-game opponent. The app does not play an opponent response in these single-move challenges.
+
+Attack and defense objectives are checked against the resulting position. A trade is a same-value capture that can safely be recaptured; a gambit offers a pawn that is attacked while a white piece creates pressure on a valuable target. Pin, skewer, battery and discovered-attack tasks test their line geometry, not merely a visual alignment. All authored challenge attempts preserve help provenance; independent mastery labels remain separate from the existing badges.
 
 White pawns move toward rank 8, black toward rank 1. An initial two-square move is permitted only from rank 2/7 with both squares empty. Captures are one square diagonally. Reaching the last rank immediately ends the exercise; no promoted piece selection is needed. White starts. Black prioritizes promotion, then capture, then the most advanced destination; lexical from/to ordering resolves ties. A side passes only if it has no move. Two consecutive passes or the declared half-turn cap is a draw, never a win.
 
@@ -39,10 +45,10 @@ The six open worlds group the existing activities without changing their IDs, se
 | Piece Parade | Pawn, rook, knight, bishop, queen and king: recognition plus four movement games each | `piece`, `movement` |
 | Movement Forest | Hungry Knight, Rook Treasure Hunt and Bishop Maze | `knight`, `rook`, `bishop` |
 | Pawn Paths | Pawn Race | `pawn` |
-| Interactions Garden | Danger Detective | `danger` |
-| Tactics Trail | Double Trouble | `fork` |
+| Interactions Garden | Danger Detective; Attack, Defend, Trade and Gambit | `danger`, `interaction` |
+| Tactics Trail | Double Trouble; Pin, Skewer, Battery, Discovered Attack, Check, Checkmate, Stalemate and King Safety | `fork`, `tactic` |
 
-Every world remains available without a gate. The original 60 world activities keep their IDs and objectives; the subsequently approved movement amendment adds 24 separate activities. Attack/defend and trade/gambit games, pin/skewer/battery/discovered attacks, check/checkmate/stalemate and full king-safety rules remain outside this scope. Vision still does not include parent-authored hidden targets or free-board mode.
+Every world remains available without a gate. The original activities keep their IDs and objectives; 24 movement and 36 challenge activities add distinct practice. The bounded check/mate/stalemate and king-safety evaluator applies only to the new challenge positions; it is not a complete chess rules engine. The parent chooses a canonical target before handing over and verbally calls it; the board does not display the coordinate or highlight its answer before placement. Parent-target placements are stored per explorer with orientation and a parent-mode marker; they do not advance the app-chosen round. The free board is unscored and ephemeral.
 
 ## Meet the Pieces: movement games
 
@@ -50,7 +56,15 @@ Each piece has its original recognition activity followed by four new games: a g
 
 Drag from the piece, tap the squares in order, or use arrow keys and Enter, then **Check path**. A tap back to the previous square undoes one step; tapping the starting piece starts a fresh ribbon. **Clear path** and **Restart board** do not remove requested assistance. Cancelled or off-board drawings clear with feedback. Paths are transient; submitted attempts, help and completion are saved. The world subsection's **Start/Continue** action derives the first unfinished activity from that explorer's record after reload; every individual activity remains selectable.
 
-These are single-white-piece, empty-board movement patterns, not new interaction/tactics games. Pawns practice forward movement and the initial two-step; the last-rank task stops at promotion without asking which piece to choose. King activities teach one neighboring square in any direction, explicitly not check or king safety.
+These are single-white-piece, empty-board movement patterns, not interaction/tactics games. Pawns practice forward movement and the initial two-step; the last-rank task stops at promotion without asking which piece to choose. Basic king movement teaches one neighboring square in any direction; the separate King Safety subsection teaches safe destinations in bounded positions.
+
+## Deferred-feature amendment: challenge games and Vision modes
+
+Each of the four interaction concepts and eight tactic/king-safety concepts has exactly three authored positions with an introduction, an instruction and a help hint. Learners select the white piece and destination; legal but non-solving moves count as practice and can be retried. King-safe move generation filters destinations attacked by enemy pieces, including adjacent kings and discovered attacks on the learner's king. The checkmate/stalemate puzzles also evaluate every opposing piece's local legal replies.
+
+Parent-selected Vision keeps the target out of the learner-facing title, instruction, hint and pre-placement board. The grown-up chooses from canonical squares on the Vision lobby and calls out the coordinate before handing over. A wrong placement records practice without revealing the target. Correct placement reveals it, records the square with the existing board skill and current orientation, and leaves app-chosen round progress unchanged. Free-board markers and orientation live only in the open page and never affect progress.
+
+Acceptance evidence: AC-14 and AC-15 are covered by `tests/app/engine.test.ts` (3-task inventory and rule-backed solve routes) and `tests/e2e/deferred-curriculum.spec.ts` (interactive concept paths). AC-16 is covered by the same engine tests (pinned-piece/unsafe-king filters and mate-versus-stalemate fixtures) and browser king-safety attempts. AC-17 is covered by `tests/app/learning.test.ts` (per-explorer parent mode, round isolation and backup) and the Vision/free-board browser flow. These checks do not establish learning effectiveness or substitute for human review.
 
 The broad diagram-to-practice/mini-game teaching structure is inspired by the publicly described [ChessKid curriculum](https://www.chesskid.com/learn/articles/chesskidcoms-curriculum). All scenarios, targets, wording, code and artwork here are original; no ChessKid lesson text, worksheets or exercises are copied. This is not an affiliation or a validated equivalent curriculum.
 
@@ -66,7 +80,7 @@ Future PDF migration must retain distinct provenance such as `deck-12` versus `w
 
 Eight core skills are taught. Each of their badges needs three distinct independently completed variants across at least two sessions. A Castle route planner badge needs the same evidence threshold across rook/bishop routes including both; Tactical explorer combines danger/fork missions including both. Thus the ten badges have distinct criteria, without adding extra new skills to one daily discovery.
 
-The six new `movement-<piece>` practice labels are separate from those eight badge skills. Basic movement completions cannot award identity, capture/route, tactics or pawn-race badges. Guided movement tasks are always demonstrated; requested help survives reload until completion. The original 50-activity Daily adventure pool and its eight-kind discovery order remain unchanged.
+The six `movement-<piece>` labels and per-topic `interaction-<topic>` / `tactic-<topic>` practice labels are separate from the ten existing badge skills. New challenge completions cannot award legacy badges. Guided movement tasks are always demonstrated; requested help survives reload until completion. The original 50-activity Daily adventure pool and its eight-kind discovery order remain unchanged.
 
 The first knight trophy, castle decorations and calendar milestones celebrate participation separately. Hints, demonstrations and activities with visible solutions remain welcome and count as assisted practice. New completions of the original guided `square-01` are recorded as demonstrated; older entries and awarded badges remain intact, but a revealed answer cannot qualify toward a new badge. Incorrect submitted attempts and legal moves count as practice, but cannot grant mastery. Duplicate event delivery cannot create a second reward.
 

@@ -3,6 +3,7 @@ import { activities as firstTrail, canJump, isDark, squares } from "./game";
 import authored from "../content/worlds.json";
 import foundations from "../content/foundations.json";
 import movement from "../content/movement.json";
+import deferred from "../content/deferred.json";
 
 export const pieceNames = ["king", "queen", "rook", "bishop", "knight", "pawn"] as const;
 const squareSchema = z.string().regex(/^[a-h][1-8]$/);
@@ -31,13 +32,40 @@ export const missionSchema = z.discriminatedUnion("kind", [
   }),
   z.strictObject({ ...common, kind: z.literal("danger"), pieces: z.array(pieceSchema).min(2) }),
   z.strictObject({ ...common, kind: z.literal("fork"), pieces: z.array(pieceSchema).min(3), from: squareSchema }),
+  z.strictObject({
+    ...common, kind: z.literal("interaction"), topic: z.enum(["attack", "defend", "trade", "gambit"]),
+    pieces: z.array(pieceSchema).min(2), from: squareSchema, target: squareSchema.optional(),
+  }),
+  z.strictObject({
+    ...common, kind: z.literal("tactic"), topic: z.enum(["pin", "skewer", "battery", "discovered", "check", "checkmate", "stalemate", "king-safety"]),
+    pieces: z.array(pieceSchema).min(2), from: squareSchema, target: squareSchema.optional(),
+  }),
   z.strictObject({ ...common, kind: z.literal("pawn"), pieces: z.array(pieceSchema).min(2), maxTurns: z.number().int().min(2).max(40) }),
 ]);
 export type Mission = z.infer<typeof missionSchema>;
 export type Piece = z.infer<typeof pieceSchema>;
 export type Kind = Mission["kind"];
 export type MovementMission = Extract<Mission, { kind: "movement" }>;
+export type ChallengeMission = Extract<Mission, { kind: "interaction" | "tactic" }>;
 export const pieceTeachingOrder = ["pawn", "rook", "knight", "bishop", "queen", "king"] as const;
+export const challengeTopics = {
+  interaction: [
+    { id: "attack", name: "Attack", hint: "Make a safe move that puts pressure on an opposing piece." },
+    { id: "defend", name: "Defend", hint: "Move a friendly piece so it protects the square your partner is on." },
+    { id: "trade", name: "Trade", hint: "Look for a fair exchange: take an equal-value piece that can take you back." },
+    { id: "gambit", name: "Gambit", hint: "Offer a pawn while creating a new threat against a more valuable piece." },
+  ],
+  tactic: [
+    { id: "pin", name: "Pin", hint: "Line up a slider, an opposing piece, and that piece's king." },
+    { id: "skewer", name: "Skewer", hint: "Put the opposing king in front of a more valuable piece on one line." },
+    { id: "battery", name: "Battery", hint: "Line up two friendly sliders so they both aim at one target." },
+    { id: "discovered", name: "Discovered attack", hint: "Move a blocker away to uncover a friendly slider's attack." },
+    { id: "check", name: "Check", hint: "Make a legal move that attacks the opposing king." },
+    { id: "checkmate", name: "Checkmate", hint: "Give check and leave the king with no safe move or escape." },
+    { id: "stalemate", name: "Stalemate", hint: "Leave the opposing king not in check, but with no legal move." },
+    { id: "king-safety", name: "Keep your king safe", hint: "Your king can step one square, but never into an attacked square." },
+  ],
+} as const;
 export const movementRules: Record<Piece["type"], string> = {
   pawn: "White pawns go toward rank 8: one empty square forward, or two from rank 2 if both are empty. Pawns capture diagonally, but these empty-board games have no captures.",
   rook: "A rook moves straight along a file or rank. Trace each square in one unbroken line; a rook cannot turn or jump over pieces.",
@@ -52,6 +80,8 @@ export type Action = { from: string; to: string } | { pass: true };
 export const lessons: Record<Kind, string> = {
   piece: "Pieces have their own shapes. Either color can be any of the six pieces.",
   movement: "Trace a movement pattern, or choose reachable stars. These games use a single white piece on an otherwise empty board.",
+  interaction: "Move one piece to make an attack, protect a partner, make a fair exchange or offer a gambit.",
+  tactic: "Spot a pin, skewer, battery, discovered attack, check, checkmate or stalemate with safe king moves.",
   coordinate: "Letters name columns, called files. Numbers name rows, called ranks. White's home row is at the bottom.",
   knight: "The knight jumps two squares one way and one sideways. It can jump over pieces.",
   rook: "A rook travels along a row or column. It stops at a friendly piece, or captures the first enemy in its path.",
@@ -70,7 +100,7 @@ const converted: Mission[] = firstTrail.map(m => {
 });
 
 export const dailyCatalog: Mission[] = [...converted, ...z.array(missionSchema).parse(authored)];
-export const catalog: Mission[] = [...dailyCatalog, ...z.array(missionSchema).parse(foundations), ...z.array(missionSchema).parse(movement)];
+export const catalog: Mission[] = [...dailyCatalog, ...z.array(missionSchema).parse(foundations), ...z.array(missionSchema).parse(movement), ...z.array(missionSchema).parse(deferred)];
 export const movementActivities = (piece: Piece["type"]) => catalog.filter((m): m is MovementMission => m.kind === "movement" && m.piece === piece);
 export const isGuided = (m: Mission) => (m.kind === "coordinate" || m.kind === "movement") && m.guided;
 export const visionTargets = ["a4", "b4", "h8", "f2", "h1", "c6", "a8", "e3", "a1", "g7", "d5", "f8"] as const;
@@ -83,12 +113,26 @@ export const visionCatalog: Mission[] = visionTargets.map(value => ({
   hint: `Find the letter ${value[0]} along the bottom and the number ${value[1]} at the left. Follow that column and row until they meet.`,
 }));
 const visionIds = new Set(visionCatalog.map(m => m.id));
-export const isVision = (id: string) => visionIds.has(id);
+export const parentVisionCatalog: Mission[] = squares.map(value => ({
+  id: `parent-vision-${value}`, kind: "coordinate", title: "Grown-up's coordinate", objective: "square",
+  value, region: squares, guided: false,
+  introduction: "Listen to the square your grown-up called, then place a marker where its letter and number meet.",
+  instruction: "Place your marker on the square your grown-up called.",
+  hint: "Listen for the file letter and rank number. Follow them until they meet.",
+}));
+const parentVisionIds = new Set(parentVisionCatalog.map(m => m.id));
+export const isParentVision = (id: string) => parentVisionIds.has(id);
+export const isVision = (id: string) => visionIds.has(id) || isParentVision(id);
+export const parentVisionMission = (square: string) => {
+  const mission = parentVisionCatalog.find(m => m.kind === "coordinate" && m.value === square);
+  if (!mission) throw new Error(`Unknown board square: ${square}`);
+  return mission;
+};
 export function visionRoundIds(round: number) {
   const start = (round % (visionTargets.length / visionRoundSize)) * visionRoundSize;
   return visionCatalog.slice(start, start + visionRoundSize).map(m => m.id);
 }
-const missions = new Map([...catalog, ...visionCatalog].map(m => [m.id, m]));
+const missions = new Map([...catalog, ...visionCatalog, ...parentVisionCatalog].map(m => [m.id, m]));
 export const missionById = (id: string): Mission => {
   const mission = missions.get(id);
   if (!mission) throw new Error(`Unknown activity: ${id}`);
@@ -106,13 +150,20 @@ export const skills = [
   { id: "route-planner", name: "Castle route planner", kind: "rook" },
   { id: "threat-reader", name: "Tactical explorer", kind: "danger" },
 ] as const;
-export type SkillId = (typeof skills)[number]["id"] | `movement-${Piece["type"]}`;
+export type SkillId = (typeof skills)[number]["id"] | `movement-${Piece["type"]}` |
+  `interaction-${(typeof challengeTopics.interaction)[number]["id"]}` | `tactic-${(typeof challengeTopics.tactic)[number]["id"]}`;
 export function skillName(id: string) {
   const piece = pieceNames.find(piece => id === `movement-${piece}`);
-  return piece ? `${piece[0].toUpperCase()}${piece.slice(1)} movement` : skills.find(skill => skill.id === id)?.name ?? id;
+  if (piece) return `${piece[0].toUpperCase()}${piece.slice(1)} movement`;
+  const kind = id.startsWith("interaction-") ? "interaction" : id.startsWith("tactic-") ? "tactic" : undefined;
+  const topic = kind ? id.slice(kind.length + 1) : "";
+  const challenge = kind ? challengeTopics[kind].find(entry => entry.id === topic)?.name : undefined;
+  return challenge ? `${challenge} practice` : skills.find(skill => skill.id === id)?.name ?? id;
 }
 export function missionSkills(m: Mission): SkillId[] {
   if (m.kind === "movement") return [`movement-${m.piece}`];
+  if (m.kind === "interaction") return [`interaction-${m.topic}`];
+  if (m.kind === "tactic") return [`tactic-${m.topic}`];
   const root = skills.find(s => s.kind === m.kind)!;
   return [root.id];
 }
@@ -126,8 +177,8 @@ export const worldDefinitions = [
   { id: "pieces", name: "Piece Parade", art: "queen", blurb: "Meet each piece, follow its movement arrows, then try four little movement games. Pick any piece; nothing is locked.", kinds: ["piece", "movement"] },
   { id: "movement", name: "Movement Forest", art: "knight", blurb: "Explore the existing knight jumps, rook routes and bishop paths.", kinds: ["knight", "rook", "bishop"] },
   { id: "pawns", name: "Pawn Paths", art: "pawn", blurb: "Race pawns across the board in short, turn-based games.", kinds: ["pawn"] },
-  { id: "interactions", name: "Interactions Garden", art: "rook", blurb: "Notice which pieces are in danger and how pieces meet on the board.", kinds: ["danger"] },
-  { id: "tactics", name: "Tactics Trail", art: "king", blurb: "Plan a knight fork to threaten two pieces at once.", kinds: ["fork"] },
+  { id: "interactions", name: "Interactions Garden", art: "rook", blurb: "Attack, defend, trade and offer a gambit with short board games.", kinds: ["danger", "interaction"] },
+  { id: "tactics", name: "Tactics Trail", art: "king", blurb: "Explore pins, skewers, batteries, discovered attacks and safe king puzzles.", kinds: ["fork", "tactic"] },
 ] as const satisfies readonly {
   id: string;
   name: string;
@@ -136,7 +187,7 @@ export const worldDefinitions = [
   kinds: readonly Kind[];
 }[];
 export const dailyKinds: Kind[] = ["piece", "coordinate", "knight", "rook", "bishop", "danger", "fork", "pawn"];
-export const kinds: Kind[] = [...dailyKinds, "movement"];
+export const kinds: Kind[] = [...dailyKinds, "movement", "interaction", "tactic"];
 export function worldFor(kind: Kind) {
   const world = worldDefinitions.find(definition => definition.kinds.some(worldKind => worldKind === kind));
   if (!world) throw new Error(`No world is configured for activity kind: ${kind}`);
@@ -173,6 +224,102 @@ export function legalMoves(piece: Piece, pieces: Piece[]): string[] {
     return x === tx && (ty - y === direction ||
       (y === (piece.color === "white" ? 2 : 7) && ty - y === 2 * direction && clearRay(piece.square, to, pieces)));
   });
+}
+const material: Record<Piece["type"], number> = { pawn: 1, knight: 3, bishop: 3, rook: 5, queen: 9, king: 100 };
+const sliders = (piece: Piece) => piece.type === "bishop" || piece.type === "rook" || piece.type === "queen";
+function movedPieces(pieces: Piece[], from: string, to: string) {
+  const moving = pieces.find(piece => piece.square === from);
+  if (!moving) throw new Error("The moving piece is missing.");
+  return pieces.filter(piece => piece.square !== to).map(piece => piece === moving ? { ...piece, square: to } : { ...piece });
+}
+export function isInCheck(pieces: Piece[], color: Piece["color"]): boolean {
+  const king = pieces.find(piece => piece.color === color && piece.type === "king");
+  return !!king && pieces.some(piece => piece.color !== color && attacks(piece, king.square, pieces));
+}
+export function safeMoves(piece: Piece, pieces: Piece[]): string[] {
+  return legalMoves(piece, pieces).filter(to => {
+    if (pieces.some(other => other.square === to && other.type === "king")) return false;
+    return !isInCheck(movedPieces(pieces, piece.square, to), piece.color);
+  });
+}
+function sameRay(from: string, middle: string, to: string) {
+  const [x, y] = xy(from), [mx, my] = xy(middle), [tx, ty] = xy(to);
+  const dx = Math.sign(tx - x), dy = Math.sign(ty - y);
+  return (dx === 0 || dy === 0 || Math.abs(tx - x) === Math.abs(ty - y)) &&
+    (mx - x) * dy === (my - y) * dx &&
+    Math.abs(mx - x) + Math.abs(my - y) < Math.abs(tx - x) + Math.abs(ty - y);
+}
+function clearThrough(from: string, middle: string, to: string, pieces: Piece[]) {
+  if (!sameRay(from, middle, to)) return false;
+  const [x, y] = xy(from), [tx, ty] = xy(to), dx = Math.sign(tx - x), dy = Math.sign(ty - y);
+  let sawMiddle = false;
+  for (let a = x + dx, b = y + dy; a !== tx || b !== ty; a += dx, b += dy) {
+    const square = `${String.fromCharCode(a + 97)}${b}`;
+    if (square === middle) { sawMiddle = true; continue; }
+    if (pieces.some(piece => piece.square === square)) return false;
+  }
+  return sawMiddle;
+}
+function givesPin(target: string, pieces: Piece[]) {
+  const pinned = pieces.find(piece => piece.square === target);
+  const king = pieces.find(piece => piece.color === "black" && piece.type === "king");
+  if (!pinned || pinned.color !== "black" || pinned.type === "king" || !king) return false;
+  return pieces.some(attacker => attacker.color === "white" && sliders(attacker) &&
+    attacks(attacker, target, pieces) && clearThrough(attacker.square, target, king.square, pieces));
+}
+function givesSkewer(target: string, pieces: Piece[]) {
+  const valuable = pieces.find(piece => piece.square === target);
+  const king = pieces.find(piece => piece.color === "black" && piece.type === "king");
+  if (!valuable || valuable.color !== "black" || valuable.type === "king" || !king) return false;
+  return pieces.some(attacker => attacker.color === "white" && sliders(attacker) &&
+    attacks(attacker, king.square, pieces) && clearThrough(attacker.square, king.square, target, pieces));
+}
+function givesBattery(target: string, pieces: Piece[]) {
+  const enemy = pieces.find(piece => piece.square === target);
+  if (!enemy || enemy.color !== "black") return false;
+  const friendly = pieces.filter(piece => piece.color === "white" && sliders(piece));
+  return friendly.some((front, i) => attacks(front, target, pieces) &&
+    friendly.some((rear, j) => i !== j && attacks(rear, front.square, pieces) && sameRay(rear.square, front.square, target)));
+}
+function completesChallenge(mission: ChallengeMission, before: Position, move: Extract<Action, { from: string }>, after: Position) {
+  const target = mission.target;
+  const targetPiece = target && after.pieces.find(piece => piece.square === target);
+  switch (mission.topic) {
+    case "attack":
+      return !!targetPiece && targetPiece.color === "black" &&
+        !before.pieces.some(piece => piece.color === "white" && attacks(piece, target!, before.pieces)) &&
+        after.pieces.some(piece => piece.color === "white" && attacks(piece, target!, after.pieces));
+    case "defend":
+      return !!targetPiece && targetPiece.color === "white" && !before.pieces.some(piece => piece.color === "white" &&
+        piece.square !== target && attacks(piece, target!, before.pieces)) &&
+        after.pieces.some(piece => piece.color === "white" && piece.square !== target && attacks(piece, target!, after.pieces));
+    case "trade": {
+      const captured = before.pieces.find(piece => piece.square === move.to);
+      const moving = before.pieces.find(piece => piece.square === move.from);
+      return !!captured && !!moving && captured.color === "black" && material[captured.type] === material[moving.type] &&
+        after.pieces.some(piece => piece.color === "black" && safeMoves(piece, after.pieces).includes(move.to));
+    }
+    case "gambit": {
+      const pawn = before.pieces.find(piece => piece.square === move.from);
+      return pawn?.type === "pawn" && !!targetPiece && targetPiece.color === "black" && material[targetPiece.type] >= 3 &&
+        after.pieces.some(piece => piece.color === "black" && piece.type === "pawn" && attacks(piece, move.to, after.pieces)) &&
+        after.pieces.some(piece => piece.color === "white" && attacks(piece, target!, after.pieces));
+    }
+    case "pin": return !!target && givesPin(target, after.pieces);
+    case "skewer": return !!target && givesSkewer(target, after.pieces);
+    case "battery": return !!target && givesBattery(target, after.pieces);
+    case "discovered": {
+      const slider = before.pieces.find(piece => piece.color === "white" && sliders(piece) &&
+        !attacks(piece, target ?? "", before.pieces) && attacks(piece, target ?? "", after.pieces));
+      return !!slider && clearRay(slider.square, move.from, before.pieces) && clearRay(move.from, target!, before.pieces);
+    }
+    case "check": return isInCheck(after.pieces, "black");
+    case "checkmate": return isInCheck(after.pieces, "black") &&
+      !after.pieces.filter(piece => piece.color === "black").some(piece => safeMoves(piece, after.pieces).length);
+    case "stalemate": return !isInCheck(after.pieces, "black") &&
+      !after.pieces.filter(piece => piece.color === "black").some(piece => safeMoves(piece, after.pieces).length);
+    case "king-safety": return before.pieces.find(piece => piece.square === move.from)?.type === "king" && !isInCheck(after.pieces, "white");
+  }
 }
 export function movementPaths(m: Pick<MovementMission, "piece" | "from">, to: string): string[][] {
   const piece: Piece = { type: m.piece, square: m.from, color: "white" };
@@ -221,7 +368,8 @@ export function initialPosition(m: Mission): Position {
 export function actions(m: Mission, p: Position): Action[] {
   if (p.result !== "playing" || !("pieces" in m) || m.kind === "danger") return [];
   const movable = p.pieces.filter(piece => m.kind === "pawn" ? piece.color === p.turn : piece.square === p.actor);
-  const moves = movable.flatMap(piece => legalMoves(piece, p.pieces).map(to => ({ from: piece.square, to })));
+  const moves = movable.flatMap(piece => (m.kind === "interaction" || m.kind === "tactic" ? safeMoves(piece, p.pieces) : legalMoves(piece, p.pieces))
+    .map(to => ({ from: piece.square, to })));
   return m.kind === "pawn" && !moves.length ? [{ pass: true }] : moves;
 }
 export function step(m: Mission, previous: Position, action: Action): Position {
@@ -231,7 +379,7 @@ export function step(m: Mission, previous: Position, action: Action): Position {
   if ("pass" in action) next.passes++;
   else {
     const moving = previous.pieces.find(p => p.square === action.from)!;
-    next.pieces = previous.pieces.filter(p => p.square !== action.to).map(p => p === moving ? { ...p, square: action.to } : { ...p });
+    next.pieces = movedPieces(previous.pieces, action.from, action.to);
     next.actor = action.to;
     next.passes = 0;
     if (m.kind === "pawn") {
@@ -243,6 +391,8 @@ export function step(m: Mission, previous: Position, action: Action): Position {
       next.remaining = next.remaining.filter(s => s !== action.to);
       if (!next.remaining.length) next.result = "won";
       else if (next.moves >= m.maxMoves) next.result = "lost";
+    } else if (m.kind === "interaction" || m.kind === "tactic") {
+      next.result = completesChallenge(m, previous, action, next) ? "won" : "lost";
     }
   }
   if (m.kind === "pawn") {
@@ -289,13 +439,22 @@ export function validateCatalog(input: unknown): Mission[] {
     )) throw new Error(`Invalid movement objective: ${m.id}`);
     if ("pieces" in m) {
       if (new Set(m.pieces.map(p => p.square)).size !== m.pieces.length) throw new Error(`Overlapping pieces: ${m.id}`);
-      if ("from" in m && !m.pieces.some(p => p.square === m.from && p.color === "white" && p.type === (m.kind === "fork" ? "knight" : m.kind))) throw new Error(`Missing learner piece: ${m.id}`);
+      if ("from" in m && !m.pieces.some(p => p.square === m.from && p.color === "white" &&
+        (m.kind === "fork" ? p.type === "knight" : m.kind === "interaction" || m.kind === "tactic" || p.type === m.kind))) throw new Error(`Missing learner piece: ${m.id}`);
       if ("targets" in m) {
         if (new Set(m.targets).size !== m.targets.length || m.targets.includes(m.from) ||
           m.targets.some(s => m.capture ? !m.pieces.some(p => p.square === s && p.color === "black") : m.pieces.some(p => p.square === s))) throw new Error(`Invalid goals: ${m.id}`);
       }
       if (m.kind === "pawn" && (m.pieces.some(p => p.type !== "pawn" || ["1", "8"].includes(p.square[1])) || !["white", "black"].every(c => m.pieces.some(p => p.color === c)))) throw new Error(`Invalid pawn race: ${m.id}`);
       if (m.kind === "danger" ? !targetSquares(m).length : solution(m) === null) throw new Error(`Unsolvable activity: ${m.id}`);
+      if ((m.kind === "interaction" || m.kind === "tactic") &&
+        (!m.pieces.some(piece => piece.color === "white" && piece.type === "king") ||
+          !m.pieces.some(piece => piece.color === "black" && piece.type === "king") ||
+          isInCheck(m.pieces, "white") || isInCheck(m.pieces, "black") ||
+          (m.topic !== "check" && m.topic !== "checkmate" && m.topic !== "stalemate" && m.topic !== "king-safety" && !m.target) ||
+          (m.topic === "king-safety" && m.pieces.find(piece => piece.square === m.from)?.type !== "king"))) {
+        throw new Error(`Invalid challenge position: ${m.id}`);
+      }
     }
   }
   return missions;

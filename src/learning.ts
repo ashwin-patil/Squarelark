@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { dailyCatalog, dailyKinds, isGuided, isVision, kinds, missionById, missionSkills, skills, visionRoundIds, visionRoundSize, type Kind, type SkillId } from "./engine";
+import { dailyCatalog, dailyKinds, isGuided, isParentVision, isVision, kinds, missionById, missionSkills, skills, visionRoundIds, visionRoundSize, type Kind, type SkillId } from "./engine";
 import { orientations, type Orientation } from "./game";
 
 const assistance = z.enum(["independent", "hinted", "demonstrated"]);
@@ -13,7 +13,7 @@ const eventSchema = z.strictObject({
   title: z.string().min(1), skills: z.array(z.string()).min(1),
   timestamp: z.string().datetime(), localDate: dateKey, timezoneOffset: z.number().int().min(-840).max(840),
   sessionId: z.string().min(1), assistance, outcome: z.enum(["completed", "practice"]), mode: z.literal("digital"),
-  vision: z.strictObject({ roundId: z.string().min(1), orientation: z.enum(orientations) }).optional(),
+  vision: z.strictObject({ roundId: z.string().min(1).optional(), orientation: z.enum(orientations), mode: z.enum(["round", "parent"]).default("round") }).optional(),
 });
 const badgeSchema = z.strictObject({ id: z.string(), evidence: z.array(z.string()).min(3), awardedAt: z.string().datetime() });
 const adventureSchema = z.strictObject({
@@ -94,6 +94,9 @@ export function validateState(input: unknown): LearningState {
     for (const e of p.history) {
       const mission = missionById(e.activityId);
       if (isVision(e.activityId) !== !!e.vision) throw new Error("Missing or unexpected vision evidence.");
+      if (e.vision && (e.vision.mode === "parent" ? !isParentVision(e.activityId) || !!e.vision.roundId : isParentVision(e.activityId) || !e.vision.roundId)) {
+        throw new Error("Invalid vision practice evidence.");
+      }
       if (isGuided(mission) && mission.id !== "square-01" && e.assistance === "independent") throw new Error("Guided practice is not independent.");
       if (!unique(e.skills) || e.skills.length !== missionSkills(mission).length || e.skills.some(s => !missionSkills(mission).includes(s as SkillId))) throw new Error("Unknown skill evidence.");
       const recordedDate = new Date(new Date(e.timestamp).getTime() - e.timezoneOffset * 60_000).toISOString().slice(0, 10);
@@ -195,7 +198,7 @@ export function ensureAdventure(state: LearningState, id: string, today = localD
 }
 export type RecordInput = {
   id: string; activityId: string; sessionId: string; assistance: Assistance; outcome: "completed" | "practice";
-  now?: Date; adventureId?: string; visionRoundId?: string;
+  now?: Date; adventureId?: string; visionRoundId?: string; visionMode?: "round" | "parent";
 };
 export function recordEvent(state: LearningState, profileId: string, input: RecordInput): LearningState {
   const mission = missionById(input.activityId), now = input.now ?? new Date();
@@ -204,8 +207,11 @@ export function recordEvent(state: LearningState, profileId: string, input: Reco
     if (p.settings.paused) throw new Error("This explorer is paused in grown-up settings.");
     if (input.adventureId && (p.adventure?.id !== input.adventureId || p.adventure.missionIds[p.adventure.cursor] !== mission.id)) throw new Error("This adventure has changed. Return to Today.");
     const round = p.vision.round;
-    if (isVision(mission.id) !== !!input.visionRoundId || input.visionRoundId &&
-      (!round || round.id !== input.visionRoundId || visionRoundIds(round.index)[round.cursor] !== mission.id)) {
+    const parentVision = isParentVision(mission.id);
+    if (parentVision
+      ? input.visionMode !== "parent" || !!input.visionRoundId
+      : isVision(mission.id) !== !!input.visionRoundId || input.visionMode === "parent" ||
+        input.visionRoundId && (!round || round.id !== input.visionRoundId || visionRoundIds(round.index)[round.cursor] !== mission.id)) {
       throw new Error("This vision round has changed. Return to Vision practice.");
     }
     const effectiveHelp = isGuided(mission) ? "demonstrated" :
@@ -216,7 +222,8 @@ export function recordEvent(state: LearningState, profileId: string, input: Reco
     const event: LearningEvent = { id: input.id, activityId: mission.id, contentVersion: 1, title: mission.title,
       skills: missionSkills(mission), timestamp: now.toISOString(), localDate: localDate(now), timezoneOffset: now.getTimezoneOffset(),
       sessionId: input.sessionId, assistance: effectiveHelp, outcome: input.outcome, mode: "digital",
-      ...(input.visionRoundId ? { vision: { roundId: input.visionRoundId, orientation: p.vision.orientation } } : {}) };
+      ...(input.visionRoundId ? { vision: { roundId: input.visionRoundId, orientation: p.vision.orientation, mode: "round" as const } }
+        : parentVision ? { vision: { orientation: p.vision.orientation, mode: "parent" as const } } : {}) };
     return awards({ ...p, pendingHelp, history: [...p.history, event],
       introduced: isVision(mission.id) ? p.introduced : [...new Set([...p.introduced, mission.kind])],
       completed: input.outcome === "completed" && !Object.hasOwn(p.completed, mission.id) ? { ...p.completed, [mission.id]: effectiveHelp } : p.completed,

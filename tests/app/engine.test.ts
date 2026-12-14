@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actions, attacks, catalog, correctMovementTrace, dailyCatalog, exactTargets, initialPosition, legalMoves, missionById, movementActivities, movementDemonstration, movementPaths, opponent, pieceTeachingOrder, play, solution, step, targetSquares, validateCatalog, visionCatalog, visionRoundIds, worldDefinitions, worldFor, type Mission, type Piece } from "../../src/engine";
+import { actions, attacks, catalog, challengeTopics, correctMovementTrace, dailyCatalog, exactTargets, initialPosition, isInCheck, legalMoves, missionById, movementActivities, movementDemonstration, movementPaths, opponent, parentVisionCatalog, pieceTeachingOrder, play, safeMoves, solution, step, targetSquares, validateCatalog, visionCatalog, visionRoundIds, worldDefinitions, worldFor, type Mission, type Piece } from "../../src/engine";
 import { foundationTopics } from "../../src/curriculum";
 import { boardSquares } from "../../src/game";
 
@@ -9,15 +9,15 @@ describe("the published curriculum", () => {
       "Foundation garden", "Piece Parade", "Movement Forest", "Pawn Paths", "Interactions Garden", "Tactics Trail",
     ]);
     expect(worldDefinitions.flatMap(world => world.kinds).toSorted()).toEqual([
-      "bishop", "coordinate", "danger", "fork", "knight", "movement", "pawn", "piece", "rook",
+      "bishop", "coordinate", "danger", "fork", "interaction", "knight", "movement", "pawn", "piece", "rook", "tactic",
     ]);
     expect(Object.fromEntries(worldDefinitions.map(world => [world.name, world.kinds]))).toEqual({
       "Foundation garden": ["coordinate"],
       "Piece Parade": ["piece", "movement"],
       "Movement Forest": ["knight", "rook", "bishop"],
       "Pawn Paths": ["pawn"],
-      "Interactions Garden": ["danger"],
-      "Tactics Trail": ["fork"],
+      "Interactions Garden": ["danger", "interaction"],
+      "Tactics Trail": ["fork", "tactic"],
     });
     const assigned = worldDefinitions.flatMap(world => world.kinds.flatMap(kind =>
       catalog.filter(mission => mission.kind === kind).map(mission => mission.id)));
@@ -27,11 +27,11 @@ describe("the published curriculum", () => {
   });
 
   it("validates the world activities and every bounded route against its actual objective", () => {
-    expect(validateCatalog(catalog)).toHaveLength(84);
+    expect(validateCatalog(catalog)).toHaveLength(120);
     expect(dailyCatalog).toHaveLength(50);
     expect(dailyCatalog.some(m => m.kind === "movement")).toBe(false);
-    expect(Object.fromEntries(["piece", "coordinate", "knight", "rook", "bishop", "danger", "fork", "pawn"].map(k => [k, catalog.filter(m => m.kind === k).length])))
-      .toEqual({ piece: 6, coordinate: 16, knight: 8, rook: 6, bishop: 6, danger: 6, fork: 6, pawn: 6 });
+    expect(Object.fromEntries(["piece", "coordinate", "knight", "rook", "bishop", "danger", "fork", "pawn", "interaction", "tactic"].map(k => [k, catalog.filter(m => m.kind === k).length])))
+      .toEqual({ piece: 6, coordinate: 16, knight: 8, rook: 6, bishop: 6, danger: 6, fork: 6, pawn: 6, interaction: 12, tactic: 24 });
     for (const m of catalog.filter(m => "pieces" in m && m.kind !== "danger")) {
       const route = solution(m);
       expect(route, m.id).not.toBeNull();
@@ -63,7 +63,7 @@ describe("the published curriculum", () => {
     }
   });
   it("places canonical targets in both views, with distinct four-target rounds", () => {
-    expect(validateCatalog([...catalog, ...visionCatalog])).toHaveLength(96);
+    expect(validateCatalog([...catalog, ...visionCatalog, ...parentVisionCatalog])).toHaveLength(196);
     const locations = [0, 7, 24, 33, 56, 63];
     expect(locations.map(i => boardSquares("white")[i])).toEqual(["a8", "h8", "a5", "b4", "a1", "h1"]);
     expect(locations.map(i => boardSquares("black")[i])).toEqual(["h1", "a1", "h4", "g5", "h8", "a8"]);
@@ -75,6 +75,63 @@ describe("the published curriculum", () => {
       const order = boardSquares(side);
       expect(exactTargets(a4, [order[side === "white" ? 32 : 31]])).toBe(true);
       expect(exactTargets(a4, [order[side === "white" ? 31 : 32]])).toBe(false);
+    }
+  });
+  it("adds three original, solvable games for every approved interaction and tactic topic", () => {
+    for (const [kind, topics] of Object.entries(challengeTopics)) {
+      for (const topic of topics) {
+        const missions = catalog.filter((m): m is Extract<Mission, { kind: "interaction" | "tactic" }> =>
+          (m.kind === "interaction" || m.kind === "tactic") && m.kind === kind && m.topic === topic.id);
+        expect(missions, `${kind}/${topic.id}`).toHaveLength(3);
+        for (const mission of missions) {
+          expect(mission.introduction).toBeTruthy();
+          expect(mission.instruction).toBeTruthy();
+          expect(mission.hint).toBeTruthy();
+          const route = solution(mission);
+          expect(route, mission.id).not.toBeNull();
+          let position = initialPosition(mission);
+          for (const action of route!) position = play(mission, position, action);
+          expect(position.result, mission.id).toBe("won");
+        }
+      }
+    }
+  });
+  it("enforces king safety, never captures a king, and distinguishes mate from stalemate", () => {
+    const pinned: Piece[] = [
+      { square: "e1", type: "king", color: "white" }, { square: "e2", type: "rook", color: "white" },
+      { square: "e8", type: "rook", color: "black" }, { square: "a8", type: "king", color: "black" },
+    ];
+    expect(safeMoves(pinned[1], pinned)).not.toContain("d2");
+    const unsafeKing: Piece[] = [
+      { square: "e1", type: "king", color: "white" }, { square: "d8", type: "rook", color: "black" },
+      { square: "a8", type: "king", color: "black" },
+    ];
+    expect(safeMoves(unsafeKing[0], unsafeKing)).not.toContain("d1");
+    for (const id of ["tactic-checkmate-01", "tactic-checkmate-02", "tactic-checkmate-03"]) {
+      const m = missionById(id);
+      let position = initialPosition(m);
+      for (const action of solution(m)!) position = play(m, position, action);
+      expect(position.result, id).toBe("won");
+      expect(isInCheck(position.pieces, "black"), id).toBe(true);
+      expect(position.pieces.filter(piece => piece.color === "black").every(piece => safeMoves(piece, position.pieces).length === 0), id).toBe(true);
+    }
+    for (const id of ["tactic-stalemate-01", "tactic-stalemate-02", "tactic-stalemate-03"]) {
+      const m = missionById(id);
+      let position = initialPosition(m);
+      for (const action of solution(m)!) position = play(m, position, action);
+      expect(position.result, id).toBe("won");
+      expect(isInCheck(position.pieces, "black"), id).toBe(false);
+      expect(position.pieces.filter(piece => piece.color === "black").every(piece => safeMoves(piece, position.pieces).length === 0), id).toBe(true);
+    }
+    for (const [id, unsafe] of [["tactic-king-safety-01", "f1"], ["tactic-king-safety-02", "d3"], ["tactic-king-safety-03", "b1"]]) {
+      const m = missionById(id);
+      const start = initialPosition(m);
+      expect(actions(m, start).some(action => "to" in action && action.to === unsafe), id).toBe(false);
+      const route = solution(m);
+      expect(route, id).not.toBeNull();
+      const position = play(m, start, route![0]);
+      expect(position.result, id).toBe("won");
+      expect(isInCheck(position.pieces, "white"), id).toBe(false);
     }
   });
   it("rejects overlapping, mismatched and impossible objectives", () => {

@@ -1,13 +1,14 @@
 import { useState } from "react";
-import { badgeCriteria, catalog, missionById, skillName, skills, visionRoundSize, worldDefinitions, worldFor, type Kind, type Mission } from "../engine";
+import { badgeCriteria, catalog, challengeTopics, missionById, skillName, skills, visionRoundSize, worldDefinitions, worldFor, type Kind, type Mission } from "../engine";
 import { foundationTopics, pieceTopics } from "../curriculum";
-import type { Orientation } from "../game";
+import { boardSquares, isDark, squares, type Orientation } from "../game";
 import { localDate, milestoneRules, practice, type Learner, type LearningEvent } from "../learning";
 import { firstKnight, Icon, OrientationPicker, PieceArt, titleCase } from "./FieldGuide";
 
 export const kindNames: Record<Kind, string> = {
   piece: "Meet the Pieces", movement: "Piece movement patterns", coordinate: "Board Explorer", knight: "Hungry Knight", rook: "Rook Treasure Hunt",
   bishop: "Bishop Maze", danger: "Danger Detective", fork: "Double Trouble", pawn: "Pawn Race",
+  interaction: "Attack, defense and exchange games", tactic: "Tactics and king safety",
 };
 export function PageTitle({ eyebrow, title, children }: { eyebrow: string; title: string; children?: React.ReactNode }) {
   return <div className="lesson-top page-heading"><p className="eyebrow"><Icon name="book" size={16} /> {eyebrow}</p>
@@ -45,16 +46,23 @@ export function Worlds({ profile, world, onWorld, onStart, onVision }: { profile
             {next && <button className="secondary" disabled={profile.settings.paused} onClick={() => onStart(next)}>
               {activities.some(m => profile.completed[m.id]) ? "Continue" : "Start"} {titleCase(piece)} <Icon name="arrow" size={16} /></button>}
             {links(activities)}</section>;
+        }) : kind === "interaction" || kind === "tactic" ? challengeTopics[kind].map(topic => {
+          const activities = catalog.filter((mission): mission is Extract<Mission, { kind: "interaction" | "tactic" }> =>
+            mission.kind === kind && mission.topic === topic.id);
+          const count = activities.filter(mission => profile.completed[mission.id]).length;
+          return <section key={topic.id} className="piece-topic"><h4>{topic.name}</h4>
+            <p>{topic.hint} {count} of {activities.length} games explored.</p>{links(activities)}</section>;
         }) : links(catalog.filter(mission => mission.kind === kind))}
       </div>)}
     </section></>;
 }
 
-export function Vision({ profile, onStart, onOrient, onToday }: {
-  profile: Learner; onStart: () => void; onOrient: (orientation: Orientation) => void; onToday: () => void;
+export function Vision({ profile, onStart, onParentTarget, onOrient, onToday }: {
+  profile: Learner; onStart: () => void; onParentTarget: (target: string) => void; onOrient: (orientation: Orientation) => void; onToday: () => void;
 }) {
   const { orientation, round } = profile.vision;
   const complete = round?.cursor === visionRoundSize;
+  const [target, setTarget] = useState("a4");
   return <><PageTitle eyebrow="Foundation garden · Play anytime" title="Vision practice">
     Read or listen to a letter and number. Tap where they meet to place a marker. You’re finding a square, not making a chess move.
   </PageTitle><div className="spread">
@@ -67,7 +75,37 @@ export function Vision({ profile, onStart, onOrient, onToday }: {
     </section>
     <aside className="field-note"><h2>Same square, new view</h2><p>Turn the board to see it from the other side. The letters and numbers turn with it, but a4 is still a4.</p>
       <p className="lede">A grown-up can call out the square, too. You can play without sound.</p></aside>
+  </div><div className="spread section-gap">
+    <section className="paper"><h2>Grown-up chooses a square</h2>
+      <p className="lede">Choose a target before handing over. The learner will see the coordinate prompt, but the board won’t reveal its answer.</p>
+      <label className="vision-target-picker">Target coordinate<select value={target} disabled={profile.settings.paused} onChange={event => setTarget(event.target.value)}>
+        {squares.map(square => <option key={square} value={square}>{square}</option>)}
+      </select></label>
+      <div className="actions-row"><button className="primary" disabled={profile.settings.paused} onClick={() => onParentTarget(target)}>Hand over the board <Icon name="arrow" size={16} /></button></div>
+      <p className="play-note">This practice is saved for {profile.name}. The target is not shown in the journal until after placement.</p>
+    </section>
+    <FreeVisionBoard />
   </div></>;
+}
+
+function FreeVisionBoard() {
+  const [orientation, setOrientation] = useState<Orientation>("white");
+  const [marker, setMarker] = useState<string | null>(null);
+  return <details className="paper free-board-panel"><summary>Explore the board</summary><h2>Free board</h2>
+    <p className="lede">Place or move a marker anywhere. Free-board play is just for exploring; it doesn’t change saved practice or mastery.</p>
+    <OrientationPicker orientation={orientation} onChange={setOrientation} />
+    <div className="board free-board" role="group" aria-label={`${titleCase(orientation)}-facing free board`}>
+      {boardSquares(orientation).map((square, index) => <button key={square} type="button" className={`square ${isDark(square) ? "dark" : "light"}`}
+        aria-label={`${square}, ${isDark(square) ? "dark" : "light"} square${marker === square ? ", marker placed" : ""}`}
+        aria-pressed={marker === square} onClick={() => setMarker(square)}>
+        {index % 8 === 0 && <span className="rank" aria-hidden="true">{square[1]}</span>}
+        {index >= 56 && <span className="file" aria-hidden="true">{square[0]}</span>}
+        {marker === square && <span className="placed-marker"><Icon name="check" size={21} /></span>}
+      </button>)}
+    </div>
+    <p className="play-note" aria-live="polite">{marker ? `Marker on ${marker}.` : "Choose any square to place a marker."}</p>
+    <div className="actions-row"><button className="text-action" disabled={!marker} onClick={() => setMarker(null)}>Clear marker</button></div>
+  </details>;
 }
 
 export function Daily({ profile, onStart, onWorlds }: { profile: Learner; onStart: () => void; onWorlds: () => void }) {

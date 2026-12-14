@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import {
-  actions, correctMovementTrace, exactTargets, initialPosition, isGuided, lessons, movementDemonstration, movementPaths, movementRules, pieceNames, play, solution, targetSquares,
+  actions, challengeTopics, correctMovementTrace, exactTargets, initialPosition, isGuided, lessons, movementDemonstration, movementPaths, movementRules, pieceNames, play, solution, targetSquares,
   type Action, type Mission, type Position,
 } from "../engine";
 import { boardSquares, isDark, squares, type Orientation } from "../game";
@@ -18,9 +18,9 @@ type Props = {
   onRecord: (events: AttemptEvent[]) => Promise<boolean>;
   onNext: () => void;
   onBack: () => void;
-  vision?: { orientation: Orientation; onOrient: (orientation: Orientation) => void; last: boolean };
+  vision?: { orientation: Orientation; onOrient: (orientation: Orientation) => void; last: boolean; mode: "round" | "parent" };
 };
-export type AttemptEvent = Pick<RecordInput, "id" | "assistance" | "outcome" | "now">;
+export type AttemptEvent = Pick<RecordInput, "id" | "assistance" | "outcome" | "now" | "visionMode">;
 type Move = Extract<Action, { from: string }>;
 
 function Board({ mission, position, selected, marked, demo, done, onSquare, orientation, marker, clue, selectionPuzzle, drawing, patterns = [], answerPaths = [] }: {
@@ -167,8 +167,8 @@ function PieceChoices({ mission, demonstrated, locked, onPick }: {
   </div>;
 }
 
-const headings = { piece: "Meet the piece", movement: "Learn the movement", coordinate: "Read the board", knight: "Make an L", rook: "Follow a straight path", bishop: "Find a diagonal", danger: "Look for attacks", fork: "Plan two threats", pawn: "Race to the far bank" };
-const objectives = { piece: "Choose a piece", movement: "Follow a movement pattern", coordinate: "Explore the squares", knight: "Guide your knight", rook: "Guide your rook", bishop: "Guide your bishop", danger: "Mark the pieces in danger", fork: "Find a knight fork", pawn: "Guide your pawns" };
+const headings = { piece: "Meet the piece", movement: "Learn the movement", coordinate: "Read the board", knight: "Make an L", rook: "Follow a straight path", bishop: "Find a diagonal", danger: "Look for attacks", fork: "Plan two threats", pawn: "Race to the far bank", interaction: "Play the interaction", tactic: "Explore a tactic" };
+const objectives = { piece: "Choose a piece", movement: "Follow a movement pattern", coordinate: "Explore the squares", knight: "Guide your knight", rook: "Guide your rook", bishop: "Guide your bishop", danger: "Mark the pieces in danger", fork: "Find a knight fork", pawn: "Guide your pawns", interaction: "Make the idea happen", tactic: "Make the idea happen" };
 
 export default function MissionPlayer({ mission: m, trail, back, firstTrophy, introduced, initialHelp, onHelp, onRecord, onNext, onBack, vision }: Props) {
   const [position, setPosition] = useState(() => initialPosition(m));
@@ -206,7 +206,9 @@ export default function MissionPlayer({ mission: m, trail, back, firstTrophy, in
     : m.kind === "coordinate" || m.kind === "danger" ? `Look for ${targets.join(", ")}.${multi ? " Select those squares, then check." : " Tap the star."}`
     : demo ? "pass" in demo ? "There is no legal move. Choose Pass turn." : `Select the ${position.pieces.find(p => p.square === demo.from)?.type} on ${demo.from}, then the marked square ${demo.to}.`
     : demonstrationPlan.error || "There is no winning route from here. Restart the board and we’ll look together.";
-  const showIntroduction = !introduced || m.kind === "movement" || (m.kind === "coordinate" && m.guided);
+  const challengeName = m.kind === "interaction" || m.kind === "tactic"
+    ? challengeTopics[m.kind].find(topic => topic.id === m.topic)?.name : undefined;
+  const showIntroduction = !introduced || m.kind === "movement" || m.kind === "interaction" || m.kind === "tactic" || (m.kind === "coordinate" && m.guided);
   useEffect(() => { if (done) success.current?.focus(); }, [done]);
 
   async function submit(action: NonNullable<typeof pending>) {
@@ -220,7 +222,8 @@ export default function MissionPlayer({ mission: m, trail, back, firstTrophy, in
   function record(won: boolean, accept: () => void) {
     if (!open || busy.current) return;
     const assistance: Assistance = isGuided(m) || help === 2 ? "demonstrated" : help === 1 ? "hinted" : "independent";
-    const event = (outcome: AttemptEvent["outcome"]): AttemptEvent => ({ id: crypto.randomUUID(), now: new Date(), outcome, assistance });
+    const event = (outcome: AttemptEvent["outcome"]): AttemptEvent => ({ id: crypto.randomUUID(), now: new Date(), outcome, assistance,
+      ...(vision ? { visionMode: vision.mode } : {}) });
     void submit({ events: won ? [event("practice"), event("completed")] : [event("practice")], accept: () => { accept(); if (won) setDone(true); } });
   }
   function check(answers: string[]) {
@@ -309,7 +312,8 @@ export default function MissionPlayer({ mission: m, trail, back, firstTrophy, in
       <Listen text={[showIntroduction && introduction, m.instruction, help === 2 ? demonstration : help === 1 ? m.hint : ""].filter(Boolean).join(" ")} />
       {compact && <>{controls}<div className="feedback" aria-live="polite" aria-atomic="true">{hint}</div></>}
     </div><div className="play paper"><p className="eyebrow"><Icon name="leaf" size={16} /> Your turn</p>
-      <h2>{m.kind === "coordinate" && m.objective === "square" && (m.guided || vision) ? `Find ${m.value}` : objectives[m.kind]}</h2>
+      <h2>{m.kind === "coordinate" && m.objective === "square" && vision?.mode === "parent" ? "Find the called square"
+        : m.kind === "coordinate" && m.objective === "square" && (m.guided || vision) ? `Find ${m.value}` : challengeName ?? objectives[m.kind]}</h2>
       {m.kind === "piece" ? <><p className="play-note">Both colors have the same shapes. Choose either {m.answer}.</p>
         <PieceChoices mission={m} locked={!open} demonstrated={help === 2 || done} onPick={p => record(p === m.answer, () => setMessage(`That’s the ${p}. Let’s look for the ${m.answer} together.`))} /></> :
         <Board mission={m} position={position} selected={selected} marked={marked} demo={demo} done={!open} onSquare={chooseSquare}
@@ -329,14 +333,16 @@ export default function MissionPlayer({ mission: m, trail, back, firstTrophy, in
       {"maxMoves" in m && !done && <p className="play-note">Moves: {position.moves} of {m.maxMoves} · {position.remaining.length} {position.remaining.length === 1 ? "goal" : "goals"} left</p>}
       <div className="feedback" aria-live="polite" aria-atomic="true">{!done && <>{message && <p>{message}</p>}
         {!compact && hint}
-        {position.result === "lost" && <p>{m.kind === "pawn" ? "Black reached the far bank first." : "The goal is still waiting."} This counts as practice. Restart to try a new path.</p>}
+        {position.result === "lost" && <p>{m.kind === "pawn" ? "Black reached the far bank first."
+          : m.kind === "interaction" || m.kind === "tactic" ? `That move is legal, but it doesn’t make the ${challengeName?.toLowerCase()} yet.`
+            : "The goal is still waiting."} This counts as practice. Restart to try a new path.</p>}
         {position.result === "draw" && <p>This race is a draw. Your practice counts. Restart to try a different path.</p>}</>}</div>
       {pending ? <div className="retry-note" role="alert"><p>Your last action hasn’t been saved. Your board is waiting here.</p><button className="secondary" onClick={() => void submit(pending)}>Retry saving this action</button></div>
         : !compact && controls}
       {done && <div className="success"><p className="eyebrow"><Icon name={firstTrophy ? "trophy" : "check"} size={16} /> Stop complete</p>
         <h3 ref={success} tabIndex={-1}>{vision ? `Marker placed on ${targets[0]}!` : firstTrophy ? "Your first knight trophy!" : "Nicely explored!"}</h3>
         <p>{vision ? "Leave whenever you’re ready. Your markers count as practice." : firstTrophy ? "You’ve earned a trophy and a golden pennant for your castle." : "Stay a moment, or see what’s next on your trail."}</p>
-        <button className="primary" onClick={onNext}>{vision ? vision.last ? "Finish round" : "Next marker" : "Continue"} <Icon name="arrow" size={16} /></button></div>}
+        <button className="primary" onClick={onNext}>{vision ? vision.mode === "parent" ? "Back to Vision practice" : vision.last ? "Finish round" : "Next marker" : "Continue"} <Icon name="arrow" size={16} /></button></div>}
     </div></div>
   </section>;
 }

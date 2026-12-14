@@ -239,6 +239,8 @@ fieldset, legend { margin: 0; padding: 0; border: 0; min-width: 0; }
 
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .section-gap { margin-top: 1.15rem; }
+.vision-target-picker { display: grid; gap: .45rem; max-width: 16rem; margin-top: 1rem; color: var(--forest); font-weight: 650; }
+.free-board-panel .board { margin-top: .9rem; }
 .save-guard, .storage-warning { overflow-wrap: anywhere; }
 .guide-tabs { display: flex; flex-wrap: wrap; gap: .3rem; padding: .3rem; margin-bottom: 1.25rem; background: #e9eee2; border: 1px solid #d5dccd; border-radius: .9rem; }
 .guide-tabs button { flex: 1 1 auto; min-height: 44px; display: inline-flex; gap: .42rem; align-items: center; justify-content: center; padding: .35rem .65rem; border: 1px solid transparent; border-radius: .65rem; background: transparent; color: var(--forest); font-size: .85rem; font-weight: 650; }

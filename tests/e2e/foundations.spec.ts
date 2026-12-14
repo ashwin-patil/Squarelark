@@ -22,8 +22,8 @@ test("the foundation route teaches with cues, then connects to a replayable roun
     { name: "Piece Parade", count: 30 },
     { name: "Movement Forest", count: 20 },
     { name: "Pawn Paths", count: 6 },
-    { name: "Interactions Garden", count: 6 },
-    { name: "Tactics Trail", count: 6 },
+    { name: "Interactions Garden", count: 18 },
+    { name: "Tactics Trail", count: 30 },
   ];
   for (const { name: world, count } of worldActivities) {
     await page.getByRole("button", { name: new RegExp(world) }).click();

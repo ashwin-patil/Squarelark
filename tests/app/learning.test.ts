@@ -212,6 +212,22 @@ describe("foundation and vision progress", () => {
     broken.profiles[0].vision.round!.cursor = 2;
     expect(() => validateState(broken)).toThrow("completion evidence");
   });
+  it("records grown-up-selected Vision targets per explorer without advancing an app-chosen round", () => {
+    let state = scout();
+    const id = state.activeId!;
+    state = setVisionOrientation(state, id, "black");
+    state = recordEvent(state, id, event("parent-vision-a4", "visit", { visionMode: "parent" }));
+    expect(learner(state).history.at(-1)).toMatchObject({
+      activityId: "parent-vision-a4", assistance: "independent", skills: ["board"],
+      vision: { mode: "parent", orientation: "black" },
+    });
+    expect(learner(state).vision.round).toBeNull();
+    expect(() => recordEvent(state, id, event("parent-vision-b4", "visit"))).toThrow("vision round has changed");
+    state = createProfile(state, "Other", "frog");
+    expect(learner(state).history).toHaveLength(0);
+    expect(learner(state).vision).toEqual({ orientation: "white", round: null });
+    expect(importBackup(exportBackup(state), state.revision)).toEqual(state);
+  });
   it("preserves v2 board awards without using a revealed answer as new independent evidence", () => {
     let state = scout();
     const id = state.activeId!;

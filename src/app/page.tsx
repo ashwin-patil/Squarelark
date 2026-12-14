@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { activities, type Orientation } from "../game";
-import { missionById, visionRoundIds, visionRoundSize, worldFor, type Mission } from "../engine";
+import { isParentVision, missionById, parentVisionMission, visionRoundIds, visionRoundSize, worldFor, type Mission } from "../engine";
 import {
   beginVision, createProfile, emptyState, ensureAdventure, loadLearning, localDate, recordEvent, retainHelp, saveLearning, setVisionOrientation,
   type Learner, type LearningState,
@@ -13,7 +13,7 @@ import GrownUps from "../components/GrownUps";
 import MissionPlayer, { type AttemptEvent } from "../components/MissionPlayer";
 
 type Screen = "profiles" | "today" | "daily" | "worlds" | "vision" | "castle" | "journal" | "grownups" | "lesson";
-type Source = "today" | "worlds" | "daily" | "trail" | "vision";
+type Source = "today" | "worlds" | "daily" | "trail" | "vision" | "parentVision";
 type Outing = {
   key: string; profileId: string; mission: Mission; source: Source; sessionId: string;
   adventureId?: string; visionRoundId?: string; visionCursor?: number; title: string; firstTrophy: boolean; introduced: boolean;
@@ -90,7 +90,7 @@ export default function Home() {
       if (!learner || previousId !== learner.id || (a && (a.profileId !== learner.id || learner.settings.paused ||
         a.adventureId && (learner.adventure?.id !== a.adventureId || learner.adventure?.missionIds[learner.adventure.cursor] !== a.mission.id) ||
         a.visionRoundId && (learner.vision.round?.id !== a.visionRoundId || learner.vision.round?.cursor !== a.visionCursor)))) {
-        show(learner ? (previousId === learner.id && a?.source === "vision" ? "vision" : "today") : "profiles");
+        show(learner ? (previousId === learner.id && (a?.source === "vision" || a?.source === "parentVision") ? "vision" : "today") : "profiles");
       } else if (screen !== "lesson") setRefreshKey(n => n + 1);
     } catch { setStorageError("Could not read the latest saved progress. Close other Squarelark tabs and try again. Your pending change has not been applied."); }
     finally { busy.current = false; setSaving(false); }
@@ -119,11 +119,13 @@ export default function Home() {
     if (source === "daily" && (!a || a.missionIds[a.cursor] !== m.id)) return;
     const round = source === "vision" ? p.vision.round : null;
     if (source === "vision" && (!round || visionRoundIds(round.index)[round.cursor] !== m.id)) return;
+    if (source === "parentVision" && !isParentVision(m.id)) return;
     const next = {
       key: crypto.randomUUID(), profileId: p.id, mission: m, source, sessionId: a?.id ?? visit,
       adventureId: a?.id, visionRoundId: round?.id, visionCursor: round?.cursor, firstTrophy: m.id === firstKnight?.id && !p.completed[m.id],
       introduced: round ? round.cursor > 0 : p.introduced.includes(m.kind) && !(a && a.cursor === 0 && a.introducedKind === m.kind),
       title: round ? `Vision practice · Marker ${round.cursor + 1} of ${visionRoundSize}`
+        : source === "parentVision" ? "Parent-called Vision target"
         : a ? `Daily adventure · Stop ${a.cursor + 1} of ${a.missionIds.length}` : source === "trail"
         ? `The Knight Trail · Stop ${activities.findIndex(item => item.id === m.id) + 1} of ${activities.length}` : worldFor(m.kind),
     };
@@ -149,6 +151,7 @@ export default function Home() {
     if (ongoing.current?.key !== a.key || current.current?.activeId !== a.profileId) return false;
     return persist(s => events.reduce((s, event) => recordEvent(s, a.profileId, {
       ...event, activityId: a.mission.id, sessionId: a.sessionId, adventureId: a.adventureId, visionRoundId: a.visionRoundId,
+      visionMode: a.source === "parentVision" ? "parent" : a.source === "vision" ? "round" : undefined,
     }), s));
   }
   function continueOuting(a: Outing) {
@@ -156,6 +159,7 @@ export default function Home() {
     if (!p || p.id !== a.profileId || ongoing.current?.key !== a.key) return;
     if (a.source === "trail") { const m = activities.find(item => !p.completed[item.id]); if (m) { start(missionById(m.id), "trail", p); return; } }
     if (a.source === "vision") { resumeVision(p); return; }
+    if (a.source === "parentVision") { show("vision"); return; }
     if (a.source === "daily" && p.adventure?.id === a.adventureId) {
       const id = p.adventure?.missionIds[p.adventure.cursor];
       if (id) { start(missionById(id), "daily", p); return; }
@@ -183,11 +187,13 @@ export default function Home() {
               if (ongoing.current?.key !== lesson.key || current.current?.activeId !== lesson.profileId) return Promise.resolve(false);
               return persist(s => retainHelp(s, lesson.profileId, lesson.mission.id, mode));
             }}
-            back={lesson.source === "vision" ? "Leave round" : lesson.source === "daily" ? "Back to daily adventure" : lesson.source === "worlds" ? "Back to worlds" : "Back to Today"}
-            vision={lesson.visionCursor === undefined ? undefined : {
-              orientation: active.vision.orientation, onOrient: side => void orient(side), last: lesson.visionCursor === visionRoundSize - 1,
-            }}
-            onBack={() => show(lesson.source === "trail" ? "today" : lesson.source)} onRecord={events => record(lesson, events)} onNext={() => continueOuting(lesson)} />
+            back={lesson.source === "vision" ? "Leave round" : lesson.source === "parentVision" ? "Back to Vision practice" : lesson.source === "daily" ? "Back to daily adventure" : lesson.source === "worlds" ? "Back to worlds" : "Back to Today"}
+            vision={lesson.source === "parentVision" || lesson.visionCursor !== undefined ? {
+              orientation: active.vision.orientation, onOrient: side => void orient(side),
+              last: lesson.source === "parentVision" || lesson.visionCursor === visionRoundSize - 1,
+              mode: lesson.source === "parentVision" ? "parent" : "round",
+            } : undefined}
+            onBack={() => show(lesson.source === "trail" ? "today" : lesson.source === "parentVision" ? "vision" : lesson.source)} onRecord={events => record(lesson, events)} onNext={() => continueOuting(lesson)} />
             : screen === "grownups" ? <><GrownUps key={`${active?.id}-${refreshKey}`} state={state} temporary={temporary} profile={active} onStore={persist} onProfiles={() => show("profiles")}
               onJournal={() => void openTab("journal")} onCastle={() => show("castle")} onReplaced={() => { setVisit(crypto.randomUUID()); show("profiles"); }} />
               {!active && <button className="back-action section-gap" onClick={() => show("profiles")}>Back to explorers</button>}</>
@@ -196,7 +202,8 @@ export default function Home() {
             : screen === "today" ? <Today profile={active} sessionId={visit} onStart={m => start(m, "today")}
               onVision={() => show("vision")} onTrail={a => start(missionById(a.id), "trail")} />
             : screen === "worlds" ? <Worlds profile={active} world={world} onWorld={setWorld} onStart={m => start(m, "worlds")} onVision={() => show("vision")} />
-            : screen === "vision" ? <Vision profile={active} onStart={() => void startVision()} onOrient={side => void orient(side)} onToday={() => show("today")} />
+            : screen === "vision" ? <Vision profile={active} onStart={() => void startVision()} onParentTarget={target => start(parentVisionMission(target), "parentVision")}
+              onOrient={side => void orient(side)} onToday={() => show("today")} />
             : screen === "daily" ? <Daily profile={active} onWorlds={() => show("worlds")} onStart={() => {
               const a = active.adventure; if (a && a.cursor < a.missionIds.length) start(missionById(a.missionIds[a.cursor]), "daily");
             }} />
