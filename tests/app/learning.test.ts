@@ -1,8 +1,8 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { beginVision, createProfile, deleteProfile, emptyState, ensureAdventure, exportBackup, importBackup, introduce, loadLearning, migrate, practice, recordEvent, renameProfile, resetProfile, retainHelp, saveLearning, setVisionOrientation, validateState, weekKey, type LearningState, type RecordInput } from "../../src/learning";
-import { catalog, kinds, missionById, skills, visionRoundIds } from "../../src/engine";
-import { foundationTopics, recommend } from "../../src/curriculum";
+import { catalog, dailyKinds, kinds, missionById, movementActivities, pieceTeachingOrder, skills, visionRoundIds } from "../../src/engine";
+import { foundationTopics, pieceTopics, recommend } from "../../src/curriculum";
 
 const scout = () => createProfile(emptyState(), "Scout", "owl");
 const event = (activityId: string, sessionId = "session-one", more: Partial<RecordInput> = {}): RecordInput => ({
@@ -179,13 +179,13 @@ describe("foundation and vision progress", () => {
     state = beginVision(state, id);
     const round = learner(state).vision.round!;
     for (const stop of visionRoundIds(round.index)) complete(stop, "visit", { visionRoundId: round.id });
-    expect(next()).toMatchObject({ kind: "explore", mission: { id: "piece-01" } });
-    complete("piece-01");
+    expect(next()).toMatchObject({ kind: "explore", mission: { id: "piece-04" } });
+    complete("piece-04");
     expect(next()).toMatchObject({ kind: "review", mission: { id: "square-03" } });
     complete("square-03", "visit", { assistance: "hinted" });
-    expect(next()).toMatchObject({ kind: "explore", mission: { id: "piece-02" } });
+    expect(next()).toMatchObject({ kind: "explore", mission: { id: "move-pawn-01" } });
     complete("rank-03"); complete("shade-02"); complete("place-02"); complete("file-03"); complete("square-04");
-    complete("piece-02", "after-break", { now: new Date("2027-01-20T12:00:00") });
+    complete("move-pawn-01", "after-break", { now: new Date("2027-01-20T12:00:00") });
     expect(next("after-break")).toMatchObject({ kind: "review", mission: { id: "square-06" } });
     expect(practice(learner(state)).days).toBe(2);
     expect(learner(state).completed["square-03"]).toBe("hinted");
@@ -230,6 +230,61 @@ describe("foundation and vision progress", () => {
     state = recordEvent(loaded, id, event("square-01", "new-visit"));
     expect(learner(state).history.at(-1)?.assistance).toBe("demonstrated");
     expect(learner(state).badges).toEqual([oldBadge]);
+  });
+});
+
+describe("movement progress without legacy mastery inflation", () => {
+  it("persists guided and helped movement separately per explorer, with valid backups but no old badges", async () => {
+    let state = scout();
+    const id = state.activeId!;
+    state = recordEvent(state, id, event("move-knight-01"));
+    expect(learner(state).history.at(-1)).toMatchObject({ assistance: "demonstrated", skills: ["movement-knight"] });
+    const corrupt = structuredClone(state);
+    corrupt.profiles[0].history[0].assistance = "independent";
+    expect(() => validateState(corrupt)).toThrow("Guided practice is not independent");
+    state = retainHelp(state, id, "move-knight-02", "demonstrated");
+    await saveLearning(state);
+    state = await loadLearning();
+    state = recordEvent(state, id, event("move-knight-02", "after-reload"));
+    expect(learner(state).history.at(-1)?.assistance).toBe("demonstrated");
+    for (const piece of pieceTeachingOrder) for (const m of movementActivities(piece)) {
+      state = recordEvent(state, id, event(m.id, "first"));
+      state = recordEvent(state, id, event(m.id, "second"));
+    }
+    expect(learner(state).badges).toEqual([]);
+    expect(learner(state).history.at(-1)?.skills).toEqual(["movement-king"]);
+    state = introduce(state, id, dailyKinds);
+    state = ensureAdventure(state, id);
+    expect(learner(state).adventure?.introducedKind).toBeNull();
+    expect(learner(state).adventure?.missionIds.every(id => missionById(id).kind !== "movement")).toBe(true);
+    const first = structuredClone(learner(state));
+    state = createProfile(state, "Another", "fox");
+    expect(learner(state).history).toEqual([]);
+    expect(learner(state).pendingHelp).toEqual({});
+    expect(learner(state).completed).toEqual({});
+    expect(importBackup(exportBackup(state), state.revision).profiles[0]).toEqual(first);
+  });
+  it("continues piece-by-piece after foundations and Vision, interleaving board revisits without gates", async () => {
+    let state = scout();
+    const id = state.activeId!;
+    for (const topic of foundationTopics) for (const stop of topic.activities.slice(0, 2)) state = recordEvent(state, id, event(stop, "visit"));
+    state = beginVision(state, id);
+    for (const stop of visionRoundIds(0)) state = recordEvent(state, id, event(stop, "visit", { visionRoundId: learner(state).vision.round!.id }));
+    for (const [index, m] of pieceTopics.flatMap(topic => topic.activities).entries()) {
+      let next = recommend(learner(state), "visit");
+      if (next.kind === "review") {
+        state = recordEvent(state, id, event(next.mission.id, "visit"));
+        next = recommend(learner(state), "visit");
+      }
+      expect(next).toMatchObject({ kind: "explore", mission: { id: m.id } });
+      state = recordEvent(state, id, event(m.id, "visit"));
+      if (index === 2) {
+        await saveLearning(state);
+        state = await loadLearning();
+        expect(learner(state).completed["move-pawn-02"]).toBe("independent");
+      }
+    }
+    expect(pieceTopics.map(topic => topic.piece)).toEqual(pieceTeachingOrder);
   });
 });
 

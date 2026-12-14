@@ -25,7 +25,7 @@ Make the first steps in chess feel like exploration, not an exam. Begin with pie
 
 | | Capability | What it means |
 |---|---|---|
-| ♞ | **Learn through play** | 60 original world activities, plus four-target Vision practice rounds from either side of the board. Start with Foundation garden or pick any world. |
+| ♞ | **Learn through play** | 84 original world activities, plus four-target Vision practice rounds from either side of the board. Start with Foundation garden or pick any world. |
 | 🗺️ | **Take a short adventure** | Four or five stops, saved outing progress, review and at most one new activity kind. Replay worlds whenever you like. |
 | 💡 | **Get help without penalty** | Hints, demonstrations and optional local English narration; text is always available. Help is distinguished from independent mastery. |
 | 🏰 | **See progress grow** | A practice journal, castle rewards and ten evidence-linked mastery badges. Practice days and weeks accumulate without resetting after breaks. |
@@ -33,11 +33,11 @@ Make the first steps in chess feel like exploration, not an exam. Begin with pie
 | 🛡️ | **Keep grown-ups in control** | Pause play, choose outing length, skip familiar introductions, back up/restore, reset progress or delete an explorer. |
 | 📱 | **Play offline** | Production caching and optional installation where supported. Wait for **Ready for offline play** before disconnecting. |
 
-### Eight ways to explore
+### Ways to explore
 
 | Meet the pieces | Read the board | Knight jumps | Rook routes |
 |---|---|---|---|
-| 6 activities | 6 activities | 8 activities | 6 activities |
+| 6 introductions + 24 movement games | 16 activities | 8 activities | 6 activities |
 | **Bishop paths** | **Danger detective** | **Knight forks** | **Pawn races** |
 | 6 activities | 6 activities | 6 activities | 6 activities |
 
@@ -47,7 +47,7 @@ These are simplified learning games, not a full-game chess opponent. See [activi
 
 Start with **Today** for the suggested board activities, **Vision practice** for coordinate placement, or **Explore worlds** for any other activity. Foundation garden, Piece Parade, Movement Forest, Pawn Paths, Interactions Garden and Tactics Trail organize the existing curriculum; every world stays accessible. The original Knight Trail is still on Today.
 
-Tap squares or use the keyboard. Hints are welcome; breaks never remove earned milestones. Follow the [visual play guide](docs/PLAY_GUIDE.md) for screen-by-screen actions.
+In **Piece Parade**, meet each piece, follow its movement arrows, then try four games per piece: guided tracing, your own paths and reachable-star choices. Draw with a finger or mouse, tap the squares in order, or use arrow keys and Enter. King practice is empty-board movement only, not king safety. Hints are welcome; breaks never remove earned milestones. Follow the [visual play guide](docs/PLAY_GUIDE.md) for screen-by-screen actions.
 
 ## 👪 Child view, parent view
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actions, attacks, catalog, exactTargets, initialPosition, legalMoves, missionById, opponent, play, solution, step, targetSquares, validateCatalog, visionCatalog, visionRoundIds, worldDefinitions, worldFor, type Mission, type Piece } from "../../src/engine";
+import { actions, attacks, catalog, correctMovementTrace, dailyCatalog, exactTargets, initialPosition, legalMoves, missionById, movementActivities, movementDemonstration, movementPaths, opponent, pieceTeachingOrder, play, solution, step, targetSquares, validateCatalog, visionCatalog, visionRoundIds, worldDefinitions, worldFor, type Mission, type Piece } from "../../src/engine";
 import { foundationTopics } from "../../src/curriculum";
 import { boardSquares } from "../../src/game";
 
@@ -9,11 +9,11 @@ describe("the published curriculum", () => {
       "Foundation garden", "Piece Parade", "Movement Forest", "Pawn Paths", "Interactions Garden", "Tactics Trail",
     ]);
     expect(worldDefinitions.flatMap(world => world.kinds).toSorted()).toEqual([
-      "bishop", "coordinate", "danger", "fork", "knight", "pawn", "piece", "rook",
+      "bishop", "coordinate", "danger", "fork", "knight", "movement", "pawn", "piece", "rook",
     ]);
     expect(Object.fromEntries(worldDefinitions.map(world => [world.name, world.kinds]))).toEqual({
       "Foundation garden": ["coordinate"],
-      "Piece Parade": ["piece"],
+      "Piece Parade": ["piece", "movement"],
       "Movement Forest": ["knight", "rook", "bishop"],
       "Pawn Paths": ["pawn"],
       "Interactions Garden": ["danger"],
@@ -27,7 +27,9 @@ describe("the published curriculum", () => {
   });
 
   it("validates the world activities and every bounded route against its actual objective", () => {
-    expect(validateCatalog(catalog)).toHaveLength(60);
+    expect(validateCatalog(catalog)).toHaveLength(84);
+    expect(dailyCatalog).toHaveLength(50);
+    expect(dailyCatalog.some(m => m.kind === "movement")).toBe(false);
     expect(Object.fromEntries(["piece", "coordinate", "knight", "rook", "bishop", "danger", "fork", "pawn"].map(k => [k, catalog.filter(m => m.kind === k).length])))
       .toEqual({ piece: 6, coordinate: 16, knight: 8, rook: 6, bishop: 6, danger: 6, fork: 6, pawn: 6 });
     for (const m of catalog.filter(m => "pieces" in m && m.kind !== "danger")) {
@@ -61,7 +63,7 @@ describe("the published curriculum", () => {
     }
   });
   it("places canonical targets in both views, with distinct four-target rounds", () => {
-    expect(validateCatalog([...catalog, ...visionCatalog])).toHaveLength(72);
+    expect(validateCatalog([...catalog, ...visionCatalog])).toHaveLength(96);
     const locations = [0, 7, 24, 33, 56, 63];
     expect(locations.map(i => boardSquares("white")[i])).toEqual(["a8", "h8", "a5", "b4", "a1", "h1"]);
     expect(locations.map(i => boardSquares("black")[i])).toEqual(["h1", "a1", "h4", "g5", "h8", "a8"]);
@@ -95,6 +97,69 @@ describe("the published curriculum", () => {
     expect(exactTargets(missionById("danger-05"), ["d4"])).toBe(false);
     expect(exactTargets(missionById("danger-05"), ["d4", "f4", "e4"])).toBe(false);
     expect(exactTargets(missionById("danger-05"), ["d4", "d4"])).toBe(false);
+  });
+});
+
+describe("original empty-board movement teaching", () => {
+  it("offers four varied tasks per piece with a guided demonstration followed by independent patterns", () => {
+    const destinations = { pawn: ["f3", "f4"], rook: ["c7", "g3"], knight: ["b5", "f3"], bishop: ["b6", "g1"], queen: ["e8", "b7"], king: ["c4", "b2"] };
+    for (const piece of pieceTeachingOrder) {
+      const activities = movementActivities(piece);
+      expect(activities).toHaveLength(4);
+      expect(activities.map(m => m.guided)).toEqual([true, false, false, false]);
+      expect(activities.map(m => m.objective)).toEqual(["trace", "trace", "destinations", "trace"]);
+      expect(new Set(activities.map(m => m.from)).size).toBeGreaterThanOrEqual(3);
+      for (const m of activities.filter(m => m.objective === "trace")) {
+        expect(movementPaths(m, m.choices[0]).length).toBeGreaterThan(0);
+        for (const path of movementPaths(m, m.choices[0])) {
+          expect(correctMovementTrace(m, path)).toBe(true);
+          expect(correctMovementTrace(m, path.slice(1))).toBe(false);
+          expect(correctMovementTrace(m, [...path, path.at(-1)!])).toBe(false);
+        }
+      }
+      const choices = activities[2];
+      expect(targetSquares(choices).toSorted()).toEqual(destinations[piece].toSorted());
+      expect(exactTargets(choices, destinations[piece])).toBe(true);
+      expect(exactTargets(choices, destinations[piece].slice(1))).toBe(false);
+      expect(exactTargets(choices, choices.choices)).toBe(false);
+      expect(() => validateCatalog([{ ...choices, choices: [choices.from] }])).toThrow("Invalid movement");
+    }
+  });
+  it("shows all eight central knight jumps and accepts both L orders, but not a shortcut or crooked ribbon", () => {
+    const m = movementActivities("knight")[0];
+    expect(movementDemonstration(m).map(path => path.at(-1)).toSorted()).toEqual(["b3", "b5", "c2", "c6", "e2", "e6", "f3", "f5"]);
+    for (const goal of ["b3", "b5", "c2", "c6", "e2", "e6", "f3", "f5"]) {
+      const task = { ...m, choices: [goal] };
+      const paths = movementPaths(task, goal);
+      expect(paths).toHaveLength(2);
+      for (const path of paths) {
+        expect(path).toHaveLength(4);
+        expect(correctMovementTrace(task, path)).toBe(true);
+      }
+      expect(correctMovementTrace(task, ["d4", goal])).toBe(false);
+    }
+    expect(movementPaths(m, "e5")).toEqual([]);
+    expect(correctMovementTrace(m, ["d4", "e4", "e5", "f5"])).toBe(false);
+    expect(correctMovementTrace(m, ["d4", "d5", "e5", "f5"])).toBe(true);
+  });
+  it("requires complete straight/diagonal paths and bounds basic pawn and king geometry", () => {
+    expect(movementPaths({ piece: "rook", from: "d4" }, "d7")).toEqual([["d4", "d5", "d6", "d7"]]);
+    expect(movementPaths({ piece: "bishop", from: "d4" }, "g7")).toEqual([["d4", "e5", "f6", "g7"]]);
+    expect(movementPaths({ piece: "queen", from: "g2" }, "b2")).toEqual([["g2", "f2", "e2", "d2", "c2", "b2"]]);
+    expect(correctMovementTrace(movementActivities("rook")[0], ["d4", "d7"])).toBe(false);
+    expect(movementPaths({ piece: "rook", from: "d4" }, "e5")).toEqual([]);
+    expect(movementPaths({ piece: "bishop", from: "d4" }, "d7")).toEqual([]);
+    expect(movementPaths({ piece: "queen", from: "e4" }, "f6")).toEqual([]);
+    expect(movementPaths({ piece: "pawn", from: "d2" }, "d4")).toEqual([["d2", "d3", "d4"]]);
+    for (const goal of ["d1", "c3", "e3", "d5"]) expect(movementPaths({ piece: "pawn", from: "d2" }, goal)).toEqual([]);
+    expect(movementPaths({ piece: "pawn", from: "c4" }, "c6")).toEqual([]);
+    expect(movementPaths({ piece: "pawn", from: "b7" }, "b8")).toEqual([["b7", "b8"]]);
+    expect(movementPaths({ piece: "king", from: "d4" }, "e5")).toEqual([["d4", "e5"]]);
+    expect(movementPaths({ piece: "king", from: "d4" }, "f6")).toEqual([]);
+    expect(movementDemonstration(movementActivities("rook")[0])).toHaveLength(4);
+    expect(movementDemonstration(movementActivities("bishop")[0])).toHaveLength(4);
+    expect(movementDemonstration(movementActivities("queen")[0])).toHaveLength(8);
+    expect(movementDemonstration(movementActivities("king")[0])).toHaveLength(8);
   });
 });
 

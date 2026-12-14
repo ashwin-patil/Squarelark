@@ -1,4 +1,4 @@
-import { catalog, isVision, missionById, visionRoundSize, type Mission } from "./engine";
+import { catalog, isVision, missionById, movementActivities, pieceTeachingOrder, visionRoundSize, type Mission } from "./engine";
 import type { Learner } from "./learning";
 
 export const foundationTopics = [
@@ -9,7 +9,10 @@ export const foundationTopics = [
 ];
 const topicOf = (id: string) => isVision(id) ? foundationTopics[3] : foundationTopics.find(topic => topic.activities.includes(id));
 const firstSteps = foundationTopics.flatMap(topic => topic.activities.slice(0, 2));
-const laterSteps = [...catalog.filter(m => m.kind === "piece"), ...catalog.filter(m => m.kind === "knight")];
+export const pieceTopics = pieceTeachingOrder.map(piece => ({
+  piece, activities: [...catalog.filter(m => m.kind === "piece" && m.answer === piece), ...movementActivities(piece)],
+}));
+const laterSteps = [...pieceTopics.flatMap(topic => topic.activities), ...catalog.filter(m => m.kind === "knight")];
 type Recommendation = { kind: "foundation" | "review" | "explore"; mission: Mission } | { kind: "vision" };
 
 export function recommend(profile: Learner, sessionId?: string): Recommendation {

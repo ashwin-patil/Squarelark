@@ -2,6 +2,7 @@ import { z } from "zod";
 import { activities as firstTrail, canJump, isDark, squares } from "./game";
 import authored from "../content/worlds.json";
 import foundations from "../content/foundations.json";
+import movement from "../content/movement.json";
 
 export const pieceNames = ["king", "queen", "rook", "bishop", "knight", "pawn"] as const;
 const squareSchema = z.string().regex(/^[a-h][1-8]$/);
@@ -14,6 +15,10 @@ const common = {
 };
 export const missionSchema = z.discriminatedUnion("kind", [
   z.strictObject({ ...common, kind: z.literal("piece"), answer: z.enum(pieceNames) }),
+  z.strictObject({
+    ...common, kind: z.literal("movement"), piece: z.enum(pieceNames), from: squareSchema,
+    objective: z.enum(["trace", "destinations"]), choices: z.array(squareSchema).min(1).max(4), guided: z.boolean(),
+  }),
   z.strictObject({
     ...common, kind: z.literal("coordinate"),
     objective: z.enum(["square", "file", "rank", "dark", "light"]), value: z.string(),
@@ -31,11 +36,22 @@ export const missionSchema = z.discriminatedUnion("kind", [
 export type Mission = z.infer<typeof missionSchema>;
 export type Piece = z.infer<typeof pieceSchema>;
 export type Kind = Mission["kind"];
+export type MovementMission = Extract<Mission, { kind: "movement" }>;
+export const pieceTeachingOrder = ["pawn", "rook", "knight", "bishop", "queen", "king"] as const;
+export const movementRules: Record<Piece["type"], string> = {
+  pawn: "White pawns go toward rank 8: one empty square forward, or two from rank 2 if both are empty. Pawns capture diagonally, but these empty-board games have no captures.",
+  rook: "A rook moves straight along a file or rank. Trace each square in one unbroken line; a rook cannot turn or jump over pieces.",
+  knight: "A knight jumps in an L: two squares one way and one sideways. The ribbon shows the shape of one jump, not extra moves. A knight can jump over pieces.",
+  bishop: "A bishop moves diagonally, staying on the same square color. Trace each square along one diagonal; bishops cannot jump over pieces.",
+  queen: "A queen combines rook and bishop movement: straight along a rank or file, or diagonally. It cannot turn or jump over pieces in one move.",
+  king: "A king steps one square in any direction. These empty-board games teach the pattern only. In a real game, a king must also stay out of check; king safety comes later.",
+};
 export type Position = { pieces: Piece[]; actor: string; remaining: string[]; moves: number; passes: number; turn: "white" | "black"; result: "playing" | "won" | "lost" | "draw" };
 export type Action = { from: string; to: string } | { pass: true };
 
 export const lessons: Record<Kind, string> = {
   piece: "Pieces have their own shapes. Either color can be any of the six pieces.",
+  movement: "Trace a movement pattern, or choose reachable stars. These games use a single white piece on an otherwise empty board.",
   coordinate: "Letters name columns, called files. Numbers name rows, called ranks. White's home row is at the bottom.",
   knight: "The knight jumps two squares one way and one sideways. It can jump over pieces.",
   rook: "A rook travels along a row or column. It stops at a friendly piece, or captures the first enemy in its path.",
@@ -54,7 +70,9 @@ const converted: Mission[] = firstTrail.map(m => {
 });
 
 export const dailyCatalog: Mission[] = [...converted, ...z.array(missionSchema).parse(authored)];
-export const catalog: Mission[] = [...dailyCatalog, ...z.array(missionSchema).parse(foundations)];
+export const catalog: Mission[] = [...dailyCatalog, ...z.array(missionSchema).parse(foundations), ...z.array(missionSchema).parse(movement)];
+export const movementActivities = (piece: Piece["type"]) => catalog.filter((m): m is MovementMission => m.kind === "movement" && m.piece === piece);
+export const isGuided = (m: Mission) => (m.kind === "coordinate" || m.kind === "movement") && m.guided;
 export const visionTargets = ["a4", "b4", "h8", "f2", "h1", "c6", "a8", "e3", "a1", "g7", "d5", "f8"] as const;
 export const visionRoundSize = 4;
 export const visionCatalog: Mission[] = visionTargets.map(value => ({
@@ -88,8 +106,13 @@ export const skills = [
   { id: "route-planner", name: "Castle route planner", kind: "rook" },
   { id: "threat-reader", name: "Tactical explorer", kind: "danger" },
 ] as const;
-export type SkillId = (typeof skills)[number]["id"];
+export type SkillId = (typeof skills)[number]["id"] | `movement-${Piece["type"]}`;
+export function skillName(id: string) {
+  const piece = pieceNames.find(piece => id === `movement-${piece}`);
+  return piece ? `${piece[0].toUpperCase()}${piece.slice(1)} movement` : skills.find(skill => skill.id === id)?.name ?? id;
+}
 export function missionSkills(m: Mission): SkillId[] {
+  if (m.kind === "movement") return [`movement-${m.piece}`];
   const root = skills.find(s => s.kind === m.kind)!;
   return [root.id];
 }
@@ -100,7 +123,7 @@ export const badgeCriteria = (id: string) => id === "route-planner"
     : "Three distinct independently completed activities for this skill across at least two sessions.";
 export const worldDefinitions = [
   { id: "foundation", name: "Foundation garden", art: "bishop", blurb: "Find your way around files, ranks, light and dark squares, and coordinates. Then put those clues together in Vision practice.", kinds: ["coordinate"] },
-  { id: "pieces", name: "Piece Parade", art: "queen", blurb: "Meet six familiar faces. Each piece has its own shape and name.", kinds: ["piece"] },
+  { id: "pieces", name: "Piece Parade", art: "queen", blurb: "Meet each piece, follow its movement arrows, then try four little movement games. Pick any piece; nothing is locked.", kinds: ["piece", "movement"] },
   { id: "movement", name: "Movement Forest", art: "knight", blurb: "Explore the existing knight jumps, rook routes and bishop paths.", kinds: ["knight", "rook", "bishop"] },
   { id: "pawns", name: "Pawn Paths", art: "pawn", blurb: "Race pawns across the board in short, turn-based games.", kinds: ["pawn"] },
   { id: "interactions", name: "Interactions Garden", art: "rook", blurb: "Notice which pieces are in danger and how pieces meet on the board.", kinds: ["danger"] },
@@ -112,7 +135,8 @@ export const worldDefinitions = [
   blurb: string;
   kinds: readonly Kind[];
 }[];
-export const kinds: Kind[] = ["piece", "coordinate", "knight", "rook", "bishop", "danger", "fork", "pawn"];
+export const dailyKinds: Kind[] = ["piece", "coordinate", "knight", "rook", "bishop", "danger", "fork", "pawn"];
+export const kinds: Kind[] = [...dailyKinds, "movement"];
 export function worldFor(kind: Kind) {
   const world = worldDefinitions.find(definition => definition.kinds.some(worldKind => worldKind === kind));
   if (!world) throw new Error(`No world is configured for activity kind: ${kind}`);
@@ -150,7 +174,35 @@ export function legalMoves(piece: Piece, pieces: Piece[]): string[] {
       (y === (piece.color === "white" ? 2 : 7) && ty - y === 2 * direction && clearRay(piece.square, to, pieces)));
   });
 }
+export function movementPaths(m: Pick<MovementMission, "piece" | "from">, to: string): string[][] {
+  const piece: Piece = { type: m.piece, square: m.from, color: "white" };
+  if (!legalMoves(piece, [piece]).includes(to)) return [];
+  const [x, y] = xy(m.from), [tx, ty] = xy(to);
+  const square = (a: number, b: number) => String.fromCharCode(97 + a) + b;
+  const dx = Math.sign(tx - x), dy = Math.sign(ty - y);
+  if (m.piece === "knight") {
+    const horizontal = [m.from], vertical = [m.from];
+    for (let a = x + dx; a !== tx + dx; a += dx) horizontal.push(square(a, y));
+    for (let b = y + dy; b !== ty + dy; b += dy) horizontal.push(square(tx, b));
+    for (let b = y + dy; b !== ty + dy; b += dy) vertical.push(square(x, b));
+    for (let a = x + dx; a !== tx + dx; a += dx) vertical.push(square(a, ty));
+    return Math.abs(tx - x) === 2 ? [horizontal, vertical] : [vertical, horizontal];
+  }
+  const path = [m.from];
+  for (let i = 1; i <= Math.max(Math.abs(tx - x), Math.abs(ty - y)); i++) path.push(square(x + dx * i, y + dy * i));
+  return [path];
+}
+export function movementDemonstration(m: MovementMission): string[][] {
+  const piece: Piece = { type: m.piece, square: m.from, color: "white" };
+  const paths = legalMoves(piece, [piece]).map(to => movementPaths(m, to)[0]);
+  if (m.piece === "knight" || m.piece === "king") return paths;
+  // Show the longest arrow in each direction instead of overlapping every shorter move.
+  return paths.filter(path => !paths.some(other => other.length > path.length && path.every((square, i) => other[i] === square)));
+}
+export const correctMovementTrace = (m: MovementMission, path: string[]) => m.objective === "trace" &&
+  movementPaths(m, m.choices[0]).some(route => route.length === path.length && route.every((square, i) => square === path[i]));
 export function targetSquares(m: Mission): string[] {
+  if (m.kind === "movement") return m.choices.filter(square => movementPaths(m, square).length > 0);
   if (m.kind === "coordinate") return m.region.filter(s =>
     m.objective === "square" ? s === m.value : m.objective === "file" ? s[0] === m.value :
       m.objective === "rank" ? s[1] === m.value : isDark(s) === (m.objective === "dark"));
@@ -163,7 +215,7 @@ export const exactTargets = (m: Mission, selection: string[]) => {
   return new Set(selection).size === selection.length && targets.length === selection.length && targets.every(s => selection.includes(s));
 };
 export function initialPosition(m: Mission): Position {
-  return { pieces: "pieces" in m ? m.pieces.map(p => ({ ...p })) : [], actor: "from" in m ? m.from : "",
+  return { pieces: m.kind === "movement" ? [{ square: m.from, type: m.piece, color: "white" }] : "pieces" in m ? m.pieces.map(p => ({ ...p })) : [], actor: "from" in m ? m.from : "",
     remaining: "targets" in m ? [...m.targets] : [], moves: 0, passes: 0, turn: "white", result: "playing" };
 }
 export function actions(m: Mission, p: Position): Action[] {
@@ -210,7 +262,7 @@ export function play(m: Mission, p: Position, action: Action): Position {
 }
 // The pawn solver checks wins against the published deterministic opponent, not all possible opponents.
 export function solution(m: Mission, start = initialPosition(m), limit = 30_000): Action[] | null {
-  if (m.kind === "piece" || m.kind === "coordinate" || m.kind === "danger") return [];
+  if (m.kind === "piece" || m.kind === "coordinate" || m.kind === "danger" || m.kind === "movement") return [];
   const queue = [{ position: start, path: [] as Action[] }];
   const seen = new Set<string>();
   for (let cursor = 0; cursor < queue.length; cursor++) {
@@ -230,6 +282,11 @@ export function validateCatalog(input: unknown): Mission[] {
     if (ids.has(m.id)) throw new Error(`Duplicate activity: ${m.id}`);
     ids.add(m.id);
     if (m.kind === "coordinate" && (new Set(m.region).size !== m.region.length || !targetSquares(m).length)) throw new Error(`Invalid board objective: ${m.id}`);
+    if (m.kind === "movement" && (
+      new Set(m.choices).size !== m.choices.length || m.choices.includes(m.from) || !targetSquares(m).length ||
+      m.objective === "trace" && m.choices.length !== 1 ||
+      m.objective === "destinations" && (m.choices.length !== 4 || targetSquares(m).length === m.choices.length)
+    )) throw new Error(`Invalid movement objective: ${m.id}`);
     if ("pieces" in m) {
       if (new Set(m.pieces.map(p => p.square)).size !== m.pieces.length) throw new Error(`Overlapping pieces: ${m.id}`);
       if ("from" in m && !m.pieces.some(p => p.square === m.from && p.color === "white" && p.type === (m.kind === "fork" ? "knight" : m.kind))) throw new Error(`Missing learner piece: ${m.id}`);

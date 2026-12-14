@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { badgeCriteria, catalog, missionById, pieceNames, skills, visionRoundSize, worldDefinitions, worldFor, type Kind, type Mission } from "../engine";
-import { foundationTopics } from "../curriculum";
+import { badgeCriteria, catalog, missionById, skillName, skills, visionRoundSize, worldDefinitions, worldFor, type Kind, type Mission } from "../engine";
+import { foundationTopics, pieceTopics } from "../curriculum";
 import type { Orientation } from "../game";
 import { localDate, milestoneRules, practice, type Learner, type LearningEvent } from "../learning";
 import { firstKnight, Icon, OrientationPicker, PieceArt, titleCase } from "./FieldGuide";
 
 export const kindNames: Record<Kind, string> = {
-  piece: "Meet the Pieces", coordinate: "Board Explorer", knight: "Hungry Knight", rook: "Rook Treasure Hunt",
+  piece: "Meet the Pieces", movement: "Piece movement patterns", coordinate: "Board Explorer", knight: "Hungry Knight", rook: "Rook Treasure Hunt",
   bishop: "Bishop Maze", danger: "Danger Detective", fork: "Double Trouble", pawn: "Pawn Race",
 };
 export function PageTitle({ eyebrow, title, children }: { eyebrow: string; title: string; children?: React.ReactNode }) {
@@ -36,10 +36,15 @@ export function Worlds({ profile, world, onWorld, onStart, onVision }: { profile
           <div className="actions-row"><button className="secondary" onClick={onVision}>Open Vision practice <Icon name="arrow" size={16} /></button></div>
         </div>
       </>}
-      {selectedWorld.kinds.filter(kind => kind !== "coordinate").map(kind => <div key={kind} className="atlas-section"><h3>{kindNames[kind]}</h3>
-        {kind === "piece" ? pieceNames.map(piece => {
-          const activities = catalog.filter((mission): mission is Extract<Mission, { kind: "piece" }> => mission.kind === "piece" && mission.answer === piece);
-          return <section key={piece} className="piece-topic"><h4>{titleCase(piece)}</h4>{links(activities)}</section>;
+      {selectedWorld.kinds.filter(kind => kind !== "coordinate" && kind !== "movement").map(kind => <div key={kind} className="atlas-section"><h3>{kindNames[kind]}</h3>
+        {kind === "piece" ? pieceTopics.map(({ piece, activities }) => {
+          const next = activities.find(m => !profile.completed[m.id]);
+          const count = activities.filter(m => m.kind === "movement" && profile.completed[m.id]).length;
+          return <section key={piece} className="piece-topic"><h4>{titleCase(piece)}</h4>
+            <p>{count} of 4 movement games explored. Meet the shape, follow an arrow, then try your own paths and star choices.</p>
+            {next && <button className="secondary" disabled={profile.settings.paused} onClick={() => onStart(next)}>
+              {activities.some(m => profile.completed[m.id]) ? "Continue" : "Start"} {titleCase(piece)} <Icon name="arrow" size={16} /></button>}
+            {links(activities)}</section>;
         }) : links(catalog.filter(mission => mission.kind === kind))}
       </div>)}
     </section></>;
@@ -154,7 +159,7 @@ export function Journal({ profile, evidence, onClear, onCastle }: { profile: Lea
         <ol className="history-list">{entries.slice(0, limit).map(e => <li key={e.id}>
           <div className="history-stamp"><Icon name={e.outcome === "completed" ? "flag" : "leaf"} size={16} /><span>{e.outcome === "completed" ? "Completed" : "Practice"}</span></div>
           <div><strong>{e.title}</strong><p>{modes[e.assistance]} · Session {sessions.get(e.sessionId)}</p>
-            <p>Skills: {e.skills.map(id => skills.find(s => s.id === id)?.name ?? id).join(", ")}{e.vision && ` · ${titleCase(e.vision.orientation)}-facing`}</p>
+            <p>Skills: {e.skills.map(skillName).join(", ")}{e.vision && ` · ${titleCase(e.vision.orientation)}-facing`}</p>
             <small><time dateTime={e.timestamp}>{eventTime(e)}</time> · Digital activity v{e.contentVersion}</small></div>
         </li>)}</ol>}
       {entries.length > limit && <button className="secondary" onClick={() => setLimit(n => n + 20)}>Show more entries</button>}

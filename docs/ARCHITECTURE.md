@@ -39,6 +39,8 @@ The static host is a delivery dependency, not a learning-record API. Shared-brow
 
 Vision records canonical target IDs and the facing used for each attempt. Orientation changes board order, labels and keyboard travel, not the coordinate passed to the rule engine. The learning state advances a round cursor only with a saved completion for its expected target. Schema v3 adds the per-explorer orientation and round; backups retain the same envelope and can import v1/v2 states without inventing Vision history.
 
+Movement activities add a discriminated `movement` content kind and distinct `movement-<piece>` practice skills, not new badge evidence. The player validates full square sequences against empty-board geometry and renders SVG movement arrows over the shared keyboard-accessible board. Pointer samples are interpolated in board coordinates; taps and keyboard choices feed the same path check. Existing v3 history/completion/help fields persist the new activities without a storage-shape change; old IDs and skill mappings are untouched. The explicit `dailyKinds`/`dailyCatalog` keep new practice out of the legacy Daily discovery schedule.
+
 ## 4. Offline and update lifecycle
 
 ![Offline lifecycle: build and version app files, precache and confirm readiness, then play offline. A new worker waits until all old windows close before activating; learning records are retained. Credit: GitHub @ashwin-patil.](images/offline-flow.svg)
@@ -51,7 +53,7 @@ No forced `skipWaiting` update or mid-lesson reload. Asset-cache version, learni
 |---|---|
 | Activity content or objectives | `npm run validate:content`; [content rules and provenance](CONTENT_AND_RULES.md). |
 | Progress, help, adventures or awards | [`tests/app/learning.test.ts`](../tests/app/learning.test.ts), [`tests/app/progress.test.ts`](../tests/app/progress.test.ts); [technical decisions](DECISIONS.md). |
-| Screens or interaction | [`tests/e2e/first-adventure.spec.ts`](../tests/e2e/first-adventure.spec.ts), [`tests/e2e/learning.spec.ts`](../tests/e2e/learning.spec.ts); human review where automated checks cannot establish usability. |
+| Screens or interaction | [`tests/e2e/first-adventure.spec.ts`](../tests/e2e/first-adventure.spec.ts), [`tests/e2e/learning.spec.ts`](../tests/e2e/learning.spec.ts), [`tests/e2e/movement.spec.ts`](../tests/e2e/movement.spec.ts); human review where automated checks cannot establish usability. |
 | Offline caching or preview delivery | [`tests/e2e/offline.spec.ts`](../tests/e2e/offline.spec.ts), [`tests/test_preview_server.py`](../tests/test_preview_server.py); [device/hosting notes](PWA_AND_DEVICE_REVIEW.md). |
 | Any implementation | `python scripts/verify.py`; preserve issue scope, acceptance IDs and revision-bound evidence. |
 

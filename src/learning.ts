@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { dailyCatalog, isVision, kinds, missionById, missionSkills, skills, visionRoundIds, visionRoundSize, type Kind, type SkillId } from "./engine";
+import { dailyCatalog, dailyKinds, isGuided, isVision, kinds, missionById, missionSkills, skills, visionRoundIds, visionRoundSize, type Kind, type SkillId } from "./engine";
 import { orientations, type Orientation } from "./game";
 
 const assistance = z.enum(["independent", "hinted", "demonstrated"]);
@@ -94,7 +94,7 @@ export function validateState(input: unknown): LearningState {
     for (const e of p.history) {
       const mission = missionById(e.activityId);
       if (isVision(e.activityId) !== !!e.vision) throw new Error("Missing or unexpected vision evidence.");
-      if (mission.kind === "coordinate" && mission.guided && mission.id !== "square-01" && e.assistance === "independent") throw new Error("Guided board practice is not independent.");
+      if (isGuided(mission) && mission.id !== "square-01" && e.assistance === "independent") throw new Error("Guided practice is not independent.");
       if (!unique(e.skills) || e.skills.length !== missionSkills(mission).length || e.skills.some(s => !missionSkills(mission).includes(s as SkillId))) throw new Error("Unknown skill evidence.");
       const recordedDate = new Date(new Date(e.timestamp).getTime() - e.timezoneOffset * 60_000).toISOString().slice(0, 10);
       if (recordedDate !== e.localDate) throw new Error("Practice date does not match its recorded timezone.");
@@ -176,7 +176,7 @@ export function ensureAdventure(state: LearningState, id: string, today = localD
     const existing = profile.adventure;
     if (existing && (existing.cursor < existing.missionIds.length || existing.localDate === today)) return profile;
     // Coordinates never gate visual movement; the first discovery is pieces, then board, then movement.
-    const nextKind = kinds.find(k => !profile.introduced.includes(k)) ?? null;
+    const nextKind = dailyKinds.find(k => !profile.introduced.includes(k)) ?? null;
     const available = dailyCatalog.filter(m => profile.introduced.includes(m.kind) || m.kind === nextKind);
     const score = (id: string) => {
       const events = profile.history.filter(e => e.activityId === id);
@@ -208,7 +208,7 @@ export function recordEvent(state: LearningState, profileId: string, input: Reco
       (!round || round.id !== input.visionRoundId || visionRoundIds(round.index)[round.cursor] !== mission.id)) {
       throw new Error("This vision round has changed. Return to Vision practice.");
     }
-    const effectiveHelp = mission.kind === "coordinate" && mission.guided ? "demonstrated" :
+    const effectiveHelp = isGuided(mission) ? "demonstrated" :
       helpRank[Math.max(helpRank.indexOf(p.pendingHelp[mission.id] ?? "independent"), helpRank.indexOf(input.assistance))];
     const pendingHelp = { ...p.pendingHelp };
     if (input.outcome === "completed") delete pendingHelp[mission.id];

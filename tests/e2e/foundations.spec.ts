@@ -19,7 +19,7 @@ test("the foundation route teaches with cues, then connects to a replayable roun
   await expect(worlds).toHaveCount(6);
   const worldActivities = [
     { name: "Foundation garden", count: 16 },
-    { name: "Piece Parade", count: 6 },
+    { name: "Piece Parade", count: 30 },
     { name: "Movement Forest", count: 20 },
     { name: "Pawn Paths", count: 6 },
     { name: "Interactions Garden", count: 6 },
@@ -38,7 +38,7 @@ test("the foundation route teaches with cues, then connects to a replayable roun
     }
     if (world === "Piece Parade") {
       for (const piece of ["King", "Queen", "Rook", "Bishop", "Knight", "Pawn"]) {
-        await expect(activities.locator(".piece-topic").filter({ has: heading(page, piece) }).getByRole("button")).toHaveCount(1);
+        await expect(activities.locator(".piece-topic").filter({ has: heading(page, piece) }).locator(".mission-link")).toHaveCount(5);
       }
     }
     if (world === "Movement Forest") {
@@ -84,9 +84,9 @@ test("the foundation route teaches with cues, then connects to a replayable roun
     await button(page, s === "f2" ? "Finish round" : "Next marker").click();
   }
   await button(page, "Done for now").click();
-  await expect(heading(page, "Meet the knight")).toBeVisible();
+  await expect(heading(page, "Meet the pawn")).toBeVisible();
   await recommended(page).click();
-  await button(page, "Knight").tap();
+  await button(page, "Pawn").tap();
   await button(page, "Continue").click();
   await page.reload();
   await expect(recommended(page)).toHaveText("Revisit the board");

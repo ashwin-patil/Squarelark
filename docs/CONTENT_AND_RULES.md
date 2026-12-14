@@ -1,10 +1,11 @@
 # Squarelark content and mini-game rules
 
-The curriculum has **60 original world activities** and **12 reusable Vision targets**, not standard chess games. The PDFs informed the learning sequence but none of their cards, text or artwork is republished. Existing activity IDs retain their original setups; `content/worlds.json` and `content/foundations.json` hold the authored world activities beyond the first trail. Activity content version is 1. Asset/cache and storage versions are independent.
+The curriculum has **84 original world activities** and **12 reusable Vision targets**, not standard chess games. The PDFs informed the learning sequence but none of their cards, text or artwork is republished. Existing activity IDs retain their original setups; `content/worlds.json`, `content/foundations.json` and `content/movement.json` hold the authored world activities beyond the first trail. Activity content version is 1. Asset/cache and storage versions are independent.
 
 | Source mechanic | Digital kind | IDs / count | Success rule |
 |---|---|---|---|
 | G07 Meet the Pieces | `piece` | piece-01..06 / 6 | Correct piece identity; both colors represent the same identity. |
+| Original movement games | `movement` | move-pawn/rook/knight/bishop/queen/king-01..04 / 24 | Trace a complete movement pattern, or select exactly the reachable offered stars on an empty board. |
 | G08 Board Explorer | `coordinate` | square-01..06, file-01..03, rank-01..03, shade-01..02, place-01..02 / 16 | Four distinct tasks each for files, ranks, light/dark and intersections. Select the exact set (or tap a single guided intersection). |
 | Vision practice | `coordinate` | `vision-<square>` / 12 | Tap the prompted canonical square to place a marker; no chess move geometry. Either orientation gives the same answer. |
 | G01 Hungry Knight | `knight` | knight-01..08 / 8 | Capture required pawns within the declared move limit; decoys are not required. Final two activities require sequential captures. |
@@ -26,7 +27,7 @@ The solver establishes a winning route against **this deterministic opponent**, 
 
 Today suggests a lantern-guided activity and a less-guided example for each Board Explorer topic, then one short Vision round. All four activities per topic (including the original Board Explorer activities) are immediately available in Foundation garden. Vision is also always reachable on its own; its four-prompt rounds rotate among three authored sets. The board turns 180° without renaming any square. A hint outlines the matching edge labels; **Show me** also marks the target square. Listen can only use an available local voice.
 
-After the first round, Today recommends piece recognition and knight activities, alternating with board review. Review considers each topic's latest recorded completion (Vision also counts as coordinates). A topic is due in a different practice session, or after at least two distinct activities from outside the topic have been completed. Review picks the least recently completed eligible topic; within it, it prefers untried, then assisted, then least-recent independent examples, excluding the permanently guided opener. When no review or new piece/jump is suggested, Vision remains available to replay. This rule uses recorded practice, not time thresholds or validated learning intervals. Daily adventure still uses the original outing pool and schedule; neither route locks any world.
+After the first round, Today recommends each piece's recognition and four movement games in pawn, rook, knight, bishop, queen, king order, then the original knight activities, alternating with board review. Review considers each topic's latest recorded completion (Vision also counts as coordinates). A topic is due in a different practice session, or after at least two distinct activities from outside the topic have been completed. Review picks the least recently completed eligible topic; within it, it prefers untried, then assisted, then least-recent independent examples, excluding the permanently guided opener. When no review or new piece/jump is suggested, Vision remains available to replay. This rule uses recorded practice, not time thresholds or validated learning intervals. Daily adventure still uses the original outing pool and schedule; neither route locks any world.
 
 ## Open world organization
 
@@ -35,13 +36,23 @@ The six open worlds group the existing activities without changing their IDs, se
 | World | Existing subsections | Activity kinds |
 |---|---|---|
 | Foundation garden | Board Explorer topics and Vision practice | `coordinate` |
-| Piece Parade | King, queen, rook, bishop, knight and pawn recognition | `piece` |
+| Piece Parade | Pawn, rook, knight, bishop, queen and king: recognition plus four movement games each | `piece`, `movement` |
 | Movement Forest | Hungry Knight, Rook Treasure Hunt and Bishop Maze | `knight`, `rook`, `bishop` |
 | Pawn Paths | Pawn Race | `pawn` |
 | Interactions Garden | Danger Detective | `danger` |
 | Tactics Trail | Double Trouble | `fork` |
 
-This is a navigation reorganization only: it adds no lessons and every world remains available without a gate. Piece identity activities are grouped by their existing answer; the movement and tactics games keep their existing objectives. Piece-movement tracing, new queen/king lessons, attack/defend and trade/gambit games, pin/skewer/battery/discovered attacks, check/checkmate/stalemate and full king-safety rules remain outside this scope. Vision still does not include parent-authored hidden targets or free-board mode.
+Every world remains available without a gate. The original 60 world activities keep their IDs and objectives; the subsequently approved movement amendment adds 24 separate activities. Attack/defend and trade/gambit games, pin/skewer/battery/discovered attacks, check/checkmate/stalemate and full king-safety rules remain outside this scope. Vision still does not include parent-authored hidden targets or free-board mode.
+
+## Meet the Pieces: movement games
+
+Each piece has its original recognition activity followed by four new games: a guided trace with arrows, a less-guided trace in another direction, an exact selection among four offered stars, and a final varied trace. The first knight board shows all eight central L directions. Straight/diagonal traces visit every intermediate square; knight traces accept either orthogonal L order, but not a direct shortcut or a crooked line. The ribbon's intermediate squares visualize one knight jump, not multiple chess moves.
+
+Drag from the piece, tap the squares in order, or use arrow keys and Enter, then **Check path**. A tap back to the previous square undoes one step; tapping the starting piece starts a fresh ribbon. **Clear path** and **Restart board** do not remove requested assistance. Cancelled or off-board drawings clear with feedback. Paths are transient; submitted attempts, help and completion are saved. The world subsection's **Start/Continue** action derives the first unfinished activity from that explorer's record after reload; every individual activity remains selectable.
+
+These are single-white-piece, empty-board movement patterns, not new interaction/tactics games. Pawns practice forward movement and the initial two-step; the last-rank task stops at promotion without asking which piece to choose. King activities teach one neighboring square in any direction, explicitly not check or king safety.
+
+The broad diagram-to-practice/mini-game teaching structure is inspired by the publicly described [ChessKid curriculum](https://www.chesskid.com/learn/articles/chesskidcoms-curriculum). All scenarios, targets, wording, code and artwork here are original; no ChessKid lesson text, worksheets or exercises are copied. This is not an affiliation or a validated equivalent curriculum.
 
 ## Authoring and provenance
 
@@ -54,6 +65,8 @@ Future PDF migration must retain distinct provenance such as `deck-12` versus `w
 ## Mastery versus participation
 
 Eight core skills are taught. Each of their badges needs three distinct independently completed variants across at least two sessions. A Castle route planner badge needs the same evidence threshold across rook/bishop routes including both; Tactical explorer combines danger/fork missions including both. Thus the ten badges have distinct criteria, without adding extra new skills to one daily discovery.
+
+The six new `movement-<piece>` practice labels are separate from those eight badge skills. Basic movement completions cannot award identity, capture/route, tactics or pawn-race badges. Guided movement tasks are always demonstrated; requested help survives reload until completion. The original 50-activity Daily adventure pool and its eight-kind discovery order remain unchanged.
 
 The first knight trophy, castle decorations and calendar milestones celebrate participation separately. Hints, demonstrations and activities with visible solutions remain welcome and count as assisted practice. New completions of the original guided `square-01` are recorded as demonstrated; older entries and awarded badges remain intact, but a revealed answer cannot qualify toward a new badge. Incorrect submitted attempts and legal moves count as practice, but cannot grant mastery. Duplicate event delivery cannot create a second reward.
 

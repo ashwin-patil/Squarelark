@@ -143,7 +143,14 @@ fieldset, legend { margin: 0; padding: 0; border: 0; min-width: 0; }
 .piece-choice svg { width: min(78%, 5.2rem); }
 .piece-choice.indicated { background: #e7eed8; border: 2px solid #39654a; }
 .board-wrap { margin-top: 1rem; }
-.board { width: min(100%, 30rem); margin-inline: auto; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); border: 3px solid var(--forest); box-shadow: 0 2px 0 #bbc5ae; border-radius: .5rem; overflow: hidden; }
+.board { position: relative; width: min(100%, 30rem); margin-inline: auto; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); border: 3px solid var(--forest); box-shadow: 0 2px 0 #bbc5ae; border-radius: .5rem; overflow: hidden; }
+.trace-board { touch-action: none; user-select: none; }
+.movement-arrows { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; fill: none; }
+.movement-arrows polyline { stroke-linejoin: round; stroke-linecap: round; }
+.pattern-arrow { stroke: #285d46; stroke-width: 6; opacity: .6; stroke-dasharray: 9 10; }
+.answer-arrow { stroke: #705017; stroke-width: 10; stroke-dasharray: 14 9; }
+.drawn-path { stroke: #173c70; stroke-width: 10; }
+.trace-step { position: absolute; right: 3px; top: 3px; border-radius: 50%; min-width: 1.1rem; background: #173c70; color: white; font-size: .75rem; line-height: 1.1rem; z-index: 1; }
 .square { position: relative; display: grid; place-items: center; aspect-ratio: 1; min-height: 0; min-width: 0; padding: 0; border-radius: 0; border: none; }
 .square.light { background: #e2e8ca; color: #345b44; }
 .square.dark { background: #739775; color: #102b21; }

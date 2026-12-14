@@ -33,7 +33,7 @@ The app records its own hints/demonstrations, **not all help given by another pe
 
 | Activity | What the child practices | Ask / observe |
 |---|---|---|
-| **Meet the Pieces** · 6 activities | Recognizing king, queen, rook, bishop, knight and pawn in both colors. | "What feature helped you recognize that piece?" |
+| **Meet the Pieces** · 6 introductions + 24 movement games | Recognizing all six pieces, tracing their movement patterns and choosing reachable stars; four movement games per piece. | "Can you draw the pattern another way? Is this one knight jump or several moves?" |
 | **Board Explorer** · 16 | Four activities each for files, ranks, light/dark squares and coordinates. | "Can you find the same file on another rank?" |
 | **Vision practice** · 4 per round | Hear or read a coordinate and place a marker from either side of the board. | "Here’s a4. Can you find it after we turn the board?" |
 | **Knight jumps** · 8 | L-shaped movement, jumping over pieces and planning a short capture sequence. | "Where could the knight land? Which move helps the goal?" |
@@ -47,7 +47,9 @@ These are **intended chess practice opportunities**, not guaranteed learning gai
 
 ## 🌍 Find a kind of activity
 
-The open world map keeps board learning in **Foundation garden**, groups piece recognition into six piece-name subsections in **Piece Parade**, and puts the existing knight, rook and bishop games together in **Movement Forest**. **Pawn Paths**, **Interactions Garden** and **Tactics Trail** organize the current pawn races, danger puzzles and forks. This changes where activities are browsed, not their rules or earned progress; no new lessons were added and no world is locked.
+The open world map keeps board learning in **Foundation garden**, groups recognition and four new movement games for each piece in **Piece Parade**, and puts the existing knight, rook and bishop games together in **Movement Forest**. **Pawn Paths**, **Interactions Garden** and **Tactics Trail** organize the current pawn races, danger puzzles and forks. Original activities and earned progress remain intact; no world is locked.
+
+Piece Parade uses a demonstration, tracing in different directions and reachable-star choices. Drawing is optional: square taps or the keyboard can express the same path. Basic movement has its own journal labels, not the existing advanced-game mastery badges. King practice is limited to one-square movement on an empty board; it does not determine whether a king is safe in a real position.
 
 ## 🏰 Read progress fairly
 

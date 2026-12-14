@@ -12,18 +12,23 @@
 | **Today** | Start with Board Explorer in Foundation garden, then try Vision practice and meet the pieces. Come back to a board idea later. Open **The Knight Trail** here to continue or replay the original trail. |
 | **Vision practice** | Place a marker on each of four called squares. Choose White-facing or Black-facing before or during a round. Leave and resume, stop after a round, or play another when you want. |
 | **Daily adventure** | Optional mixed outing with its own saved route. It is not the recommended next stop on Today. |
-| **Explore worlds** | Board Explorer and Vision live in Foundation garden. Piece Parade groups recognition by piece; Movement Forest groups knight, rook and bishop games; Pawn Paths, Interactions Garden and Tactics Trail hold the existing pawn, danger and fork activities. Every world stays open; no calendar or world locks. |
+| **Explore worlds** | Board Explorer and Vision live in Foundation garden. Piece Parade has recognition and four movement games per piece; Movement Forest groups knight, rook and bishop games; Pawn Paths, Interactions Garden and Tactics Trail hold the existing pawn, danger and fork activities. Every world stays open; no calendar or world locks. |
+| **Movement ribbons** | In Piece Parade, follow the arrows, then try paths without them. Draw from the piece through each square, tap the squares in order, or use arrow keys and Enter; press **Check path**. For star-choice games, mark every reachable offered star and check. |
 | **On the board** | Tap squares, or use arrow keys to focus and Enter to choose. Follow each mission's objective. |
 | **Help** | Use hints, demonstrations or Listen where available. Text remains available without speech. |
 | **Grown-ups** | Open the small arithmetic challenge for settings and recovery. It prevents accidental taps, not unauthorized access. |
 
 Reload opens **Today**. Your next foundation activity, unfinished Knight Trail, Daily adventure stop and Vision round are still available from their entries. Transient board selections are not saved, but help already requested is kept. Turning the Vision board changes where a square appears, not its name: `a4` stays `a4`. A grown-up can call out the shown square; Listen is optional.
 
+After foundations and Vision, Today suggests each piece's introduction and movement games, with board revisits between learning. In **Piece Parade**, use **Continue Pawn/Rook/Knight/Bishop/Queen/King** to return to that piece's first unfinished activity. You may instead pick any card. Clear or restart a ribbon anytime; cancelled/off-board drawings clear with a message. The knight's L is one jump, not a series of intermediate moves. King games use an empty board and do not teach king safety.
+
 ## 🏰 Understand the rewards
 
 ![Reward flow: practice builds history; helped completions count as participation; mastery needs at least three distinct independent completions across two sessions, with both skills for combined badges. Credit: GitHub @ashwin-patil.](images/reward-flow.svg)
 
 Ten badges cover eight core skills and two combined-skill achievements. Combined badges need evidence from both relevant skills. Badge thresholds are curriculum heuristics, not a certified ability assessment.
+
+Movement ribbons have their own journal labels and participation records; they do not earn existing recognition, route or pawn-race mastery badges. Guided arrows and **Show me** count as demonstrated work even after restarting or reloading.
 
 **Practice is not a streak:** active days and weeks accumulate; breaks do not take them away. Opening the app alone does not count as practice.
 
