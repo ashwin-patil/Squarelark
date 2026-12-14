@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { kinds, type Kind } from "../engine";
 import {
-  deleteProfile, exportBackup, importBackup, introduce, renameProfile, resetProfile, updateProfile,
+  BACKUP_MAX_BYTES, deleteProfile, exportBackup, importBackup, introduce, loadLearning, renameProfile, resetProfile, updateProfile,
   type Learner, type LearningState,
 } from "../learning";
 import { Avatar, Icon, titleCase } from "./FieldGuide";
@@ -10,6 +10,7 @@ import { kindNames, PageTitle } from "./ExplorerPages";
 type Props = {
   profile?: Learner;
   state: LearningState;
+  temporary: boolean;
   onStore: (change: (s: LearningState) => LearningState) => Promise<boolean>;
   onProfiles: () => void;
   onJournal: () => void;
@@ -18,7 +19,7 @@ type Props = {
 };
 type Confirmation = { kind: "reset" | "delete"; revision: number } | { kind: "restore"; backup: LearningState; revision: number };
 
-export default function GrownUps({ profile: p, state, onStore, onProfiles, onJournal, onCastle, onReplaced }: Props) {
+export default function GrownUps({ profile: p, state, temporary, onStore, onProfiles, onJournal, onCastle, onReplaced }: Props) {
   const [unlocked, setUnlocked] = useState(false);
   const [answer, setAnswer] = useState("");
   const [notice, setNotice] = useState("");
@@ -28,6 +29,7 @@ export default function GrownUps({ profile: p, state, onStore, onProfiles, onJou
   const [skips, setSkips] = useState<Kind[]>([]);
   const [confirm, setConfirm] = useState<Confirmation | null>(null);
   const [reading, setReading] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const revision = state.revision;
   const fileVersion = useRef(0);
   const panel = useRef<HTMLHeadingElement>(null);
@@ -45,21 +47,25 @@ export default function GrownUps({ profile: p, state, onStore, onProfiles, onJou
     setError(""); setNotice(""); setConfirm(c);
     requestAnimationFrame(() => confirmation.current?.focus());
   }
-  function download() {
-    setError(""); setNotice("");
+  async function download(temporaryPlay = false) {
+    setError(""); setNotice(""); setDownloading(true);
     try {
+      const backup = exportBackup(temporaryPlay ? state : await loadLearning());
       const link = document.createElement("a");
-      const url = URL.createObjectURL(new Blob([exportBackup(state)], { type: "application/json" }));
-      link.href = url; link.download = "squarelark-explorers.json";
+      const url = URL.createObjectURL(new Blob([backup], { type: "application/json" }));
+      link.href = url; link.download = temporaryPlay ? "squarelark-temporary-explorers.json" : "squarelark-explorers.json";
       document.body.append(link); link.click(); link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setNotice("Backup download requested. Keep it somewhere private.");
-    } catch { setError("The backup could not be prepared. Your explorers have not changed."); }
+      setNotice(temporaryPlay ? "Temporary-play backup download requested. It contains only this tab's unsaved explorers. Keep it somewhere private."
+        : "Backup download requested. Keep it somewhere private.");
+    } catch (error) {
+      setError(`The backup could not be prepared. ${error instanceof Error ? error.message : "Could not read or export these explorers."} Your explorers have not changed.`);
+    } finally { setDownloading(false); }
   }
   async function readBackup(file?: File) {
     const token = ++fileVersion.current;
     setConfirm(null); setNotice(""); setError(""); setReading(false);
     if (!file) return;
-    if (file.size > 10_000_000) { setError("Choose a backup smaller than 10 MB. No explorers were changed."); return; }
+    if (file.size > BACKUP_MAX_BYTES) { setError("Choose a backup no larger than 10 MB. No explorers were changed."); return; }
     setReading(true);
     try {
       const text = await file.text();
@@ -121,9 +127,12 @@ export default function GrownUps({ profile: p, state, onStore, onProfiles, onJou
           }}>Save familiar topics</button>
         </section></>}
       <section className="paper section-gap"><p className="eyebrow"><Icon name="device" size={16} /> All local profiles</p><h2>Backup and restore</h2>
-        <p className="lede">A backup contains every chosen nickname, profile setting, badge, and learning history on this device. Store the file privately. Restoring replaces all explorers, not just the selected one.</p>
-        <div className="actions-row"><button className="secondary" onClick={download}>Download backup</button><label className="file-pick">
+        <p className="lede">Download backup reads the latest saved explorers on this device, including changes saved in other tabs. It contains every saved nickname, profile setting, badge, and learning history. Backups have a 10 MB limit. Store the file privately. Restoring replaces all explorers, not just the selected one.</p>
+        {temporary && <p className="lede">Temporary play is separate from saved explorers. Download a temporary-play backup to rescue this tab&#39;s unsaved progress before reloading.</p>}
+        <div className="actions-row"><button className="secondary" disabled={downloading} onClick={() => void download()}>Download backup</button>
+          {temporary && <button className="secondary" disabled={downloading} onClick={() => void download(true)}>Download temporary-play backup</button>}<label className="file-pick">
           Select backup to restore<input type="file" accept=".json,application/json" onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; void readBackup(file); }} /></label></div>
+        {downloading && <p role="status">Preparing the backup…</p>}
         {reading && <p role="status">Checking the backup…</p>}
       </section>
       {p && <section className="paper section-gap"><h2>Reset or remove this explorer</h2><p className="lede">Other explorers are not affected. Download a backup first if you want to keep a copy.</p>

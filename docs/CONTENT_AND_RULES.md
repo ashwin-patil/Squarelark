@@ -34,3 +34,11 @@ Future PDF migration must retain distinct provenance such as `deck-12` versus `w
 Eight core skills are taught. Each of their badges needs three distinct independently completed variants across at least two sessions. A Castle route planner badge needs the same evidence threshold across rook/bishop routes including both; Tactical explorer combines danger/fork missions including both. Thus the ten badges have distinct criteria, without adding extra new skills to one daily discovery.
 
 The first knight trophy, castle decorations and calendar milestones celebrate participation separately. Hints and demonstrations remain welcome. Incorrect submitted attempts and legal moves count as practice, but cannot grant mastery. Duplicate event delivery cannot create a second reward.
+
+Daily selection keeps its exposure count, but its frustration window includes only the last three practice events after that activity's most recent completion. Moves leading to a successful route are not repeated failures; later unfinished attempts still receive the frustration penalty. `tests/app/learning.test.ts` compares completed three-move routes with unsuccessful attempts and subsequent practice (AC-05/AC-06).
+
+## Backup safety
+
+The grown-up area's normal download reads the latest committed IndexedDB snapshot, not the current tab's possibly stale display. Storage-read failures are explicit and never fall back to an older snapshot. When storage is unavailable, the separate **Download temporary-play backup** action rescues this tab's in-memory explorers without reading or overwriting saved profiles.
+
+Export, import and the file picker share a maximum of 10,000,000 UTF-8 bytes, inclusive. Unicode is measured by encoded bytes rather than JavaScript string length. Oversized exports report an error before offering a file; they do not trim history, delete explorers or claim to have made a usable recovery copy. The limit also applies to temporary-play exports. `tests/app/learning.test.ts` covers the exact byte boundary and Unicode overflow; `tests/e2e/learning.spec.ts` covers stale-tab progress/profiles, temporary-play rescue, and visible oversize errors without replacement (AC-08).

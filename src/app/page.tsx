@@ -165,7 +165,7 @@ export default function Home() {
             }}
             back={lesson.source === "today" ? "Back to Today" : lesson.source === "daily" ? "Back to daily adventure" : "Back to worlds"}
             onBack={() => show(lesson.source)} onRecord={events => record(lesson, events)} onNext={() => continueOuting(lesson)} />
-            : screen === "grownups" ? <><GrownUps key={`${active?.id}-${refreshKey}`} state={state} profile={active} onStore={persist} onProfiles={() => show("profiles")}
+            : screen === "grownups" ? <><GrownUps key={`${active?.id}-${refreshKey}`} state={state} temporary={temporary} profile={active} onStore={persist} onProfiles={() => show("profiles")}
               onJournal={() => void openTab("journal")} onCastle={() => show("castle")} onReplaced={() => { sessions.current.clear(); show("profiles"); }} />
               {!active && <button className="back-action section-gap" onClick={() => show("profiles")}>Back to explorers</button>}</>
             : !active || screen === "profiles" ? <><Hero today={false} decorated={false} /><ProfilePicker state={state} onChoose={choose} onCreate={create} />

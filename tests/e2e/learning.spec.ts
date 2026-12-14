@@ -1,4 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import type { LearningState } from "../../src/learning";
 
 const button = (p: Page, name: string) => p.getByRole("button", { name, exact: true });
 const heading = (p: Page, name: string) => p.getByRole("heading", { name, exact: true });
@@ -192,7 +194,74 @@ test("a stale mission remains retryable without overwriting another tab's change
   await expect(page.locator(".history-list li").filter({ hasText: "Completed" })).toHaveCount(1);
 });
 
-test("unavailable storage is explicit and temporary play never claims to be saved", async ({ page }) => {
+test("backup from a stale tab includes another tab's saved progress and new explorers", async ({ page, context }, testInfo) => {
+  await newExplorer(page, "Zoë 🦉");
+  await grownups(page);
+  const other = await context.newPage();
+  await other.goto("/");
+  await other.getByTestId("continue-adventure").click();
+  await button(other, "Knight").click();
+  await expect(heading(other, "Nicely explored!")).toBeVisible();
+  await button(other, "Back to Today").click();
+  await button(other, "Switch profile: Zoë 🦉").click();
+  await other.getByRole("textbox").fill("Wren");
+  await other.getByTestId("create-profile").click();
+  await expect(button(other, "Switch profile: Wren")).toBeVisible();
+  const downloading = page.waitForEvent("download");
+  await button(page, "Download backup").click();
+  const path = testInfo.outputPath("latest-explorers.json");
+  await (await downloading).saveAs(path);
+  const backup: { state: LearningState } = JSON.parse(await readFile(path, "utf8"));
+  expect(backup.state.profiles.map(p => p.name)).toEqual(["Zoë 🦉", "Wren"]);
+  expect(backup.state.profiles[0].history.some(e => e.activityId === "piece-01" && e.outcome === "completed")).toBe(true);
+  await expect(button(page, "Switch profile: Zoë 🦉")).toBeVisible();
+  await page.reload();
+  await expect(button(page, "Switch profile: Wren")).toBeVisible();
+});
+
+test("oversized backups report an error without downloading or replacing explorers", async ({ page }) => {
+  await newExplorer(page, "Acorn");
+  await page.getByTestId("continue-adventure").click();
+  await button(page, "Knight").click();
+  await expect(heading(page, "Nicely explored!")).toBeVisible();
+  await button(page, "Back to Today").click();
+  await grownups(page);
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("squarelark", 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction("progress", "readwrite"), store = tx.objectStore("progress");
+        const read = store.get("local");
+        read.onsuccess = () => {
+          const state: LearningState = read.result;
+          state.profiles[0].history[0].title = "x".repeat(10_000_000);
+          state.revision++;
+          store.put(state, "local");
+        };
+        tx.oncomplete = () => resolve();
+        tx.onabort = () => reject(tx.error);
+      });
+    } finally { db.close(); }
+  });
+  let downloads = 0;
+  page.on("download", () => { downloads++; });
+  await button(page, "Download backup").click();
+  await expect(page.getByRole("alert").filter({ hasText: "10 MB" })).toBeVisible();
+  expect(downloads).toBe(0);
+  await page.getByLabel("Select backup to restore").setInputFiles({
+    name: "oversized-unicode.json", mimeType: "application/json", buffer: Buffer.from("é".repeat(5_000_001)),
+  });
+  await expect(page.getByRole("alert").filter({ hasText: "10 MB" })).toBeVisible();
+  await expect(heading(page, "Replace all explorers?")).toHaveCount(0);
+  await page.reload();
+  await expect(button(page, "Switch profile: Acorn")).toBeVisible();
+});
+
+test("unavailable storage is explicit and temporary play can be rescued without claiming to be saved", async ({ page }, testInfo) => {
   await page.addInitScript(() => {
     Object.defineProperty(window, "indexedDB", { get() { throw new DOMException("Storage denied", "SecurityError"); } });
   });
@@ -201,6 +270,17 @@ test("unavailable storage is explicit and temporary play never claims to be save
   await page.getByTestId("continue-adventure").click();
   await button(page, "Knight").click();
   await expect(heading(page, "Nicely explored!")).toBeVisible();
+  await button(page, "Back to Today").click();
+  await grownups(page);
+  await button(page, "Download backup").click();
+  await expect(page.getByRole("alert").filter({ hasText: "backup could not be prepared" })).toBeVisible();
+  const downloading = page.waitForEvent("download");
+  await button(page, "Download temporary-play backup").click();
+  const path = testInfo.outputPath("temporary-explorers.json");
+  await (await downloading).saveAs(path);
+  const backup: { state: LearningState } = JSON.parse(await readFile(path, "utf8"));
+  expect(backup.state.profiles[0].name).toBe("Temporary explorer");
+  expect(backup.state.profiles[0].history.some(e => e.activityId === "piece-01" && e.outcome === "completed")).toBe(true);
   await page.reload();
   await expect(page.getByTestId("create-profile")).toBeVisible();
   await expect(button(page, "Temporary explorer")).toHaveCount(0);

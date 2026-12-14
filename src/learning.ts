@@ -150,7 +150,7 @@ export function ensureAdventure(state: LearningState, id: string, today = localD
     const available = catalog.filter(m => profile.introduced.includes(m.kind) || m.kind === nextKind);
     const score = (id: string) => {
       const events = profile.history.filter(e => e.activityId === id);
-      const recent = events.slice(-3);
+      const recent = events.slice(events.findLastIndex(e => e.outcome === "completed") + 1).slice(-3);
       const frustration = recent.filter(e => e.outcome === "practice").length;
       return events.length * 10 + frustration * 100 + (hash(`${profile.id}:${today}:${id}`) % 10);
     };
@@ -201,11 +201,17 @@ export function migrate(input: unknown): LearningState {
   }
   return validateState(input);
 }
+export const BACKUP_MAX_BYTES = 10_000_000;
+function checkBackupSize(text: string) {
+  if (new TextEncoder().encode(text).byteLength > BACKUP_MAX_BYTES) throw new Error("Backup exceeds the 10 MB limit.");
+}
 export function exportBackup(state: LearningState): string {
-  return JSON.stringify({ format: "squarelark-backup", version: 1, state: validateState(state) }, null, 2);
+  const text = JSON.stringify({ format: "squarelark-backup", version: 1, state: validateState(state) }, null, 2);
+  checkBackupSize(text);
+  return text;
 }
 export function importBackup(text: string, revision: number): LearningState {
-  if (text.length > 10_000_000) throw new Error("Backup exceeds the 10 MB limit.");
+  checkBackupSize(text);
   const envelope = z.strictObject({ format: z.literal("squarelark-backup"), version: z.literal(1), state: z.unknown() }).parse(JSON.parse(text));
   return { ...migrate(envelope.state), revision };
 }

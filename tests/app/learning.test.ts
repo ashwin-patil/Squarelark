@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createProfile, deleteProfile, emptyState, ensureAdventure, exportBackup, importBackup, introduce, loadLearning, migrate, practice, recordEvent, renameProfile, resetProfile, retainHelp, saveLearning, validateState, weekKey, type LearningState, type RecordInput } from "../../src/learning";
-import { catalog, missionById, skills } from "../../src/engine";
+import { catalog, kinds, missionById, skills } from "../../src/engine";
 
 const scout = () => createProfile(emptyState(), "Scout", "owl");
 const event = (activityId: string, sessionId = "session-one", more: Partial<RecordInput> = {}): RecordInput => ({
@@ -108,6 +108,22 @@ describe("evidence-backed learning", () => {
 });
 
 describe("daily adventures", () => {
+  it("does not treat practice leading to a completed route as frustration, but counts later attempts", () => {
+    let state = scout();
+    const id = state.activeId!;
+    state = introduce(state, id, [...kinds]);
+    for (const mission of catalog.filter(m => !["knight-08", "rook-06"].includes(m.id))) {
+      for (let move = 0; move < 4; move++) state = recordEvent(state, id, event(mission.id, "earlier", { outcome: "practice" }));
+    }
+    for (let move = 0; move < 3; move++) state = recordEvent(state, id, event("knight-08", "successful-route", { outcome: "practice" }));
+    state = recordEvent(state, id, event("knight-08", "successful-route"));
+    state = recordEvent(state, id, event("rook-06", "unfinished-route", { outcome: "practice" }));
+    const stops = learner(ensureAdventure(state, id, "2026-12-14")).adventure!.missionIds;
+    expect(stops.slice(0, 2)).toEqual(["knight-08", "rook-06"]);
+    for (let move = 0; move < 2; move++) state = recordEvent(state, id, event("knight-08", "later-attempt", { outcome: "practice" }));
+    const later = learner(ensureAdventure(state, id, "2026-12-14")).adventure!.missionIds;
+    expect(later.slice(0, 2)).toEqual(["rook-06", "knight-08"]);
+  });
   it("persists four/five stops, at most one new activity skill, natural finish and date-boundary resume", () => {
     let state = scout();
     const id = state.activeId!;
@@ -144,6 +160,25 @@ describe("daily adventures", () => {
 });
 
 describe("storage, migration and backups", () => {
+  it("round-trips Unicode backups at the byte limit and rejects larger exports and imports without changing state", () => {
+    let state = scout();
+    state = renameProfile(state, state.activeId!, "Zoë 🦉", "owl");
+    state = recordEvent(state, state.activeId!, event("knight-01"));
+    const entry = learner(state).history[0];
+    entry.title = "🦉";
+    const bytes = (text: string) => new TextEncoder().encode(text).byteLength;
+    entry.title += "x".repeat(10_000_000 - bytes(exportBackup(state)));
+    const backup = exportBackup(state);
+    expect(bytes(backup)).toBe(10_000_000);
+    expect(importBackup(backup, state.revision)).toEqual(state);
+    entry.title += "é";
+    const tooLarge = JSON.stringify({ format: "squarelark-backup", version: 1, state }, null, 2);
+    expect(tooLarge.length).toBeLessThan(10_000_000);
+    expect(() => exportBackup(state)).toThrow("10 MB");
+    expect(() => importBackup(tooLarge, state.revision)).toThrow("10 MB");
+    expect(learner(state).history).toHaveLength(1);
+    expect(entry.title.endsWith("é")).toBe(true);
+  });
   it("preserves old keepsakes without fabricating historical evidence and rejects unsupported data", () => {
     const old = { version: 1, activeId: "one", profiles: [{ id: "one", name: "Scout", avatar: "owl", completed: { "knight-01": "hinted" } }] };
     const migrated = migrate(old);

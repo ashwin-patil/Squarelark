@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Export the latest committed explorers across tabs, with a separate temporary-play rescue download; reject backups exceeding the shared 10 MB UTF-8 byte limit before download or restore without discarding history.
+- Stop counting practice that led to a completed route as daily-adventure frustration, while retaining subsequent unfinished-attempt penalties and practice history.
 - Merge the governance dependency and Copilot setup corrections into the MVP branch, preserving Node/Playwright installation and extending setup regression expectations for the combined workflow.
 - Complete the 50-activity catalog across eight beginner activity types, including rule-checked sliding paths, attacks, alternative knight forks and deterministic pawn races.
 - Add short daily adventures, per-explorer attempt history, ten evidence-linked mastery badges, permanent practice-day/week milestones, and parent profile/backup controls.
