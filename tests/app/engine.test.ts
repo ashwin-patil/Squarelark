@@ -96,6 +96,30 @@ describe("the published curriculum", () => {
       }
     }
   });
+  it("rejects near-misses that do not complete the named tactical pattern", () => {
+    for (const [id, to] of [
+      ["tactic-pin-01", "a3"],
+      ["tactic-skewer-01", "a3"],
+      ["tactic-battery-01", "a3"],
+    ]) {
+      const mission = missionById(id);
+      if (mission.kind !== "tactic") throw new Error("Fixture must be a tactic.");
+      const start = initialPosition(mission);
+      const move = { from: mission.from, to };
+      expect(actions(mission, start), id).toContainEqual(move);
+      expect(play(mission, start, move).result, id).toBe("lost");
+    }
+
+    const discovered = missionById("tactic-discovered-01");
+    if (discovered.kind !== "tactic") throw new Error("Fixture must be a tactic.");
+    const obstructed = {
+      ...discovered,
+      pieces: [...discovered.pieces, { square: "c3", type: "pawn" as const, color: "white" as const }],
+    };
+    const move = { from: discovered.from, to: "c4" };
+    expect(actions(obstructed, initialPosition(obstructed))).toContainEqual(move);
+    expect(play(obstructed, initialPosition(obstructed), move).result).toBe("lost");
+  });
   it("enforces king safety, never captures a king, and distinguishes mate from stalemate", () => {
     const pinned: Piece[] = [
       { square: "e1", type: "king", color: "white" }, { square: "e2", type: "rook", color: "white" },
