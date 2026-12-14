@@ -40,6 +40,43 @@ def make_payload() -> dict:
 
 
 class PolicyTests(unittest.TestCase):
+    def test_copilot_setup_has_supported_least_privilege_job(self) -> None:
+        workflow = yaml.safe_load(
+            (ROOT / ".github/workflows/copilot-setup-steps.yml").read_text(encoding="utf-8")
+        )
+        self.assertEqual(set(workflow["jobs"]), {"copilot-setup-steps"})
+        self.assertEqual(workflow["permissions"], {"contents": "read"})
+        job = workflow["jobs"]["copilot-setup-steps"]
+        self.assertEqual(job["runs-on"], "ubuntu-latest")
+        self.assertEqual(job["timeout-minutes"], 15)
+        self.assertNotIn("permissions", job)
+        actions = [step for step in job["steps"] if "uses" in step]
+        self.assertEqual([step["uses"] for step in actions], [
+            "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+            "actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97",
+            "actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38",
+        ])
+        self.assertFalse(actions[0]["with"]["persist-credentials"])
+        self.assertEqual(actions[1]["with"]["python-version"], "3.12")
+        self.assertEqual(actions[2]["with"]["node-version"], "22")
+
+    def test_copilot_setup_installs_dependencies_before_governance_smoke_check(self) -> None:
+        workflow = yaml.safe_load(
+            (ROOT / ".github/workflows/copilot-setup-steps.yml").read_text(encoding="utf-8")
+        )
+        steps = next(iter(workflow["jobs"].values()))["steps"]
+        commands = [step["run"] for step in steps if "run" in step]
+        self.assertEqual(commands, [
+            "python -m pip install --requirement requirements-governance.txt",
+            "npm ci\nnpx playwright install --with-deps chromium webkit\n",
+            "python scripts/pr_policy.py --help",
+        ])
+        node_setup = next(i for i, step in enumerate(steps)
+                          if step.get("uses", "").startswith("actions/setup-node@"))
+        app_install = next(i for i, step in enumerate(steps)
+                           if step.get("run", "").startswith("npm ci\n"))
+        self.assertLess(node_setup, app_install)
+
     def test_workflows_separate_hosted_verification_from_metadata_policy(self) -> None:
         policy_text = (ROOT / ".github/workflows/pr-policy.yml").read_text(encoding="utf-8")
         policy = yaml.safe_load(policy_text)
@@ -56,6 +93,28 @@ class PolicyTests(unittest.TestCase):
         })
         self.assertEqual(verify["permissions"], {"contents": "read"})
         self.assertIn("python scripts/verify.py", str(verify["jobs"]["verify"]))
+
+    def test_policy_installs_pinned_dependencies_before_evaluation(self) -> None:
+        policy = yaml.safe_load(
+            (ROOT / ".github/workflows/pr-policy.yml").read_text(encoding="utf-8")
+        )
+        steps = policy["jobs"]["policy"]["steps"]
+        checkout = next(i for i, step in enumerate(steps)
+                        if step.get("uses", "").startswith("actions/checkout@"))
+        setup = next(i for i, step in enumerate(steps)
+                     if step.get("uses", "").startswith("actions/setup-python@"))
+        install = next(i for i, step in enumerate(steps)
+                       if step.get("run") ==
+                       "python -m pip install --requirement requirements-governance.txt")
+        evaluations = [i for i, step in enumerate(steps)
+                       if "python scripts/pr_policy.py" in step.get("run", "")]
+        self.assertLess(checkout, setup)
+        self.assertEqual(steps[checkout]["with"]["ref"],
+                         "${{ github.event.pull_request.base.sha }}")
+        self.assertLess(setup, install)
+        self.assertEqual(len(evaluations), 2)
+        for evaluation in evaluations:
+            self.assertLess(install, evaluation)
 
     def test_policy_cli_runs_from_repository_root(self) -> None:
         result = subprocess.run(
