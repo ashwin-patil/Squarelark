@@ -20,6 +20,7 @@
 | Understand design tradeoffs | [Technical decisions](DECISIONS.md) |
 | Run or verify the application | [Local setup and commands](../README.md#-run-locally) |
 | Map features to acceptance criteria | [Implementation plan and AC mapping](IMPLEMENTATION_PLAN.md) |
+| Review the child-centric MVP audit and Practice/Adventure recommendation | [Evaluation and evidence](evaluation/01_MVP_EVALUATION.md) · [Prioritized backlog](evaluation/07_IMPLEMENTATION_BACKLOG.md) · [Parent observation guide](evaluation/08_PARENT_OBSERVATION_GUIDE.md) |
 | See what changed | [Changelog](../CHANGELOG.md) |
 
 ## Review and contribute

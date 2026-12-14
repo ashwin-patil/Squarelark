@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Evaluate the shipped Squarelark experience with a 50-mission curriculum audit, four-size touch-browser scenario matrix, curated screenshots, twelve learning-through-games proposals, and a dependency-linked redesign backlog; compare Practice/Adventure alternatives without implementing new modes or changing application behavior. Include an ethical parent observation guide and explicitly separate automated/source evidence from unverified child outcomes.
+
 - Replace the bootstrap-led README with Squarelark's vision, existing provisional project mark, current features and actionable setup; add child/parent skill guidance and visual learner/recovery/architecture guides, with GitHub icon and @ashwin-patil credits embedded in documentation images and contribution references retained in the documentation hub.
 - Accommodate concurrent production-page/PWA asset connections in the local preview server and retain failed browser traces; add a queued-connection regression without changing application persistence or weakening browser assertions.
 - Integrate the reviewed application-surface mapping repair from main while retaining all five MVP verification commands and the existing Node/Playwright setup; refresh revision-bound PR evidence after a fresh hosted evaluation.

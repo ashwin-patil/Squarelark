@@ -1,0 +1,600 @@
+{
+  "revision": "70dd2bacd7e3a2dcca2a2d34286d9260a7b25e90",
+  "inventory": [
+    {
+      "id": "piece-01",
+      "kind": "piece",
+      "title": "Meet the knight",
+      "visiblePieces": 6,
+      "initialLegalActions": 0,
+      "learnerMoves": 0,
+      "targets": [],
+      "moveLimit": null,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "square-01",
+      "kind": "coordinate",
+      "title": "Find a square",
+      "visiblePieces": 0,
+      "initialLegalActions": 0,
+      "learnerMoves": 0,
+      "targets": [
+        "d4"
+      ],
+      "moveLimit": null,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "knight-01",
+      "kind": "knight",
+      "title": "The hungry knight",
+      "visiblePieces": 4,
+      "initialLegalActions": 8,
+      "learnerMoves": 1,
+      "targets": [],
+      "moveLimit": 1,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "knight-02",
+      "kind": "knight",
+      "title": "A sideways snack",
+      "visiblePieces": 4,
+      "initialLegalActions": 8,
+      "learnerMoves": 1,
+      "targets": [],
+      "moveLimit": 1,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "knight-03",
+      "kind": "knight",
+      "title": "Down the trail",
+      "visiblePieces": 4,
+      "initialLegalActions": 8,
+      "learnerMoves": 1,
+      "targets": [],
+      "moveLimit": 1,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "knight-04",
+      "kind": "knight",
+      "title": "Over the fence",
+      "visiblePieces": 4,
+      "initialLegalActions": 8,
+      "learnerMoves": 1,
+      "targets": [],
+      "moveLimit": 1,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "knight-05",
+      "kind": "knight",
+      "title": "A jump from the edge",
+      "visiblePieces": 4,
+      "initialLegalActions": 4,
+      "learnerMoves": 1,
+      "targets": [],
+      "moveLimit": 1,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "knight-06",
+      "kind": "knight",
+      "title": "Around the corner",
+      "visiblePieces": 4,
+      "initialLegalActions": 2,
+      "learnerMoves": 1,
+      "targets": [],
+      "moveLimit": 1,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "piece-02",
+      "kind": "piece",
+      "title": "Meet the rook",
+      "visiblePieces": 6,
+      "initialLegalActions": 0,
+      "learnerMoves": 0,
+      "targets": [],
+      "moveLimit": null,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "piece-03",
+      "kind": "piece",
+      "title": "Meet the bishop",
+      "visiblePieces": 6,
+      "initialLegalActions": 0,
+      "learnerMoves": 0,
+      "targets": [],
+      "moveLimit": null,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "piece-04",
+      "kind": "piece",
+      "title": "Meet the pawn",
+      "visiblePieces": 6,
+      "initialLegalActions": 0,
+      "learnerMoves": 0,
+      "targets": [],
+      "moveLimit": null,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "piece-05",
+      "kind": "piece",
+      "title": "Meet the queen",
+      "visiblePieces": 6,
+      "initialLegalActions": 0,
+      "learnerMoves": 0,
+      "targets": [],
+      "moveLimit": null,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "piece-06",
+      "kind": "piece",
+      "title": "Meet the king",
+      "visiblePieces": 6,
+      "initialLegalActions": 0,
+      "learnerMoves": 0,
+      "targets": [],
+      "moveLimit": null,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "square-02",
+      "kind": "coordinate",
+      "title": "The dark square patch",
+      "visiblePieces": 0,
+      "initialLegalActions": 0,
+      "learnerMoves": 0,
+      "targets": [
+        "a1",
+        "b2"
+      ],
+      "moveLimit": null,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "square-03",
+      "kind": "coordinate",
+      "title": "Follow a file",
+      "visiblePieces": 0,
+      "initialLegalActions": 0,
+      "learnerMoves": 0,
+      "targets": [
+        "b1",
+        "b2",
+        "b3",
+        "b4",
+        "b5",
+        "b6",
+        "b7",
+        "b8"
+      ],
+      "moveLimit": null,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "square-04",
+      "kind": "coordinate",
+      "title": "Across a rank",
+      "visiblePieces": 0,
+      "initialLegalActions": 0,
+      "learnerMoves": 0,
+      "targets": [
+        "a3",
+        "b3",
+        "c3",
+        "d3",
+        "e3",
+        "f3",
+        "g3",
+        "h3"
+      ],
+      "moveLimit": null,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "square-05",
+      "kind": "coordinate",
+      "title": "Two clues together",
+      "visiblePieces": 0,
+      "initialLegalActions": 0,
+      "learnerMoves": 0,
+      "targets": [
+        "e5"
+      ],
+      "moveLimit": null,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "square-06",
+      "kind": "coordinate",
+      "title": "Light corner neighbors",
+      "visiblePieces": 0,
+      "initialLegalActions": 0,
+      "learnerMoves": 0,
+      "targets": [
+        "h1",
+        "g2"
+      ],
+      "moveLimit": null,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "knight-07",
+      "kind": "knight",
+      "title": "Two forest snacks",
+      "visiblePieces": 3,
+      "initialLegalActions": 2,
+      "learnerMoves": 2,
+      "targets": [],
+      "moveLimit": 2,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "knight-08",
+      "kind": "knight",
+      "title": "A winding picnic",
+      "visiblePieces": 4,
+      "initialLegalActions": 2,
+      "learnerMoves": 3,
+      "targets": [],
+      "moveLimit": 3,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "rook-01",
+      "kind": "rook",
+      "title": "Around the garden wall",
+      "visiblePieces": 2,
+      "initialLegalActions": 8,
+      "learnerMoves": 2,
+      "targets": [],
+      "moveLimit": 3,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "rook-02",
+      "kind": "rook",
+      "title": "Castle corner",
+      "visiblePieces": 2,
+      "initialLegalActions": 10,
+      "learnerMoves": 2,
+      "targets": [],
+      "moveLimit": 3,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "rook-03",
+      "kind": "rook",
+      "title": "The open gate",
+      "visiblePieces": 2,
+      "initialLegalActions": 10,
+      "learnerMoves": 2,
+      "targets": [],
+      "moveLimit": 3,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "rook-04",
+      "kind": "rook",
+      "title": "Clear the watchtower",
+      "visiblePieces": 3,
+      "initialLegalActions": 11,
+      "learnerMoves": 2,
+      "targets": [],
+      "moveLimit": 2,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "rook-05",
+      "kind": "rook",
+      "title": "A turn by the bridge",
+      "visiblePieces": 3,
+      "initialLegalActions": 13,
+      "learnerMoves": 2,
+      "targets": [],
+      "moveLimit": 2,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "rook-06",
+      "kind": "rook",
+      "title": "Three tower bells",
+      "visiblePieces": 4,
+      "initialLegalActions": 12,
+      "learnerMoves": 3,
+      "targets": [],
+      "moveLimit": 3,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "bishop-01",
+      "kind": "bishop",
+      "title": "The diagonal path",
+      "visiblePieces": 2,
+      "initialLegalActions": 5,
+      "learnerMoves": 2,
+      "targets": [],
+      "moveLimit": 3,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "bishop-02",
+      "kind": "bishop",
+      "title": "A bend among flowers",
+      "visiblePieces": 2,
+      "initialLegalActions": 5,
+      "learnerMoves": 2,
+      "targets": [],
+      "moveLimit": 3,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "bishop-03",
+      "kind": "bishop",
+      "title": "The mountain crossing",
+      "visiblePieces": 2,
+      "initialLegalActions": 8,
+      "learnerMoves": 2,
+      "targets": [],
+      "moveLimit": 3,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "bishop-04",
+      "kind": "bishop",
+      "title": "Clear the diagonal",
+      "visiblePieces": 3,
+      "initialLegalActions": 3,
+      "learnerMoves": 2,
+      "targets": [],
+      "moveLimit": 2,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "bishop-05",
+      "kind": "bishop",
+      "title": "The zigzag bridge",
+      "visiblePieces": 3,
+      "initialLegalActions": 3,
+      "learnerMoves": 2,
+      "targets": [],
+      "moveLimit": 2,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "bishop-06",
+      "kind": "bishop",
+      "title": "Three meadow lights",
+      "visiblePieces": 4,
+      "initialLegalActions": 4,
+      "learnerMoves": 3,
+      "targets": [],
+      "moveLimit": 3,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "danger-01",
+      "kind": "danger",
+      "title": "Watch the tower",
+      "visiblePieces": 3,
+      "initialLegalActions": 0,
+      "learnerMoves": 0,
+      "targets": [
+        "d3"
+      ],
+      "moveLimit": null,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "danger-02",
+      "kind": "danger",
+      "title": "A hidden diagonal",
+      "visiblePieces": 4,
+      "initialLegalActions": 0,
+      "learnerMoves": 0,
+      "targets": [
+        "e4",
+        "a6"
+      ],
+      "moveLimit": null,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "danger-03",
+      "kind": "danger",
+      "title": "A knight nearby",
+      "visiblePieces": 4,
+      "initialLegalActions": 0,
+      "learnerMoves": 0,
+      "targets": [
+        "f5",
+        "c2"
+      ],
+      "moveLimit": null,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "danger-04",
+      "kind": "danger",
+      "title": "Behind a shield",
+      "visiblePieces": 4,
+      "initialLegalActions": 0,
+      "learnerMoves": 0,
+      "targets": [
+        "a5",
+        "d8"
+      ],
+      "moveLimit": null,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "danger-05",
+      "kind": "danger",
+      "title": "Pawn lookout",
+      "visiblePieces": 4,
+      "initialLegalActions": 0,
+      "learnerMoves": 0,
+      "targets": [
+        "d4",
+        "f4"
+      ],
+      "moveLimit": null,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "danger-06",
+      "kind": "danger",
+      "title": "Two kinds of lookout",
+      "visiblePieces": 5,
+      "initialLegalActions": 0,
+      "learnerMoves": 0,
+      "targets": [
+        "e5",
+        "c3"
+      ],
+      "moveLimit": null,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "fork-01",
+      "kind": "fork",
+      "title": "Two towers at once",
+      "visiblePieces": 3,
+      "initialLegalActions": 2,
+      "learnerMoves": 1,
+      "targets": [],
+      "moveLimit": null,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "fork-02",
+      "kind": "fork",
+      "title": "A fork from the corner",
+      "visiblePieces": 3,
+      "initialLegalActions": 2,
+      "learnerMoves": 1,
+      "targets": [],
+      "moveLimit": null,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "fork-03",
+      "kind": "fork",
+      "title": "Forest crossroads",
+      "visiblePieces": 3,
+      "initialLegalActions": 6,
+      "learnerMoves": 1,
+      "targets": [],
+      "moveLimit": null,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "fork-04",
+      "kind": "fork",
+      "title": "The backward surprise",
+      "visiblePieces": 3,
+      "initialLegalActions": 8,
+      "learnerMoves": 1,
+      "targets": [],
+      "moveLimit": null,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "fork-05",
+      "kind": "fork",
+      "title": "Edge to center",
+      "visiblePieces": 3,
+      "initialLegalActions": 4,
+      "learnerMoves": 1,
+      "targets": [],
+      "moveLimit": null,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "fork-06",
+      "kind": "fork",
+      "title": "A small double jump",
+      "visiblePieces": 3,
+      "initialLegalActions": 4,
+      "learnerMoves": 1,
+      "targets": [],
+      "moveLimit": null,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "pawn-01",
+      "kind": "pawn",
+      "title": "First to the far bank",
+      "visiblePieces": 2,
+      "initialLegalActions": 1,
+      "learnerMoves": 2,
+      "targets": [],
+      "moveLimit": 20,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "pawn-02",
+      "kind": "pawn",
+      "title": "A diagonal opening",
+      "visiblePieces": 3,
+      "initialLegalActions": 2,
+      "learnerMoves": 2,
+      "targets": [],
+      "moveLimit": 20,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "pawn-03",
+      "kind": "pawn",
+      "title": "The first double step",
+      "visiblePieces": 3,
+      "initialLegalActions": 2,
+      "learnerMoves": 5,
+      "targets": [],
+      "moveLimit": 30,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "pawn-04",
+      "kind": "pawn",
+      "title": "Choose the clear trail",
+      "visiblePieces": 4,
+      "initialLegalActions": 1,
+      "learnerMoves": 2,
+      "targets": [],
+      "moveLimit": 20,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "pawn-05",
+      "kind": "pawn",
+      "title": "Capture to the finish",
+      "visiblePieces": 3,
+      "initialLegalActions": 1,
+      "learnerMoves": 2,
+      "targets": [],
+      "moveLimit": 12,
+      "runtimeCompleted": true
+    },
+    {
+      "id": "pawn-06",
+      "kind": "pawn",
+      "title": "Two racing lanes",
+      "visiblePieces": 4,
+      "initialLegalActions": 1,
+      "learnerMoves": 3,
+      "targets": [],
+      "moveLimit": 24,
+      "runtimeCompleted": true
+    }
+  ]
+}
