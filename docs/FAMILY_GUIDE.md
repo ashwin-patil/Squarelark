@@ -61,6 +61,8 @@ Piece Parade uses a demonstration, tracing in different directions and reachable
 
 **Mastery badges:** require at least three distinct independent completions across two sessions for the relevant skill; combined badges also require both constituent skills. Open a badge's journal evidence to see what supports it. A badge is a curriculum milestone, not a rating or formal assessment.
 
-**Not taught as a complete ruleset:** check, checkmate, stalemate and king safety are introduced in short local positions. These are not full chess games and do not establish complete rules readiness or cover castling, en passant, promotion choice or unrestricted competitive play. See [simplified rules](CONTENT_AND_RULES.md#explicit-simplified-rules).
+**Read the Move:** a separate activity gradually introduces basic moves, captures/check, complete notation and game-record reading. Its 44 examples include legal castling, en passant and promotion choices. Start at basics, choose any unlocked stage, and ask the learner to explain a move or result. Annotation marks express an author's opinion, not the app grading the child's play.
+
+**Not taught as a complete ruleset:** check, checkmate, stalemate and king safety are introduced in short local positions. Neither the simplified games nor the bounded notation examples are full chess games or establish complete competitive rules readiness. See [simplified rules](CONTENT_AND_RULES.md#explicit-simplified-rules).
 
 For settings, backup/restore and offline actions, use the [play guide](PLAY_GUIDE.md). For how records and rewards are implemented, use the [architecture guide](ARCHITECTURE.md).

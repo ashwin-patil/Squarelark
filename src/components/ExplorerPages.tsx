@@ -6,6 +6,7 @@ import { localDate, milestoneRules, practice, type Learner, type LearningEvent }
 import { CoordinateLabelsToggle, firstKnight, Icon, OrientationPicker, PieceArt, titleCase } from "./FieldGuide";
 
 export const kindNames: Record<Kind, string> = {
+  notation: "Read the Move",
   piece: "Meet the Pieces", movement: "Piece movement patterns", coordinate: "Board Explorer", knight: "Hungry Knight", rook: "Rook Treasure Hunt",
   bishop: "Bishop Maze", danger: "Danger Detective", fork: "Double Trouble", pawn: "Pawn Race",
   interaction: "Attack, defense and exchange games", tactic: "Tactics and king safety",
@@ -14,7 +15,7 @@ export function PageTitle({ eyebrow, title, children }: { eyebrow: string; title
   return <div className="lesson-top page-heading"><p className="eyebrow"><Icon name="book" size={16} /> {eyebrow}</p>
     <h1 id="page-title" tabIndex={-1}>{title}</h1>{children && <div className="lede">{children}</div>}</div>;
 }
-export function Worlds({ profile, world, onWorld, onStart, onVision }: { profile: Learner; world: string; onWorld: (world: string) => void; onStart: (m: Mission) => void; onVision: () => void }) {
+export function Worlds({ profile, world, onWorld, onStart, onVision, onNotation }: { profile: Learner; world: string; onWorld: (world: string) => void; onStart: (m: Mission) => void; onVision: () => void; onNotation: () => void }) {
   const selectedWorld = worldDefinitions.find(definition => definition.name === world);
   if (!selectedWorld) throw new Error(`Unknown world: ${world}`);
   function links(missions: Mission[]) {
@@ -36,8 +37,10 @@ export function Worlds({ profile, world, onWorld, onStart, onVision }: { profile
         <div className="atlas-section"><h3>Vision practice</h3><p className="lede">Put those board clues together. Play a short round from either side.</p>
           <div className="actions-row"><button className="secondary" onClick={onVision}>Open Vision practice <Icon name="arrow" size={16} /></button></div>
         </div>
+        <div className="atlas-section"><h3>Read the Move</h3><p className="lede">Move gradually from basic moves to complete notation and game records. All four stages are open.</p>
+          <button className="secondary" onClick={onNotation}>Open Read the Move <Icon name="arrow" size={16} /></button></div>
       </>}
-      {selectedWorld.kinds.filter(kind => kind !== "coordinate" && kind !== "movement").map(kind => <div key={kind} className="atlas-section"><h3>{kindNames[kind]}</h3>
+      {selectedWorld.kinds.filter(kind => kind !== "coordinate" && kind !== "movement" && kind !== "notation").map(kind => <div key={kind} className="atlas-section"><h3>{kindNames[kind]}</h3>
         {kind === "piece" ? pieceTopics.map(({ piece, activities }) => {
           const next = activities.find(m => !profile.completed[m.id]);
           const count = activities.filter(m => m.kind === "movement" && profile.completed[m.id]).length;

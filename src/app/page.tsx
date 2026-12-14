@@ -2,24 +2,26 @@
 
 import { useEffect, useRef, useState } from "react";
 import { activities, type Orientation } from "../game";
-import { isParentVision, missionById, parentVisionMission, visionRoundIds, visionRoundSize, worldFor, type Mission } from "../engine";
+import { isParentVision, missionById, notationCatalog, parentVisionMission, visionRoundIds, visionRoundSize, worldFor, type Mission } from "../engine";
+import type { NotationStage } from "../notation";
 import {
-  beginVision, createProfile, emptyState, ensureAdventure, loadLearning, localDate, recordEvent, retainHelp, saveLearning, setVisionCoordinates, setVisionOrientation,
-  type Learner, type LearningState,
+  beginVision, createProfile, emptyState, ensureAdventure, loadLearning, localDate, recordEvent, retainHelp, saveLearning, setNotationStage, setVisionCoordinates, setVisionOrientation,
+  type Assistance, type Learner, type LearningState,
 } from "../learning";
 import { Avatar, Hero, Icon, ProfilePicker, Today, displayName, firstKnight } from "../components/FieldGuide";
 import { Castle, Daily, Journal, Vision, Worlds } from "../components/ExplorerPages";
 import GrownUps from "../components/GrownUps";
 import MissionPlayer, { type AttemptEvent } from "../components/MissionPlayer";
+import NotationPlayer, { NotationLobby } from "../components/NotationPlayer";
 
-type Screen = "profiles" | "today" | "daily" | "worlds" | "vision" | "castle" | "journal" | "grownups" | "lesson";
-type Source = "today" | "worlds" | "daily" | "trail" | "vision" | "parentVision";
+type Screen = "profiles" | "today" | "daily" | "worlds" | "vision" | "notation" | "castle" | "journal" | "grownups" | "lesson";
+type Source = "today" | "worlds" | "daily" | "trail" | "vision" | "parentVision" | "notation";
 type Outing = {
   key: string; profileId: string; mission: Mission; source: Source; sessionId: string;
   adventureId?: string; visionRoundId?: string; visionCursor?: number; title: string; firstTrophy: boolean; introduced: boolean;
 };
-const labels = { today: "Today", worlds: "Explore worlds", vision: "Vision practice", daily: "Daily adventure", castle: "Treasure room", journal: "Practice journal", grownups: "Grown-ups" } as const;
-const tabIcons = { today: "flag", daily: "trail", worlds: "leaf", vision: "spark", castle: "castle", journal: "book", grownups: "device" } as const;
+const labels = { today: "Today", worlds: "Explore worlds", vision: "Vision practice", notation: "Read the Move", daily: "Daily adventure", castle: "Treasure room", journal: "Practice journal", grownups: "Grown-ups" } as const;
+const tabIcons = { today: "flag", daily: "trail", worlds: "leaf", vision: "spark", notation: "book", castle: "castle", journal: "book", grownups: "device" } as const;
 const destinations = Object.keys(labels) as (keyof typeof labels)[];
 const activeLearner = (s: LearningState | null) => s?.profiles.find(p => p.id === s.activeId);
 
@@ -151,6 +153,14 @@ export default function Home() {
     const p = activeLearner(current.current);
     if (p && !p.settings.paused) await persist(s => setVisionCoordinates(s, p.id, shown));
   }
+  async function notationStage(stage: NotationStage) {
+    const p = activeLearner(current.current);
+    if (p && !p.settings.paused) await persist(s => setNotationStage(s, p.id, stage));
+  }
+  function help(a: Outing, mode: Assistance) {
+    if (ongoing.current?.key !== a.key || current.current?.activeId !== a.profileId) return Promise.resolve(false);
+    return persist(s => retainHelp(s, a.profileId, a.mission.id, mode));
+  }
   async function record(a: Outing, events: AttemptEvent[]) {
     if (ongoing.current?.key !== a.key || current.current?.activeId !== a.profileId) return false;
     return persist(s => events.reduce((s, event) => recordEvent(s, a.profileId, {
@@ -164,6 +174,13 @@ export default function Home() {
     if (a.source === "trail") { const m = activities.find(item => !p.completed[item.id]); if (m) { start(missionById(m.id), "trail", p); return; } }
     if (a.source === "vision") { resumeVision(p); return; }
     if (a.source === "parentVision") { show("vision"); return; }
+    if (a.source === "notation" && a.mission.kind === "notation") {
+      const topic = a.mission.topic, section = notationCatalog.filter(m => m.topic === topic);
+      const next = section[section.findIndex(m => m.id === a.mission.id) + 1];
+      if (next) start(next, "notation", p);
+      else show("notation");
+      return;
+    }
     if (a.source === "daily" && p.adventure?.id === a.adventureId) {
       const id = p.adventure?.missionIds[p.adventure.cursor];
       if (id) { start(missionById(id), "daily", p); return; }
@@ -186,11 +203,11 @@ export default function Home() {
             {destinations.map(s => <button key={s} onClick={() => void openTab(s)} aria-current={screen === s ? "page" : undefined}><Icon name={tabIcons[s]} size={16} />{labels[s]}</button>)}
           </nav>}
           {active?.settings.paused && screen !== "profiles" && <p className="storage-warning" role="status">Play is paused for {active.name}. Your journal and castle are still here. A grown-up can resume play in settings.</p>}
-          {lesson && active ? <MissionPlayer key={lesson.key} mission={lesson.mission} trail={lesson.title} introduced={lesson.introduced} firstTrophy={lesson.firstTrophy}
-            initialHelp={active.pendingHelp[lesson.mission.id]} onHelp={mode => {
-              if (ongoing.current?.key !== lesson.key || current.current?.activeId !== lesson.profileId) return Promise.resolve(false);
-              return persist(s => retainHelp(s, lesson.profileId, lesson.mission.id, mode));
-            }}
+          {lesson && active ? lesson.mission.kind === "notation" ? <NotationPlayer key={lesson.key} mission={lesson.mission}
+            initialHelp={active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
+            onBack={() => show("notation")} onRecord={events => record(lesson, events)} onNext={() => continueOuting(lesson)} />
+            : <MissionPlayer key={lesson.key} mission={lesson.mission} trail={lesson.title} introduced={lesson.introduced} firstTrophy={lesson.firstTrophy}
+            initialHelp={active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
             back={lesson.source === "vision" ? "Leave round" : lesson.source === "parentVision" ? "Back to Vision practice" : lesson.source === "daily" ? "Back to daily adventure" : lesson.source === "worlds" ? "Back to worlds" : "Back to Today"}
             vision={lesson.source === "parentVision" || lesson.visionCursor !== undefined ? {
               orientation: active.vision.orientation, onOrient: side => void orient(side),
@@ -206,7 +223,8 @@ export default function Home() {
               <button className="text-action section-gap" onClick={() => show("grownups")}><Icon name="device" size={16} /> Grown-ups: settings and restore</button></>
             : screen === "today" ? <Today profile={active} sessionId={visit} onStart={m => start(m, "today")}
               onVision={() => show("vision")} onTrail={a => start(missionById(a.id), "trail")} />
-            : screen === "worlds" ? <Worlds profile={active} world={world} onWorld={setWorld} onStart={m => start(m, "worlds")} onVision={() => show("vision")} />
+            : screen === "worlds" ? <Worlds profile={active} world={world} onWorld={setWorld} onStart={m => start(m, "worlds")} onVision={() => show("vision")} onNotation={() => show("notation")} />
+            : screen === "notation" ? <NotationLobby profile={active} onStage={stage => void notationStage(stage)} onStart={m => start(m, "notation")} />
             : screen === "vision" ? <Vision profile={active} onStart={() => void startVision()} onParentTarget={target => start(parentVisionMission(target), "parentVision")}
               onOrient={side => void orient(side)} onCoordinates={shown => void coordinates(shown)} onToday={() => show("today")} />
             : screen === "daily" ? <Daily profile={active} onWorlds={() => show("worlds")} onStart={() => {

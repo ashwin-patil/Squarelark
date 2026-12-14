@@ -7,23 +7,25 @@ import { boardSquares, isDark, squares, type Orientation } from "../game";
 import type { Assistance, RecordInput } from "../learning";
 import { CoordinateLabelsToggle, Icon, Listen, OrientationPicker, PieceArt, pieceClues, titleCase } from "./FieldGuide";
 
-type Props = {
-  mission: Mission;
-  trail: string;
-  back: string;
-  firstTrophy: boolean;
-  introduced: boolean;
+export type PlayerCallbacks = {
   initialHelp?: Assistance;
   onHelp: (mode: Assistance) => Promise<boolean>;
   onRecord: (events: AttemptEvent[]) => Promise<boolean>;
   onNext: () => void;
   onBack: () => void;
+};
+type Props = PlayerCallbacks & {
+  mission: Exclude<Mission, { kind: "notation" }>;
+  trail: string;
+  back: string;
+  firstTrophy: boolean;
+  introduced: boolean;
   vision?: { orientation: Orientation; onOrient: (orientation: Orientation) => void; showCoordinates: boolean; onCoordinates: (shown: boolean) => void; last: boolean; mode: "round" | "parent" };
 };
 export type AttemptEvent = Pick<RecordInput, "id" | "assistance" | "outcome" | "now" | "visionMode">;
 type Move = Extract<Action, { from: string }>;
 
-function Board({ mission, position, selected, marked, demo, done, onSquare, orientation, marker, clue, showCoordinates = true, selectionPuzzle, drawing, patterns = [], answerPaths = [] }: {
+export function Board({ mission, position, selected, marked, demo, done, onSquare, orientation, marker, clue, showCoordinates = true, selectionPuzzle, drawing, patterns = [], answerPaths = [] }: {
   mission: Mission; position: Position; selected: string[]; marked: string[];
   demo?: Action; done: boolean; onSquare: (square: string) => void;
   orientation?: Orientation; marker?: string; clue?: string; showCoordinates?: boolean; selectionPuzzle: boolean;

@@ -277,6 +277,11 @@ fieldset, legend { margin: 0; padding: 0; border: 0; min-width: 0; }
 .orientation-picker { gap: .5rem; }
 .orientation-picker button[aria-pressed="true"] { border-color: var(--forest); box-shadow: inset 0 0 0 1px var(--forest); }
 .axis-clue { background: #fff3cc; color: #382912; border: 2px solid currentColor; border-radius: .25rem; padding: .13rem; }
+.lesson-guide .notation-prompt { font: 700 1.65rem/1.5 monospace; overflow-wrap: anywhere; color: var(--forest); }
+.notation-explanation { margin-top: .8rem; font-size: .88rem; }
+.notation-explanation ul { padding-left: 1.2rem; }
+.notation-explanation li + li { margin-top: .4rem; }
+.record-question { margin-top: .7rem; }
 .placed-marker { display: grid; place-items: center; width: 65%; aspect-ratio: 1; border-radius: 50%; color: #fffbed; background: var(--forest); border: 2px solid currentColor; }
 .placed-marker svg { width: 70%; }
 .lesson-guide > .board-instructions { margin-top: .4rem; font-size: .82rem; }

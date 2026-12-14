@@ -4,6 +4,7 @@ import authored from "../content/worlds.json";
 import foundations from "../content/foundations.json";
 import movement from "../content/movement.json";
 import deferred from "../content/deferred.json";
+import { notationExamples, notationExampleSchema, notationTopic, validateNotation } from "./notation";
 
 export const pieceNames = ["king", "queen", "rook", "bishop", "knight", "pawn"] as const;
 const squareSchema = z.string().regex(/^[a-h][1-8]$/);
@@ -15,6 +16,7 @@ const common = {
   hint: z.string().min(1), introduction: z.string().min(1),
 };
 export const missionSchema = z.discriminatedUnion("kind", [
+  notationExampleSchema.extend({ ...common, kind: z.literal("notation") }),
   z.strictObject({ ...common, kind: z.literal("piece"), answer: z.enum(pieceNames) }),
   z.strictObject({
     ...common, kind: z.literal("movement"), piece: z.enum(pieceNames), from: squareSchema,
@@ -78,6 +80,7 @@ export type Position = { pieces: Piece[]; actor: string; remaining: string[]; mo
 export type Action = { from: string; to: string } | { pass: true };
 
 export const lessons: Record<Kind, string> = {
+  notation: "Read a move, play it on the board, then discover what each part of the notation says.",
   piece: "Pieces have their own shapes. Either color can be any of the six pieces.",
   movement: "Trace a movement pattern, or choose reachable stars. These games use a single white piece on an otherwise empty board.",
   interaction: "Move one piece to make an attack, protect a partner, make a fair exchange or offer a gambit.",
@@ -100,9 +103,14 @@ const converted: Mission[] = firstTrail.map(m => {
 });
 
 export const dailyCatalog: Mission[] = [...converted, ...z.array(missionSchema).parse(authored)];
-export const catalog: Mission[] = [...dailyCatalog, ...z.array(missionSchema).parse(foundations), ...z.array(missionSchema).parse(movement), ...z.array(missionSchema).parse(deferred)];
+export const notationCatalog = notationExamples.map(example => ({
+  ...example, kind: "notation" as const, introduction: notationTopic(example).lesson,
+  instruction: "Select the moving piece, then its destination. Read one move at your own pace.",
+  hint: notationTopic(example).lesson,
+}));
+export const catalog: Mission[] = [...dailyCatalog, ...z.array(missionSchema).parse(foundations), ...z.array(missionSchema).parse(movement), ...z.array(missionSchema).parse(deferred), ...notationCatalog];
 export const movementActivities = (piece: Piece["type"]) => catalog.filter((m): m is MovementMission => m.kind === "movement" && m.piece === piece);
-export const isGuided = (m: Mission) => (m.kind === "coordinate" || m.kind === "movement") && m.guided;
+export const isGuided = (m: Mission) => (m.kind === "coordinate" || m.kind === "movement" || m.kind === "notation") && m.guided;
 export const visionTargets = ["a4", "b4", "h8", "f2", "h1", "c6", "a8", "e3", "a1", "g7", "d5", "f8"] as const;
 export const visionRoundSize = 4;
 export const visionCatalog: Mission[] = visionTargets.map(value => ({
@@ -151,8 +159,12 @@ export const skills = [
   { id: "threat-reader", name: "Tactical explorer", kind: "danger" },
 ] as const;
 export type SkillId = (typeof skills)[number]["id"] | `movement-${Piece["type"]}` |
-  `interaction-${(typeof challengeTopics.interaction)[number]["id"]}` | `tactic-${(typeof challengeTopics.tactic)[number]["id"]}`;
+  `interaction-${(typeof challengeTopics.interaction)[number]["id"]}` | `tactic-${(typeof challengeTopics.tactic)[number]["id"]}` | `notation-${(typeof notationCatalog)[number]["topic"]}`;
 export function skillName(id: string) {
+  if (id.startsWith("notation-")) {
+    const example = notationCatalog.find(example => id === `notation-${example.topic}`);
+    if (example) return `${notationTopic(example).name} notation`;
+  }
   const piece = pieceNames.find(piece => id === `movement-${piece}`);
   if (piece) return `${piece[0].toUpperCase()}${piece.slice(1)} movement`;
   const kind = id.startsWith("interaction-") ? "interaction" : id.startsWith("tactic-") ? "tactic" : undefined;
@@ -161,6 +173,7 @@ export function skillName(id: string) {
   return challenge ? `${challenge} practice` : skills.find(skill => skill.id === id)?.name ?? id;
 }
 export function missionSkills(m: Mission): SkillId[] {
+  if (m.kind === "notation") return [`notation-${m.topic}`];
   if (m.kind === "movement") return [`movement-${m.piece}`];
   if (m.kind === "interaction") return [`interaction-${m.topic}`];
   if (m.kind === "tactic") return [`tactic-${m.topic}`];
@@ -173,7 +186,7 @@ export const badgeCriteria = (id: string) => id === "route-planner"
     ? "Three distinct independent danger/fork missions across two sessions, including both activity types."
     : "Three distinct independently completed activities for this skill across at least two sessions.";
 export const worldDefinitions = [
-  { id: "foundation", name: "Foundation garden", art: "bishop", blurb: "Find your way around files, ranks, light and dark squares, and coordinates. Then put those clues together in Vision practice.", kinds: ["coordinate"] },
+  { id: "foundation", name: "Foundation garden", art: "bishop", blurb: "Explore the board, try Vision practice, then learn to Read the Move in four open stages.", kinds: ["coordinate", "notation"] },
   { id: "pieces", name: "Piece Parade", art: "queen", blurb: "Meet each piece, follow its movement arrows, then try four little movement games. Pick any piece; nothing is locked.", kinds: ["piece", "movement"] },
   { id: "movement", name: "Movement Forest", art: "knight", blurb: "Explore the existing knight jumps, rook routes and bishop paths.", kinds: ["knight", "rook", "bishop"] },
   { id: "pawns", name: "Pawn Paths", art: "pawn", blurb: "Race pawns across the board in short, turn-based games.", kinds: ["pawn"] },
@@ -187,7 +200,7 @@ export const worldDefinitions = [
   kinds: readonly Kind[];
 }[];
 export const dailyKinds: Kind[] = ["piece", "coordinate", "knight", "rook", "bishop", "danger", "fork", "pawn"];
-export const kinds: Kind[] = [...dailyKinds, "movement", "interaction", "tactic"];
+export const kinds: Kind[] = [...dailyKinds, "movement", "interaction", "tactic", "notation"];
 export function worldFor(kind: Kind) {
   const world = worldDefinitions.find(definition => definition.kinds.some(worldKind => worldKind === kind));
   if (!world) throw new Error(`No world is configured for activity kind: ${kind}`);
@@ -431,6 +444,7 @@ export function validateCatalog(input: unknown): Mission[] {
   for (const m of missions) {
     if (ids.has(m.id)) throw new Error(`Duplicate activity: ${m.id}`);
     ids.add(m.id);
+    if (m.kind === "notation") validateNotation(m);
     if (m.kind === "coordinate" && (new Set(m.region).size !== m.region.length || !targetSquares(m).length)) throw new Error(`Invalid board objective: ${m.id}`);
     if (m.kind === "movement" && (
       new Set(m.choices).size !== m.choices.length || m.choices.includes(m.from) || !targetSquares(m).length ||

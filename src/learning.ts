@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { dailyCatalog, dailyKinds, isGuided, isParentVision, isVision, kinds, missionById, missionSkills, skills, visionRoundIds, visionRoundSize, type Kind, type SkillId } from "./engine";
 import { orientations, type Orientation } from "./game";
+import { notationStages, type NotationStage } from "./notation";
 
 const assistance = z.enum(["independent", "hinted", "demonstrated"]);
 export type Assistance = z.infer<typeof assistance>;
@@ -34,7 +35,7 @@ const visionSchema = z.strictObject({
   showCoordinates: z.boolean().default(true),
   round: z.strictObject({ id: z.string().min(1), index: z.number().int().nonnegative(), cursor: z.number().int().min(0).max(visionRoundSize) }).nullable(),
 });
-const profileSchema = previousProfileSchema.extend({ vision: visionSchema });
+const profileSchema = previousProfileSchema.extend({ vision: visionSchema, notationStage: z.enum(notationStages).default("basics") });
 const stateSchema = z.strictObject({
   version: z.literal(3), revision: z.number().int().nonnegative(), activeId: z.string().nullable(),
   profiles: z.array(profileSchema),
@@ -132,7 +133,7 @@ export function validateState(input: unknown): LearningState {
 export function createProfile(state: LearningState, name: string, avatar: string): LearningState {
   const profile: Learner = { id: crypto.randomUUID(), name: name.trim().slice(0, 24) || `Explorer ${state.profiles.length + 1}`,
     avatar: z.enum(["owl", "fox", "frog"]).parse(avatar), completed: {}, pendingHelp: {}, history: [], introduced: [], badges: [], milestones: [],
-    adventure: null, vision: emptyVision(), settings: { paused: false, sessionLength: 4 } };
+    adventure: null, vision: emptyVision(), notationStage: "basics", settings: { paused: false, sessionLength: 4 } };
   return { ...state, activeId: profile.id, profiles: [...state.profiles, profile] };
 }
 export function updateProfile(state: LearningState, id: string, change: (profile: Learner) => Learner): LearningState {
@@ -154,6 +155,9 @@ export function setVisionOrientation(state: LearningState, id: string, orientati
 }
 export function setVisionCoordinates(state: LearningState, id: string, showCoordinates: boolean) {
   return updateProfile(state, id, p => ({ ...p, vision: { ...p.vision, showCoordinates } }));
+}
+export function setNotationStage(state: LearningState, id: string, notationStage: NotationStage) {
+  return updateProfile(state, id, p => ({ ...p, notationStage }));
 }
 export function beginVision(state: LearningState, id: string): LearningState {
   return updateProfile(state, id, p => {

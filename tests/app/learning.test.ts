@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
-import { beginVision, createProfile, deleteProfile, emptyState, ensureAdventure, exportBackup, importBackup, introduce, loadLearning, migrate, practice, recordEvent, renameProfile, resetProfile, retainHelp, saveLearning, setVisionCoordinates, setVisionOrientation, validateState, weekKey, type LearningState, type RecordInput } from "../../src/learning";
+import { beginVision, createProfile, deleteProfile, emptyState, ensureAdventure, exportBackup, importBackup, introduce, loadLearning, migrate, practice, recordEvent, renameProfile, resetProfile, retainHelp, saveLearning, setNotationStage, setVisionCoordinates, setVisionOrientation, validateState, weekKey, type LearningState, type RecordInput } from "../../src/learning";
 import { catalog, dailyKinds, kinds, missionById, movementActivities, pieceTeachingOrder, skills, visionRoundIds } from "../../src/engine";
 import { foundationTopics, pieceTopics, recommend } from "../../src/curriculum";
 
@@ -260,21 +260,50 @@ describe("foundation and vision progress", () => {
       state = recordEvent(state, state.activeId!, event(id, `visit-${i}`));
     }
     expect(learner(state).badges).toEqual([]);
-    const { vision, ...legacy } = learner(state);
+    const { vision, notationStage, ...legacy } = learner(state);
     const old = structuredClone(legacy);
     old.history[0].assistance = "independent";
     old.completed["square-01"] = "independent";
     const oldBadge = { id: "board", evidence: old.history.map(e => e.id), awardedAt: old.history[2].timestamp };
     old.badges.push(oldBadge);
     const loaded = migrate({ version: 2, revision: 1, activeId: id, profiles: [old] });
-    expect(learner(loaded)).toEqual({ ...old, vision });
+    expect(learner(loaded)).toEqual({ ...old, vision, notationStage });
     state = recordEvent(loaded, id, event("square-01", "new-visit"));
     expect(learner(state).history.at(-1)?.assistance).toBe("demonstrated");
     expect(learner(state).badges).toEqual([oldBadge]);
   });
 });
 
-describe("movement progress without legacy mastery inflation", () => {
+describe("new curriculum progress without legacy mastery inflation", () => {
+  it("saves notation stage and assisted evidence per explorer without changing old badges or adventure selection", async () => {
+    let state = scout();
+    const id = state.activeId!;
+    expect(learner(state).notationStage).toBe("basics");
+    const original = learner(state);
+    state = setNotationStage(state, id, "complete");
+    expect(learner(state)).toEqual({ ...original, notationStage: "complete" });
+    state = retainHelp(state, id, "notation-promotion-02", "demonstrated");
+    state = await saveLearning(state);
+    state = await loadLearning();
+    state = recordEvent(state, id, event("notation-promotion-02"));
+    state = recordEvent(state, id, event("notation-pawns-01"));
+    expect(learner(state).history.map(e => e.assistance)).toEqual(["demonstrated", "demonstrated"]);
+    expect(learner(state).history[0].skills).toEqual(["notation-promotion"]);
+    expect(learner(state).badges).toEqual([]);
+    expect(learner(state).adventure).toBeNull();
+    state = createProfile(state, "New reader", "frog");
+    expect(learner(state).notationStage).toBe("basics");
+    expect(learner(state).completed).toEqual({});
+    expect(state.profiles[0].notationStage).toBe("complete");
+    expect(importBackup(exportBackup(state), state.revision)).toEqual(state);
+    const old = { ...state, profiles: state.profiles.map(({ notationStage, ...profile }) => {
+      expect(notationStage).toBeTruthy();
+      return profile;
+    }) };
+    const migrated = migrate(old);
+    expect(migrated.profiles.every(p => p.notationStage === "basics")).toBe(true);
+    expect(migrated.profiles[0].history).toEqual(state.profiles[0].history);
+  });
   it("persists guided and helped movement separately per explorer, with valid backups but no old badges", async () => {
     let state = scout();
     const id = state.activeId!;

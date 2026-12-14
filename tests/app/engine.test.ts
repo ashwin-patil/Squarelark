@@ -9,10 +9,10 @@ describe("the published curriculum", () => {
       "Foundation garden", "Piece Parade", "Movement Forest", "Pawn Paths", "Interactions Garden", "Tactics Trail",
     ]);
     expect(worldDefinitions.flatMap(world => world.kinds).toSorted()).toEqual([
-      "bishop", "coordinate", "danger", "fork", "interaction", "knight", "movement", "pawn", "piece", "rook", "tactic",
+      "bishop", "coordinate", "danger", "fork", "interaction", "knight", "movement", "notation", "pawn", "piece", "rook", "tactic",
     ]);
     expect(Object.fromEntries(worldDefinitions.map(world => [world.name, world.kinds]))).toEqual({
-      "Foundation garden": ["coordinate"],
+      "Foundation garden": ["coordinate", "notation"],
       "Piece Parade": ["piece", "movement"],
       "Movement Forest": ["knight", "rook", "bishop"],
       "Pawn Paths": ["pawn"],
@@ -27,7 +27,7 @@ describe("the published curriculum", () => {
   });
 
   it("validates the world activities and every bounded route against its actual objective", () => {
-    expect(validateCatalog(catalog)).toHaveLength(120);
+    expect(validateCatalog(catalog)).toHaveLength(164);
     expect(dailyCatalog).toHaveLength(50);
     expect(dailyCatalog.some(m => m.kind === "movement")).toBe(false);
     expect(Object.fromEntries(["piece", "coordinate", "knight", "rook", "bishop", "danger", "fork", "pawn", "interaction", "tactic"].map(k => [k, catalog.filter(m => m.kind === k).length])))
@@ -63,7 +63,7 @@ describe("the published curriculum", () => {
     }
   });
   it("places canonical targets in both views, with distinct four-target rounds", () => {
-    expect(validateCatalog([...catalog, ...visionCatalog, ...parentVisionCatalog])).toHaveLength(196);
+    expect(validateCatalog([...catalog, ...visionCatalog, ...parentVisionCatalog])).toHaveLength(240);
     const locations = [0, 7, 24, 33, 56, 63];
     expect(locations.map(i => boardSquares("white")[i])).toEqual(["a8", "h8", "a5", "b4", "a1", "h1"]);
     expect(locations.map(i => boardSquares("black")[i])).toEqual(["h1", "a1", "h4", "g5", "h8", "a8"]);

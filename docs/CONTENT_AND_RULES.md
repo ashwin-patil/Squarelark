@@ -1,6 +1,6 @@
 # Squarelark content and mini-game rules
 
-The curriculum has **120 world activities**, 12 app-chosen Vision targets and 64 possible grown-up-selected Vision targets. The PDFs informed the learning sequence but none of their cards, text or artwork is republished. Existing activity IDs retain their original setups; `content/worlds.json`, `content/foundations.json`, `content/movement.json` and `content/deferred.json` hold authored activities beyond the first trail. Activity content version is 1. Asset/cache and storage versions are independent.
+The curriculum has **164 world activities**, 12 app-chosen Vision targets and 64 possible grown-up-selected Vision targets. The PDFs informed the learning sequence but none of their cards, text or artwork is republished. Existing activity IDs retain their original setups; `content/worlds.json`, `content/foundations.json`, `content/movement.json`, `content/deferred.json` and `content/notation.json` hold authored activities beyond the first trail. Activity content version is 1. Asset/cache and storage versions are independent.
 
 | Source mechanic | Digital kind | IDs / count | Success rule |
 |---|---|---|---|
@@ -12,6 +12,7 @@ The curriculum has **120 world activities**, 12 app-chosen Vision targets and 64
 | Interaction games | `interaction` | attack/defend/trade/gambit / 12 | Three distinct positions per concept. Evaluate attacks, newly defended targets, equal-value captures with a safe recapture, and pawn offers that create a threat. |
 | Tactics and king safety | `tactic` | pin/skewer/battery/discovered/check/checkmate/stalemate/king-safety / 24 | Three distinct positions per concept. Solve by legal moves, with self-check prevention and local check, mate and stalemate evaluation. |
 | Free-board Vision | UI-only | one unscored board | Move a marker and flip orientation without creating learning or mastery evidence. |
+| Read the Move | `notation` | `notation-<topic>-<number>` / 44 | Play the exact legal SAN move, including any promotion choice, then identify record metadata where requested. Four open stages; 3-5 tasks per teaching section. |
 | G01 Hungry Knight | `knight` | knight-01..08 / 8 | Capture required pawns within the declared move limit; decoys are not required. Final two activities require sequential captures. |
 | G02 Rook Treasure Hunt | `rook` | rook-01..06 / 6 | Visit all empty treasure squares or capture every required pawn within the move limit; never jump blockers. |
 | G03 Bishop Maze | `bishop` | bishop-01..06 / 6 | Visit/capture all declared goals by unblocked diagonals within the move limit. |
@@ -41,7 +42,7 @@ The six open worlds group the existing activities without changing their IDs, se
 
 | World | Existing subsections | Activity kinds |
 |---|---|---|
-| Foundation garden | Board Explorer topics and Vision practice | `coordinate` |
+| Foundation garden | Board Explorer topics, Vision practice and Read the Move | `coordinate`, `notation` |
 | Piece Parade | Pawn, rook, knight, bishop, queen and king: recognition plus four movement games each | `piece`, `movement` |
 | Movement Forest | Hungry Knight, Rook Treasure Hunt and Bishop Maze | `knight`, `rook`, `bishop` |
 | Pawn Paths | Pawn Race | `pawn` |
@@ -67,6 +68,23 @@ Parent-selected Vision keeps the target out of the learner-facing title, instruc
 Acceptance evidence: AC-14 and AC-15 are covered by `tests/app/engine.test.ts` (3-task inventory and rule-backed solve routes) and `tests/e2e/deferred-curriculum.spec.ts` (interactive concept paths). AC-16 is covered by the same engine tests (pinned-piece/unsafe-king filters and mate-versus-stalemate fixtures) and browser king-safety attempts. AC-17 is covered by `tests/app/learning.test.ts` (per-explorer parent mode, round isolation and backup) and the Vision/free-board browser flow. These checks do not establish learning effectiveness or substitute for human review.
 
 The broad diagram-to-practice/mini-game teaching structure is inspired by the publicly described [ChessKid curriculum](https://www.chesskid.com/learn/articles/chesskidcoms-curriculum). All scenarios, targets, wording, code and artwork here are original; no ChessKid lesson text, worksheets or exercises are copied. This is not an affiliation or a validated equivalent curriculum.
+
+## Staged Read the Move curriculum
+
+| Selectable stage | Teaching sections and counts |
+|---|---|
+| Basic moves (default) | Pawn moves: 3; piece letters K/Q/R/B/N: 5 |
+| Captures and check | Pawn/piece captures: 4; check/mate: 4 |
+| Complete notation | File/rank/both disambiguation: 3; Q/R/B/N promotion: 4; both castlings for both colors: 4; en passant: 3 |
+| Game-record reading | Move numbers/Black ellipses: 3; all four result tokens: 4; !/?/!!/??: 4; !?/?!/no opinion: 3 |
+
+Each section begins with a visibly guided example; its remaining examples do not reveal a source/destination until help is requested. New explorers start with basics; the saved stage selector, Continue, optional next stage and all replay cards remain unlocked. Basic prompts contain no capture/check/promotion/castling/record symbols. Notation practice has separate topic skills and does not award legacy mastery badges.
+
+`src/notation.ts` uses bundled, pinned `chess.js` only for these bounded examples. Canonical SAN is matched against legal moves, not permissively parsed learner text. Authored FEN includes both kings, side to move, move number and retained castling rights. Special-move history is explicit: en-passant tasks replay the preceding moves and require the immediately preceding adjacent double pawn move. Castling checks rights, blockers and attacked king squares. Promotion requires a deliberate piece choice. Check/mate examples test the actual resulting position and legal replies, never a scripted losing response as proof of forced mate. Simplified games above retain their earlier rules.
+
+After playing a record example, learners identify the move number/side, result or annotation meaning. `1-0`, `0-1`, `1/2-1/2` and `*` are game-result tokens, not moves; the authored results match mate, stalemate or an ongoing position, while the teaching text explains that results alone do not specify a cause. Annotation marks are illustrative editorial opinions, not engine quality assessments. No PGN parser, arbitrary game editor, unrestricted match or AI opponent is provided.
+
+AC-19 evidence: `tests/app/learning.test.ts` (stage defaults/migration/backup/profile isolation) and `tests/e2e/notation.spec.ts` (basics, no locks, finite sections, opt-in next stage, help/reload). AC-20 evidence: `tests/app/notation.test.ts` (all 44 independent coordinate fixtures, canonical SAN negatives, castling rights/path safety, immediate/expired/pinned en passant, promotions, check versus mate) and all-example browser flows. AC-21 evidence: notation unit/browser result/number/annotation answers, including wrong-answer retries. AC-22 evidence: saved assistance, keyboard/tap and four-tablet-size browser checks; human education/accessibility qualification remains unclaimed.
 
 ## Authoring and provenance
 
