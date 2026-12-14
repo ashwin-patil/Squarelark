@@ -28,7 +28,20 @@ Today suggests a lantern-guided activity and a less-guided example for each Boar
 
 After the first round, Today recommends piece recognition and knight activities, alternating with board review. Review considers each topic's latest recorded completion (Vision also counts as coordinates). A topic is due in a different practice session, or after at least two distinct activities from outside the topic have been completed. Review picks the least recently completed eligible topic; within it, it prefers untried, then assisted, then least-recent independent examples, excluding the permanently guided opener. When no review or new piece/jump is suggested, Vision remains available to replay. This rule uses recorded practice, not time thresholds or validated learning intervals. Daily adventure still uses the original outing pool and schedule; neither route locks any world.
 
-The later thematic piece, interaction and tactics worlds are provisional. Piece-movement tracing, new queen/king lessons, attack/defend and trade/gambit games, pin/skewer/battery/discovered attacks, check/checkmate/stalemate and full king-safety rules are outside this slice. Vision does not include parent-authored hidden targets or free-board mode.
+## Open world organization
+
+The six open worlds group the existing activities without changing their IDs, setups, rules, or learning records:
+
+| World | Existing subsections | Activity kinds |
+|---|---|---|
+| Foundation garden | Board Explorer topics and Vision practice | `coordinate` |
+| Piece Parade | King, queen, rook, bishop, knight and pawn recognition | `piece` |
+| Movement Forest | Hungry Knight, Rook Treasure Hunt and Bishop Maze | `knight`, `rook`, `bishop` |
+| Pawn Paths | Pawn Race | `pawn` |
+| Interactions Garden | Danger Detective | `danger` |
+| Tactics Trail | Double Trouble | `fork` |
+
+This is a navigation reorganization only: it adds no lessons and every world remains available without a gate. Piece identity activities are grouped by their existing answer; the movement and tactics games keep their existing objectives. Piece-movement tracing, new queen/king lessons, attack/defend and trade/gambit games, pin/skewer/battery/discovered attacks, check/checkmate/stalemate and full king-safety rules remain outside this scope. Vision still does not include parent-authored hidden targets or free-board mode.
 
 ## Authoring and provenance
 

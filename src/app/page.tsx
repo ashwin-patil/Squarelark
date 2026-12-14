@@ -27,7 +27,7 @@ export default function Home() {
   const [state, setState] = useState<LearningState | null>(null);
   const current = useRef<LearningState | null>(null);
   const [screen, setScreen] = useState<Screen>("profiles");
-  const [world, setWorld] = useState(worldFor("piece"));
+  const [world, setWorld] = useState<string>(worldFor("coordinate"));
   const [evidence, setEvidence] = useState<string | null>(null);
   const [outing, setOuting] = useState<Outing | null>(null);
   const ongoing = useRef<Outing | null>(null);

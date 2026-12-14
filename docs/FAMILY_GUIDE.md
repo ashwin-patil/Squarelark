@@ -45,6 +45,10 @@ The app records its own hints/demonstrations, **not all help given by another pe
 
 These are **intended chess practice opportunities**, not guaranteed learning gains. The activities may invite attention, comparison and explanation, but the project has not established broader cognitive, academic or therapeutic outcomes through learner studies.
 
+## 🌍 Find a kind of activity
+
+The open world map keeps board learning in **Foundation garden**, groups piece recognition into six piece-name subsections in **Piece Parade**, and puts the existing knight, rook and bishop games together in **Movement Forest**. **Pawn Paths**, **Interactions Garden** and **Tactics Trail** organize the current pawn races, danger puzzles and forks. This changes where activities are browsed, not their rules or earned progress; no new lessons were added and no world is locked.
+
 ## 🏰 Read progress fairly
 
 **Participation:** recorded attempts and legal practice moves build history and non-resetting day/week totals. Trophies and castle decorations encourage participation.

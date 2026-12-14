@@ -12,7 +12,7 @@
 | **Today** | Start with Board Explorer in Foundation garden, then try Vision practice and meet the pieces. Come back to a board idea later. Open **The Knight Trail** here to continue or replay the original trail. |
 | **Vision practice** | Place a marker on each of four called squares. Choose White-facing or Black-facing before or during a round. Leave and resume, stop after a round, or play another when you want. |
 | **Daily adventure** | Optional mixed outing with its own saved route. It is not the recommended next stop on Today. |
-| **Explore worlds** | Pick any topic and replay activities, even before finishing the first foundation stop. No calendar or world locks. |
+| **Explore worlds** | Board Explorer and Vision live in Foundation garden. Piece Parade groups recognition by piece; Movement Forest groups knight, rook and bishop games; Pawn Paths, Interactions Garden and Tactics Trail hold the existing pawn, danger and fork activities. Every world stays open; no calendar or world locks. |
 | **On the board** | Tap squares, or use arrow keys to focus and Enter to choose. Follow each mission's objective. |
 | **Help** | Use hints, demonstrations or Listen where available. Text remains available without speech. |
 | **Grown-ups** | Open the small arithmetic challenge for settings and recovery. It prevents accidental taps, not unauthorized access. |

@@ -45,7 +45,7 @@ These are simplified learning games, not a full-game chess opponent. See [activi
 
 ## 🚶 Your first adventure
 
-Start with **Today** for the suggested board activities, **Vision practice** for coordinate placement, or **Explore worlds** for any other activity. The original Knight Trail is still on Today.
+Start with **Today** for the suggested board activities, **Vision practice** for coordinate placement, or **Explore worlds** for any other activity. Foundation garden, Piece Parade, Movement Forest, Pawn Paths, Interactions Garden and Tactics Trail organize the existing curriculum; every world stays accessible. The original Knight Trail is still on Today.
 
 Tap squares or use the keyboard. Hints are welcome; breaks never remove earned milestones. Follow the [visual play guide](docs/PLAY_GUIDE.md) for screen-by-screen actions.
 

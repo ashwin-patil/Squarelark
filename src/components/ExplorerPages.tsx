@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { badgeCriteria, catalog, kinds, missionById, skills, visionRoundSize, worldFor, type Kind, type Mission } from "../engine";
+import { badgeCriteria, catalog, missionById, pieceNames, skills, visionRoundSize, worldDefinitions, worldFor, type Kind, type Mission } from "../engine";
 import { foundationTopics } from "../curriculum";
 import type { Orientation } from "../game";
 import { localDate, milestoneRules, practice, type Learner, type LearningEvent } from "../learning";
@@ -9,30 +9,24 @@ export const kindNames: Record<Kind, string> = {
   piece: "Meet the Pieces", coordinate: "Board Explorer", knight: "Hungry Knight", rook: "Rook Treasure Hunt",
   bishop: "Bishop Maze", danger: "Danger Detective", fork: "Double Trouble", pawn: "Pawn Race",
 };
-const worlds: string[] = [...new Set(kinds.map(worldFor))];
-const worldArt = ["pawn", "knight", "rook", "bishop"] as const;
-const worldBlurb = [
-  "Find your way around the squares, try Vision practice, or meet six familiar faces.",
-  "Follow the horse-shaped piece through a forest of little jumps.",
-  "Wind around garden walls, towers, and diagonal paths.",
-  "Spot threats, plan a fork, and race pawns to the far bank.",
-];
 export function PageTitle({ eyebrow, title, children }: { eyebrow: string; title: string; children?: React.ReactNode }) {
   return <div className="lesson-top page-heading"><p className="eyebrow"><Icon name="book" size={16} /> {eyebrow}</p>
     <h1 id="page-title" tabIndex={-1}>{title}</h1>{children && <div className="lede">{children}</div>}</div>;
 }
 export function Worlds({ profile, world, onWorld, onStart, onVision }: { profile: Learner; world: string; onWorld: (world: string) => void; onStart: (m: Mission) => void; onVision: () => void }) {
+  const selectedWorld = worldDefinitions.find(definition => definition.name === world);
+  if (!selectedWorld) throw new Error(`Unknown world: ${world}`);
   function links(missions: Mission[]) {
     return <div className="mission-grid">{missions.map(m => <button className="mission-link" disabled={profile.settings.paused} key={m.id} onClick={() => onStart(m)}>
       <strong>{m.title}</strong><span>{profile.completed[m.id] ? <><Icon name="replay" size={14} /> Revisit</> : <><Icon name="arrow" size={14} /> Explore</>}</span>
     </button>)}</div>;
   }
   return <><PageTitle eyebrow="The field atlas" title="Explore the worlds">Pick any trail. You don’t have to finish one world to visit another.</PageTitle>
-    <div className="world-grid" role="group" aria-label="Worlds">{worlds.map((w, index) => <button key={w} type="button" className="world-card" aria-pressed={world === w} onClick={() => onWorld(w)}>
-      <span className="world-emblem"><PieceArt piece={worldArt[index]} /></span><span><small>World {String(index + 1).padStart(2, "0")}</small><strong>{w}</strong></span>
-      {world === w && <Icon name="check" size={16} />}</button>)}</div>
+    <div className="world-grid" role="group" aria-label="Worlds">{worldDefinitions.map((definition, index) => <button key={definition.id} type="button" className="world-card" aria-pressed={world === definition.name} onClick={() => onWorld(definition.name)}>
+      <span className="world-emblem"><PieceArt piece={definition.art} /></span><span className="world-card-copy"><small>World {String(index + 1).padStart(2, "0")}</small><strong>{definition.name}</strong></span>
+      {world === definition.name && <Icon name="check" size={16} />}</button>)}</div>
     <section className="paper section-gap" aria-label={`Activities in ${world}`}><p className="eyebrow"><Icon name="flag" size={16} /> World guide</p>
-      <h2>{world}</h2><p className="lede">{worldBlurb[worlds.indexOf(world)]}</p>
+      <h2>{selectedWorld.name}</h2><p className="lede">{selectedWorld.blurb}</p>
       {world === worldFor("coordinate") && <>
         <div className="atlas-section"><h3>Board Explorer</h3>
           {foundationTopics.map(topic => <section key={topic.title} className="board-topic"><h4>{topic.title}</h4>
@@ -42,8 +36,12 @@ export function Worlds({ profile, world, onWorld, onStart, onVision }: { profile
           <div className="actions-row"><button className="secondary" onClick={onVision}>Open Vision practice <Icon name="arrow" size={16} /></button></div>
         </div>
       </>}
-      {kinds.filter(k => k !== "coordinate" && worldFor(k) === world).map(k => <div key={k} className="atlas-section"><h3>{kindNames[k]}</h3>
-        {links(catalog.filter(m => m.kind === k))}</div>)}
+      {selectedWorld.kinds.filter(kind => kind !== "coordinate").map(kind => <div key={kind} className="atlas-section"><h3>{kindNames[kind]}</h3>
+        {kind === "piece" ? pieceNames.map(piece => {
+          const activities = catalog.filter((mission): mission is Extract<Mission, { kind: "piece" }> => mission.kind === "piece" && mission.answer === piece);
+          return <section key={piece} className="piece-topic"><h4>{titleCase(piece)}</h4>{links(activities)}</section>;
+        }) : links(catalog.filter(mission => mission.kind === kind))}
+      </div>)}
     </section></>;
 }
 
@@ -104,7 +102,7 @@ export function Castle({ profile, onEvidence }: { profile: Learner; onEvidence: 
   return <><PageTitle eyebrow="The treasure room" title="Your castle">A place for keepsakes, earned skills, and the paths you’ve explored.</PageTitle>
     <section className="castle-banner field-note"><div><p className="eyebrow"><Icon name="castle" size={16} /> {profile.name}’s keep</p>
       <h2>{explored.size ? "Look what you’ve built" : "A little castle awaits"}</h2><p className="lede">Finish a mission in each world to add its tower. Each earned skill lights a window.</p>
-      <p className="play-note">{explored.size} of {worlds.length} world towers · {profile.badges.length} of {skills.length} badge windows{pennant && " · Knight Trail pennant"}</p></div>
+      <p className="play-note">{explored.size} of {worldDefinitions.length} world towers · {profile.badges.length} of {skills.length} badge windows{pennant && " · Knight Trail pennant"}</p></div>
       <CastleArt towers={explored.size} pennant={pennant} lights={profile.badges.length} /></section>
     <section className="paper section-gap"><p className="eyebrow"><Icon name="spark" size={16} /> Skills</p><h2>Mastery badges</h2>
       <p className="lede">Earn each badge by solving three different activities for its skill independently, across at least two sessions. Hints and demonstrations still count as practice.</p>

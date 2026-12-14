@@ -250,12 +250,16 @@ fieldset, legend { margin: 0; padding: 0; border: 0; min-width: 0; }
 .world-emblem svg { width: 72%; }
 .world-card small { display: block; color: var(--muted); font-size: .7rem; text-transform: uppercase; letter-spacing: .09em; }
 .world-card strong { display: block; margin-top: .15rem; font: 600 1.06rem/1.2 var(--serif); }
+.world-card-copy { min-width: 0; }
 .atlas-section { margin-top: 1.35rem; padding-top: 1.1rem; border-top: 1px solid var(--line); }
 .atlas-section h3 { margin-bottom: .75rem; }
 .board-topic + .board-topic { margin-top: 1.15rem; }
 .board-topic h4 { margin: 0 0 .45rem; color: var(--forest); }
+.piece-topic { margin-top: 1rem; }
+.piece-topic h4 { margin: 0 0 .45rem; color: var(--forest); }
 .mission-grid { grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); }
 .mission-link { display: flex; align-items: center; justify-content: space-between; gap: .8rem; min-height: 3.3rem; padding: .6rem .8rem; background: #f5f5e9; border: 1px solid var(--line); border-radius: .65rem; font-size: .91rem; text-align: left; }
+.mission-link span { flex-shrink: 0; white-space: nowrap; }
 .mission-link span, .history-stamp { display: inline-flex; gap: .35rem; align-items: center; color: var(--teal); font-size: .76rem; font-weight: 650; }
 .actions-row, .selection-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem 1rem; margin-top: .9rem; }
 .selection-bar { justify-content: space-between; }

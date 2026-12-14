@@ -1,9 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { actions, attacks, catalog, exactTargets, initialPosition, legalMoves, missionById, opponent, play, solution, step, targetSquares, validateCatalog, visionCatalog, visionRoundIds, type Mission, type Piece } from "../../src/engine";
+import { actions, attacks, catalog, exactTargets, initialPosition, legalMoves, missionById, opponent, play, solution, step, targetSquares, validateCatalog, visionCatalog, visionRoundIds, worldDefinitions, worldFor, type Mission, type Piece } from "../../src/engine";
 import { foundationTopics } from "../../src/curriculum";
 import { boardSquares } from "../../src/game";
 
 describe("the published curriculum", () => {
+  it("organizes every existing activity into the open Foundation, piece, interaction and tactics worlds", () => {
+    expect(worldDefinitions.map(world => world.name)).toEqual([
+      "Foundation garden", "Piece Parade", "Movement Forest", "Pawn Paths", "Interactions Garden", "Tactics Trail",
+    ]);
+    expect(worldDefinitions.flatMap(world => world.kinds).toSorted()).toEqual([
+      "bishop", "coordinate", "danger", "fork", "knight", "pawn", "piece", "rook",
+    ]);
+    expect(Object.fromEntries(worldDefinitions.map(world => [world.name, world.kinds]))).toEqual({
+      "Foundation garden": ["coordinate"],
+      "Piece Parade": ["piece"],
+      "Movement Forest": ["knight", "rook", "bishop"],
+      "Pawn Paths": ["pawn"],
+      "Interactions Garden": ["danger"],
+      "Tactics Trail": ["fork"],
+    });
+    const assigned = worldDefinitions.flatMap(world => world.kinds.flatMap(kind =>
+      catalog.filter(mission => mission.kind === kind).map(mission => mission.id)));
+    expect(assigned.toSorted()).toEqual(catalog.map(mission => mission.id).toSorted());
+    expect(new Set(assigned).size).toBe(catalog.length);
+    expect(worldFor("coordinate")).toBe("Foundation garden");
+  });
+
   it("validates the world activities and every bounded route against its actual objective", () => {
     expect(validateCatalog(catalog)).toHaveLength(60);
     expect(Object.fromEntries(["piece", "coordinate", "knight", "rook", "bishop", "danger", "fork", "pawn"].map(k => [k, catalog.filter(m => m.kind === k).length])))

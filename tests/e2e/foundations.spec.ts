@@ -16,14 +16,34 @@ test("the foundation route teaches with cues, then connects to a replayable roun
   await expect(heading(page, "Follow the lanterns")).toBeVisible();
   await button(page, "Explore worlds").click();
   const worlds = page.getByRole("group", { name: "Worlds" }).getByRole("button");
-  await expect(worlds).toHaveCount(4);
-  for (const world of ["Knight Forest", "Castle Trails", "Detective Kingdom", "Foundation garden"]) {
+  await expect(worlds).toHaveCount(6);
+  const worldActivities = [
+    { name: "Foundation garden", count: 16 },
+    { name: "Piece Parade", count: 6 },
+    { name: "Movement Forest", count: 20 },
+    { name: "Pawn Paths", count: 6 },
+    { name: "Interactions Garden", count: 6 },
+    { name: "Tactics Trail", count: 6 },
+  ];
+  for (const { name: world, count } of worldActivities) {
     await page.getByRole("button", { name: new RegExp(world) }).click();
     const activities = page.getByRole("region", { name: `Activities in ${world}` });
-    await expect(activities.getByRole("button").first()).toBeEnabled();
+    const missions = activities.locator(".mission-link");
+    await expect(missions).toHaveCount(count);
+    await expect(missions.first()).toBeEnabled();
     if (world === "Foundation garden") {
       for (const topic of ["Files", "Ranks", "Light and dark", "Coordinates"]) {
         await expect(activities.locator(".board-topic").filter({ has: heading(page, topic) }).getByRole("button")).toHaveCount(4);
+      }
+    }
+    if (world === "Piece Parade") {
+      for (const piece of ["King", "Queen", "Rook", "Bishop", "Knight", "Pawn"]) {
+        await expect(activities.locator(".piece-topic").filter({ has: heading(page, piece) }).getByRole("button")).toHaveCount(1);
+      }
+    }
+    if (world === "Movement Forest") {
+      for (const [section, number] of [["Hungry Knight", 8], ["Rook Treasure Hunt", 6], ["Bishop Maze", 6]] as const) {
+        await expect(activities.locator(".atlas-section").filter({ has: heading(page, section) }).getByRole("button")).toHaveCount(number);
       }
     }
   }
@@ -154,6 +174,18 @@ for (const [width, height] of [[768, 1024], [1024, 768], [820, 1180], [1180, 820
     await page.setViewportSize({ width, height });
     await page.goto("/");
     await createExplorer(page, "Tablet scout");
+  await button(page, "Explore worlds").tap();
+  const worldCards = page.getByRole("group", { name: "Worlds" }).getByRole("button");
+  await expect(worldCards).toHaveCount(6);
+  for (const card of await worldCards.all()) {
+    const bounds = await card.boundingBox();
+    expect(bounds).not.toBeNull();
+    expect(bounds!.x).toBeGreaterThanOrEqual(0);
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
+    expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(height);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await button(page, "Today").tap();
     const initialViewport = async (name: string, controls: Locator[]) => {
       const board = page.getByRole("group", { name: /^Chessboard/ });
       await expect(board).toBeVisible();

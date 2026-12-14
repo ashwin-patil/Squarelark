@@ -98,8 +98,26 @@ export const badgeCriteria = (id: string) => id === "route-planner"
   : id === "threat-reader"
     ? "Three distinct independent danger/fork missions across two sessions, including both activity types."
     : "Three distinct independently completed activities for this skill across at least two sessions.";
+export const worldDefinitions = [
+  { id: "foundation", name: "Foundation garden", art: "bishop", blurb: "Find your way around files, ranks, light and dark squares, and coordinates. Then put those clues together in Vision practice.", kinds: ["coordinate"] },
+  { id: "pieces", name: "Piece Parade", art: "queen", blurb: "Meet six familiar faces. Each piece has its own shape and name.", kinds: ["piece"] },
+  { id: "movement", name: "Movement Forest", art: "knight", blurb: "Explore the existing knight jumps, rook routes and bishop paths.", kinds: ["knight", "rook", "bishop"] },
+  { id: "pawns", name: "Pawn Paths", art: "pawn", blurb: "Race pawns across the board in short, turn-based games.", kinds: ["pawn"] },
+  { id: "interactions", name: "Interactions Garden", art: "rook", blurb: "Notice which pieces are in danger and how pieces meet on the board.", kinds: ["danger"] },
+  { id: "tactics", name: "Tactics Trail", art: "king", blurb: "Plan a knight fork to threaten two pieces at once.", kinds: ["fork"] },
+] as const satisfies readonly {
+  id: string;
+  name: string;
+  art: (typeof pieceNames)[number];
+  blurb: string;
+  kinds: readonly Kind[];
+}[];
 export const kinds: Kind[] = ["piece", "coordinate", "knight", "rook", "bishop", "danger", "fork", "pawn"];
-export const worldFor = (kind: Kind) => kind === "piece" || kind === "coordinate" ? "Foundation garden" : kind === "knight" ? "Knight Forest" : kind === "rook" || kind === "bishop" ? "Castle Trails" : "Detective Kingdom";
+export function worldFor(kind: Kind) {
+  const world = worldDefinitions.find(definition => definition.kinds.some(worldKind => worldKind === kind));
+  if (!world) throw new Error(`No world is configured for activity kind: ${kind}`);
+  return world.name;
+}
 
 const xy = (s: string) => [s.charCodeAt(0) - 97, Number(s[1])] as const;
 function clearRay(from: string, to: string, pieces: Piece[]) {
