@@ -110,14 +110,14 @@ export default function NotationPlayer({ mission: m, initialHelp, onHelp, onReco
       <h2>Read, then play</h2><p>{topic.lesson}</p>
       <p className="instruction">{position.turn === "white" ? "White" : "Black"} {moved ? "is next." : "to move. Select the piece, then its destination."}</p>
       <p className="notation-prompt" aria-label="Notation to read">{notationPrompt(m)}</p>
-      {m.context && <details className="rule-book"><summary>Position story</summary><p>{m.context}</p></details>}
-      {m.setup.length > 0 && <details className="rule-book" open={m.topic === "en-passant"}><summary>Moves already played</summary><p>{m.setup.join(" · ")}</p>
-        {m.topic === "en-passant" && <p>Last move: {m.setup.at(-1)}. The capture is available only on this turn.</p>}</details>}
       <div className="actions-row"><Listen text={`${topic.lesson} ${m.instruction}`} />
       {!done && !pending && <>
         {!m.guided && help < 2 && <button className="secondary" onClick={() => void askHelp()}>{help === 0 ? "Get a hint" : "Show me"}</button>}
         <button className="text-action" onClick={restart}>Restart board</button>
       </>}</div>
+      {m.context && <details className="rule-book"><summary>Position story</summary><p>{m.context}</p></details>}
+      {m.setup.length > 0 && <details className="rule-book" open={m.topic === "en-passant"}><summary>Moves already played</summary><p>{m.setup.join(" · ")}</p>
+        {m.topic === "en-passant" && <p>Last move: {m.setup.at(-1)}. The capture is available only on this turn.</p>}</details>}
       {!done && (revealed || help === 1) && <p className="hint-message">{revealed
         ? `Try together: ${solution.from} to ${solution.to}${solution.promotion ? `, promote to ${promotionNames[solution.promotion]}` : ""}.${question ? ` Then choose: ${question.answer}.` : ""}`
         : `Look at the ${solution.piece === "p" ? "pawn's file" : "piece letter"}, then find the destination at the end of the move. ${m.hint}`}</p>}

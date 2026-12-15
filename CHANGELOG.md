@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Keep notation controls ahead of expanded move history on tablet screens and allow the multi-activity curriculum browser test enough time to finish.
 - Add Read the Move: 44 original board-based notation examples in four unlocked, selectable stages, starting with basics. Save stage/continuation and assistance per explorer; teach complete SAN, legal special moves and game-record numbers/results/annotations using a pinned local chess.js rules library, without changing existing simplified games or Daily/mastery rules.
 - Add a default-on, per-explorer file/rank label toggle to Vision rounds, grown-up prompts and free-board exploration. Hiding visual edge labels preserves target prompts, canonical squares, keyboard access and progress; older backups keep labels on.
 - Recommend Foundation garden after profile creation and expand Board Explorer to four activities each for files, ranks, light/dark squares and coordinates. Revisit taught concepts across later practice without locking any world or removing the original Knight Trail or Daily adventure.

@@ -135,6 +135,10 @@ for (const [width, height] of [[768, 1024], [1024, 768], [820, 1180], [1180, 820
     const board = page.getByRole("group", { name: "Chessboard", exact: true });
     await expect(board).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, 0));
+    const history = page.locator("details").filter({ has: page.getByText("Moves already played", { exact: true }) });
+    await expect(history).toHaveAttribute("open", "");
+    await expect(history).toContainText("Last move:");
+    expect((await button(page, "Restart board").boundingBox())!.y).toBeLessThan((await history.boundingBox())!.y);
     for (const locator of [board, button(page, "Get a hint"), button(page, "Restart board"), button(page, "Back to Read the Move"), button(page, "Listen")]) {
       const box = await locator.boundingBox();
       expect(box).not.toBeNull();

@@ -26,6 +26,7 @@ async function complete(page: Page, title: string, from: string, to: string, ret
 }
 
 test("interaction and tactic worlds provide three original games per concept and safe king moves", async ({ page }) => {
+  test.setTimeout(120_000);
   await create(page);
   const sections = [
     { world: "Interactions Garden", topic: "Attack", title: "Pressure on the file", from: "d1", to: "a1", retryTo: "d4" },
