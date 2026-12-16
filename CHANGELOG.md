@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Keep notation controls ahead of expanded move history on tablet screens and allow the multi-activity curriculum browser test enough time to finish.
+- Add Read the Move: 44 original board-based notation examples in four unlocked, selectable stages, starting with basics. Save stage/continuation and assistance per explorer; teach complete SAN, legal special moves and game-record numbers/results/annotations using a pinned local chess.js rules library, without changing existing simplified games or Daily/mastery rules.
+- Add a default-on, per-explorer file/rank label toggle to Vision rounds, grown-up prompts and free-board exploration. Hiding visual edge labels preserves target prompts, canonical squares, keyboard access and progress; older backups keep labels on.
+- Recommend Foundation garden after profile creation and expand Board Explorer to four activities each for files, ranks, light/dark squares and coordinates. Revisit taught concepts across later practice without locking any world or removing the original Knight Trail or Daily adventure.
+- Add reusable four-target Vision practice with White-facing and Black-facing views, optional local Listen, and per-explorer round continuation. Guided activities and requested help count as assisted practice; existing histories, badges and backups are preserved.
+- Reorganize the curriculum into six open worlds, retaining existing activity IDs, records and the original Daily pool.
+- Extend Meet the Pieces with 24 original movement games and add 36 bounded attack, defense, exchange, gambit, tactical-pattern and king-safety challenges. Add per-topic continuation, saved help provenance, safe king moves and local check/mate/stalemate evaluation without castling or en passant.
+- Expand Vision with grown-up-selected hidden coordinate prompts and an unscored, orientation-aware free board. Parent prompts retain the same per-explorer local evidence; free-board exploration does not change mastery or journal history.
+
 - Replace the bootstrap-led README with Squarelark's vision, existing provisional project mark, current features and actionable setup; add child/parent skill guidance and visual learner/recovery/architecture guides, with GitHub icon and @ashwin-patil credits embedded in documentation images and contribution references retained in the documentation hub.
 - Accommodate concurrent production-page/PWA asset connections in the local preview server and retain failed browser traces; add a queued-connection regression without changing application persistence or weakening browser assertions.
 - Integrate the reviewed application-surface mapping repair from main while retaining all five MVP verification commands and the existing Node/Playwright setup; refresh revision-bound PR evidence after a fresh hosted evaluation.

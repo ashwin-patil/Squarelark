@@ -1,36 +1,119 @@
 import { useState } from "react";
-import { badgeCriteria, catalog, kinds, missionById, skills, worldFor, type Kind, type Mission } from "../engine";
+import { badgeCriteria, catalog, challengeTopics, missionById, skillName, skills, visionRoundSize, worldDefinitions, worldFor, type Kind, type Mission } from "../engine";
+import { foundationTopics, pieceTopics } from "../curriculum";
+import { boardSquares, isDark, squares, type Orientation } from "../game";
 import { localDate, milestoneRules, practice, type Learner, type LearningEvent } from "../learning";
-import { firstKnight, Icon, PieceArt } from "./FieldGuide";
+import { CoordinateLabelsToggle, firstKnight, Icon, OrientationPicker, PieceArt, titleCase } from "./FieldGuide";
 
 export const kindNames: Record<Kind, string> = {
-  piece: "Meet the Pieces", coordinate: "Board Explorer", knight: "Hungry Knight", rook: "Rook Treasure Hunt",
+  notation: "Read the Move",
+  piece: "Meet the Pieces", movement: "Piece movement patterns", coordinate: "Board Explorer", knight: "Hungry Knight", rook: "Rook Treasure Hunt",
   bishop: "Bishop Maze", danger: "Danger Detective", fork: "Double Trouble", pawn: "Pawn Race",
+  interaction: "Attack, defense and exchange games", tactic: "Tactics and king safety",
 };
-const worlds: string[] = [...new Set(kinds.map(worldFor))];
-const worldArt = ["pawn", "knight", "rook", "bishop"] as const;
-const worldBlurb = [
-  "Meet six familiar faces and find your way around the squares.",
-  "Follow the horse-shaped piece through a forest of little jumps.",
-  "Wind around garden walls, towers, and diagonal paths.",
-  "Spot threats, plan a fork, and race pawns to the far bank.",
-];
 export function PageTitle({ eyebrow, title, children }: { eyebrow: string; title: string; children?: React.ReactNode }) {
   return <div className="lesson-top page-heading"><p className="eyebrow"><Icon name="book" size={16} /> {eyebrow}</p>
     <h1 id="page-title" tabIndex={-1}>{title}</h1>{children && <div className="lede">{children}</div>}</div>;
 }
-export function Worlds({ profile, world, onWorld, onStart }: { profile: Learner; world: string; onWorld: (world: string) => void; onStart: (m: Mission) => void }) {
+export function Worlds({ profile, world, onWorld, onStart, onVision, onNotation }: { profile: Learner; world: string; onWorld: (world: string) => void; onStart: (m: Mission) => void; onVision: () => void; onNotation: () => void }) {
+  const selectedWorld = worldDefinitions.find(definition => definition.name === world);
+  if (!selectedWorld) throw new Error(`Unknown world: ${world}`);
+  function links(missions: Mission[]) {
+    return <div className="mission-grid">{missions.map(m => <button className="mission-link" disabled={profile.settings.paused} key={m.id} onClick={() => onStart(m)}>
+      <strong>{m.title}</strong><span>{profile.completed[m.id] ? <><Icon name="replay" size={14} /> Revisit</> : <><Icon name="arrow" size={14} /> Explore</>}</span>
+    </button>)}</div>;
+  }
   return <><PageTitle eyebrow="The field atlas" title="Explore the worlds">Pick any trail. You don’t have to finish one world to visit another.</PageTitle>
-    <div className="world-grid" role="group" aria-label="Worlds">{worlds.map((w, index) => <button key={w} type="button" className="world-card" aria-pressed={world === w} onClick={() => onWorld(w)}>
-      <span className="world-emblem"><PieceArt piece={worldArt[index]} /></span><span><small>World {String(index + 1).padStart(2, "0")}</small><strong>{w}</strong></span>
-      {world === w && <Icon name="check" size={16} />}</button>)}</div>
+    <div className="world-grid" role="group" aria-label="Worlds">{worldDefinitions.map((definition, index) => <button key={definition.id} type="button" className="world-card" aria-pressed={world === definition.name} onClick={() => onWorld(definition.name)}>
+      <span className="world-emblem"><PieceArt piece={definition.art} /></span><span className="world-card-copy"><small>World {String(index + 1).padStart(2, "0")}</small><strong>{definition.name}</strong></span>
+      {world === definition.name && <Icon name="check" size={16} />}</button>)}</div>
     <section className="paper section-gap" aria-label={`Activities in ${world}`}><p className="eyebrow"><Icon name="flag" size={16} /> World guide</p>
-      <h2>{world}</h2><p className="lede">{worldBlurb[worlds.indexOf(world)]}</p>
-      {kinds.filter(k => worldFor(k) === world).map(k => <div key={k} className="atlas-section"><h3>{kindNames[k]}</h3>
-        <div className="mission-grid">{catalog.filter(m => m.kind === k).map(m => <button className="mission-link" disabled={profile.settings.paused} key={m.id} onClick={() => onStart(m)}>
-          <strong>{m.title}</strong><span>{profile.completed[m.id] ? <><Icon name="replay" size={14} /> Revisit</> : <><Icon name="arrow" size={14} /> Explore</>}</span>
-        </button>)}</div></div>)}
+      <h2>{selectedWorld.name}</h2><p className="lede">{selectedWorld.blurb}</p>
+      {world === worldFor("coordinate") && <>
+        <div className="atlas-section"><h3>Board Explorer</h3>
+          {foundationTopics.map(topic => <section key={topic.title} className="board-topic"><h4>{topic.title}</h4>
+            {links(topic.activities.map(missionById))}</section>)}
+        </div>
+        <div className="atlas-section"><h3>Vision practice</h3><p className="lede">Put those board clues together. Play a short round from either side.</p>
+          <div className="actions-row"><button className="secondary" onClick={onVision}>Open Vision practice <Icon name="arrow" size={16} /></button></div>
+        </div>
+        <div className="atlas-section"><h3>Read the Move</h3><p className="lede">Move gradually from basic moves to complete notation and game records. All four stages are open.</p>
+          <button className="secondary" onClick={onNotation}>Open Read the Move <Icon name="arrow" size={16} /></button></div>
+      </>}
+      {selectedWorld.kinds.filter(kind => kind !== "coordinate" && kind !== "movement" && kind !== "notation").map(kind => <div key={kind} className="atlas-section"><h3>{kindNames[kind]}</h3>
+        {kind === "piece" ? pieceTopics.map(({ piece, activities }) => {
+          const next = activities.find(m => !profile.completed[m.id]);
+          const count = activities.filter(m => m.kind === "movement" && profile.completed[m.id]).length;
+          return <section key={piece} className="piece-topic"><h4>{titleCase(piece)}</h4>
+            <p>{count} of 4 movement games explored. Meet the shape, follow an arrow, then try your own paths and star choices.</p>
+            {next && <button className="secondary" disabled={profile.settings.paused} onClick={() => onStart(next)}>
+              {activities.some(m => profile.completed[m.id]) ? "Continue" : "Start"} {titleCase(piece)} <Icon name="arrow" size={16} /></button>}
+            {links(activities)}</section>;
+        }) : kind === "interaction" || kind === "tactic" ? challengeTopics[kind].map(topic => {
+          const activities = catalog.filter((mission): mission is Extract<Mission, { kind: "interaction" | "tactic" }> =>
+            mission.kind === kind && mission.topic === topic.id);
+          const count = activities.filter(mission => profile.completed[mission.id]).length;
+          return <section key={topic.id} className="piece-topic"><h4>{topic.name}</h4>
+            <p>{topic.hint} {count} of {activities.length} games explored.</p>{links(activities)}</section>;
+        }) : links(catalog.filter(mission => mission.kind === kind))}
+      </div>)}
     </section></>;
+}
+
+export function Vision({ profile, onStart, onParentTarget, onOrient, onCoordinates, onToday }: {
+  profile: Learner; onStart: () => void; onParentTarget: (target: string) => void; onOrient: (orientation: Orientation) => void; onToday: () => void;
+  onCoordinates: (shown: boolean) => void;
+}) {
+  const { orientation, round } = profile.vision;
+  const complete = round?.cursor === visionRoundSize;
+  const [target, setTarget] = useState("a4");
+  return <><PageTitle eyebrow="Foundation garden · Play anytime" title="Vision practice">
+    Read or listen to a letter and number. Tap where they meet to place a marker. You’re finding a square, not making a chess move.
+  </PageTitle><div className="spread">
+    <section className="paper"><h2>{complete ? "Round complete!" : round ? "Your round is waiting" : "Find four squares"}</h2>
+      <p className="lede">{round ? `${round.cursor} of ${visionRoundSize} markers placed.` : "Try at your own pace. Leave anytime and pick up where you stopped."}</p>
+      <OrientationPicker orientation={orientation} onChange={onOrient} disabled={profile.settings.paused} />
+      <CoordinateLabelsToggle shown={profile.vision.showCoordinates} onChange={onCoordinates} disabled={profile.settings.paused} />
+      <div className="actions-row"><button className="primary" disabled={profile.settings.paused} onClick={onStart}>
+        {complete ? "Play another round" : round ? "Resume round" : "Start round"} <Icon name="arrow" size={16} /></button>
+        <button className="text-action" onClick={onToday}>{complete ? "Done for now" : "Back to Today"}</button></div>
+    </section>
+    <aside className="field-note"><h2>Same square, new view</h2><p>Turn the board to see it from the other side. The letters and numbers turn with it, but a4 is still a4.</p>
+      <p className="lede">A grown-up can call out the square, too. You can play without sound.</p></aside>
+  </div><div className="spread section-gap">
+    <section className="paper"><h2>Grown-up chooses a square</h2>
+      <p className="lede">Choose a target before handing over. The learner will see the coordinate prompt, but the board won’t reveal its answer.</p>
+      <label className="vision-target-picker">Target coordinate<select value={target} disabled={profile.settings.paused} onChange={event => setTarget(event.target.value)}>
+        {squares.map(square => <option key={square} value={square}>{square}</option>)}
+      </select></label>
+      <div className="actions-row"><button className="primary" disabled={profile.settings.paused} onClick={() => onParentTarget(target)}>Hand over the board <Icon name="arrow" size={16} /></button></div>
+      <p className="play-note">This practice is saved for {profile.name}. The target is not shown in the journal until after placement.</p>
+    </section>
+    <FreeVisionBoard showCoordinates={profile.vision.showCoordinates} onCoordinates={onCoordinates} paused={profile.settings.paused} />
+  </div></>;
+}
+
+function FreeVisionBoard({ showCoordinates, onCoordinates, paused }: {
+  showCoordinates: boolean; onCoordinates: (shown: boolean) => void; paused: boolean;
+}) {
+  const [orientation, setOrientation] = useState<Orientation>("white");
+  const [marker, setMarker] = useState<string | null>(null);
+  return <details className="paper free-board-panel"><summary>Explore the board</summary><h2>Free board</h2>
+    <p className="lede">Place or move a marker anywhere. Free-board play is just for exploring; it doesn’t change saved practice or mastery.</p>
+    <OrientationPicker orientation={orientation} onChange={setOrientation} />
+    <CoordinateLabelsToggle shown={showCoordinates} onChange={onCoordinates} disabled={paused} />
+    <div className="board free-board" role="group" aria-label={`${titleCase(orientation)}-facing free board`}>
+      {boardSquares(orientation).map((square, index) => <button key={square} type="button" className={`square ${isDark(square) ? "dark" : "light"}`}
+        aria-label={`${square}, ${isDark(square) ? "dark" : "light"} square${marker === square ? ", marker placed" : ""}`}
+        aria-pressed={marker === square} onClick={() => setMarker(square)}>
+        {showCoordinates && index % 8 === 0 && <span className="rank" aria-hidden="true">{square[1]}</span>}
+        {showCoordinates && index >= 56 && <span className="file" aria-hidden="true">{square[0]}</span>}
+        {marker === square && <span className="placed-marker"><Icon name="check" size={21} /></span>}
+      </button>)}
+    </div>
+    <p className="play-note" aria-live="polite">{marker ? `Marker on ${marker}.` : "Choose any square to place a marker."}</p>
+    <div className="actions-row"><button className="text-action" disabled={!marker} onClick={() => setMarker(null)}>Clear marker</button></div>
+  </details>;
 }
 
 export function Daily({ profile, onStart, onWorlds }: { profile: Learner; onStart: () => void; onWorlds: () => void }) {
@@ -70,7 +153,7 @@ export function Castle({ profile, onEvidence }: { profile: Learner; onEvidence: 
   return <><PageTitle eyebrow="The treasure room" title="Your castle">A place for keepsakes, earned skills, and the paths you’ve explored.</PageTitle>
     <section className="castle-banner field-note"><div><p className="eyebrow"><Icon name="castle" size={16} /> {profile.name}’s keep</p>
       <h2>{explored.size ? "Look what you’ve built" : "A little castle awaits"}</h2><p className="lede">Finish a mission in each world to add its tower. Each earned skill lights a window.</p>
-      <p className="play-note">{explored.size} of {worlds.length} world towers · {profile.badges.length} of {skills.length} badge windows{pennant && " · Knight Trail pennant"}</p></div>
+      <p className="play-note">{explored.size} of {worldDefinitions.length} world towers · {profile.badges.length} of {skills.length} badge windows{pennant && " · Knight Trail pennant"}</p></div>
       <CastleArt towers={explored.size} pennant={pennant} lights={profile.badges.length} /></section>
     <section className="paper section-gap"><p className="eyebrow"><Icon name="spark" size={16} /> Skills</p><h2>Mastery badges</h2>
       <p className="lede">Earn each badge by solving three different activities for its skill independently, across at least two sessions. Hints and demonstrations still count as practice.</p>
@@ -122,7 +205,7 @@ export function Journal({ profile, evidence, onClear, onCastle }: { profile: Lea
         <ol className="history-list">{entries.slice(0, limit).map(e => <li key={e.id}>
           <div className="history-stamp"><Icon name={e.outcome === "completed" ? "flag" : "leaf"} size={16} /><span>{e.outcome === "completed" ? "Completed" : "Practice"}</span></div>
           <div><strong>{e.title}</strong><p>{modes[e.assistance]} · Session {sessions.get(e.sessionId)}</p>
-            <p>Skills: {e.skills.map(id => skills.find(s => s.id === id)?.name ?? id).join(", ")}</p>
+            <p>Skills: {e.skills.map(skillName).join(", ")}{e.vision && ` · ${titleCase(e.vision.orientation)}-facing`}</p>
             <small><time dateTime={e.timestamp}>{eventTime(e)}</time> · Digital activity v{e.contentVersion}</small></div>
         </li>)}</ol>}
       {entries.length > limit && <button className="secondary" onClick={() => setLimit(n => n + 20)}>Show more entries</button>}

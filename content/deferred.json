@@ -1,0 +1,254 @@
+[
+  {
+    "id": "interaction-attack-01", "kind": "interaction", "topic": "attack", "title": "Pressure on the file",
+    "instruction": "Move the rook so it attacks the black pawn on a7.", "hint": "The rook can slide across the first rank to a1, then aim up the a-file.",
+    "introduction": "An attack puts pressure on an opposing piece. The piece can be attacked without being captured.",
+    "from": "d1", "target": "a7",
+    "pieces": [{"square":"d1","type":"rook","color":"white"},{"square":"h1","type":"king","color":"white"},{"square":"a7","type":"pawn","color":"black"},{"square":"h8","type":"king","color":"black"}]
+  },
+  {
+    "id": "interaction-attack-02", "kind": "interaction", "topic": "attack", "title": "A straight threat",
+    "instruction": "Move the rook to attack the black knight on h4.", "hint": "A rook on d4 can reach h4 along the fourth rank.",
+    "introduction": "An attack puts pressure on an opposing piece. The piece can be attacked without being captured.",
+    "from": "d1", "target": "h4",
+    "pieces": [{"square":"d1","type":"rook","color":"white"},{"square":"a1","type":"king","color":"white"},{"square":"h4","type":"knight","color":"black"},{"square":"h8","type":"king","color":"black"}]
+  },
+  {
+    "id": "interaction-attack-03", "kind": "interaction", "topic": "attack", "title": "Pressure along the edge",
+    "instruction": "Move the queen so it attacks the black rook on h4.", "hint": "A queen on d4 can reach the rook across the fourth rank.",
+    "introduction": "An attack puts pressure on an opposing piece. The piece can be attacked without being captured.",
+    "from": "d1", "target": "h4",
+    "pieces": [{"square":"d1","type":"queen","color":"white"},{"square":"a1","type":"king","color":"white"},{"square":"h4","type":"rook","color":"black"},{"square":"a8","type":"king","color":"black"}]
+  },
+  {
+    "id": "interaction-defend-01", "kind": "interaction", "topic": "defend", "title": "Protect the pawn",
+    "instruction": "Move the rook to defend the white pawn on d4.", "hint": "The rook can protect the pawn from another square on the same file.",
+    "introduction": "A defending piece protects a friendly piece. If the opponent captures it, the defender may be able to take back.",
+    "from": "e1", "target": "d4",
+    "pieces": [{"square":"e1","type":"rook","color":"white"},{"square":"a1","type":"king","color":"white"},{"square":"d4","type":"pawn","color":"white"},{"square":"d8","type":"rook","color":"black"},{"square":"h8","type":"king","color":"black"}]
+  },
+  {
+    "id": "interaction-defend-02", "kind": "interaction", "topic": "defend", "title": "Back up the knight",
+    "instruction": "Move the bishop to defend the white knight on e5.", "hint": "A bishop's diagonal can protect e5 from f4.",
+    "introduction": "A defending piece protects a friendly piece. If the opponent captures it, the defender may be able to take back.",
+    "from": "c1", "target": "e5",
+    "pieces": [{"square":"c1","type":"bishop","color":"white"},{"square":"a1","type":"king","color":"white"},{"square":"e5","type":"knight","color":"white"},{"square":"e8","type":"rook","color":"black"},{"square":"h8","type":"king","color":"black"}]
+  },
+  {
+    "id": "interaction-defend-03", "kind": "interaction", "topic": "defend", "title": "A knight's support",
+    "instruction": "Move the knight so it protects the white pawn on d5.", "hint": "A knight on c3 can reach d5 in one jump.",
+    "introduction": "A defending piece protects a friendly piece. If the opponent captures it, the defender may be able to take back.",
+    "from": "b1", "target": "d5",
+    "pieces": [{"square":"b1","type":"knight","color":"white"},{"square":"a1","type":"king","color":"white"},{"square":"d5","type":"pawn","color":"white"},{"square":"d8","type":"rook","color":"black"},{"square":"h8","type":"king","color":"black"}]
+  },
+  {
+    "id": "interaction-trade-01", "kind": "interaction", "topic": "trade", "title": "An even rook exchange",
+    "instruction": "Capture the black rook with your rook. Notice the pawn that could take your rook back.", "hint": "A rook for a rook is an even-value exchange in this tiny position.",
+    "introduction": "A trade exchanges pieces. Compare their values and notice whether the capturing piece can be taken back.",
+    "from": "d1", "target": "d4",
+    "pieces": [{"square":"d1","type":"rook","color":"white"},{"square":"h1","type":"king","color":"white"},{"square":"d4","type":"rook","color":"black"},{"square":"c5","type":"pawn","color":"black"},{"square":"h8","type":"king","color":"black"}]
+  },
+  {
+    "id": "interaction-trade-02", "kind": "interaction", "topic": "trade", "title": "Bishops can exchange",
+    "instruction": "Capture the black bishop with your bishop; the pawn can capture back.", "hint": "Compare the two bishops, then look at the pawn on h6.",
+    "introduction": "A trade exchanges pieces. Compare their values and notice whether the capturing piece can be taken back.",
+    "from": "c1", "target": "g5",
+    "pieces": [{"square":"c1","type":"bishop","color":"white"},{"square":"h1","type":"king","color":"white"},{"square":"g5","type":"bishop","color":"black"},{"square":"h6","type":"pawn","color":"black"},{"square":"a8","type":"king","color":"black"}]
+  },
+  {
+    "id": "interaction-trade-03", "kind": "interaction", "topic": "trade", "title": "Knights exchange",
+    "instruction": "Capture the black knight with your knight; the pawn can take back.", "hint": "Knights have equal value here, and the pawn on e3 can capture d2.",
+    "introduction": "A trade exchanges pieces. Compare their values and notice whether the capturing piece can be taken back.",
+    "from": "b1", "target": "d2",
+    "pieces": [{"square":"b1","type":"knight","color":"white"},{"square":"a1","type":"king","color":"white"},{"square":"d2","type":"knight","color":"black"},{"square":"e3","type":"pawn","color":"black"},{"square":"h8","type":"king","color":"black"}]
+  },
+  {
+    "id": "interaction-gambit-01", "kind": "interaction", "topic": "gambit", "title": "Open a bishop's line",
+    "instruction": "Offer the d-pawn while opening the bishop's attack on the black queen.", "hint": "After d2-d4, the pawn is in the e5-pawn's path and the bishop's diagonal opens.",
+    "introduction": "A gambit offers a pawn to gain something useful, such as a new attack. The offered pawn may be captured.",
+    "from": "d2", "target": "g5",
+    "pieces": [{"square":"d2","type":"pawn","color":"white"},{"square":"c1","type":"bishop","color":"white"},{"square":"a1","type":"king","color":"white"},{"square":"e5","type":"pawn","color":"black"},{"square":"g5","type":"queen","color":"black"},{"square":"h8","type":"king","color":"black"}]
+  },
+  {
+    "id": "interaction-gambit-02", "kind": "interaction", "topic": "gambit", "title": "Make room in the center",
+    "instruction": "Offer the e-pawn while opening the bishop's line toward the queen.", "hint": "The d5-pawn can capture e4, while the bishop can see a6.",
+    "introduction": "A gambit offers a pawn to gain something useful, such as a new attack. The offered pawn may be captured.",
+    "from": "e2", "target": "a6",
+    "pieces": [{"square":"e2","type":"pawn","color":"white"},{"square":"f1","type":"bishop","color":"white"},{"square":"h1","type":"king","color":"white"},{"square":"d5","type":"pawn","color":"black"},{"square":"a6","type":"queen","color":"black"},{"square":"h8","type":"king","color":"black"}]
+  },
+  {
+    "id": "interaction-gambit-03", "kind": "interaction", "topic": "gambit", "title": "Open a queen's diagonal",
+    "instruction": "Offer the c-pawn while uncovering the queen's attack on the rook.", "hint": "The pawn can be taken by d5, and moving c2 clears the queen's route to a4.",
+    "introduction": "A gambit offers a pawn to gain something useful, such as a new attack. The offered pawn may be captured.",
+    "from": "c2", "target": "a4",
+    "pieces": [{"square":"c2","type":"pawn","color":"white"},{"square":"d1","type":"queen","color":"white"},{"square":"h1","type":"king","color":"white"},{"square":"d5","type":"pawn","color":"black"},{"square":"a4","type":"rook","color":"black"},{"square":"h8","type":"king","color":"black"}]
+  },
+  {
+    "id": "tactic-pin-01", "kind": "tactic", "topic": "pin", "title": "Pin the pawn",
+    "instruction": "Move the rook so the pawn on d4 is lined up with its king.", "hint": "Place the rook on the fourth rank. The pawn sits between it and the king.",
+    "introduction": "A pin lines up an attacking slider, an opposing piece and that piece's king. Moving the middle piece may uncover check.",
+    "from": "a1", "target": "d4",
+    "pieces": [{"square":"a1","type":"rook","color":"white"},{"square":"h1","type":"king","color":"white"},{"square":"d4","type":"pawn","color":"black"},{"square":"g4","type":"king","color":"black"}]
+  },
+  {
+    "id": "tactic-pin-02", "kind": "tactic", "topic": "pin", "title": "Pin on a diagonal",
+    "instruction": "Move the bishop to line up the pawn with the black king.", "hint": "A bishop on f5 looks through g6 toward h7.",
+    "introduction": "A pin lines up an attacking slider, an opposing piece and that piece's king. Moving the middle piece may uncover check.",
+    "from": "c2", "target": "g6",
+    "pieces": [{"square":"c2","type":"bishop","color":"white"},{"square":"a1","type":"king","color":"white"},{"square":"g6","type":"pawn","color":"black"},{"square":"h7","type":"king","color":"black"}]
+  },
+  {
+    "id": "tactic-pin-03", "kind": "tactic", "topic": "pin", "title": "A queen's pin",
+    "instruction": "Move the queen to pin the black knight to its king.", "hint": "The queen can reach a4 to line up d4 and g4.",
+    "introduction": "A pin lines up an attacking slider, an opposing piece and that piece's king. Moving the middle piece may uncover check.",
+    "from": "a1", "target": "d4",
+    "pieces": [{"square":"a1","type":"queen","color":"white"},{"square":"h1","type":"king","color":"white"},{"square":"d4","type":"knight","color":"black"},{"square":"g4","type":"king","color":"black"}]
+  },
+  {
+    "id": "tactic-skewer-01", "kind": "tactic", "topic": "skewer", "title": "King in front",
+    "instruction": "Move the rook so it checks the king with the queen behind it.", "hint": "On the fourth rank the king is in front and the queen is behind.",
+    "introduction": "A skewer attacks a valuable piece, often the king, in front of another piece on the same line.",
+    "from": "a1", "target": "g4",
+    "pieces": [{"square":"a1","type":"rook","color":"white"},{"square":"h1","type":"king","color":"white"},{"square":"d4","type":"king","color":"black"},{"square":"g4","type":"queen","color":"black"}]
+  },
+  {
+    "id": "tactic-skewer-02", "kind": "tactic", "topic": "skewer", "title": "Skewer on a diagonal",
+    "instruction": "Move the bishop to check the king with the queen behind it.", "hint": "Look along the diagonal from f4 through g5 to h6.",
+    "introduction": "A skewer attacks a valuable piece, often the king, in front of another piece on the same line.",
+    "from": "h2", "target": "h6",
+    "pieces": [{"square":"h2","type":"bishop","color":"white"},{"square":"a1","type":"king","color":"white"},{"square":"g5","type":"king","color":"black"},{"square":"h6","type":"queen","color":"black"}]
+  },
+  {
+    "id": "tactic-skewer-03", "kind": "tactic", "topic": "skewer", "title": "A rook's skewer",
+    "instruction": "Move the rook to check the king in front of the bishop.", "hint": "Line up the king on e4 and bishop on d4.",
+    "introduction": "A skewer attacks a valuable piece, often the king, in front of another piece on the same line.",
+    "from": "h1", "target": "d4",
+    "pieces": [{"square":"h1","type":"rook","color":"white"},{"square":"a2","type":"king","color":"white"},{"square":"e4","type":"king","color":"black"},{"square":"d4","type":"bishop","color":"black"}]
+  },
+  {
+    "id": "tactic-battery-01", "kind": "tactic", "topic": "battery", "title": "Two rooks on one line",
+    "instruction": "Move the rook so both white rooks line up against the bishop on h4.", "hint": "Put the rook on a4; the other rook is already on d4.",
+    "introduction": "A battery lines up two same-color sliding pieces so their pressure points toward the same target.",
+    "from": "a1", "target": "h4",
+    "pieces": [{"square":"a1","type":"rook","color":"white"},{"square":"d4","type":"rook","color":"white"},{"square":"h1","type":"king","color":"white"},{"square":"h4","type":"bishop","color":"black"},{"square":"h8","type":"king","color":"black"}]
+  },
+  {
+    "id": "tactic-battery-02", "kind": "tactic", "topic": "battery", "title": "Queen and rook battery",
+    "instruction": "Move the queen so it joins the rook's line toward h4.", "hint": "The queen can move to a4 and aim along the fourth rank.",
+    "introduction": "A battery lines up two same-color sliding pieces so their pressure points toward the same target.",
+    "from": "a2", "target": "h4",
+    "pieces": [{"square":"a2","type":"queen","color":"white"},{"square":"d4","type":"rook","color":"white"},{"square":"h1","type":"king","color":"white"},{"square":"h4","type":"bishop","color":"black"},{"square":"h8","type":"king","color":"black"}]
+  },
+  {
+    "id": "tactic-battery-03", "kind": "tactic", "topic": "battery", "title": "Join the rook's attack",
+    "instruction": "Move the queen so it lines up with the rook against the bishop on a4.", "hint": "The queen can come up to h4, with the rook on d4 between it and the bishop.",
+    "introduction": "A battery lines up two same-color sliding pieces so their pressure points toward the same target.",
+    "from": "h1", "target": "a4",
+    "pieces": [{"square":"h1","type":"queen","color":"white"},{"square":"d4","type":"rook","color":"white"},{"square":"a1","type":"king","color":"white"},{"square":"a4","type":"bishop","color":"black"},{"square":"b8","type":"king","color":"black"}]
+  },
+  {
+    "id": "tactic-discovered-01", "kind": "tactic", "topic": "discovered", "title": "Uncover the bishop",
+    "instruction": "Move the knight off the diagonal so the bishop attacks the rook.", "hint": "The knight on b2 blocks the bishop on a1. Move it to c4.",
+    "introduction": "A discovered attack appears when one piece moves away and uncovers another piece's line.",
+    "from": "b2", "target": "h8",
+    "pieces": [{"square":"a1","type":"bishop","color":"white"},{"square":"b2","type":"knight","color":"white"},{"square":"c1","type":"king","color":"white"},{"square":"h8","type":"rook","color":"black"},{"square":"a8","type":"king","color":"black"}]
+  },
+  {
+    "id": "tactic-discovered-02", "kind": "tactic", "topic": "discovered", "title": "Clear the rook's file",
+    "instruction": "Move the knight so the rook can attack the rook on a8.", "hint": "The knight on a2 blocks the two rooks. Move it aside.",
+    "introduction": "A discovered attack appears when one piece moves away and uncovers another piece's line.",
+    "from": "a2", "target": "a8",
+    "pieces": [{"square":"a1","type":"rook","color":"white"},{"square":"a2","type":"knight","color":"white"},{"square":"h1","type":"king","color":"white"},{"square":"a8","type":"rook","color":"black"},{"square":"h8","type":"king","color":"black"}]
+  },
+  {
+    "id": "tactic-discovered-03", "kind": "tactic", "topic": "discovered", "title": "Reveal the bishop's aim",
+    "instruction": "Move the pawn out of the way so the bishop attacks the rook.", "hint": "The pawn on d2 blocks the diagonal to h6.",
+    "introduction": "A discovered attack appears when one piece moves away and uncovers another piece's line.",
+    "from": "d2", "target": "h6",
+    "pieces": [{"square":"c1","type":"bishop","color":"white"},{"square":"d2","type":"pawn","color":"white"},{"square":"a1","type":"king","color":"white"},{"square":"h6","type":"rook","color":"black"},{"square":"a8","type":"king","color":"black"}]
+  },
+  {
+    "id": "tactic-check-01", "kind": "tactic", "topic": "check", "title": "Check along the rank",
+    "instruction": "Move the rook to attack the black king on h8. Do not capture the king.", "hint": "A rook on a8 attacks across the eighth rank.",
+    "introduction": "Check means a king is attacked. A king is never captured; its player must answer the threat.",
+    "from": "a1",
+    "pieces": [{"square":"a1","type":"rook","color":"white"},{"square":"h1","type":"king","color":"white"},{"square":"h8","type":"king","color":"black"}]
+  },
+  {
+    "id": "tactic-check-02", "kind": "tactic", "topic": "check", "title": "Check from the other side",
+    "instruction": "Move the rook to attack the black king on a8. Do not capture the king.", "hint": "A rook on h8 attacks across the eighth rank.",
+    "introduction": "Check means a king is attacked. A king is never captured; its player must answer the threat.",
+    "from": "h1",
+    "pieces": [{"square":"h1","type":"rook","color":"white"},{"square":"a1","type":"king","color":"white"},{"square":"a8","type":"king","color":"black"}]
+  },
+  {
+    "id": "tactic-check-03", "kind": "tactic", "topic": "check", "title": "The queen checks",
+    "instruction": "Move the queen to attack the black king on a8. Do not capture the king.", "hint": "A queen on d8 attacks left across the eighth rank.",
+    "introduction": "Check means a king is attacked. A king is never captured; its player must answer the threat.",
+    "from": "d1",
+    "pieces": [{"square":"d1","type":"queen","color":"white"},{"square":"h1","type":"king","color":"white"},{"square":"a8","type":"king","color":"black"}]
+  },
+  {
+    "id": "tactic-checkmate-01", "kind": "tactic", "topic": "checkmate", "title": "No safe escape",
+    "instruction": "Move the queen to checkmate the black king.", "hint": "The white king protects g7. The queen on g7 covers the other escape squares.",
+    "introduction": "Checkmate is check with no legal way for the king to escape, block or capture the attacker.",
+    "from": "g6",
+    "pieces": [{"square":"g6","type":"queen","color":"white"},{"square":"f6","type":"king","color":"white"},{"square":"h8","type":"king","color":"black"}]
+  },
+  {
+    "id": "tactic-checkmate-02", "kind": "tactic", "topic": "checkmate", "title": "Mate on the other diagonal",
+    "instruction": "Move the queen to checkmate the black king.", "hint": "The white king protects b2 while the queen covers a2 and b1.",
+    "introduction": "Checkmate is check with no legal way for the king to escape, block or capture the attacker.",
+    "from": "b3",
+    "pieces": [{"square":"b3","type":"queen","color":"white"},{"square":"c3","type":"king","color":"white"},{"square":"a1","type":"king","color":"black"}]
+  },
+  {
+    "id": "tactic-checkmate-03", "kind": "tactic", "topic": "checkmate", "title": "Mate on the edge",
+    "instruction": "Move the queen to checkmate the black king.", "hint": "The white king protects b7; the queen covers a7 and b8.",
+    "introduction": "Checkmate is check with no legal way for the king to escape, block or capture the attacker.",
+    "from": "b6",
+    "pieces": [{"square":"b6","type":"queen","color":"white"},{"square":"c6","type":"king","color":"white"},{"square":"a8","type":"king","color":"black"}]
+  },
+  {
+    "id": "tactic-stalemate-01", "kind": "tactic", "topic": "stalemate", "title": "No check, no move",
+    "instruction": "Move the queen so the black king has no legal move but is not in check.", "hint": "The queen on g6 covers h7, g8 and g7, but does not attack h8.",
+    "introduction": "Stalemate is not check. The player to move has no legal move, so the position is a draw.",
+    "from": "g5",
+    "pieces": [{"square":"g5","type":"queen","color":"white"},{"square":"f7","type":"king","color":"white"},{"square":"h8","type":"king","color":"black"}]
+  },
+  {
+    "id": "tactic-stalemate-02", "kind": "tactic", "topic": "stalemate", "title": "A quiet corner",
+    "instruction": "Move the queen so the black king has no legal move but is not in check.", "hint": "On b3 the queen covers a2 and b1 without attacking a1.",
+    "introduction": "Stalemate is not check. The player to move has no legal move, so the position is a draw.",
+    "from": "b4",
+    "pieces": [{"square":"b4","type":"queen","color":"white"},{"square":"c2","type":"king","color":"white"},{"square":"a1","type":"king","color":"black"}]
+  },
+  {
+    "id": "tactic-stalemate-03", "kind": "tactic", "topic": "stalemate", "title": "The other corner",
+    "instruction": "Move the queen so the black king has no legal move but is not in check.", "hint": "On b6 the queen covers a7, b7 and b8 without attacking a8.",
+    "introduction": "Stalemate is not check. The player to move has no legal move, so the position is a draw.",
+    "from": "b5",
+    "pieces": [{"square":"b5","type":"queen","color":"white"},{"square":"c7","type":"king","color":"white"},{"square":"a8","type":"king","color":"black"}]
+  },
+  {
+    "id": "tactic-king-safety-01", "kind": "tactic", "topic": "king-safety", "title": "Give the king room",
+    "instruction": "Move your king to a safe square. It cannot step next to the black king.", "hint": "The black king attacks f1. Try moving your king to d1.",
+    "introduction": "A king steps one square at a time, but may not move into check or stay in check.",
+    "from": "e1",
+    "pieces": [{"square":"e1","type":"king","color":"white"},{"square":"g2","type":"king","color":"black"}]
+  },
+  {
+    "id": "tactic-king-safety-02", "kind": "tactic", "topic": "king-safety", "title": "Step away from danger",
+    "instruction": "Move your king to a safe square. The black king guards nearby squares.", "hint": "The black king guards d3. Try stepping to b3.",
+    "introduction": "A king steps one square at a time, but may not move into check or stay in check.",
+    "from": "c3",
+    "pieces": [{"square":"c3","type":"king","color":"white"},{"square":"e4","type":"king","color":"black"}]
+  },
+  {
+    "id": "tactic-king-safety-03", "kind": "tactic", "topic": "king-safety", "title": "Stay off the rook's file",
+    "instruction": "Move your king to a safe square, away from the rook's file.", "hint": "The rook attacks b1. Step to d1 instead.",
+    "introduction": "A king steps one square at a time, but may not move into check or stay in check.",
+    "from": "c1",
+    "pieces": [{"square":"c1","type":"king","color":"white"},{"square":"b8","type":"rook","color":"black"},{"square":"h8","type":"king","color":"black"}]
+  }
+]

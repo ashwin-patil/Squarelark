@@ -1,6 +1,7 @@
 import { useState, useEffect, type FormEvent } from "react";
-import { activities } from "../game";
-import type { Piece as BoardPiece } from "../engine";
+import { activities, orientations, type Orientation } from "../game";
+import type { Piece as BoardPiece, Mission } from "../engine";
+import { foundationTopics, recommend } from "../curriculum";
 import type { Learner as Profile, LearningState as State } from "../learning";
 
 type Piece = BoardPiece["type"];
@@ -67,7 +68,7 @@ export function Avatar({ animal }: { animal: string }) {
   </svg>;
 }
 
-function Landscape({ decorated = false }: { decorated?: boolean }) {
+function Landscape() {
   const pine = (x: number, y: number, s: number, color: string) => <g key={`${x}-${y}`} transform={`translate(${x} ${y}) scale(${s})`} fill={color}><path d="M0 0-9 19h4l-9 17h8l-10 17h32L6 36h8L5 19h4Z" /><path d="M-2 48h4v11h-4z" /></g>;
   return <svg className="landscape" viewBox="0 0 520 230" preserveAspectRatio="xMaxYMax meet" aria-hidden="true" focusable="false">
     <circle cx="395" cy="55" r="30" fill="#f7c979" /><path fill="none" stroke="#8ba48a" strokeWidth="1.4" d="M359 56h-8m12-21-6-4m24-12-2-7m24 3 2-7m20 18 6-4" />
@@ -76,7 +77,6 @@ function Landscape({ decorated = false }: { decorated?: boolean }) {
     <path d="M128 181q70-50 150-55 56-3 125-33 57-22 117-6v143H95Z" fill="#78926b" />
     <g transform="translate(389 58)">
       <path d="M0 16h6v5h5v-5h6v5h5v-5h6v13l-3 4v16H4V33l-4-4z" fill="#dfce99" />
-      {decorated && <><path d="M14 16V-8" stroke="#ddc59b" strokeWidth="2" /><path d="M15-8q8-2 14 2l9 1-7 4 4 4q-7 0-12-3-4-2-8 0z" fill="#ffce71" /></>}
       <path d="M11 49v-7q3-6 7 0v7" fill="#5c765d" />
     </g>
     {pine(333, 83, .4, "#3b6654")}{pine(351, 78, .54, "#416a55")}{pine(490, 65, .64, "#365d4d")}{pine(506, 69, .46, "#3d654f")}{pine(443, 99, .42, "#4a755b")}
@@ -96,12 +96,12 @@ function Landscape({ decorated = false }: { decorated?: boolean }) {
   </svg>;
 }
 
-export function Hero({ today, decorated }: { today: boolean; decorated: boolean }) {
+export function Hero() {
   return <section className="hero" aria-labelledby="hero-title">
-    <Landscape decorated={decorated} />
+    <Landscape />
     <div className="hero-copy"><span className="hero-overline"><span className="rule" /> The Squarelark field guide</span>
-      <h1 id="hero-title" tabIndex={-1}>{today ? "The Knight Trail" : <>Your first chess moves,<br /><em>at your pace.</em></>}</h1>
-      <span className="hero-caption"><Icon name="trail" size={16} /> {today ? "Your first chess moves, at your pace." : "Adventure 01 · The Knight Trail"}</span>
+      <h1 id="hero-title" tabIndex={-1}>Your first chess moves,<br /><em>at your pace.</em></h1>
+      <span className="hero-caption"><Icon name="trail" size={16} /> Start in Foundation garden, or pick any trail.</span>
     </div>
   </section>;
 }
@@ -127,14 +127,49 @@ export function ProfilePicker({ state, onChoose, onCreate }: { state: State; onC
       </form>
     </section>
     <aside className="field-note"><p className="eyebrow"><Icon name="book" size={17} /> Field notes</p><h2>A peek at the trail</h2><ol className="trail-overview">
-      <li><span>01</span><div><strong>Meet a piece</strong><small>Notice its shape.</small></div></li>
-      <li><span>02</span><div><strong>Find a square</strong><small>Follow a letter and a number.</small></div></li>
-      <li><span>03</span><div><strong>Try a knight jump</strong><small>Hop through six little missions.</small></div></li>
+      <li><span>01</span><div><strong>Explore the board</strong><small>Follow lanterns through rows and columns.</small></div></li>
+      <li><span>02</span><div><strong>Play Vision practice</strong><small>Find squares from either side.</small></div></li>
+      <li><span>03</span><div><strong>Meet the pieces</strong><small>Find a favorite and try a move.</small></div></li>
     </ol><p className="note-foot"><Icon name="leaf" size={16} /> No timers. Hints are always welcome.</p></aside>
   </div>;
 }
 
-export function Today({ profile, onStart }: { profile: Profile; onStart: (activity: Activity) => void }) {
+export function Today({ profile, sessionId, onStart, onVision, onTrail }: {
+  profile: Profile; sessionId?: string; onStart: (mission: Mission) => void;
+  onVision: () => void; onTrail: (activity: Activity) => void;
+}) {
+  const recommended = recommend(profile, sessionId);
+  const title = recommended.kind === "vision" ? "Find a square in Vision practice" : recommended.mission.title;
+  const titleFor = { foundation: "Board Explorer", review: "Back to the board", explore: "Meet the pieces and try their moves", vision: "Vision practice" };
+  const all = foundationTopics.flatMap(topic => topic.activities);
+  const explored = all.filter(id => profile.completed[id]).length;
+  return <><div className="lesson-top page-heading"><p className="eyebrow"><Icon name="flag" size={16} /> Today</p>
+    <h1 id="page-title" tabIndex={-1}>Your next stop</h1>
+    <p className="lede">Hi, {displayName(profile)}. Take one small step, or choose any world.</p></div>
+    <div className="spread"><section className="paper">
+      <p className="eyebrow"><Icon name="trail" size={16} /> Recommended · {titleFor[recommended.kind]}</p>
+      <h2>{title}</h2>
+      <p className="lede">{recommended.kind === "foundation" ? "Get to know the board in Foundation garden. Then use what you found in Vision practice."
+        : recommended.kind === "review" ? "Try a different board puzzle to remember what you learned."
+        : recommended.kind === "explore" ? "Try something new. We’ll come back to the board along the way."
+        : "Place four markers, one at a time. Try either side of the board."}</p>
+      <div className="actions-row"><button className="primary" disabled={profile.settings.paused} data-testid="continue-adventure"
+        onClick={() => recommended.kind === "vision" ? onVision() : onStart(recommended.mission)}>
+        {recommended.kind === "vision" ? "Open Vision practice" : recommended.kind === "review" ? "Revisit the board" : "Play this stop"} <Icon name="arrow" size={17} />
+      </button></div>
+    </section><aside className="field-note"><p className="eyebrow"><Icon name="leaf" size={16} /> Your path</p><h2>Foundation garden</h2>
+      <ol className="trail-overview">{foundationTopics.map((topic, index) => <li key={topic.title}><span>{index + 1}</span><div><strong>{topic.title}</strong>
+        <small>{topic.activities.filter(id => profile.completed[id]).length} of {topic.activities.length} explored</small></div></li>)}
+        <li><span><Icon name="flag" size={15} /></span><div><strong>Vision practice</strong><small>Find squares from both sides.</small></div></li></ol>
+      <p className="note-foot">{explored} of {all.length} board activities explored. No stops are locked.</p>
+    </aside></div>
+    <details className="summary paper"><summary><Icon name="trail" size={17} /> The Knight Trail</summary>
+      <KnightTrail profile={profile} onStart={onTrail} />
+    </details>
+  </>;
+}
+
+function KnightTrail({ profile, onStart }: { profile: Profile; onStart: (activity: Activity) => void }) {
   const next = activities.find(a => !profile.completed[a.id]);
   const count = activities.filter(a => profile.completed[a.id]).length;
   const earned = firstKnight && !!profile.completed[firstKnight.id];
@@ -145,7 +180,7 @@ export function Today({ profile, onStart }: { profile: Profile; onStart: (activi
       <p className="lede">{next ? `${displayName(profile)}, ${count ? "your next trail stop is ready whenever you are." : "your adventure starts with a single piece."}` : "All eight stops are yours to revisit. Try a favorite again, with or without a hint."}</p>
       <div className="milestones" aria-label={`${count} of ${activities.length} stops completed`}>{activities.map(a => <span key={a.id} className={profile.completed[a.id] ? "filled" : ""} />)}</div>
       <p className="progress-label">{count} of {activities.length} trail stops explored</p>
-      <button className="primary" disabled={profile.settings.paused} data-testid="continue-adventure" onClick={() => onStart(next ?? activities[0])}>{next ? count ? "Continue adventure" : "Start adventure" : "Replay first stop"} <Icon name="arrow" size={17} /></button>
+      <button className="primary" disabled={profile.settings.paused} data-testid="continue-knight-trail" onClick={() => onStart(next ?? activities[0])}>{next ? count ? "Continue Knight Trail" : "Start Knight Trail" : "Replay first stop"} <Icon name="arrow" size={17} /></button>
     </section>
     <aside className={`field-note reward-note ${earned ? "earned" : ""}`}><p className="eyebrow"><Icon name="trophy" size={17} /> Keepsakes</p><div className="crest"><Icon name={earned ? "castle" : "flag"} size={32} /></div>
       <h2>{earned ? "Your first knight trophy" : "A little castle awaits"}</h2><p>{earned ? "Your trophy and golden castle pennant are yours to keep, every time you replay." : "Try your first knight mission to earn a trophy and a golden pennant for your castle."}</p>
@@ -157,6 +192,24 @@ export function Today({ profile, onStart }: { profile: Profile; onStart: (activi
       <p>{earned ? "Earned: first knight trophy and castle pennant." : "No keepsakes yet."}</p>
     </details>
   </>;
+}
+
+export function OrientationPicker({ orientation, onChange, disabled }: {
+  orientation: Orientation; onChange: (orientation: Orientation) => void; disabled?: boolean;
+}) {
+  return <div className="actions-row orientation-picker" role="group" aria-label="Board orientation">
+    {orientations.map(side => <button key={side} type="button" className="secondary" disabled={disabled}
+      aria-pressed={orientation === side} onClick={() => { if (orientation !== side) onChange(side); }}>
+      {orientation === side && <Icon name="check" size={15} />} {titleCase(side)}-facing
+    </button>)}
+  </div>;
+}
+
+export function CoordinateLabelsToggle({ shown, onChange, disabled }: {
+  shown: boolean; onChange: (shown: boolean) => void; disabled?: boolean;
+}) {
+  return <button type="button" className="text-action" aria-pressed={shown} disabled={disabled}
+    onClick={() => onChange(!shown)}>File and rank labels: {shown ? "on" : "off"}</button>;
 }
 
 export function Listen({ text }: { text: string }) {
