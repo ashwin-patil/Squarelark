@@ -89,8 +89,11 @@ test("AC-02: retry saves the same attempt once; a completed offline replay is in
   await context.setOffline(true);
   await page.reload();
   await openPractice(page);
-  await button(page, "Replay this set").click();
-  await button(page, "Start activity").click();
+  await button(page, "Replay this set").press("Enter");
+  await expect(page.getByRole("heading", { name: "Practice Playground" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(button(page, "Start activity")).toBeFocused();
+  await page.keyboard.press("Enter");
   await button(page, "Bishop").click();
   await button(page, "Continue").click();
   await expect(page.getByRole("heading", { name: "Practice complete" })).toBeVisible();
@@ -115,6 +118,53 @@ test("AC-02: Read Latest rejects a pending turn from a replaced set on the same 
   await expect(page.getByRole("heading", { name: "Practice Playground" })).toBeVisible();
   await expect(button(page, "Retry saving this action")).toHaveCount(0);
   expect(await page.evaluate(readProgress)).toEqual(replacement);
+});
+
+for (const [assistance, prompt] of [["hinted", "A little hint:"], ["demonstrated", "Let’s look together:"]] as const) {
+  test(`AC-02: Read Latest restores ${assistance} help saved in another tab for the same Practice turn`, async ({ page, context }) => {
+    await setup(page);
+    await pickSkill(page, "movement.bishop");
+    const other = await context.newPage();
+    await other.goto("/");
+    await openPractice(other);
+    await button(other, "Start activity").click();
+    await button(other, "Get a hint").click();
+    if (assistance === "demonstrated") await button(other, "Show me").click();
+    await expect(other.getByText(prompt, { exact: true })).toBeVisible();
+    const saved = await other.evaluate(readProgress);
+    expect(saved.profiles[0].pendingHelp["move-bishop-02"]).toBe(assistance);
+
+    for (const square of ["f6", "e5", "d4", "c3", "b2"]) await page.getByTestId(`square-${square}`).tap();
+    await button(page, "Check path").click();
+    await expect(page.getByText(/Change not saved/)).toBeVisible();
+    await expect(button(page, "Retry saving this action")).toBeVisible();
+    await button(page, "Read latest saved progress").click();
+    await expect(page.getByText("0 of 4 activities complete")).toBeVisible();
+    await button(page, "Start activity").click();
+    await expect(page.getByText("Practice Playground · Activity 1 of 4")).toBeVisible();
+    await expect(page.getByText(prompt, { exact: true })).toBeVisible();
+    await expect(button(page, "Show me")).toHaveCount(assistance === "hinted" ? 1 : 0);
+    await expect(button(page, "Retry saving this action")).toHaveCount(0);
+    expect(await page.evaluate(readProgress)).toEqual(saved);
+  });
+}
+
+test("AC-02: Read Latest keeps a Practice turn open when help did not change for its board", async ({ page }) => {
+  await setup(page);
+  await pickSkill(page, "recognition.bishop");
+  const saved = await page.evaluate(readProgress);
+  const [profile] = saved.profiles;
+  expect(profile.pendingHelp["piece-03"]).toBeUndefined();
+  await page.evaluate(seedProgress, {
+    ...saved, revision: saved.revision + 1,
+    profiles: [{ ...profile, pendingHelp: { "piece-03": "independent", "move-bishop-02": "hinted" } }],
+  });
+  await button(page, "Bishop").click();
+  await expect(page.getByText(/Change not saved/)).toBeVisible();
+  await button(page, "Read latest saved progress").click();
+  await expect(page.getByText(/Change not saved/)).toHaveCount(0);
+  await expect(page.getByText("Practice Playground · Activity 1 of 1")).toBeVisible();
+  await expect(button(page, "Retry saving this action")).toBeVisible();
 });
 
 test("AC-01: an unfinished set can be deliberately replaced without losing help or progress", async ({ page }) => {

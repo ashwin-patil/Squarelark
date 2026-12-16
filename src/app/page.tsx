@@ -102,7 +102,8 @@ export default function Home() {
       current.current = saved; setState(saved); setStorageError(""); setTemporary(false);
       const a = ongoing.current;
       if (!learner || previous?.id !== learner.id || (a && (a.profileId !== learner.id || learner.settings.paused ||
-        a.practice && !isCurrentPracticeTurn(learner.practice, a.practice, a.mission.id) ||
+        a.practice && (!isCurrentPracticeTurn(learner.practice, a.practice, a.mission.id) ||
+          (learner.pendingHelp[a.mission.id] ?? "independent") !== (previous.pendingHelp[a.mission.id] ?? "independent")) ||
         a.adventureId && (learner.adventure?.id !== a.adventureId || learner.adventure?.missionIds[learner.adventure.cursor] !== a.mission.id) ||
         a.journeyPosition !== undefined && (learner.journey.cursor !== a.journeyPosition ||
           learner.journey.resetId !== previous.journey.resetId || learner.journey.run !== previous.journey.run ||
