@@ -190,14 +190,15 @@ export function Today({ profile, onTrail, onJourney, onJourneyMap, onDoneForNow 
     <h2>{journeyComplete ? "Adventure complete!" : journeyStop.title}</h2>
     <p className="lede">{journeyComplete ? "Replay the route or choose a detour in Practice." :
       `${route === classicStops ? "Classic journey" : destinationFor(journeyStop).level} · ${journeyWorld(journeyStop, profile.journey)}`}</p>
-    {outingComplete && !journeyComplete && <p className="journey-length-note" role="status">That’s your grown-up’s outing length of {profile.settings.sessionLength} stops. You can stop here or deliberately continue.</p>}
     <div className="actions-row">
-      {!journeyComplete && <button className="primary" disabled={profile.settings.paused} data-testid="continue-journey" onClick={onJourney}>
+      {!journeyComplete && <button className="primary" disabled={profile.settings.paused} data-testid="continue-journey"
+        aria-describedby={outingComplete ? "adventure-outing-note" : undefined} onClick={onJourney}>
         {outingComplete ? "Continue anyway" : profile.journey.cursor === 0 ? "Play" : "Continue"} <Icon name="arrow" size={17} />
       </button>}
-      <button className={journeyComplete ? "primary" : "secondary"} onClick={onJourneyMap}>Journey map <Icon name="trail" size={16} /></button>
       {outingComplete && !journeyComplete && <button className="text-action" onClick={onDoneForNow}>Done for now</button>}
+      <button className={journeyComplete ? "primary" : "secondary"} onClick={onJourneyMap}>Journey map <Icon name="trail" size={16} /></button>
     </div>
+    {outingComplete && !journeyComplete && <p className="journey-length-note" role="status" id="adventure-outing-note">That’s your grown-up’s outing length of {profile.settings.sessionLength} stops. You can stop here or deliberately continue.</p>}
   </section>
   <details className="summary paper"><summary><Icon name="trail" size={17} /> The Knight Trail</summary>
     <KnightTrail profile={profile} onStart={onTrail} />

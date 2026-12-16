@@ -333,8 +333,8 @@ export default function Home() {
             : screen === "daily" ? <Daily profile={active} onWorlds={() => show("worlds")} onStart={() => {
               const a = active.adventure; if (a && a.cursor < a.missionIds.length) start(missionById(a.missionIds[a.cursor]), "daily");
             }} />
-            : screen === "castle" ? <><button className="secondary section-gap" onClick={() => void openDestination("journal")}><Icon name="book" size={17} /> Practice journal</button>
-              <Castle profile={active} onEvidence={id => { setEvidence(id); show("journal"); }} /></>
+            : screen === "castle" ? <Castle profile={active} onJournal={() => void openDestination("journal")}
+              onEvidence={id => { setEvidence(id); show("journal"); }} />
             : screen === "journal" ? <Journal key={`${active.id}-${evidence}`} profile={active} evidence={evidence} onClear={() => setEvidence(null)} onCastle={() => show("castle")} /> : null}
         </>}
       </fieldset>

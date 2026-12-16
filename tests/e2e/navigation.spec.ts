@@ -1,4 +1,7 @@
 import { expect, test, type Locator } from "@playwright/test";
+import { journeyStops } from "../../src/journey";
+import { createProfile, emptyState, recordEvent } from "../../src/learning";
+import { seedProgress } from "../fixtures/progress";
 
 async function aboveFold(control: Locator, height: number) {
   await expect(control).toBeVisible();
@@ -6,6 +9,7 @@ async function aboveFold(control: Locator, height: number) {
   expect(bounds, "control has a bounding box").not.toBeNull();
   expect(bounds!.y).toBeGreaterThanOrEqual(0);
   expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(height);
+  return bounds!.y + bounds!.height;
 }
 
 for (const [width, height] of [[320, 568], [390, 844], [1024, 768]]) {
@@ -47,6 +51,35 @@ for (const [width, height] of [[320, 568], [390, 844], [1024, 768]]) {
   });
 }
 
+test("AC-01: an outing limit and long nickname keep Continue above the fold at 320×568", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/");
+  await expect(page.getByTestId("create-profile")).toBeVisible();
+  const name = "WWWWWWWWWWWWWWWWWWWWWWWW";
+  let state = createProfile(emptyState(), name, "fox");
+  const profile = state.profiles[0];
+  for (const [journeyPosition, stop] of journeyStops.slice(0, profile.settings.sessionLength).entries()) {
+    state = recordEvent(state, profile.id, {
+      id: `outing-limit-${journeyPosition}`, sessionId: "outing-limit", activityId: stop.id,
+      outcome: "completed", assistance: "independent", journeyPosition,
+    });
+  }
+  await page.evaluate(seedProgress, state);
+  await page.reload();
+  const play = page.getByRole("button", { name: "Continue anyway", exact: true });
+  await expect(play).toBeEnabled();
+  await expect(page.getByRole("button", { name: `Switch profile: ${name}` })).toBeVisible();
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await page.screenshot({ path: testInfo.outputPath("outing-limit.png") });
+  const continueBottom = await aboveFold(play, 568);
+  await expect(play).toHaveAccessibleDescription(/outing length of 4 stops/);
+  const doneBottom = await aboveFold(page.getByRole("button", { name: "Done for now", exact: true }), 568);
+  const mapBottom = await aboveFold(page.getByRole("button", { name: "Journey map", exact: true }), 568);
+  await testInfo.attach("outing control bottom edges (CSS px)", {
+    body: JSON.stringify({ continueBottom, doneBottom, mapBottom }), contentType: "application/json",
+  });
+});
+
 test("AC-02: grouped destinations work with keyboard, touch and in-app Back", async ({ page }) => {
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const title = page.locator("#page-title");
@@ -67,7 +100,11 @@ test("AC-02: grouped destinations work with keyboard, touch and in-app Back", as
   await expect(title).toHaveText("Your next stop");
   await expect(title).toBeFocused();
   await button("Treasure").tap();
-  await button("Practice journal").press("Enter");
+  await expect(title).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(button("Practice journal")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(title).toHaveText("Practice journal");
   await expect(title).toBeFocused();
   await button("Grown-ups").press("Enter");
   await expect(title).toBeFocused();
