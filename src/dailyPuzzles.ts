@@ -71,8 +71,10 @@ function select(profile: Learner, today: string, id: string): DailyPuzzleSet["st
     used.add(activityId);
     return { activityId, contentVersion: 1, purpose: candidate ? purpose : "starter" };
   }
-  const warmUp = choose(completed.toSorted((a, b) => difficulty[a.difficulty] - difficulty[b.difficulty])
-    .find(exercise => !used.has(exercise.activityId)), "warm-up");
+  const familiar = completed.toSorted((a, b) => difficulty[a.difficulty] - difficulty[b.difficulty])
+    .filter(exercise => !used.has(exercise.activityId));
+  const preferred = familiar[0];
+  const warmUpId = preferred?.activityId ?? starterIds.find(starter => !used.has(starter));
 
   const cutoff = new Date(`${today}T00:00:00Z`);
   cutoff.setUTCDate(cutoff.getUTCDate() - 7);
@@ -87,23 +89,28 @@ function select(profile: Learner, today: string, id: string): DailyPuzzleSet["st
   const available = (exercise: Exercise) => eligible(exercise) && !used.has(exercise.activityId) &&
     (exercise.variant.kind !== "transfer" || seen.has(exercise.activityId)) &&
     (exercise.difficulty !== "challenge" || seen.has(exercise.activityId));
-  let revisit: Exercise | undefined;
-  for (const event of recent) {
-    const source = curriculum.lookup(event);
-    if (event.localDate < earliest || source.mode !== "world") continue;
-    if (!eligible(source) || (event.outcome === "completed" && event.assistance !== "hinted")) continue;
-    const due = dueByEvent.get(event.id);
-    if (due?.reason.kind !== "retry" && due?.reason.kind !== "assisted") continue;
-    const equivalents = curriculum.forConcept(source.conceptId)
-      .filter(exercise => exercise.format === source.format && exercise.variant.kind !== "transfer");
-    const familiarAttackers = dangerAttackers(missionById(source.activityId));
-    const familiarRepeats = familiarAttackers.length ? equivalents.filter(exercise => seen.has(exercise.activityId)) : [];
-    revisit = [curriculum.lookup(due), ...equivalents.filter(exercise => !seen.has(exercise.activityId)), source, ...familiarRepeats]
-      .find(exercise => available(exercise) &&
-      dangerAttackers(missionById(exercise.activityId)).every(piece => familiarAttackers.includes(piece) || knownAttackers.has(piece)));
-    if (revisit) break;
+  function findRevisit(excludedId: string | undefined) {
+    for (const event of recent) {
+      const source = curriculum.lookup(event);
+      if (event.localDate < earliest || source.mode !== "world") continue;
+      if (!eligible(source) || (event.outcome === "completed" && event.assistance !== "hinted")) continue;
+      const due = dueByEvent.get(event.id);
+      if (due?.reason.kind !== "retry" && due?.reason.kind !== "assisted") continue;
+      const equivalents = curriculum.forConcept(source.conceptId)
+        .filter(exercise => exercise.format === source.format && exercise.variant.kind !== "transfer");
+      const familiarAttackers = dangerAttackers(missionById(source.activityId));
+      const familiarRepeats = familiarAttackers.length ? equivalents.filter(exercise => seen.has(exercise.activityId)) : [];
+      const revisit = [curriculum.lookup(due), ...equivalents.filter(exercise => !seen.has(exercise.activityId)), source, ...familiarRepeats]
+        .find(exercise => exercise.activityId !== excludedId && available(exercise) &&
+          dangerAttackers(missionById(exercise.activityId)).every(piece => familiarAttackers.includes(piece) || knownAttackers.has(piece)));
+      if (revisit) return revisit;
+    }
   }
-  return [warmUp, choose(revisit, "detective"), choose(transfer, "transfer")];
+  const revisit = findRevisit(warmUpId);
+  const alternate = !revisit ? familiar.find(exercise => exercise.activityId !== warmUpId) : undefined;
+  const alternateRevisit = alternate ? findRevisit(alternate.activityId) : undefined;
+  return [choose(alternateRevisit ? alternate : preferred, "warm-up"),
+    choose(revisit ?? alternateRevisit, "detective"), choose(transfer, "transfer")];
 }
 
 /** Project a set; the caller must persist a newly selected set before play. */

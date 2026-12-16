@@ -101,6 +101,24 @@ describe("SQ-13 AC-01: daily puzzle selection and calendar", () => {
     expect(dailyPuzzleSetFor(sibling.profiles[0], {}, returning.today).steps[1].purpose).toBe("detective");
   });
 
+  it("uses a different familiar warm-up when it would consume the only detective board", () => {
+    const familiar = play(explorer(), "place-01");
+    const hinted = play(familiar, "move-rook-02", visit, { assistance: "hinted" });
+    const set = dailyPuzzleSetFor(hinted.profiles[0], {}, returning.today);
+    expect(set.steps.slice(0, 2)).toMatchObject([
+      { activityId: "place-01", purpose: "warm-up" },
+      { activityId: "move-rook-02", purpose: "detective" },
+    ]);
+    expect(activityIds(set)).not.toContain("move-rook-04");
+    expect(new Set(activityIds(set)).size).toBe(3);
+    expect(dailyPuzzleSetFor(hinted.profiles[0], {}, returning.today)).toEqual(set);
+    const sparse = play(explorer(), "move-rook-02", visit, { assistance: "hinted" });
+    expect(dailyPuzzleSetFor(sparse.profiles[0], {}, returning.today).steps.slice(0, 2)).toMatchObject([
+      { activityId: "move-rook-02", purpose: "warm-up" },
+      { activityId: "square-01", purpose: "starter" },
+    ]);
+  });
+
   it("does not spend an unseen transfer as a detective board after a miss", () => {
     const missed = play(explorer(), "move-rook-02", visit, { outcome: "bad-trace" });
     const set = dailyPuzzleSetFor(missed.profiles[0], {}, returning.today);
