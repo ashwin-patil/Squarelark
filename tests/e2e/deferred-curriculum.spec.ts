@@ -32,7 +32,7 @@ test("interaction and tactic worlds provide three original games per concept and
   const sections = [
     { world: "Treasure Traders", topic: "Attack", title: "Pressure on the file", from: "d1", to: "a1", retryTo: "d4" },
     { world: "Guardian Forest", topic: "Defend", title: "Protect the pawn", from: "e1", to: "d1", retryTo: "e2" },
-    { world: "Treasure Traders", topic: "Trade", title: "An even rook exchange", from: "d1", to: "d4", retryTo: "d2" },
+    { world: "Guardian Forest", topic: "Trade", title: "An even rook exchange", from: "d1", to: "d4", retryTo: "d2" },
     { world: "Tactics Mountain", topic: "Gambit", title: "Open a bishop's line", from: "d2", to: "d4", retryTo: "d3" },
     { world: "Pattern Academy", topic: "Pin", title: "Pin the pawn", from: "a1", to: "a4" },
     { world: "Pattern Academy", topic: "Skewer", title: "King in front", from: "a1", to: "a4" },

@@ -239,7 +239,7 @@ function worldId(m: Mission): WorldId {
     case "coordinate": return isVision(m.id) ? "vision" : "playground";
     case "notation": return "vision";
     case "danger": return "treasure";
-    case "interaction": return ({ attack: "treasure", defend: "guardian", trade: "treasure", gambit: "tactics" } as const)[m.topic];
+    case "interaction": return ({ attack: "treasure", defend: "guardian", trade: "guardian", gambit: "tactics" } as const)[m.topic];
     case "fork": return "patterns";
     case "tactic": return ({
       "king-safety": "rescue", check: "rescue", pin: "patterns", skewer: "patterns",

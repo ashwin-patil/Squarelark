@@ -441,7 +441,9 @@ describe("new curriculum progress without legacy mastery inflation", () => {
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids.every(id => missionById(id).id === id)).toBe(true);
     expect(journeyStops.some(isVisionJourneyStop)).toBe(true);
-    expect([...new Set(journeyStops.map(stop => journeyWorld(stop, journey)))]).toEqual(worldDefinitions.slice(0, 8).map(world => world.name));
+    const worlds = journeyStops.map(stop => journeyWorld(stop, journey));
+    const transitions = worlds.filter((world, index) => world !== worlds[index - 1]);
+    expect(transitions).toEqual(worldDefinitions.slice(0, 8).map(world => world.name));
     expect(journeyStops[0]).toMatchObject({ id: "piece-04", answer: "pawn" });
     expect(recommend(learner(scout()))).toMatchObject({ kind: "explore", mission: journeyStops[0] });
     expect(journeyStops[1]).toMatchObject({ kind: "movement", piece: "pawn", guided: true });
