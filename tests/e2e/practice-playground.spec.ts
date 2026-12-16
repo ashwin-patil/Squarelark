@@ -159,3 +159,32 @@ test("AC-01: an unfinished set can be deliberately replaced without losing help 
     history: prior.history, pendingHelp: prior.pendingHelp, journey: prior.journey, adventure: prior.adventure, vision: prior.vision,
   });
 });
+
+test("AC-02: Read Latest closes a stale picker and exposes the other tab's checkpoint", async ({ page, context }) => {
+  await setup(page);
+  await pickSkill(page, "recognition.bishop");
+  await button(page, "Bishop").click();
+  await button(page, "Continue").click();
+  await expect(page.getByRole("heading", { name: "Practice complete" })).toBeVisible();
+
+  const other = await context.newPage();
+  await other.goto("/");
+  await openPractice(other);
+  await button(page, "Choose a new set").click();
+  await button(other, "Choose a new set").click();
+  await pickSkill(other, "movement.bishop");
+  for (const square of ["f6", "e5", "d4", "c3", "b2"]) await other.getByTestId(`square-${square}`).tap();
+  await button(other, "Check path").click();
+  await button(other, "Continue").click();
+  await expect(other.getByText("1 of 4 activities complete")).toBeVisible();
+  const current = (await other.evaluate(readProgress)).profiles[0].practice!;
+
+  await button(page, "Quick Play").click();
+  await expect(page.getByText(/Change not saved/)).toBeVisible();
+  await button(page, "Read latest saved progress").click();
+  await expect(page.getByText("1 of 4 activities complete")).toBeVisible();
+  await expect(button(page, "Quick Play")).toHaveCount(0);
+  expect((await page.evaluate(readProgress)).profiles[0].practice).toEqual(current);
+  await button(page, "Resume practice").click();
+  await expect(page.getByText("Practice Playground · Activity 2 of 4")).toBeVisible();
+});
