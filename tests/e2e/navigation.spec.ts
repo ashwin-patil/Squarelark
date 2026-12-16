@@ -37,7 +37,9 @@ for (const [width, height] of [[320, 568], [390, 844], [1024, 768]]) {
     await page.getByRole("button", { name: "Pawn", exact: true }).tap();
     await page.getByRole("button", { name: "Done for now", exact: true }).tap();
     await page.reload();
-    await expect(page.getByRole("button", { name: "Switch profile: Explorer 1" })).toBeVisible();
+    const switcher = page.getByRole("button", { name: "Switch profile: Explorer 1" });
+    await expect(switcher).toBeVisible();
+    expect(await switcher.getByText("Explorer 1").evaluate(name => name.scrollWidth <= name.clientWidth)).toBe(true);
     await aboveFold(play, height);
     await expect(play).toHaveText("Continue");
     await expect(page.locator(".journey-entry")).toContainText("Pawn parcel path");
