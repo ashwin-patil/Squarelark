@@ -142,7 +142,7 @@ export function Hero() {
   return <section className="hero" aria-labelledby="hero-title">
     <Landscape />
     <div className="hero-copy"><span className="hero-overline"><span className="rule" /> The Squarelark field guide</span>
-      <h1 id="hero-title" tabIndex={-1}>Your first chess moves,<br /><em>at your pace.</em></h1>
+      <h2 id="hero-title">Your first chess moves,<br /><em>at your pace.</em></h2>
       <span className="hero-caption"><Icon name="trail" size={16} /> Start in Chess Playground, or pick any trail.</span>
     </div>
   </section>;
@@ -152,10 +152,9 @@ export function ProfilePicker({ state, onChoose, onCreate }: { state: State; onC
   const [name, setName] = useState("");
   const [avatar, setAvatar] = useState<string>("owl");
   function submit(e: FormEvent) { e.preventDefault(); onCreate(name.trim(), avatar); }
-  return <div className="spread">
+  return <div className="spread explorer-picker">
     <section className="paper">
-      <p className="eyebrow"><Icon name="leaf" size={16} /> Trailhead</p>
-      <h2>{state.profiles.length ? "Choose your explorer" : "Meet your explorer"}</h2>
+      <h1 id="page-title" tabIndex={-1}>{state.profiles.length ? "Choose your explorer" : "Pick a buddy"}</h1>
       {state.profiles.length > 0 && <div className="profile-buttons">{state.profiles.map(p => <button key={p.id} type="button" className="profile-pick" onClick={() => onChoose(p.id)}><Avatar animal={p.avatar} /><span>{displayName(p)}</span><Icon name="arrow" size={17} /></button>)}</div>}
       <p className="lede">{state.profiles.length ? "Or make a new explorer for a fresh trail." : "Pick a trail buddy. You’ll explore the board together."}</p>
       <form onSubmit={submit} className="profile-form">
@@ -165,7 +164,7 @@ export function ProfilePicker({ state, onChoose, onCreate }: { state: State; onC
         </label>)}</div></fieldset>
         <label className="nickname" htmlFor="nickname">Nickname <span>(optional)</span></label>
         <input id="nickname" name="nickname" maxLength={24} placeholder="What should we call you?" autoComplete="off" value={name} onChange={e => setName(e.target.value)} />
-        <button type="submit" className="primary" data-testid="create-profile">Create explorer <Icon name="arrow" size={17} /></button>
+        <button type="submit" className="primary" data-testid="create-profile">Choose buddy <Icon name="arrow" size={17} /></button>
       </form>
     </section>
     <aside className="field-note"><p className="eyebrow"><Icon name="book" size={17} /> Field notes</p><h2>How new explorers start</h2><ol className="trail-overview">
@@ -176,19 +175,46 @@ export function ProfilePicker({ state, onChoose, onCreate }: { state: State; onC
   </div>;
 }
 
-export function Today({ profile, sessionId, onStart, onVision, onTrail, onJourney, onJourneyMap, onExplore, onDoneForNow }: {
+export function Today({ profile, onTrail, onJourney, onJourneyMap, onDoneForNow }: {
+  profile: Profile; onTrail: (activity: Activity) => void; onJourney: () => void;
+  onJourneyMap: () => void; onDoneForNow: () => void;
+}) {
+  const route = stopsFor(profile.journey);
+  const journeyStop = route[profile.journey.cursor];
+  const journeyComplete = !journeyStop;
+  const atOutingLimit = !journeyComplete && profile.journey.outingProgress >= profile.settings.sessionLength;
+  return <><section className="paper journey-entry">
+    <p className="buddy-greeting"><Avatar animal={profile.avatar} /> Your {profile.avatar} buddy</p>
+    <h1 id="page-title" tabIndex={-1}>Your next stop</h1>
+    <h2>{journeyComplete ? "Adventure complete!" : journeyStop.title}</h2>
+    <div className={`actions-row${atOutingLimit ? " outing-limit-actions" : ""}`}>
+      {!journeyComplete && <button className="primary" disabled={profile.settings.paused} data-testid="continue-journey"
+        aria-describedby={atOutingLimit ? "adventure-outing-note" : undefined} onClick={onJourney}>
+        {atOutingLimit ? "Continue anyway" : profile.journey.cursor === 0 ? "Play" : "Continue"} <Icon name="arrow" size={17} />
+      </button>}
+      {atOutingLimit && <button className="text-action" onClick={onDoneForNow}>Done for now</button>}
+      <button className={journeyComplete ? "primary" : "secondary"} onClick={onJourneyMap}>Journey map <Icon name="trail" size={16} /></button>
+    </div>
+    {atOutingLimit && <p className="journey-length-note" role="status" id="adventure-outing-note">That’s your grown-up’s outing length of {profile.settings.sessionLength} stops. You can stop here or deliberately continue.</p>}
+    <p className="active-explorer">Playing as <strong>{displayName(profile)}</strong></p>
+    <p className="lede">{journeyComplete ? "Replay the route or choose a detour in Practice." :
+      `${route === classicStops ? "Classic journey" : destinationFor(journeyStop).level} · ${journeyWorld(journeyStop, profile.journey)}`}</p>
+  </section>
+  <details className="summary paper"><summary><Icon name="trail" size={17} /> The Knight Trail</summary>
+    <KnightTrail profile={profile} onStart={onTrail} />
+  </details></>;
+}
+
+export function SidePractice({ profile, sessionId, onStart, onVision }: {
   profile: Profile; sessionId?: string; onStart: (mission: Mission) => void;
-  onVision: () => void; onTrail: (activity: Activity) => void; onJourney: () => void; onJourneyMap: () => void; onExplore: () => void; onDoneForNow: () => void;
+  onVision: () => void;
 }) {
   const recommended = recommend(profile, sessionId);
   const title = recommended.kind === "vision" ? "Find a square in Vision practice" : recommended.mission.title;
   const titleFor = { foundation: "Board Explorer", review: "Back to the board", explore: "Meet the pieces and try their moves", vision: "Vision practice" };
   const all = foundationTopics.flatMap(topic => topic.activities);
   const explored = all.filter(id => profile.completed[id]).length;
-  const route = stopsFor(profile.journey);
-  const journeyStop = route[profile.journey.cursor];
-  const journeyComplete = !journeyStop;
-  const outingComplete = profile.journey.outingProgress >= profile.settings.sessionLength;
+  const journeyStop = stopsFor(profile.journey)[profile.journey.cursor];
   const sameStop = Boolean(
     journeyStop && (
       (isVisionJourneyStop(journeyStop) && recommended.kind === "vision") ||
@@ -203,28 +229,9 @@ export function Today({ profile, sessionId, onStart, onVision, onTrail, onJourne
       <li><span><Icon name="flag" size={15} /></span><div><strong>Vision practice</strong><small>Find squares from both sides.</small></div></li></ol>
     <p className="note-foot">{explored} of {all.length} board activities explored. No stops are locked.</p>
   </aside>;
-  const journeyCard = <section className="paper journey-entry">
-    <p className="eyebrow"><Icon name={journeyComplete ? "flag" : "trail"} size={16} /> {journeyComplete ? "Adventure complete" : sameStop ? `Continue your adventure · ${titleFor[recommended.kind]}` : "Continue your adventure"}</p>
-    <h2>{journeyComplete ? "You’ve reached the end of the recommended route." : journeyStop.title}</h2>
-    <p className="lede">{journeyComplete ? "Replay the route or explore any world." :
-      `${route === classicStops ? "Classic journey" : destinationFor(journeyStop).level} · ${journeyWorld(journeyStop, profile.journey)} · Your place is saved for ${displayName(profile)}.`}</p>
-    {outingComplete && !journeyComplete && <p className="journey-length-note" role="status">That’s your grown-up’s outing length of {profile.settings.sessionLength} stops. You can stop here or deliberately continue.</p>}
-    <div className="actions-row">
-      <button className="primary" disabled={profile.settings.paused} data-testid="continue-journey" onClick={onJourney}>
-        {journeyComplete ? "View journey map" : outingComplete ? "Continue anyway" : "Continue adventure"} <Icon name="arrow" size={17} />
-      </button>
-      {outingComplete && <button className="text-action" onClick={onDoneForNow}>Done for now</button>}
-      <button className="secondary" onClick={journeyComplete ? onExplore : onJourneyMap}>
-        {journeyComplete ? "Explore worlds" : "View journey map"} <Icon name="trail" size={16} />
-      </button>
-    </div>
-  </section>;
-  return <><div className="lesson-top page-heading"><p className="eyebrow"><Icon name="flag" size={16} /> Today</p>
-    <h1 id="page-title" tabIndex={-1}>Your next stop</h1>
-    <p className="lede">Hi, {displayName(profile)}. Take one small step, or choose any world.</p></div>
-    {sameStop ? <div className="spread">{journeyCard}{pathAside}</div> : <>
-      {journeyCard}
-      <div className="spread"><section className="paper">
+  return <div className="spread">
+    {sameStop ? <section className="paper"><h2>Choose what to practice</h2><p className="lede">Practice here without moving your place in Adventure.</p></section>
+      : <section className="paper">
         <p className="eyebrow"><Icon name="trail" size={16} /> Side practice · {titleFor[recommended.kind]}</p>
         <h2>{title}</h2>
         <p className="lede">{recommended.kind === "foundation" ? "Get to know the board in Chess Playground. Then use what you found in Vision practice."
@@ -234,12 +241,9 @@ export function Today({ profile, sessionId, onStart, onVision, onTrail, onJourne
         <div className="actions-row"><button className="primary" disabled={profile.settings.paused} data-testid="continue-adventure" onClick={openRecommended}>
           {practiceLabel} <Icon name="arrow" size={17} />
         </button></div>
-      </section>{pathAside}</div>
-    </>}
-    <details className="summary paper"><summary><Icon name="trail" size={17} /> The Knight Trail</summary>
-      <KnightTrail profile={profile} onStart={onTrail} />
-    </details>
-  </>;
+      </section>}
+    {pathAside}
+  </div>;
 }
 
 function KnightTrail({ profile, onStart }: { profile: Profile; onStart: (activity: Activity) => void }) {
@@ -248,7 +252,7 @@ function KnightTrail({ profile, onStart }: { profile: Profile; onStart: (activit
   const earned = firstKnight && !!profile.completed[firstKnight.id];
   return <>
     <div className="spread"><section className="paper">
-      <p className="eyebrow"><Icon name="flag" size={16} /> Today</p>
+      <p className="eyebrow"><Icon name="flag" size={16} /> Adventure</p>
       <h2>{next ? next.title : "You’ve explored the whole trail!"}</h2>
       <p className="lede">{next ? `${displayName(profile)}, ${count ? "your next trail stop is ready whenever you are." : "your adventure starts with a single piece."}` : "All eight stops are yours to revisit. Try a favorite again, with or without a hint."}</p>
       <div className="milestones" aria-label={`${count} of ${activities.length} stops completed`}>{activities.map(a => <span key={a.id} className={profile.completed[a.id] ? "filled" : ""} />)}</div>

@@ -153,7 +153,7 @@ export function Vision({ profile, onStart, onParentTarget, onOrient, onCoordinat
       <CoordinateLabelsToggle shown={profile.vision.showCoordinates} onChange={onCoordinates} disabled={profile.settings.paused} />
       <div className="actions-row"><button className="primary" disabled={profile.settings.paused} onClick={onStart}>
         {complete ? "Play another round" : round ? "Resume round" : "Start round"} <Icon name="arrow" size={16} /></button>
-        <button className="text-action" onClick={onToday}>{complete ? "Done for now" : "Back to Today"}</button></div>
+        <button className="text-action" onClick={onToday}>{complete ? "Done for now" : "Back to Adventure"}</button></div>
     </section>
     <aside className="field-note"><h2>Same square, new view</h2><p>Turn the board to see it from the other side. The letters and numbers turn with it, but a4 is still a4.</p>
       <p className="lede">A grown-up can call out the square, too. You can play without sound.</p></aside>
@@ -224,10 +224,11 @@ function CastleArt({ towers, pennant, lights }: { towers: number; pennant: boole
     <path d="M166 135v-13q11-20 23 0v13zm-42 15q14-12 42-16h23q-21 8-24 16z" fill="#b3976a" />
   </svg>;
 }
-export function Castle({ profile, onEvidence }: { profile: Learner; onEvidence: (id: string) => void }) {
+export function Castle({ profile, onEvidence, onJournal }: { profile: Learner; onEvidence: (id: string) => void; onJournal: () => void }) {
   const explored = new Set(catalog.filter(m => profile.completed[m.id]).map(m => towerFor(m.kind)));
   const pennant = !!firstKnight && !!profile.completed[firstKnight.id];
   return <><PageTitle eyebrow="The treasure room" title="Your castle">A place for keepsakes, earned skills, and the paths you’ve explored.</PageTitle>
+    <div className="actions-row"><button className="secondary" onClick={onJournal}><Icon name="book" size={17} /> Practice journal</button></div>
     <section className="castle-banner field-note"><div><p className="eyebrow"><Icon name="castle" size={16} /> {profile.name}’s keep</p>
       <h2>{explored.size ? "Look what you’ve built" : "A little castle awaits"}</h2><p className="lede">Towers count six classic trails, not worlds: board and notation, pieces, routes, pawn races, interactions and tactics. Each earned skill lights a window.</p>
       <p className="play-note">{explored.size} of {towerTrails.length} trail towers · {profile.badges.length} of {skills.length} badge windows{pennant && " · Knight Trail pennant"}</p></div>
