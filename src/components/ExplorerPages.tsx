@@ -153,7 +153,7 @@ export function Vision({ profile, onStart, onParentTarget, onOrient, onCoordinat
       <CoordinateLabelsToggle shown={profile.vision.showCoordinates} onChange={onCoordinates} disabled={profile.settings.paused} />
       <div className="actions-row"><button className="primary" disabled={profile.settings.paused} onClick={onStart}>
         {complete ? "Play another round" : round ? "Resume round" : "Start round"} <Icon name="arrow" size={16} /></button>
-        <button className="text-action" onClick={onToday}>{complete ? "Done for now" : "Back to Today"}</button></div>
+        <button className="text-action" onClick={onToday}>{complete ? "Done for now" : "Back to Adventure"}</button></div>
     </section>
     <aside className="field-note"><h2>Same square, new view</h2><p>Turn the board to see it from the other side. The letters and numbers turn with it, but a4 is still a4.</p>
       <p className="lede">A grown-up can call out the square, too. You can play without sound.</p></aside>

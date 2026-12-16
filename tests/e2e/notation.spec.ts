@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readProgress } from "../fixtures/progress";
+import { openJournal, openPractice } from "../fixtures/navigation";
 import { notationExamples, notationMove, notationQuestion, notationTopic, notationTopics, notationStages, type NotationExample } from "../../src/notation";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
@@ -9,7 +10,7 @@ async function create(page: Page, name = "Notation scout") {
   await page.goto("/");
   await page.getByRole("textbox").fill(name);
   await page.getByTestId("create-profile").click();
-  await button(page, "Read the Move").click();
+  await openPractice(page, "Read the Move");
 }
 async function play(page: Page, example: NotationExample, wrongRecord = false) {
   const move = notationMove(example);
@@ -95,7 +96,7 @@ test("notation starts simple, preserves stage and help per explorer, and accepts
   await expect(page.getByTestId("answer-arrow")).toHaveCount(1);
   await button(page, "Restart board").click();
   await page.reload();
-  await button(page, "Read the Move").click();
+  await openPractice(page, "Read the Move");
   await expect(page.getByLabel("Learning stage")).toHaveValue("complete");
   await card(page, "Choose the rank").click();
   await expect(page.getByTestId("answer-arrow")).toHaveCount(1);
@@ -108,17 +109,17 @@ test("notation starts simple, preserves stage and help per explorer, and accepts
     ["solved", "demonstrated"], ["illegal-move", "independent"], ["wrong-answer", "independent"], ["solved", "demonstrated"],
   ]);
   await button(page, "Done for now").click();
-  await button(page, "Practice journal").click();
+  await openJournal(page);
   await expect(page.locator(".history-list").getByText(/With a demonstration/).first()).toBeVisible();
   await button(page, "Switch profile: Notation scout").click();
   await page.getByRole("textbox").fill("Other reader");
   await page.getByTestId("create-profile").click();
-  await button(page, "Read the Move").click();
+  await openPractice(page, "Read the Move");
   await expect(page.getByLabel("Learning stage")).toHaveValue("basics");
   await expect(page.getByText("0 of 8 examples explored in this stage.")).toBeVisible();
   await button(page, "Switch profile: Other reader").click();
   await button(page, "Notation scout").click();
-  await button(page, "Read the Move").click();
+  await openPractice(page, "Read the Move");
   await expect(page.getByLabel("Learning stage")).toHaveValue("complete");
 });
 

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openPractice } from "../fixtures/navigation";
 import { notationExamples, notationMove } from "../../src/notation";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
@@ -13,7 +14,7 @@ async function createExplorer(page: Page, name = "Meadow scout") {
 }
 
 async function openWorld(page: Page, worldName: string) {
-  await button(page, "Explore worlds").click();
+  await openPractice(page, "Explore worlds");
   await page.getByRole("group", { name: "Worlds" }).getByRole("button", { name: new RegExp(worldName) }).click();
 }
 
@@ -51,7 +52,7 @@ async function tracePath(page: Page, squares: string[]) {
 test("UI-01: Today shows one next-stop heading and View journey map opens the journey map", async ({ page }) => {
   await createExplorer(page, "Trail walker");
   await expect(heading(page, "Meet the pawn")).toHaveCount(1);
-  await button(page, "View journey map").click();
+  await button(page, "Journey map").click();
   await expect(heading(page, "Your learning journey")).toBeVisible();
   await expect(page.locator(".journey-map-stops")).toBeVisible();
 });
@@ -171,7 +172,7 @@ test("UI-04..07: Drag-and-drop moves, illegal visual return, help nudge, pawn re
   // 3. Read the Move: dragging a promotion pawn opens the promotion chooser and completes under reduced motion.
   await page.emulateMedia({ reducedMotion: "reduce" });
   await button(page, "Back to worlds").click();
-  await button(page, "Read the Move").click();
+  await openPractice(page, "Read the Move");
   await page.getByLabel("Learning stage").selectOption("complete");
   const promo = notationExamples.find(ex => ex.topic === "promotion")!;
   const promoMove = notationMove(promo);

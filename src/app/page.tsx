@@ -9,21 +9,29 @@ import {
   type Assistance, type Learner, type LearningState,
 } from "../learning";
 import { isVisionJourneyStop, stopsFor, journeyWorld, type JourneyStop } from "../journey";
-import { Avatar, Hero, Icon, ProfilePicker, Today, displayName, firstKnight } from "../components/FieldGuide";
+import { Avatar, Hero, Icon, ProfilePicker, SidePractice, Today, displayName, firstKnight } from "../components/FieldGuide";
 import { Castle, Daily, Journal, JourneyMap, Vision, Worlds } from "../components/ExplorerPages";
 import GrownUps from "../components/GrownUps";
 import MissionPlayer, { type AttemptEvent } from "../components/MissionPlayer";
 import NotationPlayer, { NotationLobby } from "../components/NotationPlayer";
 
-type Screen = "profiles" | "today" | "journey" | "daily" | "worlds" | "vision" | "notation" | "castle" | "journal" | "grownups" | "lesson";
-type Source = "today" | "journey" | "worlds" | "daily" | "trail" | "vision" | "parentVision" | "notation";
+type Screen = "profiles" | "today" | "journey" | "practice" | "daily" | "worlds" | "vision" | "notation" | "castle" | "journal" | "grownups" | "lesson";
+type Source = "practice" | "journey" | "worlds" | "daily" | "trail" | "vision" | "parentVision" | "notation";
 type Outing = {
   key: string; profileId: string; mission: Mission; source: Source; sessionId: string;
   adventureId?: string; visionRoundId?: string; visionCursor?: number; journeyPosition?: number; title: string; firstTrophy: boolean; introduced: boolean;
 };
-const labels = { today: "Today", journey: "Journey map", worlds: "Explore worlds", vision: "Vision practice", notation: "Read the Move", daily: "Daily adventure", castle: "Treasure room", journal: "Practice journal", grownups: "Grown-ups" } as const;
-const tabIcons = { today: "flag", journey: "trail", daily: "trail", worlds: "leaf", vision: "spark", notation: "book", castle: "castle", journal: "book", grownups: "device" } as const;
-const destinations = Object.keys(labels) as (keyof typeof labels)[];
+const sections = [
+  { screen: "today", label: "Adventure", icon: "trail", pages: ["today", "journey"] },
+  { screen: "practice", label: "Practice", icon: "leaf", pages: ["practice", "worlds", "vision", "notation", "daily"] },
+  { screen: "castle", label: "Treasure", icon: "castle", pages: ["castle", "journal"] },
+] as const satisfies readonly { screen: Screen; label: string; icon: string; pages: readonly Screen[] }[];
+const practiceDestinations = [
+  { screen: "worlds", label: "Explore worlds", icon: "leaf" },
+  { screen: "vision", label: "Vision practice", icon: "spark" },
+  { screen: "notation", label: "Read the Move", icon: "book" },
+  { screen: "daily", label: "Daily adventure", icon: "trail" },
+] as const;
 const activeLearner = (s: LearningState | null) => s?.profiles.find(p => p.id === s.activeId);
 
 export default function Home() {
@@ -57,7 +65,7 @@ export default function Home() {
     void open(); return () => { mounted = false; };
   }, []);
   useEffect(() => {
-    if (focusMain.current) (document.getElementById("page-title") ?? document.getElementById("hero-title"))?.focus();
+    if (focusMain.current) document.getElementById("page-title")?.focus();
   }, [screen, outing?.key, evidence, refreshKey]);
   useEffect(() => {
     if (saving || !savedFocus.current) return;
@@ -107,7 +115,7 @@ export default function Home() {
   async function create(name: string, avatar: string) {
     if (await persist(s => createProfile(s, name, avatar))) show("today");
   }
-  async function openTab(next: keyof typeof labels) {
+  async function openDestination(next: Screen) {
     if (busy.current) return;
     const p = activeLearner(current.current);
     if (next === "daily" && p && !p.settings.paused) {
@@ -252,9 +260,12 @@ export default function Home() {
     lesson.visionCursor < visionRoundSize - 1 ? `Marker ${lesson.visionCursor + 2} of ${visionRoundSize}` : undefined;
   return <><a className="skip" href="#main">Skip to adventure</a>
     <header className="mast"><div className="frame mast-inner"><div className="wordmark"><span className="brand-mark"><Icon name="bird" size={31} /></span>Squarelark</div>
-      {active && screen !== "profiles" ? <button className="switcher" disabled={saving} onClick={() => show("profiles")} aria-label={`Switch profile: ${displayName(active)}`}>
+      <div className="mast-actions">{active && screen !== "profiles" && <button className="switcher" disabled={saving} onClick={() => show("profiles")} aria-label={`Switch profile: ${displayName(active)}`}>
         <Avatar animal={active.avatar} /><span>{displayName(active)}</span><svg width="12" height="9" viewBox="0 0 12 9" aria-hidden="true"><path d="m2 2 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="2" /></svg>
-      </button> : <span className="local-label"><span className="status-dot" /> Local play</span>}</div></header>
+      </button>}
+      {screen !== "lesson" && <button className="text-action" disabled={!state || saving} onClick={() => show("grownups")}
+        aria-current={screen === "grownups" ? "page" : undefined}><Icon name="device" size={16} /> Grown-ups</button>}</div>
+    </div></header>
     <main className="frame main" id="main">
       {temporary && <p className="storage-warning" role="status"><strong>Temporary play — not saved.</strong> We couldn’t read this device’s explorers. Any play here will disappear on reload. Existing saved explorers are not being changed.</p>}
       {storageError && <div className="storage-warning" role="alert"><p>{storageError}</p><p>Try your action again. If another tab changed your explorers, read the latest progress first.</p>
@@ -262,7 +273,8 @@ export default function Home() {
       <fieldset className="save-guard" disabled={saving} aria-label="Adventure" aria-busy={saving}>
         {!state ? <p className="loading" role="status">Opening your field guide…</p> : <>
           {active && screen !== "profiles" && screen !== "lesson" && <nav className="guide-tabs" aria-label="Field guide sections">
-            {destinations.map(s => <button key={s} onClick={() => void openTab(s)} aria-current={screen === s ? "page" : undefined}><Icon name={tabIcons[s]} size={16} />{labels[s]}</button>)}
+            {sections.map(({ screen: target, label, icon, pages }) => <button key={target} onClick={() => show(target)}
+              aria-current={pages.some(page => page === screen) ? "page" : undefined}><Icon name={icon} size={16} />{label}</button>)}
           </nav>}
           {active?.settings.paused && screen !== "profiles" && <p className="storage-warning" role="status">Play is paused for {active.name}. Your journal and castle are still here. A grown-up can resume play in settings.</p>}
           {lesson && active ? lesson.mission.kind === "notation" ? <NotationPlayer key={lesson.key} mission={lesson.mission}
@@ -277,7 +289,7 @@ export default function Home() {
             onDoneForNow={() => void doneForNow(lesson)} onReplayJourney={() => void replayTheJourney()} onExplore={() => show("worlds")} />
             : <MissionPlayer key={lesson.key} mission={lesson.mission} trail={lesson.title} introduced={lesson.introduced} firstTrophy={lesson.firstTrophy}
             initialHelp={active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
-            back={lesson.source === "journey" ? "Back to journey" : lesson.source === "vision" ? "Leave round" : lesson.source === "parentVision" ? "Back to Vision practice" : lesson.source === "daily" ? "Back to daily adventure" : lesson.source === "worlds" ? "Back to worlds" : "Back to Today"}
+            back={lesson.source === "journey" ? "Back to journey" : lesson.source === "vision" ? "Leave round" : lesson.source === "parentVision" ? "Back to Vision practice" : lesson.source === "daily" ? "Back to daily adventure" : lesson.source === "worlds" ? "Back to worlds" : lesson.source === "practice" ? "Back to practice" : "Back to Adventure"}
             journey={nextJourneyMarker ? {
               nextTitle: nextJourneyMarker,
               lengthReached: false, outingProgress: active.journey.outingProgress,
@@ -298,14 +310,19 @@ export default function Home() {
             } : undefined}
             onBack={() => show(lesson.source === "journey" ? "journey" : lesson.source === "trail" ? "today" : lesson.source === "parentVision" ? "vision" : lesson.source)} onRecord={event => record(lesson, event)} onNext={() => continueOuting(lesson)} />
             : screen === "grownups" ? <><GrownUps key={`${active?.id}-${refreshKey}`} state={state} temporary={temporary} profile={active} onStore={persist} onProfiles={() => show("profiles")}
-              onJournal={() => void openTab("journal")} onCastle={() => show("castle")} onReplaced={() => { setVisit(crypto.randomUUID()); show("profiles"); }} />
+              onJournal={() => void openDestination("journal")} onCastle={() => show("castle")} onReplaced={() => { setVisit(crypto.randomUUID()); show("profiles"); }} />
               {!active && <button className="back-action section-gap" onClick={() => show("profiles")}>Back to explorers</button>}</>
-            : !active || screen === "profiles" ? <><Hero /><ProfilePicker state={state} onChoose={choose} onCreate={create} />
-              <button className="text-action section-gap" onClick={() => show("grownups")}><Icon name="device" size={16} /> Grown-ups: settings and restore</button></>
-            : screen === "today" ? <Today profile={active} sessionId={visit} onStart={m => start(m, "today")}
-              onVision={() => show("vision")} onTrail={a => start(missionById(a.id), "trail")}
-              onJourney={() => void startCurrentJourney()} onJourneyMap={() => show("journey")} onExplore={() => show("worlds")}
+            : !active || screen === "profiles" ? <><ProfilePicker state={state} onChoose={choose} onCreate={create} /><Hero /></>
+            : screen === "today" ? <Today profile={active} onTrail={a => start(missionById(a.id), "trail")}
+              onJourney={() => void startCurrentJourney()} onJourneyMap={() => show("journey")}
               onDoneForNow={() => void stopJourneyForNow()} />
+            : screen === "practice" ? <><div className="lesson-top page-heading"><h1 id="page-title" tabIndex={-1}>Practice</h1>
+              <p className="lede">Pick a detour. Your place in Adventure stays the same.</p></div>
+              <div className="practice-destinations" role="group" aria-label="Practice destinations">
+                {practiceDestinations.map(({ screen: target, label, icon }) => <button className="secondary" key={target}
+                  onClick={() => void openDestination(target)}><Icon name={icon} size={17} />{label}</button>)}
+              </div>
+              <SidePractice profile={active} sessionId={visit} onStart={m => start(m, "practice")} onVision={() => show("vision")} /></>
             : screen === "journey" ? <JourneyMap profile={active} onContinue={() => void startCurrentJourney()}
               onSelect={selectJourneyStop} onReplay={() => void replayTheJourney()} onExplore={() => show("worlds")}
               onDoneForNow={() => void stopJourneyForNow()} />
@@ -316,7 +333,8 @@ export default function Home() {
             : screen === "daily" ? <Daily profile={active} onWorlds={() => show("worlds")} onStart={() => {
               const a = active.adventure; if (a && a.cursor < a.missionIds.length) start(missionById(a.missionIds[a.cursor]), "daily");
             }} />
-            : screen === "castle" ? <Castle profile={active} onEvidence={id => { setEvidence(id); show("journal"); }} />
+            : screen === "castle" ? <><button className="secondary section-gap" onClick={() => void openDestination("journal")}><Icon name="book" size={17} /> Practice journal</button>
+              <Castle profile={active} onEvidence={id => { setEvidence(id); show("journal"); }} /></>
             : screen === "journal" ? <Journal key={`${active.id}-${evidence}`} profile={active} evidence={evidence} onClear={() => setEvidence(null)} onCastle={() => show("castle")} /> : null}
         </>}
       </fieldset>
