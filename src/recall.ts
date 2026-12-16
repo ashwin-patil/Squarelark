@@ -189,10 +189,15 @@ export function recallFor(profile: Learner, clock: Clock) {
     const prior = tracks.get(conceptId);
     const evidence = prior?.evidence ?? { discovered: event.id, delayed: [] };
     const schedule = nextSchedule(event, exercise, prior, evidence, attempts, groups);
-    // A guided interlude can change the schedule without clearing a missed answer.
     const retryDays = prior && prior.intervening.size < 2 ? prior.retryDays : new Set<string>();
     if (schedule.kind === "retry") retryDays.add(boardDay(event));
-    tracks.set(conceptId, { last: event, position, schedule, evidence, retryDays, intervening: new Set() });
+    // A quick correction can reuse an earlier assisted schedule; only new support
+    // on another board preserves the gap already earned since the miss.
+    const supportedInterlude = prior && prior.schedule.kind !== "interval" && retryDays.size &&
+      schedule.kind === "assisted" && schedule.eventId === event.id &&
+      event.diagnostic === "solved" && !retryDays.has(boardDay(event));
+    const intervening = supportedInterlude ? prior.intervening : new Set<string>();
+    tracks.set(conceptId, { last: event, position, schedule, evidence, retryDays, intervening });
   }
 
   // Oldest last turn first, even when a more recently practised concept keeps missing.

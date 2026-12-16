@@ -26,7 +26,7 @@ The queue and the next recorded solve use the same return rule. Ordinary visits 
 
 Only a finished adventure can be replaced. A possible older group needs at least one row before the current adventure's start date and none later than that date. A resumed outing can finish on the replacement day; an entirely same-day Worlds visit does not qualify. All rows must be in the Daily pool without journey positions and show exactly four or five completions. Each practice attempt must lead to the same stop under that ID until solved. A Worlds visit with an identical history cannot be distinguished in v5. The conservative day fallback can undercount such returns but avoids granting credit just for switching modes.
 
-An immediate correction before the gap starts the gap again, not the interval ladder. Keep track of the missed board even if a quick alternate or a guided example changes the last prompt or the schedule. Reopening that board on the same date does not remove the two-activity safeguard.
+A fresh miss or immediate correction starts the gap again, not the interval ladder. A supported example on a different board neither counts toward the gap nor erases completed activities: one outside activity on each side of a guide still makes two. Keep track of the missed board even if a quick alternate or a guide changes the last prompt or the schedule. Reopening that board on the same date does not remove the two-activity safeguard.
 
 A same-day replay of a helped answer cannot earn independence, even across sessions. Retain the help and completion history for **each** board and local date, so returning across a timezone boundary cannot hide earlier help or a solved target. A fresh independent solve after help or a miss restarts at one day. Earlier achievements remain visible.
 
@@ -50,7 +50,7 @@ Prefer an unseen exercise of the same format, then an unseen alternative in the 
 
 For example, solving `move-knight-02` and then `move-knight-04` independently today can show a change of board, but not delayed recall. Only the **first completion** of the target on that local date can qualify. Finishing `-04` first, even as an uncredited correction, rules out a transfer claim for replaying it later today after `-02`. Repeating `-02` tomorrow can show delayed recall, but not transfer.
 
-Never infer transfer from a new ID, orientation, title or points. Only the six movement concepts currently have authored source/target pairs, so the others can reach Remembered but not Mastered. A recorded solve cannot establish real-world understanding or rule out help outside the app.
+Never infer transfer from a new ID, orientation, title or points. Only the six movement concepts currently have authored source/target pairs. Other concepts need an unguided exercise to reach Remembered and cannot reach Mastered. A recorded solve cannot establish real-world understanding or rule out help outside the app.
 
 ## Acceptance evidence
 

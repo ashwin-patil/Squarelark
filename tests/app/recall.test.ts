@@ -212,6 +212,20 @@ describe("AC-02: concept evidence", () => {
     expect(recall(play(two, trace, clock), clock).concepts.at(-1)!.evidence.independent).toBe("turn-4");
   });
 
+  it("counts outside work across support on another board, but restarts spacing on a miss or quick correction", () => {
+    const miss = play(explorer(), trace, visit, { outcome: "bad-trace" });
+    const one = play(miss, "piece-01");
+    const retry = (state: LearningState) => recall(play(play(state, "piece-02"), trace)).concepts.at(-1)!;
+    const guide = play(one, "move-knight-01");
+    expect(retry(guide)).toMatchObject({
+      level: "Growing", evidence: { independent: "turn-4" }, schedule: { kind: "interval", days: 1 },
+    });
+    expect(retry(play(one, transfer, visit, { assistance: "hinted" })).evidence.independent).toBe("turn-4");
+    expect(retry(play(one, trace, visit, { assistance: "hinted" })).evidence.independent).toBeUndefined();
+    expect(retry(play(guide, trace, visit, { outcome: "bad-trace" })).evidence.independent).toBeUndefined();
+    expect(retry(play(guide, transfer)).evidence.independent).toBeUndefined();
+  });
+
   it("retains help and completed targets on a local date revisited after a timezone change", () => {
     function travel(state: LearningState) {
       // Successive instants on Feb 28, viewed in UTC, UTC+14, then UTC-10.
