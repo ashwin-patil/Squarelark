@@ -1,9 +1,10 @@
 import "fake-indexeddb/auto";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { beginVision, continueJourney, createProfile, deleteProfile, emptyState, ensureAdventure, exportBackup, finishJourneyOuting, importBackup, introduce, loadLearning, migrate, practice, recordEvent, renameProfile, replayJourney, resetProfile, retainHelp, saveLearning, setNotationStage, setVisionCoordinates, setVisionOrientation, validateState, weekKey, type LearningState, type RecordInput } from "../../src/learning";
 import { catalog, dailyKinds, kinds, missionById, movementActivities, pieceTeachingOrder, skills, visionRoundIds, worldDefinitions } from "../../src/engine";
 import { foundationTopics, pieceTopics, recommend } from "../../src/curriculum";
 import { isVisionJourneyStop, journeyPositionFor, journeyStops, journeyWorld } from "../../src/journey";
+import { saves, seedProgress, v4Route } from "../fixtures/progress";
 
 const scout = () => createProfile(emptyState(), "Scout", "owl");
 const event = (activityId: string, sessionId = "session-one", more: Partial<RecordInput> = {}): RecordInput => ({
@@ -19,6 +20,32 @@ beforeEach(async () => {
 });
 
 describe("evidence-backed learning", () => {
+  it.each([
+    ["pieces", "piece-01", "piece-02", "piece-03"],
+    ["board", "square-02", "square-03", "square-04"],
+    ["knight", "knight-01", "knight-02", "knight-03"],
+    ["rook", "rook-01", "rook-02", "rook-03"],
+    ["bishop", "bishop-01", "bishop-02", "bishop-03"],
+    ["danger", "danger-01", "danger-02", "danger-03"],
+    ["fork", "fork-01", "fork-02", "fork-03"],
+    ["pawn", "pawn-01", "pawn-02", "pawn-03"],
+    ["route-planner", "rook-01", "rook-02", "bishop-01"],
+    ["threat-reader", "danger-01", "danger-02", "fork-01"],
+  ])("links the %s badge only to independent completions across sessions", (badge, first, second, third) => {
+    let state = scout();
+    const id = state.activeId!;
+    const a = event(first), b = event(second), c = event(third, "return");
+    const hinted = event(third, "return", { assistance: "hinted" });
+    for (const attempt of [a, b, event(third, "return", { outcome: "practice" }), hinted]) {
+      state = recordEvent(state, id, attempt);
+    }
+    expect(learner(state).badges).toEqual([]);
+    state = recordEvent(state, id, c);
+    expect(learner(state).badges).toEqual([{ id: badge, evidence: [a.id, b.id, c.id], awardedAt: c.now!.toISOString() }]);
+    const corrupt = structuredClone(state);
+    learner(corrupt).badges[0].evidence[2] = hinted.id;
+    expect(() => validateState(corrupt)).toThrow("Broken badge evidence");
+  });
   it("retains hint assistance across reload until completion without counting a hint as practice", async () => {
     let state = scout();
     const id = state.activeId!;
@@ -412,6 +439,113 @@ describe("new curriculum progress without legacy mastery inflation", () => {
       }
     }
     expect(pieceTopics.map(topic => topic.piece)).toEqual(pieceTeachingOrder);
+  });
+});
+
+describe("saved explorer compatibility", () => {
+  it.each(Object.entries(saves))("loads %s from IndexedDB and a backup, preserving both explorers through a rewrite", async (_, raw) => {
+    await seedProgress(raw);
+    const loaded = await loadLearning();
+    expect(loaded).toMatchObject({ ...raw, version: 4, revision: "revision" in raw ? raw.revision : 0 });
+    if (raw.version === 1) {
+      for (const profile of loaded.profiles) {
+        expect(profile).toMatchObject({ history: [], badges: [], milestones: [], adventure: null });
+        expect(profile.pendingHelp).toEqual({});
+      }
+    }
+    if (raw.version < 4) {
+      const cursor = raw.version === 3 ? 4 : 0;
+      expect(loaded.profiles[0].journey).toEqual({ cursor, start: cursor, outingProgress: 0, run: 0 });
+      expect(loaded.profiles[1].journey).toEqual({ cursor: 0, start: 0, outingProgress: 0, run: 0 });
+      expect(loaded.profiles.map(p => [p.notationStage, p.vision.showCoordinates])).toEqual([["basics", true], ["basics", true]]);
+      if (raw.version === 3) expect(loaded.profiles[0].history.at(-1)?.vision?.mode).toBe("round");
+    } else expect(loaded).toEqual(raw);
+    const backup = JSON.stringify({ format: "squarelark-backup", version: 1, state: raw });
+    expect(importBackup(backup, 42)).toEqual({ ...loaded, revision: 42 });
+    const restored = importBackup(exportBackup(loaded), loaded.revision);
+    await saveLearning(restored);
+    expect(await loadLearning()).toEqual({ ...loaded, revision: loaded.revision + 1 });
+  });
+
+  it("resumes a partial round as one journey stop without consuming daily progress or its hint", async () => {
+    await seedProgress(saves.v4);
+    let state = await loadLearning();
+    const { adventure } = learner(state);
+    for (const [i, square] of ["b4", "h8", "f2"].entries()) {
+      const input = event(`vision-${square}`, "return", { visionRoundId: "markers" });
+      if (i < 2) expect(() => recordEvent(state, "fern", { ...input, journeyPosition: 4 })).toThrow("journey has changed");
+      else input.journeyPosition = 4;
+      state = recordEvent(state, "fern", input);
+      expect(learner(state).journey.cursor).toBe(i === 2 ? 5 : 4);
+      expect(learner(state).vision.round?.cursor).toBe(i + 2);
+      if (i === 0) expect(learner(state).history.at(-1)?.assistance).toBe("demonstrated");
+    }
+    expect(learner(state).pendingHelp).toEqual({ "piece-02": "hinted" });
+    expect(learner(state).adventure).toEqual(adventure);
+    const next = event("piece-02", "outing", { adventureId: "outing" });
+    await saveLearning(recordEvent(state, "fern", next));
+    const resumed = learner(await loadLearning());
+    expect(resumed.pendingHelp).toEqual({});
+    expect(resumed).toMatchObject({
+      journey: { cursor: 5, outingProgress: 1 }, adventure: { cursor: 2 }, completed: { "piece-02": "hinted" },
+    });
+  });
+
+  it("keeps completed route evidence on replay and ignores duplicate delivery from the previous run", async () => {
+    await seedProgress(saves.v4);
+    const state = await loadLearning();
+    expect(journeyStops.map(stop => stop.id)).toEqual(v4Route);
+    const finished = state.profiles[1];
+    expect(finished.journey.cursor).toBe(journeyStops.length);
+    const replay = replayJourney(state, finished.id);
+    const first = event("file-01", "again", { journeyPosition: 0 });
+    expect(recordEvent(replay, finished.id, { ...first, id: finished.history[0].id })).toEqual(replay);
+    await saveLearning(recordEvent(replay, finished.id, first));
+    const [other, resumed] = (await loadLearning()).profiles;
+    expect(other).toEqual(state.profiles[0]);
+    expect(resumed.journey).toEqual({ cursor: 1, start: 0, outingProgress: 1, run: 1 });
+    expect(resumed.history.slice(0, -1)).toEqual(finished.history);
+    expect(resumed.history.at(-1)).toMatchObject({ id: first.id, journeyRun: 1, journeyPosition: 0 });
+  });
+
+  it("keeps pause and reset local to the selected legacy explorer", async () => {
+    await seedProgress(saves.v3);
+    const state = await loadLearning();
+    expect(() => recordEvent(state, "moss", event("piece-03"))).toThrow("paused");
+    expect(() => beginVision(state, "moss")).toThrow("paused");
+    const updated = recordEvent(state, "fern", event("piece-03"));
+    await saveLearning(resetProfile(updated, "moss"));
+    const [fern, moss] = (await loadLearning()).profiles;
+    expect(fern).toEqual(updated.profiles[0]);
+    expect(moss.completed).toEqual({});
+    expect(moss).toMatchObject({ settings: { paused: true, sessionLength: 5 }, history: [], milestones: [] });
+  });
+
+  it("rejects changed historical skills before replacing either explorer", async () => {
+    await seedProgress(saves.v4);
+    const altered = structuredClone(saves.v2);
+    altered.profiles[0].history[0].skills = ["rook"];
+    const backup = JSON.stringify({ format: "squarelark-backup", version: 1, state: altered });
+    expect(() => importBackup(backup, saves.v4.revision)).toThrow("Unknown skill evidence");
+    expect(await loadLearning()).toEqual(saves.v4);
+  });
+
+  it("rolls back a failed write and retries once without losing help or accepting a stale replacement", async () => {
+    await seedProgress(saves.v4);
+    const state = await loadLearning();
+    const input = event("piece-02", "outing", { adventureId: "outing" });
+    const next = recordEvent(state, "fern", input);
+    const put = vi.spyOn(IDBObjectStore.prototype, "put").mockImplementationOnce(() => {
+      throw new DOMException("Storage full", "QuotaExceededError");
+    });
+    try {
+      await expect(saveLearning(next)).rejects.toMatchObject({ name: "QuotaExceededError" });
+    } finally { put.mockRestore(); }
+    expect(await loadLearning()).toEqual(state);
+    const committed = await saveLearning(next);
+    expect(recordEvent(committed, "fern", input)).toEqual(committed);
+    await expect(saveLearning(resetProfile(state, "fern"))).rejects.toThrow("Another tab");
+    expect(await loadLearning()).toEqual({ ...next, revision: state.revision + 1 });
   });
 });
 

@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { catalog, worldFor } from "../../src/engine";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const heading = (page: Page, name: string) => page.getByRole("heading", { name, exact: true });
@@ -17,20 +18,15 @@ test("the foundation route teaches with cues, then connects to a replayable roun
   await button(page, "Explore worlds").click();
   const worlds = page.getByRole("group", { name: "Worlds" }).getByRole("button");
   await expect(worlds).toHaveCount(6);
-  const worldActivities = [
-    { name: "Foundation garden", count: 16 },
-    { name: "Piece Parade", count: 30 },
-    { name: "Movement Forest", count: 20 },
-    { name: "Pawn Paths", count: 6 },
-    { name: "Interactions Garden", count: 18 },
-    { name: "Tactics Trail", count: 30 },
-  ];
-  for (const { name: world, count } of worldActivities) {
+  for (const world of ["Foundation garden", "Piece Parade", "Movement Forest", "Pawn Paths", "Interactions Garden", "Tactics Trail"]) {
     await page.getByRole("button", { name: new RegExp(world) }).click();
     const activities = page.getByRole("region", { name: `Activities in ${world}` });
     const missions = activities.locator(".mission-link");
-    await expect(missions).toHaveCount(count);
+    const cards = catalog.filter(m => m.kind !== "notation" && worldFor(m.kind) === world);
+    await expect(missions).toHaveCount(cards.length);
     await expect(missions.first()).toBeEnabled();
+    expect((await missions.locator("strong").allTextContents()).sort()).toEqual(cards.map(m => m.title).sort());
+    await expect(activities.locator(".mission-link:disabled")).toHaveCount(0);
     if (world === "Foundation garden") {
       for (const topic of ["Files", "Ranks", "Light and dark", "Coordinates"]) {
         await expect(activities.locator(".board-topic").filter({ has: heading(page, topic) }).getByRole("button")).toHaveCount(4);
@@ -42,8 +38,9 @@ test("the foundation route teaches with cues, then connects to a replayable roun
       }
     }
     if (world === "Movement Forest") {
-      for (const [section, number] of [["Hungry Knight", 8], ["Rook Treasure Hunt", 6], ["Bishop Maze", 6]] as const) {
-        await expect(activities.locator(".atlas-section").filter({ has: heading(page, section) }).getByRole("button")).toHaveCount(number);
+      for (const [section, kind] of [["Hungry Knight", "knight"], ["Rook Treasure Hunt", "rook"], ["Bishop Maze", "bishop"]]) {
+        const links = activities.locator(".atlas-section").filter({ has: heading(page, section) }).getByRole("button");
+        await expect(links).toHaveCount(cards.filter(m => m.kind === kind).length);
       }
     }
   }

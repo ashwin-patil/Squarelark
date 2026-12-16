@@ -2,6 +2,7 @@ import { Chess } from "chess.js";
 import { describe, expect, it } from "vitest";
 import { dailyCatalog, missionSkills, notationCatalog, validateCatalog } from "../../src/engine";
 import { notationExamples, notationExplanation, notationGame, notationMove, notationPosition, notationPrompt, notationQuestion, notationStages, notationTopic, notationTopics, validateNotation } from "../../src/notation";
+import { notationMoves } from "../fixtures/curriculum";
 
 const example = (id: string) => {
   const found = notationExamples.find(example => example.id === `notation-${id}`);
@@ -10,7 +11,7 @@ const example = (id: string) => {
 };
 describe("bounded legal notation curriculum", () => {
   it("offers 3-5 original tasks per teaching section, with a guided opener and no advanced symbols in basics", () => {
-    expect(validateCatalog(notationCatalog)).toHaveLength(44);
+    expect(validateCatalog(notationCatalog)).toEqual(notationCatalog);
     expect(notationStages).toEqual(["basics", "symbols", "complete", "records"]);
     for (const topic of notationTopics) {
       const tasks = notationExamples.filter(task => task.topic === topic.id);
@@ -26,23 +27,22 @@ describe("bounded legal notation curriculum", () => {
     expect(dailyCatalog.some(m => m.kind === "notation")).toBe(false);
     expect(missionSkills(notationCatalog[0])).toEqual(["notation-pawns"]);
   });
-  it("resolves every authored SAN to independently specified source/destination/promotion coordinates", () => {
-    const expected = [
-      "e2e4", "d2d4", "c2c4", "g1f3", "f1b5", "f1e1", "d1d2", "g1f2",
-      "e4d5", "b1b4", "c3f6", "d5e4", "e1e8", "f1b5", "d8h4", "h5f7",
-      "b1d2", "a1a2", "a1c3", "a7a8q", "h2h1r", "g7h8b", "a7a8n",
-      "e1g1", "e1c1", "e8g8", "e8c8", "e5d6", "d4e3", "b5a6",
-      "e2e4", "e7e5", "g1f3", "h5f7", "d8h4", "e6f7", "d2d4",
-      "e2e4", "a2a3", "g1f3", "f2f3", "b2b4", "g2g4", "c2c4",
-    ];
-    expect(notationExamples.map(task => {
+  it("plays every authored SAN and preserves the original source/destination/promotion by ID", () => {
+    const played = new Map<string, string>();
+    for (const task of notationExamples) {
       validateNotation(task);
       const move = notationMove(task);
       const game = notationGame(task); game.move(move);
       expect(notationPosition(game).pieces.some(piece => piece.square === move.to), task.id).toBe(true);
       expect(notationExplanation(task).length).toBeGreaterThan(0);
-      return move.from + move.to + (move.promotion ?? "");
-    })).toEqual(expected);
+      played.set(task.id, move.from + move.to + (move.promotion ?? ""));
+    }
+    for (const [topic, moves] of Object.entries(notationMoves)) {
+      moves.forEach((move, i) => {
+        const id = `notation-${topic}-0${i + 1}`;
+        expect(played.get(id), id).toBe(move);
+      });
+    }
   });
   it("requires canonical uppercase SAN, disambiguation and accurate check/mate suffixes", () => {
     for (const [id, san] of [["captures-02", "rxb4"], ["disambiguation-01", "Nd2"], ["disambiguation-02", "Ra2"], ["disambiguation-03", "Qac3"], ["checks-01", "Re8"], ["checks-01", "Re8#"]]) {
