@@ -365,14 +365,17 @@ export type RecordInput = {
 // A Date retains its instant, not the timezone in which the attempt was made.
 // Players keep the original Date across retries, even when rebuilding the input.
 type AttemptTime = Pick<LearningEvent, "timestamp" | "localDate" | "timezoneOffset">;
-const attemptTimes = new WeakMap<Date | RecordInput, { id: string; time: AttemptTime }>();
-function attemptTime(input: RecordInput): AttemptTime {
+const attemptTimes = new WeakMap<Date | RecordInput, Map<string, AttemptTime>>();
+function attemptTime(profileId: string, input: RecordInput): AttemptTime {
   const key = input.now ?? input;
-  const captured = attemptTimes.get(key);
-  if (captured?.id === input.id) return captured.time;
+  const attempts = attemptTimes.get(key) ?? new Map<string, AttemptTime>();
+  const identity = JSON.stringify([profileId, input.id]);
+  const captured = attempts.get(identity);
+  if (captured) return captured;
   const now = input.now ?? new Date();
   const time = { timestamp: now.toISOString(), localDate: localDate(now), timezoneOffset: now.getTimezoneOffset() };
-  attemptTimes.set(key, { id: input.id, time });
+  attempts.set(identity, time);
+  attemptTimes.set(key, attempts);
   return time;
 }
 export function recordEvent(state: LearningState, profileId: string, input: RecordInput): LearningState {
@@ -407,7 +410,7 @@ export function recordEvent(state: LearningState, profileId: string, input: Reco
     if (input.outcome === "completed") delete pendingHelp[mission.id];
     else pendingHelp[mission.id] = effectiveHelp;
     const event: LearningEvent = { id: input.id, activityId: mission.id, contentVersion: 1, title: mission.title,
-      skills: missionSkills(mission), ...attemptTime(input),
+      skills: missionSkills(mission), ...attemptTime(profileId, input),
       sessionId: input.sessionId, assistance: effectiveHelp, mode: "digital",
       outcome: input.outcome === "completed" ? "completed" : "practice",
       diagnostic: input.outcome === "completed" ? "solved" : input.outcome,

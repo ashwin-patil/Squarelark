@@ -29,7 +29,7 @@ const { daily, lifetime, rank, awards } = starsFor(profile, localDate());
 
 `saveEvent` accepts the existing `RecordInput`. It saves the attempt, help, cursors, badge evidence and ledger in **one** revision-checked transaction. Only its resolved `newAwards: StarAward[]` is a celebration signal. Each row has `reason`, `subject`, `eventId`, `points` and `localDate`. Resolve the event within that profile. No second save. On rejection show the storage error, do not announce or accept the result, and retain the same ID, time and evidence for retry. On conflict reload and check the explorer and activity are still current before retrying. Redelivering a saved ID returns no new awards.
 
-Retain the original `now` Date object for an attempt (or the same input object when `now` is omitted). The first submission captures the instant, local day and offset together for in-memory retries, even if the device changes timezone. Use a fresh Date for each new attempt.
+Retain the original `now` Date object for an attempt (or the same input object when `now` is omitted). The first submission captures the instant, local day and offset together for in-memory retries, even if the device changes timezone. Captures are separate for each explorer and event ID, even when two attempts share a Date.
 
 `recordEvent` still prepares state for callers using `saveLearning`; neither a proposed state nor temporary play is a successful write. Do not announce rewards from a history diff, reload or restore. The following optional `input.starEvidence` fields are hooks for later producers, **not** automatic claims from ordinary play:
 
