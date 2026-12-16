@@ -57,7 +57,8 @@ test("the foundation route teaches with cues, then connects to a replayable roun
   ];
   for (const [i, stop] of stops.entries()) {
     if (i === 1) await page.reload();
-    await recommended(page).click();
+    const journey = i % 2 === 0;
+    await (journey ? page.getByTestId("continue-journey") : recommended(page)).click();
     await expect(heading(page, stop.title)).toBeVisible();
     const first = square(page, stop.squares[0]);
     if (stop.guided) await expect(first).toHaveAccessibleName(/highlighted goal/);
@@ -71,10 +72,12 @@ test("the foundation route teaches with cues, then connects to a replayable roun
     for (const s of stop.squares) await square(page, s).tap();
     if (i !== 6) await button(page, "Check selection").click();
     await expect(heading(page, "Nicely explored!")).toBeVisible();
-    await button(page, "Continue").click();
+    await button(page, journey ? "Done for now" : "Continue").click();
+    if (journey) await button(page, "Today").click();
   }
-  await expect(recommended(page)).toHaveText("Open Vision practice");
-  await recommended(page).click();
+  await expect(page.getByTestId("continue-journey")).toHaveText("Continue adventure");
+  await expect(recommended(page)).toHaveCount(0);
+  await button(page, "Vision practice").click();
   await button(page, "Start round").click();
   for (const s of ["a4", "b4", "h8", "f2"]) {
     await square(page, s).tap();

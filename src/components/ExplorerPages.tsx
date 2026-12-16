@@ -203,13 +203,13 @@ export function Daily({ profile, onStart, onWorlds }: { profile: Learner; onStar
 }
 
 function CastleArt({ towers, pennant, lights }: { towers: number; pennant: boolean; lights: number }) {
+  const positions = [[160, 28], [78, 55], [242, 55], [119, 68], [37, 76], [283, 76]];
   return <svg className="castle-picture" viewBox="0 0 360 150" role="img" aria-label={`Your castle with ${towers} trail ${towers === 1 ? "tower" : "towers"}, ${lights} lit badge windows${pennant ? " and a golden pennant" : ""}`}>
     <circle cx="280" cy="38" r="20" fill="#eed19a" /><path d="M0 104Q75 57 150 88T360 71v79H0Z" fill="#acbd99" /><path d="M0 127q98-47 203-21 73 12 157-3v47H0Z" fill="#7fa388" />
     <path d="m105 133 1-52 8 1V72h10v10h12V72h10v10h12V72h10v10h12V72h10v10h12V72h10v10h12V72h10v10h13v51z" fill="#e1ce9f" stroke="#416650" strokeWidth="2" />
-    {[0, 1, 2, 3].slice(0, towers).map((_, i) => {
-      const x = [160, 88, 229, 128][i], y = [28, 62, 54, 72][i];
-      return <g key={x} transform={`translate(${x} ${y})`}><path d={`M0 0h8v6h6V0h8v6h6V0h8v18l-4 5v${111-y}H4V23l-4-5z`} fill={i ? "#e1ce9f" : "#f1e4be"} stroke="#416650" strokeWidth="2" /><path d="M14 37v-5q4-8 8 0v5z" fill="#63846b" /></g>;
-    })}
+    {positions.slice(0, towers).map(([x, y], i) =>
+      <g key={x} transform={`translate(${x} ${y})`}><path d={`M0 0h8v6h6V0h8v6h6V0h8v18l-4 5v${111-y}H4V23l-4-5z`} fill={i ? "#e1ce9f" : "#f1e4be"} stroke="#416650" strokeWidth="2" /><path d="M14 37v-5q4-8 8 0v5z" fill="#63846b" /></g>
+    )}
     {pennant && <g><path d="M178 30V6" stroke="#365846" strokeWidth="2" /><path d="M179 6q12-3 23 2l-5 5 5 4q-12-5-23-1z" fill="#e8aa41" stroke="#8e642a" /></g>}
     {Array.from({ length: 10 }, (_, i) => <rect key={i} x={112 + i * 13} y="104" width="6" height="9" rx="3" fill={i < lights ? "#ffd46e" : "#718973"} stroke="#5d775f" />)}
     <path d="M166 135v-13q11-20 23 0v13zm-42 15q14-12 42-16h23q-21 8-24 16z" fill="#b3976a" />
