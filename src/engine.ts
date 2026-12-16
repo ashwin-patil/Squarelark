@@ -140,7 +140,8 @@ export function visionRoundIds(round: number) {
   const start = (round % (visionTargets.length / visionRoundSize)) * visionRoundSize;
   return visionCatalog.slice(start, start + visionRoundSize).map(m => m.id);
 }
-const missions = new Map([...catalog, ...visionCatalog, ...parentVisionCatalog].map(m => [m.id, m]));
+export const registeredMissions = [...catalog, ...visionCatalog, ...parentVisionCatalog];
+const missions = new Map(registeredMissions.map(m => [m.id, m]));
 export const missionById = (id: string): Mission => {
   const mission = missions.get(id);
   if (!mission) throw new Error(`Unknown activity: ${id}`);
@@ -201,11 +202,12 @@ export const worldDefinitions = [
 }[];
 export const dailyKinds: Kind[] = ["piece", "coordinate", "knight", "rook", "bishop", "danger", "fork", "pawn"];
 export const kinds: Kind[] = [...dailyKinds, "movement", "interaction", "tactic", "notation"];
-export function worldFor(kind: Kind) {
+export function worldDefinitionFor(kind: Kind) {
   const world = worldDefinitions.find(definition => definition.kinds.some(worldKind => worldKind === kind));
   if (!world) throw new Error(`No world is configured for activity kind: ${kind}`);
-  return world.name;
+  return world;
 }
+export const worldFor = (kind: Kind) => worldDefinitionFor(kind).name;
 
 const xy = (s: string) => [s.charCodeAt(0) - 97, Number(s[1])] as const;
 function clearRay(from: string, to: string, pieces: Piece[]) {

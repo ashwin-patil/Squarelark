@@ -2,10 +2,10 @@ import { catalog, isVision, missionById, movementActivities, pieceTeachingOrder,
 import type { Learner } from "./learning";
 
 export const foundationTopics = [
-  { title: "Files", activities: ["file-01", "file-02", "square-03", "file-03"] },
-  { title: "Ranks", activities: ["rank-01", "rank-02", "square-04", "rank-03"] },
-  { title: "Light and dark", activities: ["shade-01", "square-02", "square-06", "shade-02"] },
-  { title: "Coordinates", activities: ["square-01", "place-01", "square-05", "place-02"] },
+  { conceptId: "board.files", title: "Files", activities: ["file-01", "file-02", "square-03", "file-03"] },
+  { conceptId: "board.ranks", title: "Ranks", activities: ["rank-01", "rank-02", "square-04", "rank-03"] },
+  { conceptId: "board.shade", title: "Light and dark", activities: ["shade-01", "square-02", "square-06", "shade-02"] },
+  { conceptId: "board.coordinates", title: "Coordinates", activities: ["square-01", "place-01", "square-05", "place-02"] },
 ];
 const topicOf = (id: string) => isVision(id) ? foundationTopics[3] : foundationTopics.find(topic => topic.activities.includes(id));
 const firstSteps = foundationTopics.flatMap(topic => topic.activities.slice(0, 2));
