@@ -55,7 +55,8 @@ function select(profile: Learner, today: string, id: string): DailyPuzzleSet["st
     const source = curriculum.lookup(event);
     return curriculum.forConcept(source.conceptId).filter(exercise => eligible(exercise) &&
       exercise.variant.kind === "transfer" && exercise.variant.from.activityId === source.activityId &&
-      exercise.variant.from.contentVersion === source.contentVersion && !seen.has(exercise.activityId));
+      exercise.variant.from.contentVersion === source.contentVersion && !seen.has(exercise.activityId) &&
+      (profile.pendingHelp[exercise.activityId] ?? "independent") === "independent");
   })[0];
   const used = new Set(transfer ? [transfer.activityId] : []);
   function choose(candidate: Exercise | undefined, purpose: Purpose): Step {
@@ -73,13 +74,12 @@ function select(profile: Learner, today: string, id: string): DailyPuzzleSet["st
   const dueByEvent = new Map(queue.map(item => [item.reason.eventId, item]));
   const available = (exercise: Exercise) => eligible(exercise) && !used.has(exercise.activityId) &&
     (exercise.difficulty !== "challenge" || seen.has(exercise.activityId));
-  const checked = new Set<string>();
+  const resolved = new Set<string>();
   let revisit: Exercise | undefined;
   for (const event of recent) {
     const source = curriculum.lookup(event);
-    if (event.localDate < earliest || source.mode !== "world" || event.diagnostic === "progress" ||
-      (event.outcome === "practice" && !event.diagnostic) || checked.has(source.conceptId)) continue;
-    checked.add(source.conceptId);
+    if (event.localDate < earliest || source.mode !== "world" || resolved.has(source.conceptId)) continue;
+    if (independentEvents.has(event.id)) resolved.add(source.conceptId);
     if (!eligible(source) || (event.outcome === "completed" && event.assistance !== "hinted")) continue;
     const due = dueByEvent.get(event.id);
     if (due?.reason.kind !== "retry" && due?.reason.kind !== "assisted") continue;

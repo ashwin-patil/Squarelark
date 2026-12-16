@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { dailyPuzzleCatalog, dailyPuzzleSetFor, type DailyPuzzleSet } from "../../src/dailyPuzzles";
 import { correctMovementTrace, exactTargets, missionById, validateCatalog } from "../../src/engine";
-import { createProfile, ensureDailyPuzzles, exportBackup, importBackup, localDate, recordEvent, retainHelp, validateState } from "../../src/learning";
+import { createProfile, ensureDailyPuzzles, exportBackup, importBackup, localDate, recordEvent, resetProfile, retainHelp, validateState } from "../../src/learning";
 import { explorer, play, returning, start, visit } from "../fixtures/recall";
 
 const learner = () => explorer().profiles[0];
@@ -63,6 +63,19 @@ describe("SQ-13 AC-01: daily puzzle selection and calendar", () => {
     }
   });
 
+  it.each(["hinted", "demonstrated"] as const)("does not present a board with pending %s help as unseen transfer", assistance => {
+    const solved = play(explorer(), "move-rook-02");
+    const helped = retainHelp(solved, solved.activeId!, "move-rook-04", assistance);
+    expect(dailyPuzzleSetFor(helped.profiles[0], {}, returning.today).steps[2].purpose).not.toBe("transfer");
+  });
+
+  it("uses the active miss when a quick correction did not resolve the scheduler's retry", () => {
+    const miss = play(explorer(), "place-01", visit, { outcome: "wrong-answer" });
+    const corrected = play(miss, "place-01", visit);
+    expect(dailyPuzzleSetFor(corrected.profiles[0], {}, returning.today).steps[1])
+      .toMatchObject({ activityId: "square-05", purpose: "detective" });
+  });
+
   it("does not label solved, stale, future-dated, or ineligible difficulty as detective work", () => {
     const miss = play(explorer(), "place-01", visit, { outcome: "wrong-answer" });
     const recovered = play(miss, "place-02", returning);
@@ -79,6 +92,23 @@ describe("SQ-13 AC-01: daily puzzle selection and calendar", () => {
   });
 
   describe("SQ-13 AC-02: puzzle provenance", () => {
+    it("rejects a pre-reset attempt even when the new set has the same date and first board", () => {
+      const state = explorer();
+      const id = state.activeId!;
+      const opened = ensureDailyPuzzles(state, id, start);
+      const recreated = ensureDailyPuzzles(resetProfile(opened, id), id, start);
+      const before = opened.profiles[0].puzzles![start];
+      expect(recreated.profiles[0].puzzles![start]).toEqual(before);
+      const stale = {
+        id: "stale", activityId: before.steps[0].activityId, sessionId: "old-tab",
+        outcome: "completed", assistance: "independent",
+        puzzle: { day: start, position: 0 }, puzzleResetId: opened.profiles[0].journey.resetId,
+      } as const;
+      expect(() => recordEvent(recreated, id, stale)).toThrow("This set has changed");
+      const fresh = { ...stale, id: "fresh", puzzleResetId: recreated.profiles[0].journey.resetId };
+      expect(recordEvent(recreated, id, fresh).profiles[0].puzzles![start].solvedEventIds).toEqual(["fresh"]);
+    });
+
     it("advances only the pinned puzzle cursor and keeps the visit and actual solve date", () => {
       const state = explorer();
       const profile = state.profiles[0];

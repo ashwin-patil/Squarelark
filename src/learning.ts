@@ -323,6 +323,7 @@ export type RecordInput = {
   id: string; activityId: string; sessionId: string; assistance: Assistance; outcome: "completed" | PracticeDiagnostic;
   now?: Date; adventureId?: string; visionRoundId?: string; visionMode?: "round" | "parent"; journeyPosition?: number;
   puzzle?: PuzzleProvenance;
+  puzzleResetId?: string;
 };
 export function recordEvent(state: LearningState, profileId: string, input: RecordInput): LearningState {
   const mission = missionById(input.activityId), now = input.now ?? new Date();
@@ -343,7 +344,7 @@ export function recordEvent(state: LearningState, profileId: string, input: Reco
     if (input.puzzle) {
       const { day, position } = puzzleProvenanceSchema.parse(input.puzzle);
       const set = p.puzzles?.[day];
-      if (set?.cursor !== position || set.steps[position].activityId !== mission.id || input.adventureId ||
+      if (input.puzzleResetId !== p.journey.resetId || set?.cursor !== position || set.steps[position].activityId !== mission.id || input.adventureId ||
         input.journeyPosition !== undefined || input.visionRoundId || input.visionMode || input.sessionId === p.adventure?.id) {
         throw new Error("This set has changed. Return to Daily Puzzles.");
       }

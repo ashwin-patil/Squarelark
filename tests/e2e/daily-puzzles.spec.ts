@@ -84,3 +84,37 @@ test("SQ-13 AC-02: puzzles save separately, resume offline, retry a failed write
   await expect(status(3)).toBeVisible();
   expect(await page.evaluate(readProgress)).toEqual(after);
 });
+
+test("SQ-13 AC-02: reading latest discards a pending puzzle solve after another tab resets the explorer", async ({ page, context }) => {
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await page.goto("/");
+  await page.getByRole("textbox").fill("Kestrel");
+  await page.getByTestId("create-profile").click();
+  await openPractice(page, "Daily Puzzles");
+  await button("Start puzzles").click();
+
+  const other = await context.newPage();
+  const otherButton = (name: string) => other.getByRole("button", { name, exact: true });
+  await other.goto("/");
+  await otherButton("Grown-ups").click();
+  await other.getByLabel("What is 3 plus 4?").fill("7");
+  await otherButton("Open grown-up settings").click();
+  await otherButton("Reset learning progress").click();
+  await otherButton("Confirm reset").click();
+  await openPractice(other, "Daily Puzzles");
+  await expect(otherButton("Start puzzles")).toBeVisible();
+  const recreated = await other.evaluate(readProgress);
+
+  await page.getByTestId("square-d4").click();
+  await expect(button("Retry saving this action")).toBeVisible();
+  await button("Read latest saved progress").click();
+  await expect(page.getByRole("heading", { name: "Daily Puzzles", exact: true })).toBeVisible();
+  await expect(button("Retry saving this action")).toHaveCount(0);
+  expect(await page.evaluate(readProgress)).toEqual(recreated);
+  await button("Start puzzles").click();
+  await page.getByTestId("square-d4").click();
+  await expect(button("Next puzzle")).toBeVisible();
+  const { history } = (await page.evaluate(readProgress)).profiles[0];
+  expect(history).toHaveLength(1);
+  expect(history[0].puzzle?.position).toBe(0);
+});

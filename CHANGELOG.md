@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Add three [Daily Puzzles](docs/DAILY_PUZZLES.md) under Practice: familiar boards, recent revisits, and learned rules on new boards when the explorer's history supports them. Keep unfinished sets across local days and allow unscored replay without moving the Daily adventure, Journey, or Vision.
+- Add three [Daily Puzzles](docs/DAILY_PUZZLES.md) under Practice: familiar boards, recent revisits, and learned rules on new boards when the explorer's history supports them. Keep unfinished sets across local days, discard stale answers after a profile reset, and allow unscored replay without moving the Daily adventure, Journey, or Vision.
 
 - Put buddy choice and optional nickname first, then make Play or Continue the main Adventure action. Keep the map and grown-up settings easy to reach, group side activities under Practice, and put the journal under Treasure without changing saved routes or activity rules.
 

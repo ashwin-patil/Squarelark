@@ -18,7 +18,7 @@ import NotationPlayer, { NotationLobby } from "../components/NotationPlayer";
 
 type Screen = "profiles" | "today" | "journey" | "practice" | "daily" | "puzzles" | "worlds" | "vision" | "notation" | "castle" | "journal" | "grownups" | "lesson";
 type Source = "practice" | "journey" | "worlds" | "daily" | "puzzles" | "trail" | "vision" | "parentVision" | "notation";
-type PuzzlePlay = PuzzleProvenance & { replay: boolean };
+type PuzzlePlay = PuzzleProvenance & { replay: boolean; resetId?: string };
 type Outing = {
   key: string; profileId: string; mission: Mission; source: Source; sessionId: string;
   adventureId?: string; visionRoundId?: string; visionCursor?: number; journeyPosition?: number; title: string; firstTrophy: boolean; introduced: boolean;
@@ -105,7 +105,8 @@ export default function Home() {
       const a = ongoing.current;
       if (!learner || previous?.id !== learner.id || (a && (a.profileId !== learner.id || learner.settings.paused ||
         a.adventureId && (learner.adventure?.id !== a.adventureId || learner.adventure?.missionIds[learner.adventure.cursor] !== a.mission.id) ||
-        a.puzzle && (learner.puzzles?.[a.puzzle.day]?.cursor !== (a.puzzle.replay ? 3 : a.puzzle.position) ||
+        a.puzzle && (learner.journey.resetId !== a.puzzle.resetId ||
+          learner.puzzles?.[a.puzzle.day]?.cursor !== (a.puzzle.replay ? 3 : a.puzzle.position) ||
           learner.puzzles?.[a.puzzle.day]?.steps[a.puzzle.position].activityId !== a.mission.id) ||
         a.journeyPosition !== undefined && (learner.journey.cursor !== a.journeyPosition ||
           learner.journey.resetId !== previous.journey.resetId || learner.journey.run !== previous.journey.run ||
@@ -154,7 +155,8 @@ export default function Home() {
     if ((source === "vision" || source === "journey" && isVision(m.id)) && (!round || visionRoundIds(round.index)[round.cursor] !== m.id)) return;
     if (source === "parentVision" && !isParentVision(m.id)) return;
     const next = {
-      key: crypto.randomUUID(), profileId: p.id, mission: m, source, sessionId: a?.id ?? visit, puzzle,
+      key: crypto.randomUUID(), profileId: p.id, mission: m, source, sessionId: a?.id ?? visit,
+      puzzle: puzzle && { ...puzzle, resetId: p.journey.resetId },
       adventureId: a?.id, visionRoundId: round?.id, visionCursor: round?.cursor, journeyPosition,
       firstTrophy: !puzzle && m.id === firstKnight?.id && !p.completed[m.id],
       introduced: round ? round.cursor > 0 : p.introduced.includes(m.kind) && !(a && a.cursor === 0 && a.introducedKind === m.kind),
@@ -249,7 +251,7 @@ export default function Home() {
     return persist(s => recordEvent(s, a.profileId, {
       ...event, activityId: a.mission.id, sessionId: a.sessionId, adventureId: a.adventureId, visionRoundId: a.visionRoundId,
       visionMode: a.source === "parentVision" ? "parent" : a.source === "vision" ? "round" : undefined,
-      ...(a.puzzle ? { puzzle: { day: a.puzzle.day, position: a.puzzle.position } } : {}),
+      ...(a.puzzle ? { puzzle: { day: a.puzzle.day, position: a.puzzle.position }, puzzleResetId: a.puzzle.resetId } : {}),
       ...(a.source === "journey" && a.journeyPosition !== undefined && event.outcome === "completed" &&
         (!isVision(a.mission.id) || a.visionCursor === visionRoundSize - 1) ? { journeyPosition: a.journeyPosition } : {}),
     }));
