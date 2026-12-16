@@ -220,6 +220,34 @@ describe("AC-02: saved rewards", () => {
     stars.awards.splice(3, 0, { ...bonus, eventId: history[0].id });
     expect(() => importBackup(JSON.stringify({ format: "squarelark-backup", version: 1, state }), 0)).toThrow(/badge/i);
   });
+
+  it("requires the badge and credit at the first eligible post-upgrade solve, not a later replay", () => {
+    const earned = play(play(play(explorer(), "fork-01"), "fork-02"), "fork-03", returning);
+    const state = play(earned, "fork-03", { today: "2028-03-02", sessionId: "later" });
+    const restore = () => importBackup(JSON.stringify({ format: "squarelark-backup", version: 1, state }), 0);
+    expect(totals(restore()).lifetime).toBe(85);
+    const { badges, stars, history } = state.profiles[0];
+    const badge = badges.pop()!, bonus = stars.awards.pop()!;
+    expect(() => restore()).toThrow(/badge/i);
+    const later = history.at(-1)!;
+    badges.push({ ...badge, evidence: [...badge.evidence, later.id], awardedAt: later.timestamp });
+    stars.awards.push({ ...bonus, eventId: later.id });
+    expect(() => restore()).toThrow(/badge/i);
+  });
+
+  it("cannot import independent credit by dropping stronger help before the same board is finished", () => {
+    let state = play(explorer(), "knight-01", visit, { outcome: "illegal-move", assistance: "hinted" });
+    state = play(state, "knight-02");
+    state = play(state, "knight-01", returning);
+    const valid = importBackup(exportBackup(state), 0);
+    expect(totals(valid).lifetime).toBe(15);
+    expect(totals(importBackup(exportBackup(play(valid, "knight-01", returning)), 0)).lifetime).toBe(20);
+    const { history, completed, stars } = state.profiles[0];
+    history[2].assistance = "independent";
+    completed["knight-01"] = "independent";
+    stars.awards.push({ ...stars.awards.at(-1)!, reason: "independent" });
+    expect(() => importBackup(JSON.stringify({ format: "squarelark-backup", version: 1, state }), 0)).toThrow(/help|assistance/i);
+  });
 });
 
 it("AC-03: participation rank neither awards mastery nor changes readiness", () => {
