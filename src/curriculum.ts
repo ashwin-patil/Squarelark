@@ -19,7 +19,7 @@ type Recommendation = { kind: "foundation" | "review" | "explore"; mission: Miss
 export function recommend(profile: Learner, sessionId?: string): Recommendation {
   const route = stopsFor(profile.journey);
   const current = route[profile.journey.cursor];
-  if (route === journeyStops && current && !isVisionJourneyStop(current) &&
+  if (route === journeyStops && current && !isVisionJourneyStop(current) && !profile.completed[current.id] &&
     (current.kind === "piece" || current.kind === "movement")) return { kind: "explore", mission: current };
   const first = firstSteps.find(id => !profile.completed[id]);
   if (first) return { kind: "foundation", mission: missionById(first) };
