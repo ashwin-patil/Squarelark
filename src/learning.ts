@@ -55,7 +55,10 @@ const previousV5StateSchema = previousV4StateSchema.extend({
   version: z.literal(5), profiles: z.array(previousV5ProfileSchema),
 });
 const profileSchema = previousV5ProfileSchema.extend({
-  journey: journeySchema.extend({ classicThroughRun: z.number().int().nonnegative().optional() }),
+  journey: journeySchema.extend({
+    classicThroughRun: z.number().int().nonnegative().optional(),
+    resetId: z.uuid().optional(),
+  }),
 });
 const stateSchema = previousV5StateSchema.extend({
   version: z.literal(6), profiles: z.array(profileSchema),
@@ -242,7 +245,7 @@ export function deleteProfile(state: LearningState, id: string) {
 }
 export function resetProfile(state: LearningState, id: string) {
   return updateProfile(state, id, p => ({ ...p, completed: {}, pendingHelp: {}, history: [], introduced: [], badges: [], milestones: [],
-    adventure: null, vision: { ...p.vision, round: null }, journey: emptyJourney() }));
+    adventure: null, vision: { ...p.vision, round: null }, journey: { ...emptyJourney(), resetId: crypto.randomUUID() } }));
 }
 export function setVisionOrientation(state: LearningState, id: string, orientation: Orientation) {
   return updateProfile(state, id, p => ({ ...p, vision: { ...p.vision, orientation } }));

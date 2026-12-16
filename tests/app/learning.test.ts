@@ -642,6 +642,18 @@ describe("saved explorer compatibility", () => {
     expect(() => migrate(invalid)).toThrow(/journey/i);
   });
 
+  it("distinguishes repeated first-stop resets from unrelated edits across saves and backups", async () => {
+    const start = scout(), id = start.activeId!;
+    const reset = await saveLearning(resetProfile(start, id));
+    expect(learner(reset).journey).not.toEqual(learner(start).journey);
+    const renamed = renameProfile(await loadLearning(), id, "Fern", "frog");
+    const restored = importBackup(exportBackup(renamed), renamed.revision);
+    expect(learner(restored).journey).toEqual(learner(reset).journey);
+    const again = resetProfile(restored, id);
+    expect(learner(again).journey).not.toEqual(learner(reset).journey);
+    expect(learner(again).journey).toMatchObject({ run: 0, cursor: 0 });
+  });
+
   it("keeps pause and reset local to the selected legacy explorer", async () => {
     await seedProgress(saves.v3);
     const state = await loadLearning();

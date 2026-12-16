@@ -205,18 +205,40 @@ test("a stale mission remains retryable without overwriting another tab's change
   await expect(page.locator(".history-list li").filter({ hasText: "Completed" })).toHaveCount(1);
 });
 
-for (const route of ["classic", "replayed"]) {
+test("a nickname edit in another tab keeps a first-stop journey answer retryable", async ({ page, context }) => {
+  await newExplorer(page, "Fern");
+  await page.getByTestId("continue-journey").click();
+  const other = await context.newPage();
+  await other.goto("/");
+  await grownups(other);
+  await other.getByLabel("Nickname", { exact: true }).fill("Moss");
+  await button(other, "Save explorer details").click();
+  await expect(button(other, "Switch profile: Moss")).toBeVisible();
+  await button(page, "Pawn").click();
+  await button(page, "Read latest saved progress").click();
+  await button(page, "Retry saving this action").click();
+  await expect(button(page, "Next: Pawn parcel path")).toBeVisible();
+  expect((await page.evaluate(readProgress)).profiles[0]).toMatchObject({
+    name: "Moss", history: [{ activityId: "piece-04", journeyPosition: 0, journeyRun: 0 }],
+  });
+});
+
+for (const route of ["classic", "replayed", "new", "hinted"]) {
   test(`reading a reset in another tab closes the ${route} journey at the same cursor`, async ({ page, context }) => {
     await page.goto("/");
     await expect(page.getByTestId("create-profile")).toBeVisible();
     if (route === "classic") await page.evaluate(seedProgress, classicStart);
     else {
       const state = createProfile(emptyState(), "Fern", "owl");
-      await page.evaluate(seedProgress, replayJourney(state, state.activeId!));
+      await page.evaluate(seedProgress, route === "replayed" ? replayJourney(state, state.activeId!) : state);
     }
     await page.reload();
     await page.getByTestId("continue-journey").click();
     await expect(heading(page, route === "classic" ? "Follow the lanterns" : "Meet the pawn")).toBeVisible();
+    if (route === "hinted") {
+      await button(page, "Get a hint").click();
+      await expect(button(page, "Show me")).toBeVisible();
+    }
 
     const other = await context.newPage();
     await other.goto("/");
@@ -230,13 +252,17 @@ for (const route of ["classic", "replayed"]) {
       await button(page, "Check selection").click();
     } else await button(page, "Pawn").click();
     await expect(page.getByText(/Change not saved\. Another tab/)).toBeVisible();
+    await expect(button(page, "Retry saving this action")).toBeVisible();
     await button(page, "Read latest saved progress").click();
     await expect(page.locator(".journey-entry").getByRole("heading")).toHaveText("Meet the pawn");
+    await expect(button(page, "Retry saving this action")).toHaveCount(0);
+    expect((await page.evaluate(readProgress)).profiles[0]).toMatchObject({ history: [], journey: { cursor: 0, run: 0 } });
     await page.getByTestId("continue-journey").click();
+    await expect(button(page, "Get a hint")).toBeVisible();
     await button(page, "Pawn").click();
     await expect(button(page, "Next: Pawn parcel path")).toBeVisible();
     expect((await page.evaluate(readProgress)).profiles[0].history).toMatchObject([
-      { activityId: "piece-04", journeyPosition: 0, journeyRun: 0 },
+      { activityId: "piece-04", journeyPosition: 0, journeyRun: 0, assistance: "independent" },
     ]);
   });
 }

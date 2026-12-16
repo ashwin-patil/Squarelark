@@ -93,7 +93,8 @@ export default function Home() {
       if (!learner || previous?.id !== learner.id || (a && (a.profileId !== learner.id || learner.settings.paused ||
         a.adventureId && (learner.adventure?.id !== a.adventureId || learner.adventure?.missionIds[learner.adventure.cursor] !== a.mission.id) ||
         a.journeyPosition !== undefined && (learner.journey.cursor !== a.journeyPosition ||
-          learner.journey.run !== previous.journey.run || stopsFor(learner.journey) !== stopsFor(previous.journey)) ||
+          learner.journey.resetId !== previous.journey.resetId || learner.journey.run !== previous.journey.run ||
+          stopsFor(learner.journey) !== stopsFor(previous.journey)) ||
         a.visionRoundId && (learner.vision.round?.id !== a.visionRoundId || learner.vision.round?.cursor !== a.visionCursor)))) {
         show(learner ? (previous?.id === learner.id && (a?.source === "vision" || a?.source === "parentVision") ? "vision" : "today") : "profiles");
       } else if (screen !== "lesson") setRefreshKey(n => n + 1);
