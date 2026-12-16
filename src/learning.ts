@@ -3,6 +3,8 @@ import { dailyCatalog, dailyKinds, isGuided, isParentVision, isVision, kinds, mi
 import { orientations, type Orientation } from "./game";
 import { notationStages, notationTopic, type NotationStage } from "./notation";
 import { classicPositionFor, classicStops, isVisionJourneyStop, stopsFor } from "./journey";
+import { awardDetails, earnedStars, emptyStars, starEvidenceSchema, starsSchema, validateStars } from "./stars";
+export { rankFor, starsFor, type StarAward } from "./stars";
 
 const assistance = z.enum(["independent", "hinted", "demonstrated"]);
 export type Assistance = z.infer<typeof assistance>;
@@ -20,7 +22,8 @@ const previousEventSchema = z.strictObject({
 });
 const diagnostic = z.enum(["wrong-answer", "bad-trace", "illegal-move", "progress", "unsolved", "solved"]);
 type PracticeDiagnostic = Exclude<z.infer<typeof diagnostic>, "solved">;
-const eventSchema = previousEventSchema.extend({ diagnostic: diagnostic.optional() });
+const previousV5EventSchema = previousEventSchema.extend({ diagnostic: diagnostic.optional() });
+const eventSchema = previousV5EventSchema.extend({ starEvidence: starEvidenceSchema.optional() });
 const badgeSchema = z.strictObject({ id: z.string(), evidence: z.array(z.string()).min(3), awardedAt: z.string().datetime() });
 const adventureSchema = z.strictObject({
   id: z.string().min(1), localDate: dateKey, missionIds: z.array(z.string()).min(4).max(5),
@@ -50,18 +53,24 @@ const previousV4StateSchema = z.strictObject({
   version: z.literal(4), revision: z.number().int().nonnegative(), activeId: z.string().nullable(),
   profiles: z.array(previousV4ProfileSchema),
 });
-const previousV5ProfileSchema = previousV4ProfileSchema.extend({ history: z.array(eventSchema) });
+const previousV5ProfileSchema = previousV4ProfileSchema.extend({ history: z.array(previousV5EventSchema) });
 const previousV5StateSchema = previousV4StateSchema.extend({
   version: z.literal(5), profiles: z.array(previousV5ProfileSchema),
 });
-const profileSchema = previousV5ProfileSchema.extend({
+const previousV6ProfileSchema = previousV5ProfileSchema.extend({
   journey: journeySchema.extend({
     classicThroughRun: z.number().int().nonnegative().optional(),
     resetId: z.uuid().optional(),
   }),
 });
-const stateSchema = previousV5StateSchema.extend({
-  version: z.literal(6), profiles: z.array(profileSchema),
+const previousV6StateSchema = previousV5StateSchema.extend({
+  version: z.literal(6), profiles: z.array(previousV6ProfileSchema),
+});
+const profileSchema = previousV6ProfileSchema.extend({
+  history: z.array(eventSchema), stars: starsSchema,
+});
+const stateSchema = previousV6StateSchema.extend({
+  version: z.literal(7), profiles: z.array(profileSchema),
 });
 const previousV3StateSchema = z.strictObject({
   version: z.literal(3), revision: z.number().int().nonnegative(), activeId: z.string().nullable(),
@@ -89,7 +98,7 @@ const emptyJourney = (cursor = 0, run = 0): Learner["journey"] => ({ cursor, sta
 const initialJourney = (profile: Pick<Learner, "completed"> & Partial<Pick<Learner, "history">>) => ({
   ...emptyJourney(classicPositionFor(profile)), classicThroughRun: 0,
 });
-export const emptyState = (): LearningState => ({ version: 6, revision: 0, activeId: null, profiles: [] });
+export const emptyState = (): LearningState => ({ version: 7, revision: 0, activeId: null, profiles: [] });
 function journeyEvidenceMatches(profile: Learner, index: number, event: LearningEvent) {
   const stop = stopsFor(profile.journey, event.journeyRun)[index];
   if (!stop || event.outcome !== "completed") return false;
@@ -190,6 +199,11 @@ export function validateState(input: unknown): LearningState {
     for (const badge of p.badges) {
       const evidence = qualifyingEvidence(p, badge.id, true).filter(e => badge.evidence.includes(e.id));
       if (!skills.some(s => s.id === badge.id) || !unique(badge.evidence) || evidence.length !== badge.evidence.length || !evidenceReady(evidence, badge.id)) throw new Error("Broken badge evidence.");
+      const trigger = evidence.at(-1)!;
+      if (p.history.indexOf(trigger) >= p.stars.start &&
+          (trigger.timestamp !== badge.awardedAt || evidence.some((e, i) => e.id !== badge.evidence[i] || e.activityId === "square-01"))) {
+        throw new Error("Invalid badge award event.");
+      }
     }
     const totals = practice(p);
     for (const id of p.milestones) {
@@ -211,13 +225,14 @@ export function validateState(input: unknown): LearningState {
         throw new Error("Vision round cursor has no matching completion evidence.");
       }
     }
+    validateStars(p);
   }
   return state;
 }
 export function createProfile(state: LearningState, name: string, avatar: string): LearningState {
   const profile: Learner = { id: crypto.randomUUID(), name: name.trim().slice(0, 24) || `Explorer ${state.profiles.length + 1}`,
     avatar: z.enum(["owl", "fox", "frog"]).parse(avatar), completed: {}, pendingHelp: {}, history: [], introduced: [], badges: [], milestones: [],
-    adventure: null, vision: emptyVision(), notationStage: "basics", journey: emptyJourney(), settings: { paused: false, sessionLength: 4 } };
+    adventure: null, vision: emptyVision(), notationStage: "basics", journey: emptyJourney(), stars: emptyStars(), settings: { paused: false, sessionLength: 4 } };
   return { ...state, activeId: profile.id, profiles: [...state.profiles, profile] };
 }
 export function updateProfile(state: LearningState, id: string, change: (profile: Learner) => Learner): LearningState {
@@ -245,7 +260,7 @@ export function deleteProfile(state: LearningState, id: string) {
 }
 export function resetProfile(state: LearningState, id: string) {
   return updateProfile(state, id, p => ({ ...p, completed: {}, pendingHelp: {}, history: [], introduced: [], badges: [], milestones: [],
-    adventure: null, vision: { ...p.vision, round: null }, journey: { ...emptyJourney(), resetId: crypto.randomUUID() } }));
+    adventure: null, vision: { ...p.vision, round: null }, journey: { ...emptyJourney(), resetId: crypto.randomUUID() }, stars: emptyStars() }));
 }
 export function setVisionOrientation(state: LearningState, id: string, orientation: Orientation) {
   return updateProfile(state, id, p => ({ ...p, vision: { ...p.vision, orientation } }));
@@ -309,6 +324,7 @@ export function ensureAdventure(state: LearningState, id: string, today = localD
 export type RecordInput = {
   id: string; activityId: string; sessionId: string; assistance: Assistance; outcome: "completed" | PracticeDiagnostic;
   now?: Date; adventureId?: string; visionRoundId?: string; visionMode?: "round" | "parent"; journeyPosition?: number;
+  starEvidence?: LearningEvent["starEvidence"];
 };
 export function recordEvent(state: LearningState, profileId: string, input: RecordInput): LearningState {
   const mission = missionById(input.activityId), now = input.now ?? new Date();
@@ -316,6 +332,7 @@ export function recordEvent(state: LearningState, profileId: string, input: Reco
     if (p.history.some(e => e.id === input.id)) return p;
     if (p.settings.paused) throw new Error("This explorer is paused in grown-up settings.");
     if (input.outcome !== "completed" && !supportsPractice(mission, input.outcome)) throw new Error("Invalid attempt diagnostic.");
+    if (input.starEvidence?.dailySet && input.adventureId) throw new Error("Daily adventure is not a daily puzzle set.");
     if (input.adventureId && (p.adventure?.id !== input.adventureId || p.adventure.missionIds[p.adventure.cursor] !== mission.id)) throw new Error("This adventure has changed. Return to Today.");
     if (input.journeyPosition !== undefined) {
       const stop = stopsFor(p.journey)[input.journeyPosition];
@@ -345,12 +362,13 @@ export function recordEvent(state: LearningState, profileId: string, input: Reco
       sessionId: input.sessionId, assistance: effectiveHelp, mode: "digital",
       outcome: input.outcome === "completed" ? "completed" : "practice",
       diagnostic: input.outcome === "completed" ? "solved" : input.outcome,
+      ...(input.starEvidence ? { starEvidence: starEvidenceSchema.parse(input.starEvidence) } : {}),
       ...(input.outcome === "completed" && input.journeyPosition !== undefined
         ? { journeyPosition: input.journeyPosition, journeyRun: p.journey.run } : {}),
       ...(input.visionRoundId ? { vision: { roundId: input.visionRoundId, orientation: p.vision.orientation, mode: "round" as const } }
         : parentVision ? { vision: { orientation: p.vision.orientation, mode: "parent" as const } } : {}) };
     const introducesKind = !isVision(mission.id) && (input.outcome !== "illegal-move" || mission.kind === "notation");
-    return awards({ ...p, pendingHelp, history: [...p.history, event],
+    const next = awards({ ...p, pendingHelp, history: [...p.history, event],
       introduced: introducesKind ? [...new Set([...p.introduced, mission.kind])] : p.introduced,
       completed: input.outcome === "completed" && !Object.hasOwn(p.completed, mission.id) ? { ...p.completed, [mission.id]: effectiveHelp } : p.completed,
       adventure: input.adventureId && input.outcome === "completed" && p.adventure ? { ...p.adventure, cursor: p.adventure.cursor + 1 } : p.adventure,
@@ -359,34 +377,40 @@ export function recordEvent(state: LearningState, profileId: string, input: Reco
         : p.journey,
       vision: input.visionRoundId && input.outcome === "completed" && round ? { ...p.vision, round: { ...round, cursor: round.cursor + 1 } } : p.vision,
     }, event.timestamp);
+    return { ...next, stars: { ...next.stars, awards: earnedStars(next) } };
   });
+}
+function upgradeStars(input: unknown): LearningState {
+  const old = previousV6StateSchema.parse(input);
+  return validateState({ ...old, version: 7, profiles: old.profiles.map(p => ({ ...p, stars: emptyStars(p.history.length) })) });
 }
 export function migrate(input: unknown): LearningState {
   if (input === undefined) return emptyState();
+  if (typeof input === "object" && input !== null && "version" in input && input.version === 6) return upgradeStars(input);
   if (typeof input === "object" && input !== null && "version" in input && input.version === 1) {
     const old = z.strictObject({
       version: z.literal(1), activeId: z.string().nullable(),
       profiles: z.array(z.strictObject({ id: z.string(), name: z.string(), avatar: z.string(), completed: z.record(z.string(), assistance) })),
     }).parse(input);
     // Legacy completions have no timestamps or sessions. Preserve keepsakes, never invent mastery/calendar evidence.
-    return validateState({ version: 6, revision: 0, activeId: old.activeId, profiles: old.profiles.map(p => ({
+    return upgradeStars({ version: 6, revision: 0, activeId: old.activeId, profiles: old.profiles.map(p => ({
       ...p, pendingHelp: {}, history: [], badges: [], milestones: [], introduced: [...new Set(Object.keys(p.completed).map(id => missionById(id).kind))],
       adventure: null, vision: emptyVision(), notationStage: "basics", journey: initialJourney(p), settings: { paused: false, sessionLength: 4 },
     })) });
   }
   if (typeof input === "object" && input !== null && "version" in input && (input.version === 4 || input.version === 5)) {
     const old = input.version === 4 ? previousV4StateSchema.parse(input) : previousV5StateSchema.parse(input);
-    return validateState({ ...old, version: 6, profiles: old.profiles.map(p => ({
+    return upgradeStars({ ...old, version: 6, profiles: old.profiles.map(p => ({
       ...p, journey: { ...p.journey, classicThroughRun: p.journey.run },
     })) });
   }
   if (typeof input === "object" && input !== null && "version" in input && input.version === 3) {
     const old = previousV3StateSchema.parse(input);
-    return validateState({ ...old, version: 6, profiles: old.profiles.map(p => ({ ...p, journey: initialJourney(p) })) });
+    return upgradeStars({ ...old, version: 6, profiles: old.profiles.map(p => ({ ...p, journey: initialJourney(p) })) });
   }
   if (typeof input === "object" && input !== null && "version" in input && input.version === 2) {
     const old = previousStateSchema.parse(input);
-    return validateState({ ...old, version: 6, profiles: old.profiles.map(p => ({
+    return upgradeStars({ ...old, version: 6, profiles: old.profiles.map(p => ({
       ...p, vision: emptyVision(), notationStage: "basics", journey: initialJourney(p),
     })) });
   }
@@ -443,4 +467,12 @@ export async function saveLearning(next: LearningState): Promise<LearningState> 
       tx.onabort = () => reject(failure ?? tx.error ?? new Error("Could not save progress. Storage may be full or unavailable."));
     });
   } finally { db.close(); }
+}
+
+export async function saveEvent(state: LearningState, profileId: string, input: RecordInput) {
+  const next = recordEvent(state, profileId, input);
+  const before = state.profiles.find(p => p.id === profileId)!;
+  const saved = await saveLearning(next);
+  const profile = saved.profiles.find(p => p.id === profileId)!;
+  return { state: saved, newAwards: awardDetails(profile, before.stars.awards.length) };
 }

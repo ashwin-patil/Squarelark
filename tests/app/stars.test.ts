@@ -1,6 +1,7 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { recommend } from "../../src/curriculum";
+import { recallFor } from "../../src/recall";
 import {
   createProfile, exportBackup, importBackup, loadLearning, migrate, recordEvent, resetProfile, retainHelp,
   rankFor, saveEvent, saveLearning, starsFor, type LearningState, type RecordInput,
@@ -61,6 +62,21 @@ describe("AC-01: Lark Star identities", () => {
     expect(totals(state).lifetime).toBe(20);
   });
 
+  it("counts distinct intervening boards, not repeated solves, progress or a copied answer", () => {
+    const claim = { starEvidence: { recallOf: "turn-0" } };
+    const missed = play(explorer(), "move-bishop-02", visit, { outcome: "bad-trace" });
+    const repeated = play(play(missed, "knight-01"), "knight-01");
+    expect(() => play(repeated, "move-bishop-02", visit, claim)).toThrow(/recall/i);
+    const spaced = play(repeated, "knight-02");
+    expect(totals(play(spaced, "move-bishop-02", visit, claim)).awards.at(-1)?.points).toBe(10);
+    const progress = play(explorer(), "rook-01", visit, { outcome: "progress" });
+    expect(() => play(progress, "rook-01", returning, claim)).toThrow(/recall/i);
+    const copied = play(explorer(), "move-bishop-04", visit, { assistance: "demonstrated" });
+    const retry = play(copied, "move-bishop-02", visit, { outcome: "bad-trace" });
+    expect(() => play(play(play(retry, "knight-01"), "knight-02"), "move-bishop-04", visit,
+      { starEvidence: { recallOf: "turn-1" } })).toThrow(/recall/i);
+  });
+
   it("requires three ordered matching set solves and keeps the assigned day across midnight", () => {
     const step = (position: 1 | 2 | 3, day = start) => ({ starEvidence: { dailySet: { day, position } } });
     let state = play(explorer(), "knight-01", visit, step(1));
@@ -68,13 +84,16 @@ describe("AC-01: Lark Star identities", () => {
     expect(() => play(state, "knight-02", visit, { ...step(2), outcome: "unsolved" })).toThrow(/daily/i);
     expect(() => play(state, "knight-01", visit, step(2))).toThrow(/daily/i);
     state = play(state, "knight-02", visit, step(2));
-    expect(() => play(state, "rook-01", returning, step(3, returning.today))).toThrow(/daily/i);
+    expect(() => play(state, "move-rook-02", returning, step(3, returning.today))).toThrow(/daily/i);
     expect(totals(state).lifetime).toBe(20);
-    state = play(state, "rook-01", returning, step(3));
+    state = play(state, "move-rook-02", returning, step(3));
     expect(totals(state, returning.today)).toMatchObject({ lifetime: 45, daily: 25 });
     expect(totals(state).awards.at(-1)).toMatchObject({ reason: "daily-set", subject: start, points: 15 });
     expect(() => play(state, "rook-02", returning, step(3))).toThrow(/daily/i);
-    expect(totals(play(state, "rook-01"))).toEqual(totals(state));
+    expect(totals(play(state, "move-rook-02"))).toEqual(totals(state));
+    expect(importBackup(exportBackup(state), 0)).toEqual(state);
+    state.profiles[0].history[1].starEvidence = step(1).starEvidence;
+    expect(() => exportBackup(state)).toThrow(/daily/i);
   });
 
   it("selects each rank at its boundary and keeps it until the next threshold", () => {
@@ -102,16 +121,37 @@ describe("AC-02: saved rewards", () => {
 
   it("does not pay old practice/completion pairs, diagnostics or badges on upgrade", async () => {
     expect(totals(migrate(saves.legacyPair)).lifetime).toBe(0);
-    const raw = { ...saves.v5, version: 6, profiles: saves.v5.profiles.map(p => ({
-      ...p, journey: { ...p.journey, classicThroughRun: p.journey.run },
-    })) };
+    const [fern, moss] = saves.v5.profiles;
+    const raw = { ...saves.v5, version: 6, profiles: [
+      { ...fern, journey: { ...fern.journey, classicThroughRun: 0 } },
+      { ...moss, journey: { ...moss.journey, classicThroughRun: 0 }, history: [
+        ...moss.history.slice(0, -1),
+        { ...moss.history.at(-1)!, id: "again:piece-04", activityId: "piece-04", title: "Meet the pawn", skills: ["pieces"] },
+      ] },
+    ] };
     await seedProgress(raw);
     const state = await loadLearning();
-    expect(state.profiles.map(p => p.history)).toEqual(raw.profiles.map(p => p.history));
+    expect(state.profiles).toEqual(raw.profiles.map(p => ({ ...p, stars: { start: p.history.length, awards: [] } })));
+    expect(importBackup(JSON.stringify({ format: "squarelark-backup", version: 1, state: raw }), raw.revision)).toEqual(state);
     expect(state.profiles.map(p => starsFor(p, start).lifetime)).toEqual([0, 0]);
     const saved = await saveEvent(state, "fern", solve("fresh"));
     expect(saved.newAwards.map(a => a.reason)).toEqual(["completion", "independent"]);
     expect(totals(await loadLearning()).lifetime).toBe(10);
+  });
+
+  it("preserves a linked recall bonus and its captured date across a timezone change and restore", async () => {
+    let state = play(explorer(), "move-bishop-02", visit, { outcome: "bad-trace" });
+    Object.assign(state.profiles[0].history[0], { timestamp: "2028-02-28T10:30:00.000Z", timezoneOffset: 0 });
+    state = play(state, "move-bishop-04", returning, { starEvidence: { recallOf: "turn-0" } });
+    Object.assign(state.profiles[0].history[1], { timestamp: "2028-02-28T11:30:00.000Z", timezoneOffset: -840 });
+    await saveLearning(importBackup(exportBackup(state), 0));
+    const restored = await loadLearning();
+    expect(totals(restored)).toMatchObject({ daily: 0, lifetime: 20 });
+    expect(totals(restored, returning.today).daily).toBe(20);
+    expect(totals(restored).awards.at(-1)).toMatchObject({ reason: "recall", localDate: returning.today });
+    restored.profiles[0].history[0].assistance = "hinted";
+    await expect(saveLearning(restored)).rejects.toThrow(/recall/i);
+    expect(totals(await loadLearning()).lifetime).toBe(20);
   });
 
   it("returns only committed deltas, survives abort/retry and rejects stale tabs", async () => {
@@ -130,8 +170,8 @@ describe("AC-02: saved rewards", () => {
     const retry = await saveEvent(await loadLearning(), id, input);
     expect(retry.newAwards).toEqual([]);
     const later = await saveEvent(retry.state, id, solve("stale", "rook-01"));
-    expect(later.newAwards.map(a => a.eventId)).toEqual(["stale", "stale"]);
-    expect(totals(await loadLearning()).lifetime).toBe(20);
+    expect(later.newAwards.map(a => [a.eventId, a.points])).toEqual([["stale", 5], ["stale", 5], ["stale", 25]]);
+    expect(totals(await loadLearning()).lifetime).toBe(45);
   });
 
   it("groups by captured local day through clock reversals, breaks, backup, restore and reset", async () => {
@@ -143,9 +183,9 @@ describe("AC-02: saved rewards", () => {
     state = recordEvent(state, a.id, solve("midnight", "rook-01", `${returning.today}T00:00:00`));
     state = recordEvent(state, a.id, solve("back", "knight-01", `${start}T01:00:00`));
     state = await saveLearning(recordEvent(state, a.id, solve("later", "bishop-01", "2029-01-01T12:00:00")));
-    expect(totals(state)).toMatchObject({ daily: 10, lifetime: 30 });
-    expect(totals(state, returning.today).daily).toBe(10);
-    expect(totals(state, "2028-12-31")).toMatchObject({ daily: 0, lifetime: 30 });
+    expect(totals(state)).toMatchObject({ daily: 10, lifetime: 55 });
+    expect(totals(state, returning.today).daily).toBe(35);
+    expect(totals(state, "2028-12-31")).toMatchObject({ daily: 0, lifetime: 55 });
     const backup = exportBackup(state);
     const reset = await saveLearning(resetProfile(state, a.id));
     expect(reset.profiles.map(p => starsFor(p, start).lifetime)).toEqual([0, 10]);
@@ -170,6 +210,16 @@ describe("AC-02: saved rewards", () => {
     reject(p => { Object.assign(p.stars.awards[0], { points: 500 }); });
     expect(await loadLearning()).toEqual(state);
   });
+
+  it("rejects moving a badge bonus to a solve before all its evidence existed", () => {
+    const state = play(play(play(explorer(), "fork-01"), "fork-02"), "fork-03", returning);
+    const { badges, stars, history } = state.profiles[0];
+    const bonus = stars.awards.pop()!;
+    badges[0].evidence.reverse();
+    badges[0].awardedAt = history[0].timestamp;
+    stars.awards.splice(3, 0, { ...bonus, eventId: history[0].id });
+    expect(() => importBackup(JSON.stringify({ format: "squarelark-backup", version: 1, state }), 0)).toThrow(/badge/i);
+  });
 });
 
 it("AC-03: participation rank neither awards mastery nor changes readiness", () => {
@@ -178,6 +228,10 @@ it("AC-03: participation rank neither awards mastery nor changes readiness", () 
   const profile = state.profiles[0];
   expect(totals(state).rank).toBe("Pawn Pioneer");
   expect(profile.badges).toEqual([]);
-  expect(recommend(profile)).toEqual(recommend(explorer().profiles[0]));
+  const { stars, ...old } = profile;
+  const legacy = migrate({ ...state, version: 6, profiles: [old] }).profiles[0];
+  expect(legacy.stars.awards.length).toBeLessThan(stars.awards.length);
+  expect(recommend(profile)).toEqual(recommend(legacy));
+  expect(recallFor(profile, returning)).toEqual(recallFor(legacy, returning));
   expect(profile.journey.cursor).toBe(0);
 });
