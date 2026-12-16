@@ -20,7 +20,11 @@ The caller can offer the first item, pause or ignore the list. Do not make a chi
 | Older completion without a diagnostic | Revisit next session; retain completion, but do not manufacture independent recall or transfer. Undated v1 keepsakes cannot start a schedule. |
 | Legal intermediate `progress` or unclassified old practice | No schedule, miss, spacing credit or level change. An attempted board is no longer unseen. |
 
-An immediate correction before the gap starts the gap again, not the interval ladder. Reopening the same board on the same date after a miss does not remove the two-activity safeguard. A same-day replay of a helped answer cannot earn independence, even across sessions. A fresh independent solve after help or a miss restarts at one day. Earlier achievements remain visible.
+**Daily is a group, not a visit.** Pass the page's `visit`, never the Daily ID. [The player](../src/app/page.tsx) records the adventure ID instead of the visit for Daily, and only the latest adventure is saved. For that group (or a possible older Daily row predating it), a different ID alone cannot show a return. Wait for a later local day, even after a same-day reload. A miss can still return after two other activities. Ordinary visits can return the same day.
+
+An immediate correction before the gap starts the gap again, not the interval ladder. Reopening the same board on the same date after a miss does not remove the two-activity safeguard. When comparing two saved attempts, either could belong to a replaced Daily if it is in the Daily pool without a journey position. In that case use a later local day or the two-activity gap, not a change of IDs. This can undercount genuine same-day returns on those boards, but avoids granting credit just for switching modes.
+
+A same-day replay of a helped answer cannot earn independence, even across sessions. A fresh independent solve after help or a miss restarts at one day. Earlier achievements remain visible.
 
 Dates use each event's captured `localDate`, not its UTC date or the reader's current offset. Calendar boundaries, including short days and travel, are not proof that 24 hours elapsed. Early independent rehearsal does not postpone or advance the due date. A long absence adds no debt, level or penalty: just one invitation per concept, with the next interval measured from the actual return. The least recently addressed due concept comes first; serving it moves it behind untouched ones, even if it needs another try.
 
@@ -38,7 +42,9 @@ Prefer an unseen exercise of the same format, then an unseen alternative in the 
 | Remembered | An independent solve due after a prior independent solve |
 | Mastered | At least two such delayed recalls and an independent solve of an authored transfer **after** its linked independent source |
 
-For example, solving `move-knight-02` and then `move-knight-04` independently today can show a change of board, but not delayed recall. Solving `-04` first and replaying it later today after `-02` does not qualify. Repeating `-02` tomorrow can show delayed recall, but not transfer. Never infer transfer from a new ID, orientation, title or points. Only the six movement concepts currently have authored source/target pairs, so the others can reach Remembered but not Mastered. A recorded solve cannot establish real-world understanding or rule out help outside the app.
+For example, solving `move-knight-02` and then `move-knight-04` independently today can show a change of board, but not delayed recall. Only the **first completion** of the target on that local date can qualify. Finishing `-04` first, even as an uncredited correction, rules out a transfer claim for replaying it later today after `-02`. Repeating `-02` tomorrow can show delayed recall, but not transfer.
+
+Never infer transfer from a new ID, orientation, title or points. Only the six movement concepts currently have authored source/target pairs, so the others can reach Remembered but not Mastered. A recorded solve cannot establish real-world understanding or rule out help outside the app.
 
 ## Acceptance evidence
 

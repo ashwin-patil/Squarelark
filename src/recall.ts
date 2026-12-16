@@ -1,9 +1,10 @@
 import { z } from "zod";
 import { curriculum } from "./curriculumMap";
-import { visionRoundIds, visionRoundSize } from "./engine";
+import { dailyCatalog, visionRoundIds, visionRoundSize } from "./engine";
 import type { Learner, LearningEvent } from "./learning";
 
 const intervals = [1, 3, 7, 14, 30];
+const dailyIds = new Set(dailyCatalog.map(mission => mission.id));
 const preference = ["unseen-equivalent", "unseen-alternative", "least-recent", "repeat", "pending-help"] as const;
 const clockSchema = z.strictObject({ today: z.iso.date(), sessionId: z.string().min(1) });
 type Clock = z.infer<typeof clockSchema>;
@@ -30,6 +31,12 @@ type Track = {
   intervening: Set<string>;
 };
 
+type Attempts = {
+  independent: Map<string, string>;
+  helped: Map<string, LearningEvent>;
+  completedDays: Set<string>;
+};
+
 function level({ completed, independent, delayed, transfer }: Evidence): "Discovered" | "Learning" | "Growing" | "Remembered" | "Mastered" {
   if (transfer && delayed.length >= 2) return "Mastered";
   if (delayed.length) return "Remembered";
@@ -37,10 +44,25 @@ function level({ completed, independent, delayed, transfer }: Evidence): "Discov
   return completed ? "Learning" : "Discovered";
 }
 
-function due(track: Track, clock: Clock) {
+function couldBeDaily(event: LearningEvent) {
+  return event.journeyPosition === undefined && dailyIds.has(event.activityId);
+}
+
+function due(track: Track, clock: Clock, adventure: Learner["adventure"]) {
   const { schedule, last, intervening } = track;
   if (schedule.kind === "interval") return clock.today >= schedule.dueDate;
-  return last.sessionId !== clock.sessionId || (schedule.kind === "retry" && intervening.size >= 2);
+  if (schedule.kind === "retry" && intervening.size >= 2) return true;
+  // Daily stores the adventure ID instead of the visit ID. Only the latest adventure is retained.
+  if (adventure && (last.sessionId === adventure.id || (last.localDate < adventure.localDate && couldBeDaily(last)))) {
+    return clock.today > last.localDate;
+  }
+  return last.sessionId !== clock.sessionId;
+}
+
+function quickCorrection(last: LearningEvent, event: LearningEvent) {
+  // A change of mode can change the stored ID within a visit, even for a since-replaced Daily.
+  if (couldBeDaily(last) || couldBeDaily(event)) return event.localDate <= last.localDate;
+  return last.sessionId === event.sessionId || (last.localDate === event.localDate && key(last) === key(event));
 }
 
 function interval(event: LearningEvent, days: number): Schedule {
@@ -52,29 +74,36 @@ function interval(event: LearningEvent, days: number): Schedule {
 
 function nextSchedule(
   event: LearningEvent, exercise: Exercise, prior: Track | undefined, evidence: Evidence,
-  independent: Map<string, LearningEvent>, previousHelp: LearningEvent | undefined,
+  attempts: Attempts,
 ): Schedule {
-  const { id: eventId, diagnostic, assistance, localDate, sessionId } = event;
-  if (event.outcome === "completed") evidence.completed ??= eventId;
+  const { id: eventId, diagnostic, assistance, localDate } = event;
+  const board = key(event);
+  const day = `${board}:${localDate}`;
+  const repeated = attempts.completedDays.has(day);
+  if (event.outcome === "completed") {
+    evidence.completed ??= eventId;
+    attempts.completedDays.add(day);
+  }
+  if (assistance !== "independent") attempts.helped.set(board, event);
   if (!diagnostic) return { kind: "legacy", eventId };
   if (assistance !== "independent" || exercise.variant.kind === "guided") return { kind: "assisted", eventId };
   if (diagnostic !== "solved") return { kind: "retry", eventId };
 
   // A quick correction is a completion, not a fresh independent retrieval.
-  if (prior?.schedule.kind === "retry" && prior.intervening.size < 2 &&
-      (prior.last.sessionId === sessionId || (prior.last.localDate === localDate && key(prior.last) === key(event)))) {
+  if (prior?.schedule.kind === "retry" && prior.intervening.size < 2 && quickCorrection(prior.last, event)) {
     return prior.schedule;
   }
+  const previousHelp = attempts.helped.get(board);
   if (previousHelp?.localDate === localDate) {
     return { kind: "assisted", eventId: previousHelp.id };
   }
 
   evidence.independent ??= eventId;
-  if (exercise.variant.kind === "transfer" && independent.get(key(exercise))?.localDate !== localDate) {
-    const source = independent.get(key(exercise.variant.from));
-    if (source) evidence.transfer ??= { source: source.id, target: eventId };
+  if (exercise.variant.kind === "transfer" && !repeated) {
+    const source = attempts.independent.get(key(exercise.variant.from));
+    if (source) evidence.transfer ??= { source, target: eventId };
   }
-  independent.set(key(exercise), event);
+  attempts.independent.set(board, eventId);
 
   const previous = prior?.schedule;
   if (previous?.kind !== "interval") return interval(event, intervals[0]);
@@ -107,11 +136,11 @@ function nextExercise(conceptId: string, last: LearningEvent, seen: Map<string, 
   return { activityId: choice.activityId, contentVersion: choice.contentVersion, selection: choice.selection };
 }
 
-function explain({ schedule, intervening }: Track) {
+function explain({ schedule, intervening, last }: Track, clock: Clock) {
   switch (schedule.kind) {
     case "retry": return intervening.size >= 2
       ? "Two other activities have made room for another try."
-      : "A new visit is a chance to try again.";
+      : clock.today > last.localDate ? "Another day is a chance to try again." : "A new visit is a chance to try again.";
     case "assisted": return "Last time there was help. Try it at your own pace.";
     case "legacy": return "Revisit an earlier activity to see what you remember.";
     case "interval": return "You solved this independently. See what you remember.";
@@ -123,14 +152,12 @@ export function recallFor(profile: Learner, clock: Clock) {
   clockSchema.parse(clock);
   const tracks = new Map<string, Track>();
   const seen = new Map<string, number>();
-  const independent = new Map<string, LearningEvent>();
-  const helped = new Map<string, LearningEvent>();
+  const attempts: Attempts = { independent: new Map(), helped: new Map(), completedDays: new Set() };
   for (const [position, event] of profile.history.entries()) {
     const exercise = curriculum.lookup(event);
     if (exercise.mode === "parent") continue;
     seen.set(key(event), position);
     if (event.diagnostic === "progress" || (!event.diagnostic && event.outcome === "practice")) continue;
-    if (event.assistance !== "independent") helped.set(key(event), event);
 
     const { conceptId } = exercise;
     if (event.outcome === "completed") {
@@ -142,7 +169,7 @@ export function recallFor(profile: Learner, clock: Clock) {
     }
     const prior = tracks.get(conceptId);
     const evidence = prior?.evidence ?? { discovered: event.id, delayed: [] };
-    const schedule = nextSchedule(event, exercise, prior, evidence, independent, helped.get(key(event)));
+    const schedule = nextSchedule(event, exercise, prior, evidence, attempts);
     tracks.set(conceptId, { last: event, position, schedule, evidence, intervening: new Set() });
   }
 
@@ -151,8 +178,8 @@ export function recallFor(profile: Learner, clock: Clock) {
   const concepts = ordered.map(([conceptId, { evidence, schedule }]) => ({
     conceptId, level: level(evidence), evidence, schedule,
   }));
-  const queue = ordered.flatMap(([conceptId, track]) => due(track, clock) ? [{
-    conceptId, reason: track.schedule, explanation: explain(track), ...nextExercise(conceptId, track.last, seen, profile),
+  const queue = ordered.flatMap(([conceptId, track]) => due(track, clock, profile.adventure) ? [{
+    conceptId, reason: track.schedule, explanation: explain(track, clock), ...nextExercise(conceptId, track.last, seen, profile),
   }] : []);
   return { concepts, queue };
 }

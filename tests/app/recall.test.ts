@@ -77,6 +77,44 @@ describe("AC-01: spaced recall", () => {
     expect(recall(play(copied, "piece-01", returning), returning).concepts[0].level).toBe("Growing");
   });
 
+  it.each(["retry", "assisted"] as const)("does not mistake the Daily grouping ID for a new visit after %s", kind => {
+    let state = explorer();
+    state = ensureAdventure(state, state.activeId!, start);
+    const { id, missionIds } = state.profiles[0].adventure!;
+    state = play(state, missionIds[0], visit, {
+      sessionId: id, adventureId: id,
+      ...(kind === "retry" ? { outcome: "wrong-answer" } : { assistance: "hinted" }),
+    });
+    expect(recall(state).queue).toEqual([]);
+    expect(recall(state, { ...visit, sessionId: "reload" }).queue).toEqual([]);
+    expect(recall(state, returning).queue).toMatchObject([{ activityId: missionIds[0], reason: { kind } }]);
+    const spaced = play(play(state, trace), "danger-01");
+    expect(recall(spaced).queue.map(item => item.activityId)).toEqual(kind === "retry" ? [missionIds[0]] : []);
+  });
+
+  it("does not credit a same-day switch between Daily and a world as a fresh visit", () => {
+    let state = explorer();
+    const missionIds = ["rook-01", "piece-01", "piece-02", "piece-03"];
+    state.profiles[0].adventure = {
+      id: "daily", localDate: start, missionIds, cursor: 0, introducedKind: "rook",
+    };
+    state = play(state, "rook-01", visit, { sessionId: "daily", adventureId: "daily", outcome: "illegal-move" });
+    const correction = play(state, "rook-02");
+    expect(recall(correction)).toMatchObject({ concepts: [{ level: "Learning", schedule: { kind: "retry" } }], queue: [] });
+    const worldMiss = play(state, trace, visit, { outcome: "bad-trace" });
+    expect(recall(worldMiss, { ...visit, sessionId: "reload" }).queue).toMatchObject([{ conceptId: "movement.knight" }]);
+    const resumed = play(state, "rook-01", returning, { sessionId: "daily", adventureId: "daily" });
+    expect(recall(resumed, returning).concepts[0].level).toBe("Growing");
+    let finished = correction;
+    for (const id of missionIds) {
+      finished = play(finished, id, visit, { sessionId: "daily", adventureId: "daily" });
+    }
+    const replaced = ensureAdventure(finished, finished.activeId!, returning.today);
+    expect(replaced.profiles[0].adventure!.id).not.toBe("daily");
+    expect(recall(replaced, returning)).toEqual(recall(finished, returning));
+    expect(recall(replaced, returning).concepts[0].level).toBe("Learning");
+  });
+
   it("uses the recorded local date across an offset and year change, not the UTC instant", () => {
     const state = play(explorer(), "piece-01");
     Object.assign(state.profiles[0].history[0], {
@@ -112,6 +150,18 @@ describe("AC-01: spaced recall", () => {
 });
 
 describe("AC-02: concept evidence", () => {
+  it("remembers a corrected transfer board even when its correction earned no independent credit", () => {
+    let state = play(explorer(), transfer, visit, { outcome: "bad-trace" });
+    state = play(state, transfer);
+    expect(recall(state).concepts[0].level).toBe("Learning");
+    state = play(play(state, "piece-01"), "piece-02");
+    state = play(state, trace);
+    const evidence = (saved: LearningState) => recall(saved).concepts.find(c => c.conceptId === "movement.knight")!.evidence;
+    expect(evidence(state).independent).toBe("turn-4");
+    expect(evidence(play(state, transfer)).transfer).toBeUndefined();
+    expect(evidence(play(state, transfer, returning)).transfer).toEqual({ source: "turn-4", target: "turn-5" });
+  });
+
   it("separates a linked changed board from delayed recall and keeps the event links for both", () => {
     let state = play(explorer(), trace);
     expect(recall(state, returning).queue).toMatchObject([{ activityId: transfer, contentVersion: 1, selection: "unseen-equivalent" }]);
