@@ -23,19 +23,20 @@ export default function PracticePlayground({ profile, clock, onChoose, onResume,
   const [kind, setKind] = useState<PickKind>("suggested");
   const [choice, setChoice] = useState("");
   const [choosing, setChoosing] = useState(false);
+  const [replacement, setReplacement] = useState<string[]>();
   const checkpoint = profile.practice;
   const turn = currentPracticeTurn(checkpoint);
   const paused = profile.settings.paused;
   if (checkpoint && !choosing) return <section className="paper" aria-labelledby="practice-playground">
     <h2 id="practice-playground">Practice Playground</h2>
     {!turn && <h3>Practice complete</h3>}
-    <p>{checkpoint.completedEventIds.length} of {checkpoint.activityIds.length} activities complete</p>
+    <p>{checkpoint.completedEventIds.length} of {checkpoint.activityIds.length} {checkpoint.activityIds.length === 1 ? "activity" : "activities"} complete</p>
     {turn && <p>Keep going or take a break. Your Adventure stop stays the same.</p>}
     <div className="actions-row">
       {turn
-        ? <button className="primary" disabled={paused} onClick={onResume}>
+        ? <><button className="primary" disabled={paused} onClick={onResume}>
           {turn.cursor ? "Resume practice" : "Start activity"} <Icon name="arrow" size={16} />
-        </button>
+        </button><button className="secondary" disabled={paused} onClick={() => setChoosing(true)}>Choose a new set</button></>
         : <><button className="primary" disabled={paused} onClick={() => void onChoose(checkpoint.activityIds)}>Replay this set</button>
           <button className="secondary" disabled={paused} onClick={() => setChoosing(true)}>Choose a new set</button></>}
       <button className="secondary" onClick={onAdventure}>Back to Adventure</button>
@@ -50,9 +51,26 @@ export default function PracticePlayground({ profile, clock, onChoose, onResume,
   const scope: PracticeScope | undefined = world ? { kind: "world", id: world.id } :
     piece ? { kind: "piece", id: piece.id } : skill ? { kind: "skill", id: skill.id } : undefined;
   const quick = planPractice(profile, clock, "quick", scope), big = planPractice(profile, clock, "big", scope);
-  async function choose(ids: string[]) {
-    if (await onChoose(ids)) setChoosing(false);
+  function keepCurrent() {
+    setReplacement(undefined);
+    setChoosing(false);
   }
+  async function save(ids: string[]) {
+    if (await onChoose(ids)) keepCurrent();
+  }
+  function choose(ids: string[]) {
+    if (turn) setReplacement(ids);
+    else void save(ids);
+  }
+  if (replacement && turn) return <section className="paper" aria-labelledby="practice-playground">
+    <h2 id="practice-playground">Practice Playground</h2>
+    <h3>Replace this unfinished set?</h3>
+    <p>You’ll start a different set. Your practice history and help stay, but you won’t return to this set.</p>
+    <div className="actions-row">
+      <button className="primary" disabled={paused} onClick={() => void save(replacement)}>Replace saved set</button>
+      <button className="secondary" onClick={keepCurrent}>Keep current set</button>
+    </div>
+  </section>;
   return <section className="paper" aria-labelledby="practice-playground">
     <h2 id="practice-playground">Practice Playground</h2>
     <p>{quick.suggestion.label} Stop whenever you like. Times are estimates, not timers.</p>
@@ -76,6 +94,7 @@ export default function PracticePlayground({ profile, clock, onChoose, onResume,
         <Icon name="trail" size={16} /> Big Adventure
       </button><p>{big.activityIds.length} activities{big.activityIds.length >= 8 ? " · about 10 minutes" : ""}</p></div>
       <button className="secondary" onClick={onAdventure}>Back to Adventure</button>
+      {choosing && checkpoint && <button className="secondary" onClick={keepCurrent}>Keep current set</button>}
     </div>
   </section>;
 }

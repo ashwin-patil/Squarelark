@@ -39,6 +39,25 @@ describe("SQ-12 AC-01: untimed practice", () => {
     expect(set.activityIds[0]).toBe(due.activityId);
   });
 
+  it("offers varied support after an assisted miss without making it due recall", () => {
+    const helped = explorer();
+    const state = play(helped, "bishop-03", visit, { outcome: "illegal-move", assistance: "hinted" });
+    const profile = state.profiles[0];
+    expect(recallFor(profile, visit).queue).toEqual([]);
+    const plan = planPractice(profile, visit, "quick");
+    expect(plan.suggestion).toMatchObject({ kind: "difficulty", conceptId: "movement.bishop-route" });
+    expect(new Set(plan.activityIds.slice(0, 2)).size).toBe(2);
+    expect(plan.activityIds.slice(0, 2).map(lookup).every(item => item.conceptId === "movement.bishop-route")).toBe(true);
+    expect(plan.activityIds.slice(0, 2)).not.toContain("bishop-03");
+    const solved = play(state, "bishop-02", visit, { assistance: "hinted" }).profiles[0];
+    expect(planPractice(solved, visit, "quick").suggestion.kind).toBe("starter");
+  });
+
+  it.each(["progress", "completed"] as const)("does not mistake hinted %s for recent difficulty", outcome => {
+    const state = play(explorer(), "bishop-03", visit, { outcome, assistance: "hinted" });
+    expect(planPractice(state.profiles[0], visit, "quick").suggestion.kind).toBe("starter");
+  });
+
   it.each([["quick", 5], ["big", 9]] as const)("offers a safe %s starter without inventing a deficit", (size, count) => {
     const { activityIds, suggestion } = planPractice(explorer().profiles[0], visit, size);
     expect(activityIds).toHaveLength(count);

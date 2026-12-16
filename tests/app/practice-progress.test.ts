@@ -52,7 +52,7 @@ describe("SQ-12 AC-02: practice checkpoint contract", () => {
   });
 
   it("validates optional checkpoints and rejects duplicates, Vision boards and unsupported cursor evidence", () => {
-    const initial = setup(), id = initial.activeId!;
+    const initial = explorer(), id = initial.activeId!;
     expect(validateState(initial)).toEqual(initial);
     const started = beginPractice(initial, id, boards);
     const profile = started.profiles[0], set = profile.practice!;
@@ -63,6 +63,10 @@ describe("SQ-12 AC-02: practice checkpoint contract", () => {
     ]) {
       expect(() => validateState({ ...started, profiles: [{ ...profile, practice: { ...set, ...change } }] })).toThrow();
     }
+    const backup = JSON.parse(exportBackup(started));
+    backup.state.profiles[0].practice.completedEventIds = ["fabricated-even-without-daily"];
+    expect(() => importBackup(JSON.stringify(backup), started.revision)).toThrow(/no matching completion evidence/i);
+    expect(importBackup(exportBackup(started), started.revision)).toEqual(started);
     const worldTurn = recordEvent(started, id, {
       id: "world-solve", activityId: boards[0], outcome: "completed", assistance: "independent", sessionId: visit.sessionId, now,
     });

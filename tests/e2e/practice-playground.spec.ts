@@ -116,3 +116,46 @@ test("AC-02: Read Latest rejects a pending turn from a replaced set on the same 
   await expect(button(page, "Retry saving this action")).toHaveCount(0);
   expect(await page.evaluate(readProgress)).toEqual(replacement);
 });
+
+test("AC-01: an unfinished set can be deliberately replaced without losing help or progress", async ({ page }) => {
+  await setup(page);
+  await pickSkill(page, "movement.bishop");
+  await button(page, "Get a hint").click();
+  await expect(button(page, "Show me")).toBeVisible();
+  await button(page, "Back to Practice Playground").click();
+  const before = await page.evaluate(readProgress);
+
+  async function chooseReplacement() {
+    await button(page, "Choose a new set").click();
+    await page.getByLabel("Practice by").selectOption("skill");
+    await page.getByLabel("Pick a skill").selectOption("recognition.bishop");
+    await button(page, "Quick Play").click();
+    await expect(button(page, "Replace saved set")).toBeVisible();
+  }
+  await chooseReplacement();
+  await button(page, "Keep current set").click();
+  expect(await page.evaluate(readProgress)).toEqual(before);
+  await chooseReplacement();
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function () {
+      IDBObjectStore.prototype.put = put;
+      throw new DOMException("Storage full", "QuotaExceededError");
+    };
+  });
+  await button(page, "Replace saved set").click();
+  await expect(page.getByText(/Change not saved/)).toBeVisible();
+  expect(await page.evaluate(readProgress)).toEqual(before);
+  await button(page, "Keep current set").click();
+  await expect(page.getByText("0 of 4 activities complete")).toBeVisible();
+
+  await chooseReplacement();
+  await button(page, "Replace saved set").click();
+  await expect(page.getByText("0 of 1 activity complete")).toBeVisible();
+  const [prior] = before.profiles, [next] = (await page.evaluate(readProgress)).profiles;
+  expect(next.practice?.id).not.toBe(prior.practice?.id);
+  expect(next.practice?.activityIds).toEqual(["piece-03"]);
+  expect(next).toMatchObject({
+    history: prior.history, pendingHelp: prior.pendingHelp, journey: prior.journey, adventure: prior.adventure, vision: prior.vision,
+  });
+});

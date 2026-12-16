@@ -207,13 +207,13 @@ export function validateState(input: unknown): LearningState {
       for (const id of p.adventure.missionIds.slice(0, p.adventure.cursor)) {
         if (!p.history.some(e => e.sessionId === p.adventure!.id && e.activityId === id && e.outcome === "completed")) throw new Error("Adventure cursor has no completion evidence.");
       }
-      if (p.practice) {
-        const { id, activityIds, completedEventIds } = p.practice;
-        const evidence = p.history.filter(event => event.practiceSetId === id && event.outcome === "completed");
-        if (evidence.length !== completedEventIds.length ||
-          evidence.some((event, i) => event.id !== completedEventIds[i] || event.activityId !== activityIds[i])) {
-          throw new Error("Practice checkpoint has no matching completion evidence.");
-        }
+    }
+    if (p.practice) {
+      const { id, activityIds, completedEventIds } = p.practice;
+      const evidence = p.history.filter(event => event.practiceSetId === id && event.outcome === "completed");
+      if (evidence.length !== completedEventIds.length ||
+        evidence.some((event, i) => event.id !== completedEventIds[i] || event.activityId !== activityIds[i])) {
+        throw new Error("Practice checkpoint has no matching completion evidence.");
       }
     }
     validateJourney(p);

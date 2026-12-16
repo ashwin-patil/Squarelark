@@ -337,7 +337,7 @@ export default function Home() {
                 {practiceDestinations.map(({ screen: target, label, icon }) => <button className="secondary" key={target}
                   onClick={() => void openDestination(target)}><Icon name={icon} size={17} />{label}</button>)}
               </div>
-              {visit && <PracticePlayground key={active.id} profile={active} clock={{ sessionId: visit, today: localDate() }}
+              {visit && <PracticePlayground key={`${active.id}-${refreshKey}`} profile={active} clock={{ sessionId: visit, today: localDate() }}
                 onChoose={ids => persist(s => beginPractice(s, active.id, ids))}
                 onResume={() => {
                   const p = activeLearner(current.current), turn = currentPracticeTurn(p?.practice);

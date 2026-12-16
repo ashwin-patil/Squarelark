@@ -70,7 +70,12 @@ export function planPractice(
     return item && event.diagnostic && event.diagnostic !== "progress" ? [{ event, item }] : [];
   }).slice(-8);
   const retryIds = new Set(concepts.filter(concept => concept.schedule.kind === "retry").map(concept => concept.schedule.eventId));
-  const missed = recent.findLast(({ event, item }) => retryIds.has(event.id) && (!scope || inScope(item, scope)))?.item;
+  const latest = new Map(recent.map(row => [row.item.conceptId, row.event.id]));
+  const missed = recent.findLast(({ event, item }) => {
+    const assistedMiss = event.assistance !== "independent" && event.outcome === "practice" &&
+      latest.get(item.conceptId) === event.id;
+    return (retryIds.has(event.id) || assistedMiss) && (!scope || inScope(item, scope));
+  })?.item;
   const focus = missed ?? due[0];
   const suggestion: Suggestion = scope ? { kind: "manual", label: "Practise your pick." } :
     focus ? {
