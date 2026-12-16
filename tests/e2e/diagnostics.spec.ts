@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openJournal, openPractice } from "../fixtures/navigation";
 import type { LearningState } from "../../src/learning";
 import { readProgress, saves, seedProgress } from "../fixtures/progress";
 
@@ -7,7 +8,7 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 test("a failed solve leaves only committed rook attempts until the same action is retried", async ({ page }) => {
   await page.goto("/");
   await page.getByTestId("create-profile").click();
-  await button(page, "Explore worlds").click();
+  await openPractice(page, "Explore worlds");
   await page.getByRole("group", { name: "Worlds" }).getByRole("button", { name: /Straight & Diagonal Kingdom/ }).click();
   await page.getByRole("button", { name: /^Around the garden wall / }).click();
   const square = (name: string) => page.getByTestId(`square-${name}`);
@@ -51,7 +52,7 @@ test("temporary notation completion does not promise a saved result", async ({ p
   });
   await page.goto("/");
   await page.getByTestId("create-profile").click();
-  await button(page, "Read the Move").click();
+  await openPractice(page, "Read the Move");
   await button(page, "Continue: A pawn called e4").click();
   await page.getByTestId("square-e2").tap();
   await page.getByTestId("square-e4").tap();
@@ -65,7 +66,7 @@ test("a returning explorer can page through the whole v4 journal after migration
   await expect(page.getByTestId("create-profile")).toBeVisible();
   await page.evaluate(seedProgress, saves.replayed);
   await page.reload();
-  await button(page, "Practice journal").click();
+  await openJournal(page);
   const entries = page.locator(".history-list li");
   await expect(entries).toHaveCount(20);
   await button(page, "Show more entries").click();

@@ -51,7 +51,7 @@ test("learns the foundations, earns one keepsake, and isolates resumed progress"
   await page.screenshot({ path: testInfo.outputPath("knight-demonstration.png"), fullPage: true });
   await square("e6").tap();
   await expect(heading("Your first knight trophy!")).toBeVisible();
-  await button("Back to Today").click();
+  await button("Back to Adventure").click();
   await trail();
   await expect(heading("Your first knight trophy")).toBeVisible();
 
@@ -60,7 +60,7 @@ test("learns the foundations, earns one keepsake, and isolates resumed progress"
   await square("e6").tap();
   await expect(heading("Nicely explored!")).toBeVisible();
   await expect(heading("Your first knight trophy!")).toHaveCount(0);
-  await button("Back to Today").click();
+  await button("Back to Adventure").click();
   await trail();
   await page.locator("summary").filter({ hasText: "Parent summary" }).click();
   await expect(page.locator(".summary li").filter({ hasText: "The hungry knight" }).getByText("With a demonstration", { exact: true })).toBeVisible();

@@ -15,7 +15,7 @@
 | Component | Responsibility | Start reading |
 |---|---|---|
 | App shell | Active explorer, screen navigation, save guard and visible persistence errors. | [`src/app/page.tsx`](../src/app/page.tsx) |
-| Field guide | Entry experience, avatars, reusable artwork/icons, Today and local speech. | [`FieldGuide.tsx`](../src/components/FieldGuide.tsx) |
+| Field guide | Buddy selection, Adventure entry, side-practice recommendation, reusable artwork/icons, and local speech. | [`FieldGuide.tsx`](../src/components/FieldGuide.tsx) |
 | Recommended journey | Piece-first route, preserved classic runs, responsive winding map and an explicit end state. | [`journey.ts`](../src/journey.ts), [`ExplorerPages.tsx`](../src/components/ExplorerPages.tsx) |
 | Shared board | Accessible 8×8 board, pure board-space math, unified pointer tracing and drag-and-drop gestures, SVG ribbon/arrow/error overlays, and piece motion. | [`board/Board.tsx`](../src/components/board/Board.tsx), [`board/useBoardGesture.ts`](../src/components/board/useBoardGesture.ts), [`board/BoardOverlay.tsx`](../src/components/board/BoardOverlay.tsx), [`board/geometry.ts`](../src/components/board/geometry.ts) |
 | Mission player | Board-led lesson stage, activity feedback, all-piece trace and move mistake cues, hints/demonstrations and attempt delivery. | [`MissionPlayer.tsx`](../src/components/MissionPlayer.tsx) |

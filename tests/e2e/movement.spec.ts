@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openJournal, openPractice } from "../fixtures/navigation";
 import { readProgress } from "../fixtures/progress";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
@@ -11,7 +12,7 @@ async function create(page: Page, name = "Ribbon scout") {
   await expect(heading(page, "Your next stop")).toBeVisible();
 }
 async function parade(page: Page, piece = "Knight") {
-  await button(page, "Explore worlds").click();
+  await openPractice(page, "Explore worlds");
   const world = piece === "Pawn" ? /Chess Playground/ : piece === "Knight" ? /Jumping Island/ :
     piece === "Rook" || piece === "Bishop" ? /Straight & Diagonal Kingdom/ : /Royal Village/;
   await page.getByRole("group", { name: "Worlds" }).getByRole("button", { name: world }).click();
@@ -78,7 +79,7 @@ for (const lesson of lessons) {
     await expect(topic).toContainText("4 of 4 movement games explored");
     await expect(topic.locator(".mission-link")).toHaveCount(5);
     await expect(topic.locator(".mission-link").filter({ hasText: "Revisit" })).toHaveCount(5);
-    await button(page, "Practice journal").click();
+    await openJournal(page);
     await expect(page.locator(".history-list").getByText(`Skills: ${lesson.piece} movement`, { exact: true }).first()).toBeVisible();
   });
 }
@@ -137,7 +138,7 @@ test("knight drawings validate the L, cancel safely, accept keyboard input and r
   await button(page, "Check path").click();
   await expect(heading(page, "Nicely explored!")).toBeVisible();
   await button(page, "Continue").click();
-  await button(page, "Practice journal").click();
+  await openJournal(page);
   await expect(page.locator(".history-list li").filter({ hasText: "Completed" }).filter({ hasText: "Knight's tall ribbon" })).toContainText("With a demonstration");
   await button(page, "Switch profile: Ribbon scout").click();
   await page.getByRole("textbox").fill("Other scout");
