@@ -220,10 +220,11 @@ export function recallFor(profile: Learner, clock: Clock) {
       schedule.kind === "assisted" && schedule.eventId === event.id &&
       event.diagnostic === "solved" && !retryDays.has(board);
     const intervening = supportedInterlude ? unspaced.intervening : new Set<string>();
-    // Another board can earn an interval before the promised next-visit review.
+    // A retry or independent solve in this visit cannot serve a next-visit review.
     const help = prior?.schedule.kind === "assisted"
       ? { schedule: prior.schedule, last: prior.last } : prior?.assistedReturn;
-    const assistedReturn = schedule.kind === "interval" && help && !hasReturned(help.last, event, groups)
+    const assistedReturn = (schedule.kind === "interval" || schedule.kind === "retry") &&
+      help && !hasReturned(help.last, event, groups)
       ? help : undefined;
     tracks.set(conceptId, { last: event, position, schedule, evidence, retry, retryDays, intervening, assistedReturn });
   }

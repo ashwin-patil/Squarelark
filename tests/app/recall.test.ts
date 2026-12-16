@@ -153,6 +153,31 @@ describe("AC-01: spaced recall", () => {
     expect(recall(play(solved, transfer, returning), returning).concepts[0].level).toBe("Remembered");
   });
 
+  it("keeps an unserved assisted return through a spaced retry and recovery in the same visit", () => {
+    const helped = play(explorer(), trace, visit, { assistance: "hinted" });
+    const solved = play(helped, transfer);
+    const missed = play(solved, "move-knight-03", visit, { outcome: "wrong-answer" });
+    const one = play(missed, "piece-01");
+    expect(recall(one).queue).toEqual([]);
+    const spaced = play(one, "piece-02");
+    expect(recall(spaced).queue).toMatchObject([{
+      conceptId: "movement.knight", reason: { kind: "retry", eventId: "turn-2" },
+    }]);
+    const recovered = play(spaced, "move-knight-03");
+    expect(recall(recovered).queue).toEqual([]);
+    expect(recall(recovered).concepts.at(-1)).toMatchObject({
+      level: "Growing", evidence: { delayed: [] }, schedule: { kind: "interval", days: 1 },
+    });
+    const reopened = { ...visit, sessionId: "reopened" };
+    const knightQueue = (state: LearningState) =>
+      recall(state, reopened).queue.filter(item => item.conceptId === "movement.knight");
+    expect(knightQueue(recovered)).toMatchObject([{ reason: { kind: "assisted", eventId: "turn-0" } }]);
+    const reviewed = play(recovered, transfer, reopened);
+    expect(knightQueue(reviewed)).toEqual([]);
+    expect(recall(reviewed, returning).concepts.at(-1)!.evidence.delayed).toEqual([]);
+    expect(recall(reviewed, returning).queue.at(-1)!.reason).toMatchObject({ kind: "interval", days: 1 });
+  });
+
   it("does not credit a missed rook board after a quick sibling solve and same-day reopen", () => {
     const missed = play(explorer(), "rook-01", visit, { outcome: "illegal-move" });
     const reopened = { ...visit, sessionId: "reopened" };

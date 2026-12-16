@@ -30,7 +30,7 @@ A fresh miss or immediate correction starts the gap again, not the interval ladd
 
 A same-day replay of a helped answer cannot earn independence, even across sessions. Retain the help and completion history for **each** board and local date, so returning across a timezone boundary cannot hide earlier help or a solved target. A fresh independent solve after help or a miss restarts at one day. Earlier achievements remain visible.
 
-Solving a different board independently before the next visit can start that interval without cancelling the promised review. The concept keeps its interval while the queue can offer the earlier assisted review on return. If both are due, offer one activity with the help explanation. An early independent review does not count as delayed recall or move the interval.
+Solving a different board independently before the next visit can start that interval without cancelling the promised review. A later miss can still earn a spaced retry in the same visit. Neither the miss nor its same-visit recovery serves the assisted review. On return, if both the interval and assisted review are due, offer one activity with the help explanation. An early independent review does not count as delayed recall or move the interval.
 
 Dates use each event's captured `localDate`, not its UTC date or the reader's current offset. Calendar boundaries, including short days and travel, are not proof that 24 hours elapsed. Early independent rehearsal does not postpone or advance the due date. A long absence adds no debt, level or penalty: just one invitation per concept, with the next interval measured from the actual return. The least recently addressed due concept comes first; serving it moves it behind untouched ones, even if it needs another try.
 
