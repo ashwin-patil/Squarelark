@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { visionRoundIds } from "../../src/engine";
 import { classicStops, isVisionJourneyStop, journeyStops } from "../../src/journey";
-import { beginVision, createProfile, emptyState, recordEvent, type RecordInput } from "../../src/learning";
+import { beginVision, createProfile, emptyState, finishJourneyOuting, recordEvent, type RecordInput } from "../../src/learning";
 import { readProgress, saves, seedProgress } from "../fixtures/progress";
 
 const viewports = [
@@ -9,10 +9,11 @@ const viewports = [
   { width: 768, height: 1024 }, { width: 1024, height: 768 },
 ];
 
-function progressAt(cursor: number) {
+function progressAt(cursor: number, outingStart = 0) {
   let state = createProfile(emptyState(), "Scout", "owl");
   const profile = state.profiles[0].id;
   for (const [position, stop] of journeyStops.slice(0, cursor).entries()) {
+    if (position === outingStart && position > 0) state = finishJourneyOuting(state, profile);
     const add = (activityId: string, extra: Partial<RecordInput>) => {
       state = recordEvent(state, profile, {
         id: `map-${position}-${activityId}`, activityId, sessionId: `map-${position}`,
@@ -139,6 +140,39 @@ test("AC-02 offline touch moves the buddy once on completion and opens the retur
   expect(saved.journey.cursor).toBe(1);
   expect(saved.history.filter(event => event.journeyPosition === 0)).toHaveLength(1);
 });
+
+for (const view of ["nearby map", "all stops"] as const) {
+  test(`AC-02 outing limit stays with the play and rest choices in ${view}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto("/");
+    await expect(page.getByTestId("create-profile")).toBeVisible();
+    const cursor = journeyStops.length - 1;
+    const progress = progressAt(cursor, cursor - 4);
+    expect(progress.profiles[0].journey.cursor).toBe(cursor);
+    expect(progress.profiles[0].journey.outingProgress).toBe(progress.profiles[0].settings.sessionLength);
+    await page.evaluate(seedProgress, progress);
+    await page.reload();
+    await openMap(page);
+    if (view === "all stops") await button(page, "All stops").click();
+
+    const play = button(page, "Continue anyway");
+    const rest = button(page, "Done for now");
+    const explanation = map(page).getByRole("status").filter({ hasText: "4 stops" });
+    const path = test.info().outputPath(`outing-limit-${view.replaceAll(" ", "-")}.png`);
+    await page.screenshot({ path, animations: "disabled" });
+    await test.info().attach("outing limit viewport", { path, contentType: "image/png" });
+    await expect(play).toBeInViewport({ ratio: 1 });
+    await expect(rest).toBeInViewport({ ratio: 1 });
+    await expect(explanation).toBeInViewport({ ratio: 1 });
+    await expect(play).toHaveAccessibleDescription(/4 stops.*rest or keep going/i);
+    if (view === "nearby map") {
+      await expect(current(page, journeyStops[cursor].title)).toBeInViewport({ ratio: 1 });
+    }
+    const playBox = (await play.boundingBox())!;
+    const noteBox = (await explanation.boundingBox())!;
+    expect(Math.abs(noteBox.y - playBox.y - playBox.height)).toBeLessThanOrEqual(16);
+  });
+}
 
 test("AC-02 a finished classic explorer can browse deep replay without disturbing a different paused profile", async ({ page }) => {
   await page.goto("/");

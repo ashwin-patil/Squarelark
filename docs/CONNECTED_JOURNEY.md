@@ -19,6 +19,8 @@ Today shows only **Continue adventure** (or **Continue anyway** at the outing li
 
 **Journey map** opens at the saved stop with the play action and **Done for now** above five nearby stops. The buddy marks the current spot (or the finish); flowers and lanterns mark the stops behind it, and bridges mark changes of world. Each stop has a number, title and written status. Choose **All stops** for the full numbered route and **Back to my stop** to return and focus the current stop. The finished route offers **Back to the finish**, replay and open exploration. Picking an earlier or later stop is a side activity, not a way to move the saved place.
 
+At the outing limit, both map views explain the choice beside **Continue anyway** and **Done for now**. The explanation also describes **Continue anyway** for assistive technology.
+
 **Art credits:** Squarelark’s original [inline SVG scenery and landmarks](../src/components/journey-map/JourneyArt.tsx) reuse the field guide’s local buddy portraits. The illustrations are decorative, use no external assets, and render offline with the app. **World landmarks** includes only published worlds (or the six classic trails on a restored classic run). When publishing a new playable world, add its landmark in the same change.
 
 | [SQ-08](https://github.com/ashwin-patil/Squarelark/issues/30) | Evidence |

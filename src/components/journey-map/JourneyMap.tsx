@@ -88,7 +88,8 @@ function JourneyMapView({ profile, onContinue, onSelect, onReplay, onExplore, on
       {current && <p className={styles.world}>{journeyWorld(current, journey)}</p>}
       <div className={styles.actions}>
         {current ? <>
-          <button type="button" className="primary" data-testid="continue-journey" disabled={settings.paused} onClick={onContinue}>
+          <button type="button" className="primary" data-testid="continue-journey" disabled={settings.paused}
+            aria-describedby={limitReached ? "map-outing-limit" : undefined} onClick={onContinue}>
             {limitReached ? "Continue anyway" : "Continue adventure"} <Icon name="arrow" size={16} />
           </button>
           <button type="button" className="text-action" onClick={onDoneForNow}>Done for now</button>
@@ -96,6 +97,9 @@ function JourneyMapView({ profile, onContinue, onSelect, onReplay, onExplore, on
           <Icon name="replay" size={16} /> Replay adventure
         </button>}
       </div>
+      {limitReached && current && <p id="map-outing-limit" className={`journey-length-note ${styles.outingLimit}`} role="status">
+        Your outing is {settings.sessionLength} stops. You can rest or keep going.
+      </p>}
     </header>
     {all && <div className={`${styles.tools} ${styles.routeTools}`}>
       <h3 ref={routeHeading} tabIndex={-1}>All {route.length} stops</h3>
@@ -141,7 +145,6 @@ function JourneyMapView({ profile, onContinue, onSelect, onReplay, onExplore, on
       <button type="button" className="secondary" onClick={() => showAll(true)}>All stops</button>
       <button type="button" className="text-action" onClick={onExplore}>Explore worlds <Icon name="arrow" size={16} /></button>
     </div>}
-    {limitReached && current && <p className="journey-length-note" role="status">That’s your grown-up’s outing length of {settings.sessionLength} stops. You can stop here or deliberately keep going.</p>}
     <p className={styles.note}>{current
       ? "Unfinished boards start fresh. Playing a different stop won’t move your place."
       : "Replay from Chess Playground or explore any world. Nothing is locked."}</p>
