@@ -69,7 +69,7 @@ fieldset, legend { margin: 0; padding: 0; border: 0; min-width: 0; }
 .hero-caption svg { color: #f4d18c; }
 .spread { display: grid; grid-template-columns: minmax(0, 1.62fr) minmax(0, 1fr); gap: 1.15rem; margin-top: 1.2rem; align-items: start; }
 .explorer-picker { margin-top: 0; margin-bottom: 1.2rem; }
-.buddy-greeting { display: flex; align-items: center; gap: .5rem; margin-block: .35rem .7rem; overflow-wrap: anywhere; }
+.buddy-greeting { display: flex; align-items: center; gap: .5rem; margin-bottom: .4rem; }
 .buddy-greeting .avatar-art { width: 2rem; flex-shrink: 0; }
 .practice-destinations { display: flex; flex-wrap: wrap; gap: .5rem; }
 .paper, .field-note { min-width: 0; border: 1px solid var(--line); border-radius: 1rem; padding: clamp(1.15rem, 2.6vw, 1.9rem); }
@@ -553,6 +553,9 @@ aside[aria-label="Offline and installation"] { color: var(--muted); font-size: .
 @media (max-width: 23rem) {
   .world-card { flex-wrap: wrap; align-content: center; }
   .guide-tabs button { flex-direction: column; padding-block: .4rem; }
+  .journey-entry .outing-limit-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .outing-limit-actions .primary { grid-column: 1 / -1; justify-self: start; }
+  .outing-limit-actions .secondary { padding-inline: .5rem; }
   .history-list li { flex-direction: column; gap: .35rem; }
   .history-stamp { flex-basis: auto; }
 }
