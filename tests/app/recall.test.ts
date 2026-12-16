@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 import { curriculum } from "../../src/curriculumMap";
 import { recommend } from "../../src/curriculum";
-import { beginVision, ensureAdventure, exportBackup, importBackup, loadLearning, migrate, retainHelp, type LearningState } from "../../src/learning";
+import { beginVision, ensureAdventure, exportBackup, importBackup, introduce, loadLearning, migrate, retainHelp, type LearningState } from "../../src/learning";
 import { recallFor } from "../../src/recall";
 import { saves, seedProgress } from "../fixtures/progress";
 import { calendar, explorer, play, returning, start, visit } from "../fixtures/recall";
@@ -15,13 +15,13 @@ describe("AC-01: spaced recall", () => {
     let state = explorer();
     for (const [today, days, dueDate] of calendar) {
       const clock = { today, sessionId: today };
-      state = play(state, "piece-01", clock);
+      state = play(state, "rook-01", clock);
       const schedule = { kind: "interval", days, dueDate };
       expect(recall(state, clock).concepts[0].schedule).toMatchObject(schedule);
-      state = play(state, "piece-01", { today, sessionId: "replay" });
+      state = play(state, "rook-01", { today, sessionId: "replay" });
       expect(recall(state, clock).queue).toEqual([]);
       expect(recall(state, { ...clock, today: dueDate }).queue).toMatchObject([
-        { activityId: "piece-01", selection: "repeat", reason: schedule },
+        { activityId: "rook-02", selection: "unseen-equivalent", reason: schedule },
       ]);
     }
     const later = { sessionId: "welcome", today: "2030-12-30" };
@@ -29,7 +29,7 @@ describe("AC-01: spaced recall", () => {
     expect(before.queue).toHaveLength(1);
     expect(before.concepts[0].level).toBe("Remembered");
     expect(before.concepts[0].evidence.delayed).toHaveLength(5);
-    expect(recall(play(state, "piece-01", later), later)).toMatchObject({
+    expect(recall(play(state, "rook-01", later), later)).toMatchObject({
       queue: [], concepts: [{ schedule: { days: 30, dueDate: "2031-01-29" } }],
     });
   });
@@ -74,7 +74,10 @@ describe("AC-01: spaced recall", () => {
     ]);
     const copied = play(state, "piece-01", later);
     expect(recall(copied, later)).toMatchObject({ concepts: [{ level: "Learning" }], queue: [] });
-    expect(recall(play(copied, "piece-01", returning), returning).concepts[0].level).toBe("Growing");
+    const miss = play(explorer(), trace, visit, { outcome: "bad-trace" });
+    const repeated = play(miss, trace, later);
+    expect(recall(repeated, later)).toMatchObject({ concepts: [{ level: "Learning" }], queue: [] });
+    expect(recall(play(repeated, trace, returning), returning).concepts[0].level).toBe("Growing");
   });
 
   it.each(["retry", "assisted"] as const)("does not mistake the Daily grouping ID for a new visit after %s", kind => {
@@ -138,8 +141,20 @@ describe("AC-01: spaced recall", () => {
     });
   });
 
+  it("offers retries and helped practice in a tab left open through a full intervening day", () => {
+    const miss = play(explorer(), trace, visit, { outcome: "bad-trace" });
+    const helped = play(explorer(), trace, visit, { assistance: "hinted" });
+    const midnight = { ...visit, today: returning.today };
+    const later = { ...visit, today: "2028-03-01" };
+    for (const state of [miss, helped]) {
+      expect(recall(state, midnight).queue).toEqual([]);
+      expect(recall(state, later).queue).toMatchObject([{ activityId: transfer }]);
+      expect(recall(play(state, transfer, later), later).concepts[0].level).toBe("Growing");
+    }
+  });
+
   it("uses the recorded local date across an offset and year change, not the UTC instant", () => {
-    const state = play(explorer(), "piece-01");
+    const state = play(explorer(), trace);
     Object.assign(state.profiles[0].history[0], {
       timestamp: "2028-12-31T23:30:00.000Z", timezoneOffset: -120, localDate: "2029-01-01",
     });
@@ -173,6 +188,49 @@ describe("AC-01: spaced recall", () => {
 });
 
 describe("AC-02: concept evidence", () => {
+  it("keeps matching visible named pieces at Learning even across independent-looking replays", () => {
+    const state = play(play(explorer(), "piece-01"), "piece-01", returning);
+    expect(state.profiles[0].history.every(event => event.assistance === "independent")).toBe(true);
+    const { concepts, queue } = recall(state, { ...returning, sessionId: "other" });
+    expect(concepts[0]).toMatchObject({ level: "Learning", evidence: { delayed: [] }, schedule: { kind: "assisted" } });
+    expect(concepts[0].evidence.independent).toBeUndefined();
+    expect(queue[0].explanation).toContain("visible");
+  });
+
+  it.each([
+    ["move-knight-01", visit], [transfer, { ...visit, sessionId: "reopen" }],
+  ] as const)("keeps the missed board blocked across %s until two other completions", (interlude, clock) => {
+    const miss = play(explorer(), trace, visit, { outcome: "bad-trace" });
+    const interrupted = play(miss, interlude);
+    const immediate = play(interrupted, trace, clock);
+    expect(recall(immediate, clock).concepts[0].evidence.independent).toBeUndefined();
+    const midnight = { ...visit, today: returning.today };
+    expect(recall(play(interrupted, trace, midnight), midnight).concepts[0].evidence.independent).toBeUndefined();
+    const one = play(interrupted, "piece-01", clock);
+    expect(recall(play(one, trace, clock), clock).concepts.at(-1)!.evidence.independent).toBeUndefined();
+    const two = play(one, "piece-02", clock);
+    expect(recall(play(two, trace, clock), clock).concepts.at(-1)!.evidence.independent).toBe("turn-4");
+  });
+
+  it("retains help and completed targets on a local date revisited after a timezone change", () => {
+    function travel(state: LearningState) {
+      // Successive instants on Feb 28, viewed in UTC, UTC+14, then UTC-10.
+      const offsets = [0, -840, 600, 600];
+      state.profiles[0].history.forEach((event, index) => {
+        event.timestamp = `2028-02-28T${10 + index}:30:00.000Z`;
+        event.timezoneOffset = offsets[index];
+      });
+      return recall(importBackup(exportBackup(state), 1)).concepts[0];
+    }
+    const hint = { assistance: "hinted" } as const;
+    const helped = play(play(explorer(), trace, visit, hint), trace, returning, hint);
+    expect(travel(play(helped, trace))).toMatchObject({
+      level: "Learning", schedule: { kind: "assisted", eventId: "turn-0" },
+    });
+    const targets = play(play(explorer(), transfer), transfer, returning);
+    expect(travel(play(play(targets, trace), transfer)).evidence.transfer).toBeUndefined();
+  });
+
   it("remembers a corrected transfer board even when its correction earned no independent credit", () => {
     let state = play(explorer(), transfer, visit, { outcome: "bad-trace" });
     state = play(state, transfer);
@@ -264,14 +322,17 @@ describe("AC-03: local replay", () => {
   ] as const)("preserves a resumed %i-stop Daily group on replacement on %s", (length, today) => {
     let state = explorer();
     state.profiles[0].settings.sessionLength = length;
+    state = introduce(state, state.activeId!, ["piece", "coordinate"]);
     state = ensureAdventure(state, state.activeId!, start);
     const { id, missionIds } = state.profiles[0].adventure!;
     const daily = { adventureId: id, sessionId: id };
-    state = play(state, missionIds[0], visit, { ...daily, outcome: "wrong-answer" });
+    state = play(state, missionIds[0], visit, { ...daily, outcome: "illegal-move" });
     for (const activity of missionIds) state = play(state, activity, returning, daily);
     const next = { today, sessionId: "next" };
     const before = recall(state, next);
-    expect(before.concepts[0]).toMatchObject({ level: "Growing", schedule: { kind: "interval" } });
+    expect(before.concepts.find(c => c.conceptId === "movement.knight-route")).toMatchObject({
+      level: "Growing", evidence: { independent: "turn-1" }, schedule: { kind: "interval" },
+    });
     expect(recall(importBackup(exportBackup(state), 1), next)).toEqual(before);
     const replaced = ensureAdventure(state, state.activeId!, next.today);
     expect(replaced.profiles[0].adventure!.id).not.toBe(id);

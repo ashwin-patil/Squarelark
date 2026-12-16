@@ -10,6 +10,7 @@ const clockSchema = z.strictObject({ today: z.iso.date(), sessionId: z.string().
 type Clock = z.infer<typeof clockSchema>;
 type Exercise = ReturnType<typeof curriculum.lookup>;
 const key = (ref: Pick<Exercise, "activityId" | "contentVersion">) => `${ref.activityId}@${ref.contentVersion}`;
+const boardDay = (event: LearningEvent) => `${key(event)}:${event.localDate}`;
 type Schedule =
   | { kind: "retry"; eventId: string }
   | { kind: "assisted" | "legacy"; eventId: string }
@@ -29,11 +30,12 @@ type Track = {
   last: LearningEvent;
   position: number;
   intervening: Set<string>;
+  retryDays: Set<string>;
 };
 
 type Attempts = {
   independent: Map<string, string>;
-  helped: Map<string, LearningEvent>;
+  helped: Map<string, string>;
   completedDays: Set<string>;
 };
 
@@ -72,14 +74,18 @@ function due(track: Track, next: Clock | LearningEvent, groups: ReadonlySet<stri
   if (groups.has(last.sessionId) || groups.has(next.sessionId)) {
     return today > last.localDate;
   }
-  return last.sessionId !== next.sessionId;
+  return last.sessionId !== next.sessionId || today >= addDays(last.localDate, 2);
+}
+
+function addDays(localDate: string, days: number) {
+  // The captured calendar day is authoritative, not the reader's offset or a 24-hour timer.
+  const date = new Date(`${localDate}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
 }
 
 function interval(event: LearningEvent, days: number): Schedule {
-  // The captured calendar day is authoritative, not the reader's offset or a 24-hour timer.
-  const date = new Date(`${event.localDate}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return { kind: "interval", eventId: event.id, days, dueDate: date.toISOString().slice(0, 10) };
+  return { kind: "interval", eventId: event.id, days, dueDate: addDays(event.localDate, days) };
 }
 
 function nextSchedule(
@@ -88,26 +94,25 @@ function nextSchedule(
 ): Schedule {
   const { id: eventId, diagnostic, assistance, localDate } = event;
   const board = key(event);
-  const day = `${board}:${localDate}`;
+  const day = boardDay(event);
   const repeated = attempts.completedDays.has(day);
   if (event.outcome === "completed") {
     evidence.completed ??= eventId;
     attempts.completedDays.add(day);
   }
-  if (assistance !== "independent") attempts.helped.set(board, event);
+  if (assistance !== "independent") attempts.helped.set(day, eventId);
   if (!diagnostic) return { kind: "legacy", eventId };
   if (assistance !== "independent" || exercise.variant.kind === "guided") return { kind: "assisted", eventId };
   if (diagnostic !== "solved") return { kind: "retry", eventId };
+  // PieceChoices shows both the target and named options even without a requested hint.
+  if (exercise.format === "piece") return { kind: "assisted", eventId };
 
   // A quick correction is a completion, not a fresh independent retrieval.
-  if (prior?.schedule.kind === "retry") {
-    const sameAnswer = prior.intervening.size < 2 && prior.last.localDate === localDate && key(prior.last) === board;
-    if (sameAnswer || !due(prior, event, groups)) return prior.schedule;
+  if (prior && prior.retryDays.size && prior.intervening.size < 2) {
+    if (prior.retryDays.has(day) || (prior.schedule.kind !== "interval" && !due(prior, event, groups))) return prior.schedule;
   }
-  const previousHelp = attempts.helped.get(board);
-  if (previousHelp?.localDate === localDate) {
-    return { kind: "assisted", eventId: previousHelp.id };
-  }
+  const previousHelp = attempts.helped.get(day);
+  if (previousHelp) return { kind: "assisted", eventId: previousHelp };
 
   evidence.independent ??= eventId;
   if (exercise.variant.kind === "transfer" && !repeated) {
@@ -152,7 +157,9 @@ function explain({ schedule, intervening, last }: Track, clock: Clock) {
     case "retry": return intervening.size >= 2
       ? "Two other activities have made room for another try."
       : clock.today > last.localDate ? "Another day is a chance to try again." : "A new visit is a chance to try again.";
-    case "assisted": return "Last time there was help. Try it at your own pace.";
+    case "assisted": return curriculum.lookup(last).format === "piece"
+      ? "The piece and its name are visible. Practise matching them again."
+      : "Last time there was help. Try it at your own pace.";
     case "legacy": return "Revisit an earlier activity to see what you remember.";
     case "interval": return "You solved this independently. See what you remember.";
   }
@@ -174,7 +181,7 @@ export function recallFor(profile: Learner, clock: Clock) {
     const { conceptId } = exercise;
     if (event.outcome === "completed") {
       for (const [other, track] of tracks) {
-        if (other !== conceptId && track.schedule.kind === "retry" && track.intervening.size < 2) {
+        if (other !== conceptId && track.retryDays.size && track.intervening.size < 2) {
           track.intervening.add(key(event));
         }
       }
@@ -182,7 +189,10 @@ export function recallFor(profile: Learner, clock: Clock) {
     const prior = tracks.get(conceptId);
     const evidence = prior?.evidence ?? { discovered: event.id, delayed: [] };
     const schedule = nextSchedule(event, exercise, prior, evidence, attempts, groups);
-    tracks.set(conceptId, { last: event, position, schedule, evidence, intervening: new Set() });
+    // A guided interlude can change the schedule without clearing a missed answer.
+    const retryDays = prior && prior.intervening.size < 2 ? prior.retryDays : new Set<string>();
+    if (schedule.kind === "retry") retryDays.add(boardDay(event));
+    tracks.set(conceptId, { last: event, position, schedule, evidence, retryDays, intervening: new Set() });
   }
 
   // Oldest last turn first, even when a more recently practised concept keeps missing.
