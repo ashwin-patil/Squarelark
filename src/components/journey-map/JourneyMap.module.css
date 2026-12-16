@@ -211,3 +211,15 @@
 }
 .guide li { display: flex; align-items: center; gap: .25rem; }
 .guide svg { width: 2.1rem; }
+
+@media (max-width: 23rem) {
+  /* Keep the same navigation and focus order without five rows above the map on narrow phones. */
+  :global(.guide-tabs):has(~ .map) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  :global(.guide-tabs):has(~ .map) button {
+    gap: .18rem;
+    padding-block: .2rem;
+    line-height: 1.2;
+  }
+}

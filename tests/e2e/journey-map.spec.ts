@@ -146,6 +146,7 @@ test("AC-02 a finished classic explorer can browse deep replay without disturbin
   const progress = structuredClone(saves.v4);
   progress.activeId = "moss";
   progress.profiles[0].settings.paused = true;
+  progress.profiles[1].settings.paused = false;
   await page.evaluate(seedProgress, progress);
   await page.reload();
   await openMap(page);
