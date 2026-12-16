@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { recommend } from "../../src/curriculum";
 import { recallFor } from "../../src/recall";
 import {
-  createProfile, exportBackup, importBackup, loadLearning, migrate, recordEvent, resetProfile, retainHelp,
+  createProfile, ensureAdventure, exportBackup, importBackup, loadLearning, migrate, recordEvent, resetProfile, retainHelp,
   rankFor, saveEvent, saveLearning, starsFor, type LearningState, type RecordInput,
 } from "../../src/learning";
 import { saves, seedProgress } from "../fixtures/progress";
@@ -75,6 +75,24 @@ describe("AC-01: Lark Star identities", () => {
     const retry = play(copied, "move-bishop-02", visit, { outcome: "bad-trace" });
     expect(() => play(play(play(retry, "knight-01"), "knight-02"), "move-bishop-04", visit,
       { starEvidence: { recallOf: "turn-1" } })).toThrow(/recall/i);
+  });
+
+  it.each(["solved", "bad-trace", undefined])("retains same-day help from a v6 %s row without paying it", diagnostic => {
+    const { stars, ...profile } = explorer().profiles[0];
+    const state = migrate({ version: 6, activeId: profile.id, revision: 1, profiles: [{
+      ...profile, history: [{ id: "old", activityId: "move-bishop-04", sessionId: "old-visit", contentVersion: 1,
+        mode: "digital", title: "Trace", skills: ["movement-bishop"], timestamp: `${start}T12:00:00.000Z`,
+        timezoneOffset: 0, localDate: start, assistance: "demonstrated", diagnostic,
+        outcome: diagnostic === "bad-trace" ? "practice" : "completed" }],
+      pendingHelp: diagnostic === "bad-trace" ? { "move-bishop-04": "demonstrated" } : {},
+    }] });
+    expect(state.profiles[0].stars.awards).toEqual(stars.awards);
+    const completed = diagnostic === "bad-trace" ? play(state, "move-bishop-04", { ...visit, today: "2028-02-27" }) : state;
+    const missed = play(completed, "move-bishop-02", visit, { id: "miss", outcome: "bad-trace" });
+    const spaced = play(play(missed, "knight-01"), "knight-02");
+    const claim = { starEvidence: { recallOf: "miss" } };
+    expect(() => play(spaced, "move-bishop-04", visit, claim)).toThrow(/recall/i);
+    expect(totals(play(spaced, "move-bishop-04", returning, claim)).awards.at(-1)?.reason).toBe("recall");
   });
 
   it("requires three ordered matching set solves and keeps the assigned day across midnight", () => {
@@ -153,6 +171,43 @@ describe("AC-02: saved rewards", () => {
     restored.profiles[0].pendingHelp["move-bishop-02"] = "hinted";
     await expect(saveLearning(restored)).rejects.toThrow(/recall/i);
     expect(totals(await loadLearning()).lifetime).toBe(20);
+  });
+
+  it("keeps the first puzzle's captured day and offset if the timezone changes before retry", async () => {
+    const state = await saveLearning(explorer()), id = state.activeId!;
+    const now = new Date(`${start}T23:30:00`), offset = now.getTimezoneOffset();
+    const input: RecordInput = { ...solve("first"), now, starEvidence: { dailySet: { day: start, position: 1 } } };
+    const put = vi.spyOn(IDBObjectStore.prototype, "put").mockImplementationOnce(() => {
+      throw new DOMException("Storage full", "QuotaExceededError");
+    });
+    try {
+      await expect(saveEvent(state, id, input)).rejects.toMatchObject({ name: "QuotaExceededError" });
+    } finally { put.mockRestore(); }
+    vi.spyOn(now, "getDate").mockReturnValue(29);
+    vi.spyOn(now, "getTimezoneOffset").mockReturnValue(offset - 120);
+    const saved = await saveEvent(state, id, input);
+    expect(saved.newAwards.map(a => a.localDate)).toEqual([start, start]);
+    expect((await loadLearning()).profiles[0].history).toMatchObject([
+      { id: "first", timestamp: now.toISOString(), timezoneOffset: offset, localDate: start },
+    ]);
+  });
+
+  it("rejects daily set credit from a replaced Daily adventure", () => {
+    let state = explorer();
+    const id = state.activeId!;
+    state = ensureAdventure(state, id, start);
+    const daily = state.profiles[0].adventure!;
+    for (const mission of daily.missionIds) {
+      state = play(state, mission, visit, { sessionId: daily.id, adventureId: daily.id });
+    }
+    state = ensureAdventure(state, id, returning.today);
+    expect(state.profiles[0].adventure?.id).not.toBe(daily.id);
+    const saved = importBackup(exportBackup(state), 0);
+    const { history, stars } = saved.profiles[0];
+    for (const position of [1, 2, 3] as const) history[position - 1].starEvidence = { dailySet: { day: start, position } };
+    const next = stars.awards.findIndex(a => a.eventId === history[3].id);
+    stars.awards.splice(next, 0, { reason: "daily-set", subject: start, eventId: history[2].id });
+    expect(() => importBackup(JSON.stringify({ format: "squarelark-backup", version: 1, state: saved }), 0)).toThrow(/daily/i);
   });
 
   it("returns only committed deltas, survives abort/retry and rejects stale tabs", async () => {
