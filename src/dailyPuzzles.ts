@@ -1,22 +1,29 @@
 import { z } from "zod";
 import { curriculum } from "./curriculumMap";
 import { missionById } from "./engine";
-import { localDate, type Learner } from "./learning";
-import { recallFor } from "./recall";
+import type { Learner } from "./learning";
+import { recallWithEvidence } from "./recall";
 
 type Exercise = ReturnType<typeof curriculum.lookup>;
-type Purpose = "starter" | "warm-up" | "detective" | "transfer";
-type Step = { activityId: string; contentVersion: 1; purpose: Purpose };
-export type DailyPuzzleSet = {
-  id: string;
-  localDate: string;
-  steps: [Step, Step, Step];
-  cursor: 0 | 1 | 2 | 3;
-};
+const daySchema = z.iso.date();
+const puzzleStepSchema = z.strictObject({
+  activityId: z.string().min(1), contentVersion: z.literal(1),
+  purpose: z.enum(["starter", "warm-up", "detective", "transfer"]),
+});
+type Step = z.infer<typeof puzzleStepSchema>;
+type Purpose = Step["purpose"];
+const puzzlePosition = z.union([z.literal(0), z.literal(1), z.literal(2)]);
+export const puzzleProvenanceSchema = z.strictObject({ day: daySchema, position: puzzlePosition });
+export type PuzzleProvenance = z.infer<typeof puzzleProvenanceSchema>;
+const dailyPuzzleSetSchema = z.strictObject({
+  id: z.string().min(1), localDate: daySchema, steps: z.tuple([puzzleStepSchema, puzzleStepSchema, puzzleStepSchema]),
+  cursor: z.union([puzzlePosition, z.literal(3)]), solvedEventIds: z.array(z.string().min(1)).max(3),
+});
+export const dailyPuzzlesSchema = z.record(daySchema, dailyPuzzleSetSchema);
+export type DailyPuzzleSet = z.infer<typeof dailyPuzzleSetSchema>;
 
 const starterIds = ["square-01", "place-01", "place-02"] as const;
 const difficulty = { introductory: 0, standard: 1, challenge: 2 };
-const daySchema = z.iso.date();
 const puzzleId = (profileId: string, day: string) => `puzzles:${day}:${profileId}`;
 
 function eligible(exercise: Exercise) {
@@ -39,13 +46,12 @@ export const dailyPuzzleCatalog = curriculum.recommendedOrder.flatMap(conceptId 
 function select(profile: Learner, today: string, id: string): DailyPuzzleSet["steps"] {
   // A timezone change can make a correctly recorded prior visit look future-dated.
   const history = profile.history.filter(event => event.localDate <= today);
-  const { concepts, queue } = recallFor({ ...profile, history }, { today, sessionId: id });
+  const { independentEvents, queue } = recallWithEvidence({ ...profile, history }, { today, sessionId: id });
   const seen = new Set([...Object.keys(profile.completed), ...profile.history.map(event => event.activityId)]);
   const recent = [...history].reverse();
   const completed = recent.filter(event => event.outcome === "completed").map(curriculum.lookup).filter(eligible);
-  const independent = new Set(concepts.flatMap(({ evidence }) => evidence.independent ? [evidence.independent] : []));
   const transfer = recent.flatMap(event => {
-    if (!independent.has(event.id)) return [];
+    if (!independentEvents.has(event.id)) return [];
     const source = curriculum.lookup(event);
     return curriculum.forConcept(source.conceptId).filter(exercise => eligible(exercise) &&
       exercise.variant.kind === "transfer" && exercise.variant.from.activityId === source.activityId &&
@@ -87,12 +93,52 @@ function select(profile: Learner, today: string, id: string): DailyPuzzleSet["st
 
 /** Project a set; the caller must persist a newly selected set before play. */
 export function dailyPuzzleSetFor(
-  profile: Learner, saved: Readonly<Record<string, DailyPuzzleSet>>, today = localDate(),
+  profile: Learner, saved: Readonly<Record<string, DailyPuzzleSet>>, today: string, sessionId = puzzleId(profile.id, today),
 ): DailyPuzzleSet {
   daySchema.parse(today);
-  const unfinished = Object.values(saved).find(set => set.cursor < 3);
-  if (unfinished) return unfinished;
-  if (saved[today]) return saved[today];
+  const existing = savedPuzzleSetFor(saved, today);
+  if (existing) return existing;
   const id = puzzleId(profile.id, today);
-  return { id, localDate: today, cursor: 0, steps: select(profile, today, id) };
+  return { id, localDate: today, cursor: 0, steps: select(profile, today, sessionId), solvedEventIds: [] };
+}
+
+export function savedPuzzleSetFor(saved: Learner["puzzles"], today: string) {
+  return Object.values(saved ?? {}).find(set => set.cursor < 3) ?? saved?.[today];
+}
+
+export function validateDailyPuzzles(profile: Learner) {
+  const sets = profile.puzzles ?? {};
+  const cursors = new Map<string, number>();
+  const closed = new Set<string>();
+  let activeDay: string | undefined;
+  for (const [day, set] of Object.entries(sets)) {
+    if (set.id !== puzzleId(profile.id, day) || set.localDate !== day || set.cursor !== set.solvedEventIds.length ||
+      new Set(set.steps.map(step => step.activityId)).size !== 3 ||
+      set.steps.some((step, i) => {
+        const exercise = curriculum.lookup(step);
+        return step.purpose === "starter" ? !starterIds.some(id => id === step.activityId) :
+          !eligible(exercise) || (step.purpose === "warm-up" ? i !== 0 :
+            step.purpose === "detective" ? i !== 1 : i !== 2 || exercise.variant.kind !== "transfer");
+      })) throw new Error("Invalid Daily Puzzles set.");
+  }
+  if (Object.values(sets).filter(set => set.cursor < 3).length > 1) throw new Error("Multiple unfinished Daily Puzzles sets.");
+  for (const event of profile.history) {
+    if (!event.puzzle) continue;
+    const { day, position } = event.puzzle;
+    const set = sets[day], cursor = cursors.get(day) ?? 0;
+    const step = set?.steps[position];
+    if (!step || closed.has(day) || (activeDay !== undefined && activeDay !== day) || position !== cursor ||
+      step.activityId !== event.activityId || step.contentVersion !== event.contentVersion ||
+      event.vision || event.journeyPosition !== undefined || event.journeyRun !== undefined ||
+      !event.diagnostic) throw new Error("Invalid Daily Puzzles attempt.");
+    activeDay = day;
+    if (event.outcome === "completed") {
+      if (set.solvedEventIds[position] !== event.id || event.diagnostic !== "solved") throw new Error("Invalid Daily Puzzles solve.");
+      cursors.set(day, cursor + 1);
+      if (cursor === 2) { closed.add(day); activeDay = undefined; }
+    }
+  }
+  for (const [day, set] of Object.entries(sets)) {
+    if (set.cursor !== (cursors.get(day) ?? 0)) throw new Error("Daily Puzzles cursor has no completion evidence.");
+  }
 }

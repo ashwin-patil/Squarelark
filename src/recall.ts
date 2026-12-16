@@ -38,6 +38,7 @@ type Track = {
 
 type Attempts = {
   independent: Map<string, string>;
+  independentEvents: Set<string>;
   helped: Map<string, string>;
   completedDays: Set<string>;
 };
@@ -67,7 +68,7 @@ function dailyGroups({ adventure, history }: Learner) {
     if (stops.length !== 4 && stops.length !== 5) continue;
     // Replacement requires a different start date, not necessarily a later one.
     if (!rows.some(row => row.localDate !== adventure.localDate)) continue;
-    if (rows.every((row, i) => row.journeyPosition === undefined &&
+    if (rows.every((row, i) => row.journeyPosition === undefined && !row.puzzle &&
         dailyIds.has(row.activityId) && (row.outcome === "completed" || row.activityId === rows[i + 1]?.activityId))) {
       groups.add(id);
     }
@@ -136,6 +137,7 @@ function nextSchedule(
     if (source) evidence.transfer ??= { source, target: eventId };
   }
   attempts.independent.set(board, eventId);
+  attempts.independentEvents.add(eventId);
 
   const previous = prior?.schedule;
   if (previous?.kind !== "interval") return interval(event, intervals[0]);
@@ -183,11 +185,16 @@ function explain(schedule: Schedule, { intervening, last }: Track, clock: Clock)
 
 /** Project one validated explorer's journal without changing any saved state or route. */
 export function recallFor(profile: Learner, clock: Clock) {
+  const { concepts, queue } = recallWithEvidence(profile, clock);
+  return { concepts, queue };
+}
+
+export function recallWithEvidence(profile: Learner, clock: Clock) {
   clockSchema.parse(clock);
   const groups = dailyGroups(profile);
   const tracks = new Map<string, Track>();
   const seen = new Map<string, number>();
-  const attempts: Attempts = { independent: new Map(), helped: new Map(), completedDays: new Set() };
+  const attempts: Attempts = { independent: new Map(), independentEvents: new Set(), helped: new Map(), completedDays: new Set() };
   for (const [position, event] of profile.history.entries()) {
     const exercise = curriculum.lookup(event);
     if (exercise.mode === "parent") continue;
@@ -241,5 +248,5 @@ export function recallFor(profile: Learner, clock: Clock) {
       conceptId, reason, explanation: explain(reason, track, clock), ...nextExercise(conceptId, track.last, seen, profile),
     }];
   });
-  return { concepts, queue };
+  return { concepts, queue, independentEvents: attempts.independentEvents };
 }

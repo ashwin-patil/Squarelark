@@ -31,6 +31,7 @@ type Props = PlayerCallbacks & {
   mission: Exclude<Mission, { kind: "notation" }>;
   trail: string;
   back: string;
+  nextLabel?: string;
   firstTrophy: boolean;
   introduced: boolean;
   journey?: JourneyCelebration & { insideStop?: boolean; currentWorld?: string };
@@ -62,7 +63,7 @@ function PieceChoices({ mission, demonstrated, locked, onPick }: {
 const headings = { piece: "Meet the piece", movement: "Learn the movement", coordinate: "Read the board", knight: "Make an L", rook: "Follow a straight path", bishop: "Find a diagonal", danger: "Look for attacks", fork: "Plan two threats", pawn: "Race to the far bank", interaction: "Play the interaction", tactic: "Explore a tactic" };
 const objectives = { piece: "Choose a piece", movement: "Follow a movement pattern", coordinate: "Explore the squares", knight: "Guide your knight", rook: "Guide your rook", bishop: "Guide your bishop", danger: "Mark the pieces in danger", fork: "Find a knight fork", pawn: "Guide your pawns", interaction: "Make the idea happen", tactic: "Make the idea happen" };
 
-export default function MissionPlayer({ mission: m, trail, back, firstTrophy, introduced, initialHelp, onHelp, onRecord, onNext, onBack, vision,
+export default function MissionPlayer({ mission: m, trail, back, nextLabel, firstTrophy, introduced, initialHelp, onHelp, onRecord, onNext, onBack, vision,
   journey, onDoneForNow, onReplayJourney, onExplore }: Props) {
   const [position, setPosition] = useState(() => initialPosition(m));
   const [selected, setSelected] = useState<string[]>([]);
@@ -406,7 +407,7 @@ export default function MissionPlayer({ mission: m, trail, back, firstTrophy, in
         <div className="actions-row"><button className="primary" onClick={onNext}>{journey.lengthReached ? "Keep going" : `Next: ${journey.nextTitle}`} <Icon name="arrow" size={16} /></button>
           <button className="text-action" onClick={onDoneForNow}>Done for now</button></div>
         <p className="play-note">You can also swipe left here to go next. The Next button works with keyboard and touch.</p></>
-      : <button className="primary" onClick={onNext}>{vision ? vision.mode === "parent" ? "Back to Vision practice" : vision.last ? "Finish round" : "Next marker" : "Continue"} <Icon name="arrow" size={16} /></button>}
+      : <button className="primary" onClick={onNext}>{vision ? vision.mode === "parent" ? "Back to Vision practice" : vision.last ? "Finish round" : "Next marker" : nextLabel ?? "Continue"} <Icon name="arrow" size={16} /></button>}
   </div>;
 
   const feedbackBox = <div className="feedback" aria-live="polite" aria-atomic="true">{!done && <>

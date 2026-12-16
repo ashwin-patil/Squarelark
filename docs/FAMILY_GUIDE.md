@@ -57,6 +57,8 @@ Use **Explore worlds** for [open practice](CONNECTED_JOURNEY.md). **Little Explo
 
 Movement games use a demonstration, tracing in different directions and reachable-star choices. Drawing is optional: square taps or the keyboard can express the same path. New movement/challenge practice labels do not award the existing mastery badges. Local check, mate, stalemate and safe king examples do not implement castling, en passant, promotion choice or full-game play.
 
+Choose **Practice → Daily Puzzles** for three short boards at your own pace. This is not the longer **Daily adventure**. A set waits if you leave, even overnight, and you can replay its boards for fun. See [Daily Puzzles](DAILY_PUZZLES.md) for what carries over and how the date works.
+
 ## 🏰 Read progress fairly
 
 **Participation:** recorded attempts and legal practice moves build history and non-resetting day/week totals. Trophies and castle decorations encourage participation.

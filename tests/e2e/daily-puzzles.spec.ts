@@ -1,0 +1,86 @@
+import { expect, test } from "@playwright/test";
+import type { LearningState } from "../../src/learning";
+import { openPractice } from "../fixtures/navigation";
+import { readProgress } from "../fixtures/progress";
+
+test("SQ-13 AC-02: puzzles save separately, resume offline, retry a failed write, and replay without credit", async ({ page, context }) => {
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const square = (name: string) => page.getByTestId(`square-${name}`);
+  const status = (count: number) => page.getByText(new RegExp(`^${count} of 3 solved`));
+  const openPuzzles = () => openPractice(page, "Daily Puzzles");
+  await page.goto("/");
+  await page.getByRole("textbox").fill("Juniper");
+  await page.getByTestId("create-profile").click();
+  await expect(page.getByTestId("offline-status")).toContainText("Ready for offline play", { timeout: 30_000 });
+  await page.evaluate(() => new Promise<void>(resolve => {
+    if (navigator.serviceWorker.controller) resolve();
+    else navigator.serviceWorker.addEventListener("controllerchange", () => resolve(), { once: true });
+  }));
+  const original = (await page.evaluate(readProgress)).profiles[0];
+  await openPuzzles();
+  await expect(status(0)).toBeVisible();
+  await button("Start puzzles").click();
+  await square("d4").click();
+  await button("Next puzzle").click();
+  await button("Get a hint").click();
+  await expect(page.getByText("A little hint:", { exact: true })).toBeVisible();
+  await button("Back to Daily Puzzles").click();
+  await expect(status(1)).toBeVisible();
+
+  await button("Switch profile: Juniper").click();
+  await page.getByRole("textbox").fill("Fern");
+  await page.getByTestId("create-profile").click();
+  await openPuzzles();
+  await expect(status(0)).toBeVisible();
+  await button("Switch profile: Fern").click();
+  await button("Juniper").click();
+  await context.setOffline(true);
+  await page.reload();
+  await openPuzzles();
+  await expect(status(1)).toBeVisible();
+  await button("Resume puzzles").click();
+  await expect(page.getByText("A little hint:", { exact: true })).toBeVisible();
+  await square("b4").click();
+  await button("Check selection").click();
+  await button("Next puzzle").click();
+
+  const before = await page.evaluate(readProgress);
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value: LearningState) {
+      IDBObjectStore.prototype.put = put;
+      document.body.dataset.failedId = value.profiles[0].history.at(-1)!.id;
+      throw new DOMException("Storage full", "QuotaExceededError");
+    };
+  });
+  await square("g7").click();
+  await button("Check selection").click();
+  await expect(page.getByRole("alert").filter({ hasText: "Change not saved" })).toBeVisible();
+  expect(await page.evaluate(readProgress)).toEqual(before);
+  const failedId = await page.locator("body").getAttribute("data-failed-id");
+  await button("Retry saving this action").click();
+  await button("Finish puzzles").click();
+  await expect(status(3)).toBeVisible();
+
+  const after = await page.evaluate(readProgress);
+  const [juniper, fern] = after.profiles;
+  expect(juniper).toMatchObject({ adventure: original.adventure, journey: original.journey, vision: original.vision });
+  expect(fern.history).toEqual([]);
+  expect(juniper.history).toHaveLength(3);
+  expect(juniper.history.map(e => [e.puzzle?.position, e.assistance])).toEqual([[0, "demonstrated"], [1, "hinted"], [2, "independent"]]);
+  expect(juniper.history[2].id).toBe(failedId);
+  expect(juniper.history[0].sessionId).not.toBe(juniper.history[1].sessionId);
+  expect(juniper.history[1].sessionId).toBe(juniper.history[2].sessionId);
+
+  await button("Replay puzzles").click();
+  await square("d4").click();
+  await button("Next puzzle").click();
+  await square("b4").click();
+  await button("Check selection").click();
+  await button("Next puzzle").click();
+  await square("g7").click();
+  await button("Check selection").click();
+  await button("Finish puzzles").click();
+  await expect(status(3)).toBeVisible();
+  expect(await page.evaluate(readProgress)).toEqual(after);
+});

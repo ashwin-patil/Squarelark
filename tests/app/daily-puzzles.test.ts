@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { dailyPuzzleCatalog, dailyPuzzleSetFor, type DailyPuzzleSet } from "../../src/dailyPuzzles";
 import { correctMovementTrace, exactTargets, missionById, validateCatalog } from "../../src/engine";
-import { localDate } from "../../src/learning";
+import { createProfile, ensureDailyPuzzles, exportBackup, importBackup, localDate, recordEvent, retainHelp, validateState } from "../../src/learning";
 import { explorer, play, returning, start, visit } from "../fixtures/recall";
 
 const learner = () => explorer().profiles[0];
@@ -50,6 +50,19 @@ describe("SQ-13 AC-01: daily puzzle selection and calendar", () => {
     expect(new Set(activityIds(set)).size).toBe(3);
   });
 
+  it("uses a qualifying source after an independent sibling but not a quick correction or assisted source", () => {
+    const sibling = play(explorer(), "move-rook-03");
+    const source = "move-rook-02";
+    const finished = play(sibling, source);
+    const corrected = play(play(sibling, source, visit, { outcome: "bad-trace" }), source);
+    const hinted = play(sibling, source, visit, { assistance: "hinted" });
+    expect(dailyPuzzleSetFor(finished.profiles[0], {}, returning.today).steps[2])
+      .toMatchObject({ activityId: "move-rook-04", purpose: "transfer" });
+    for (const state of [corrected, hinted]) {
+      expect(dailyPuzzleSetFor(state.profiles[0], {}, returning.today).steps[2].purpose).not.toBe("transfer");
+    }
+  });
+
   it("does not label solved, stale, future-dated, or ineligible difficulty as detective work", () => {
     const miss = play(explorer(), "place-01", visit, { outcome: "wrong-answer" });
     const recovered = play(miss, "place-02", returning);
@@ -63,6 +76,75 @@ describe("SQ-13 AC-01: daily puzzle selection and calendar", () => {
     ] as const) {
       expect(dailyPuzzleSetFor(profile, {}, day).steps[1].purpose).not.toBe("detective");
     }
+  });
+
+  describe("SQ-13 AC-02: puzzle provenance", () => {
+    it("advances only the pinned puzzle cursor and keeps the visit and actual solve date", () => {
+      const state = explorer();
+      const profile = state.profiles[0];
+      const set = { ...dailyPuzzleSetFor(profile, {}, start), solvedEventIds: [] };
+      const initialized = { ...state, profiles: [{ ...profile, puzzles: { [start]: set } }] };
+      const attempt = {
+        id: "puzzle-event", activityId: set.steps[0].activityId, sessionId: "real-visit",
+        outcome: "completed", assistance: "independent",
+        puzzle: { day: start, position: 0 }, now: new Date(`${returning.today}T10:00:00`),
+      } as const;
+      const recorded = recordEvent(initialized, profile.id, attempt);
+      expect(recorded.profiles[0]).toMatchObject({
+        puzzles: { [start]: { cursor: 1, solvedEventIds: [attempt.id] } },
+        history: [{ sessionId: attempt.sessionId, localDate: returning.today, puzzle: attempt.puzzle }],
+        journey: profile.journey, adventure: profile.adventure, vision: profile.vision,
+      });
+      expect(recordEvent(recorded, profile.id, attempt)).toEqual(recorded);
+    });
+
+    it("finishes two distinct selected days even when both sets are first solved on the same day", () => {
+      let state = explorer();
+      const id = state.activeId!;
+      const now = new Date(`${returning.today}T10:00:00`);
+      for (const [i, day] of [start, returning.today].entries()) {
+        state = ensureDailyPuzzles(state, id, day, "real-visit");
+        const set = state.profiles[0].puzzles![day];
+        for (const position of [0, 1, 2] as const) {
+          const activityId = set.steps[position].activityId;
+          if (position === 1) state = retainHelp(state, id, activityId, "hinted");
+          state = recordEvent(state, id, {
+            id: `${i}-puzzle-${position}`, activityId, sessionId: "real-visit",
+            now, assistance: "independent", outcome: "completed", puzzle: { day, position },
+          });
+        }
+      }
+      const restored = importBackup(exportBackup(state), state.revision);
+      const profile = restored.profiles[0];
+      expect(Object.values(profile.puzzles!).map(set => [set.localDate, set.cursor])).toEqual([[start, 3], [returning.today, 3]]);
+      expect(profile.history.map(event => event.localDate)).toEqual(Array(6).fill(returning.today));
+      expect(profile.history[1].assistance).toBe("hinted");
+      expect(profile.pendingHelp).toEqual({});
+      expect(profile).toMatchObject({ introduced: [], adventure: null, vision: { round: null }, journey: { cursor: 0 } });
+    });
+
+    it("rejects foreign sets, invalid dates, ineligible content and out-of-order attempts", () => {
+      let state = explorer();
+      const id = state.activeId!;
+      state = ensureDailyPuzzles(state, id, start);
+      const set = state.profiles[0].puzzles![start];
+      expect(() => recordEvent(state, id, {
+        id: "skip", activityId: set.steps[1].activityId, sessionId: "visit", assistance: "independent", outcome: "completed",
+        puzzle: { day: start, position: 1 },
+      })).toThrow("This set has changed");
+      const second = createProfile(state, "Another explorer", "fox");
+      const [first, other] = second.profiles;
+      expect(() => validateState({ ...second, profiles: [first, { ...other, puzzles: first.puzzles }] })).toThrow("Invalid Daily Puzzles set");
+      for (const puzzles of [
+        { "2028-02-31": set },
+        { [start]: { ...set, steps: [set.steps[0], set.steps[0], set.steps[2]] } },
+        { [start]: { ...set, steps: [set.steps[0], { ...set.steps[1], activityId: "vision-a4" }, set.steps[2]] } },
+        { [start]: { ...set, steps: [set.steps[0], { ...set.steps[1], contentVersion: 2 }, set.steps[2]] } },
+        { [start]: { ...set, cursor: 1, solvedEventIds: ["missing"] } },
+      ]) {
+        expect(() => validateState({ ...state, profiles: [{ ...first, puzzles }] })).toThrow();
+      }
+    });
   });
 
   describe("SQ-13 AC-03: puzzle content", () => {
