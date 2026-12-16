@@ -58,7 +58,8 @@ function JourneyMapView({ profile, onContinue, onSelect, onReplay, onExplore, on
     }
     const savedAction = currentButton.current ?? replayButton.current;
     const target = savedAction?.disabled ? heading.current : savedAction;
-    target?.focus();
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "nearest" });
   }, [all]);
 
   const { journey, settings } = profile;

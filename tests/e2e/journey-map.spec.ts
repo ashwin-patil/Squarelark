@@ -174,6 +174,39 @@ for (const view of ["nearby map", "all stops"] as const) {
   });
 }
 
+test("AC-02 keyboard map switching keeps focus visible from a scrolled outing", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await expect(page.getByTestId("create-profile")).toBeVisible();
+  const cursor = journeyStops.length - 1;
+  await page.evaluate(seedProgress, progressAt(cursor, cursor - 4));
+  await page.reload();
+  await openMap(page);
+  await expect(button(page, "Continue anyway")).toBeVisible();
+
+  await map(page).getByText("World landmarks", { exact: true }).click();
+  const all = button(page, "All stops");
+  await all.evaluate(element => {
+    element.scrollIntoView({ block: "start" });
+    element.focus({ preventScroll: true });
+  });
+  await expect(map(page).getByRole("heading", { name: "Your learning journey" })).not.toBeInViewport();
+  await page.keyboard.press("Enter");
+  const routeHeading = map(page).getByRole("heading", { name: `All ${journeyStops.length} stops` });
+  await expect(routeHeading).toBeFocused();
+  await expect(routeHeading).toBeInViewport({ ratio: 1 });
+
+  const saved = current(page, journeyStops[cursor].title);
+  await saved.evaluate(element => element.scrollIntoView({ block: "center" }));
+  const back = button(page, "Back to my stop");
+  await expect(back).toBeInViewport({ ratio: 1 });
+  await back.evaluate(element => element.focus({ preventScroll: true }));
+  await page.keyboard.press("Enter");
+  await expect(saved).toBeFocused();
+  await expect(saved).toBeInViewport({ ratio: 1 });
+});
+
 test("AC-02 a finished classic explorer can browse deep replay without disturbing a different paused profile", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("create-profile")).toBeVisible();

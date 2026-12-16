@@ -17,7 +17,7 @@ Today shows only **Continue adventure** (or **Continue anyway** at the outing li
 
 ## Reading the illustrated map (SQ-08)
 
-**Journey map** opens at the saved stop with the play action and **Done for now** above five nearby stops. The buddy marks the current spot (or the finish); flowers and lanterns mark the stops behind it, and bridges mark changes of world. Each stop has a number, title and written status. Choose **All stops** for the full numbered route and **Back to my stop** to return and focus the current stop. The finished route offers **Back to the finish**, replay and open exploration. Picking an earlier or later stop is a side activity, not a way to move the saved place.
+**Journey map** opens at the saved stop with the play action and **Done for now** above five nearby stops. The buddy marks the current spot (or the finish); flowers and lanterns mark the stops behind it, and bridges mark changes of world. Each stop has a number, title and written status. Choose **All stops** for the full numbered route and **Back to my stop** to bring the saved stop into view and focus it. The finished route offers **Back to the finish**, replay and open exploration. Picking an earlier or later stop is a side activity, not a way to move the saved place.
 
 At the outing limit, both map views explain the choice beside **Continue anyway** and **Done for now**. The explanation also describes **Continue anyway** for assistive technology.
 
