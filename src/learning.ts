@@ -379,6 +379,9 @@ function attemptTime(profileId: string, input: RecordInput): AttemptTime {
   return time;
 }
 export function recordEvent(state: LearningState, profileId: string, input: RecordInput): LearningState {
+  return applyEvent(state, profileId, input, attemptTime(profileId, input));
+}
+function applyEvent(state: LearningState, profileId: string, input: RecordInput, time: AttemptTime): LearningState {
   const mission = missionById(input.activityId);
   return updateProfile(state, profileId, p => {
     if (p.history.some(e => e.id === input.id)) return p;
@@ -410,7 +413,7 @@ export function recordEvent(state: LearningState, profileId: string, input: Reco
     if (input.outcome === "completed") delete pendingHelp[mission.id];
     else pendingHelp[mission.id] = effectiveHelp;
     const event: LearningEvent = { id: input.id, activityId: mission.id, contentVersion: 1, title: mission.title,
-      skills: missionSkills(mission), ...attemptTime(profileId, input),
+      skills: missionSkills(mission), ...time,
       sessionId: input.sessionId, assistance: effectiveHelp, mode: "digital",
       outcome: input.outcome === "completed" ? "completed" : "practice",
       diagnostic: input.outcome === "completed" ? "solved" : input.outcome,
@@ -503,16 +506,28 @@ export async function loadLearning(): Promise<LearningState> {
   } finally { db.close(); }
 }
 export async function saveLearning(next: LearningState): Promise<LearningState> {
-  const validated = validateState(next), db = await openDatabase();
+  const validated = validateState(next);
+  return commitLearning(validated.revision, () => validated);
+}
+
+async function commitLearning(revision: number, prepare: (current: LearningState) => LearningState): Promise<LearningState> {
+  const db = await openDatabase();
   try {
     return await new Promise((resolve, reject) => {
       const tx = db.transaction("progress", "readwrite"), store = tx.objectStore("progress");
       const read = store.get("local");
       let failure: unknown;
-      const saved = { ...validated, revision: validated.revision + 1 };
+      let saved: LearningState;
       read.onsuccess = () => {
         try {
-          if (migrate(read.result).revision !== validated.revision) throw new Error("Another tab changed these explorers. Reload before saving to avoid overwriting their progress.");
+          const current = migrate(read.result);
+          if (current.revision !== revision) throw new Error("Another tab changed these explorers. Reload before saving to avoid overwriting their progress.");
+          const next = prepare(current);
+          if (next === current) {
+            saved = current;
+            return;
+          }
+          saved = { ...next, revision: revision + 1 };
           store.put(saved, "local");
         } catch (error) { failure = error; tx.abort(); }
       };
@@ -523,9 +538,21 @@ export async function saveLearning(next: LearningState): Promise<LearningState> 
 }
 
 export async function saveEvent(state: LearningState, profileId: string, input: RecordInput) {
-  const next = recordEvent(state, profileId, input);
-  const before = state.profiles.find(p => p.id === profileId)!;
-  const saved = await saveLearning(next);
-  const profile = saved.profiles.find(p => p.id === profileId)!;
-  return { state: saved, newAwards: awardDetails(profile, before.stars.awards.length) };
+  const time = attemptTime(profileId, input);
+  const attempt = { ...input, starEvidence: structuredClone(input.starEvidence) };
+  const caller = state.profiles.find(p => p.id === profileId);
+  if (!caller) throw new Error("Explorer no longer exists.");
+  const claimed = caller.history.some(e => e.id === attempt.id);
+  let newAwards: ReturnType<typeof awardDetails> = [];
+  const saved = await commitLearning(state.revision, current => {
+    const index = current.profiles.findIndex(p => p.id === profileId);
+    if (index < 0) throw new Error("Explorer no longer exists.");
+    const profile = current.profiles[index];
+    if (profile.history.some(e => e.id === attempt.id)) return current;
+    if (claimed) throw new Error("This attempt was not saved. Reload before retrying.");
+    const next = validateState(applyEvent(current, profileId, attempt, time));
+    newAwards = awardDetails(next.profiles[index], profile.stars.awards.length);
+    return next;
+  });
+  return { state: saved, newAwards };
 }

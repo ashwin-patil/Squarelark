@@ -27,7 +27,9 @@ const profile = state.profiles.find(p => p.id === profileId)!;
 const { daily, lifetime, rank, awards } = starsFor(profile, localDate());
 ```
 
-`saveEvent` accepts the existing `RecordInput`. It saves the attempt, help, cursors, badge evidence and ledger in **one** revision-checked transaction. Only its resolved `newAwards: StarAward[]` is a celebration signal. Each row has `reason`, `subject`, `eventId`, `points` and `localDate`. Resolve the event within that profile. No second save. On rejection show the storage error, do not announce or accept the result, and retain the same ID, time and evidence for retry. On conflict reload and check the explorer and activity are still current before retrying. Redelivering a saved ID returns no new awards.
+`saveEvent` accepts the existing `RecordInput`. It saves the attempt, help, cursors, badge evidence and ledger in **one** revision-checked transaction. Only its resolved `newAwards: StarAward[]` is a celebration signal. Each row has `reason`, `subject`, `eventId`, `points` and `localDate`. Resolve the event within that profile. No second save. On rejection show the storage error, do not announce or accept the result, and retain the same ID, time and evidence for retry. On conflict reload and check the explorer and activity are still current before retrying.
+
+The revision check runs first, even on retries. At the current revision, redelivering an ID already saved for that explorer returns the stored state and no new awards, without writing or advancing the revision. An ID present only in the caller's draft is not a receipt: reload and retry. New attempts apply to stored progress, not other unsaved edits.
 
 Retain the original `now` Date object for an attempt (or the same input object when `now` is omitted). The first submission captures the instant, local day and offset together for in-memory retries, even if the device changes timezone. Captures are separate for each explorer and event ID, even when two attempts share a Date.
 
