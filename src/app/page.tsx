@@ -248,13 +248,24 @@ export default function Home() {
   async function record(a: Outing, event: AttemptEvent) {
     if (ongoing.current?.key !== a.key || current.current?.activeId !== a.profileId) return false;
     if (a.puzzle?.replay) return true;
-    return persist(s => recordEvent(s, a.profileId, {
-      ...event, activityId: a.mission.id, sessionId: a.sessionId, adventureId: a.adventureId, visionRoundId: a.visionRoundId,
-      visionMode: a.source === "parentVision" ? "parent" : a.source === "vision" ? "round" : undefined,
-      ...(a.puzzle ? { puzzle: { day: a.puzzle.day, position: a.puzzle.position }, puzzleResetId: a.puzzle.resetId } : {}),
-      ...(a.source === "journey" && a.journeyPosition !== undefined && event.outcome === "completed" &&
-        (!isVision(a.mission.id) || a.visionCursor === visionRoundSize - 1) ? { journeyPosition: a.journeyPosition } : {}),
-    }));
+    let earnedTrophy = false;
+    const saved = await persist(s => {
+      const next = recordEvent(s, a.profileId, {
+        ...event, activityId: a.mission.id, sessionId: a.sessionId, adventureId: a.adventureId, visionRoundId: a.visionRoundId,
+        visionMode: a.source === "parentVision" ? "parent" : a.source === "vision" ? "round" : undefined,
+        ...(a.puzzle ? { puzzle: { day: a.puzzle.day, position: a.puzzle.position }, puzzleResetId: a.puzzle.resetId } : {}),
+        ...(a.source === "journey" && a.journeyPosition !== undefined && event.outcome === "completed" &&
+          (!isVision(a.mission.id) || a.visionCursor === visionRoundSize - 1) ? { journeyPosition: a.journeyPosition } : {}),
+      });
+      earnedTrophy = !!a.puzzle && !temporary && a.mission.id === firstKnight?.id &&
+        !activeLearner(s)?.completed[a.mission.id] && !!activeLearner(next)?.completed[a.mission.id];
+      return next;
+    });
+    if (saved && earnedTrophy && ongoing.current?.key === a.key) {
+      const celebrated = { ...a, firstTrophy: true };
+      ongoing.current = celebrated; setOuting(celebrated);
+    }
+    return saved;
   }
   function continueOuting(a: Outing) {
     const p = activeLearner(current.current);

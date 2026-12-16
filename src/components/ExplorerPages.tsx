@@ -179,10 +179,11 @@ export function Puzzles({ set, paused, onStart, onToday, onBack }: {
           <button className="secondary" disabled={paused} onClick={onToday}>Open today’s puzzle set</button>}
       </div>
     </section>
-    <aside className="field-note"><h2>Three boards</h2><ol className="trail-overview">
-      {set.steps.map(({ activityId, purpose }, i) => <li key={activityId}>
+    <aside className="field-note"><h2>Three boards</h2><ol className="trail-overview" role="list">
+      {set.steps.map(({ activityId, purpose }, i) => <li key={activityId} aria-current={i === set.cursor ? "step" : undefined}>
         <span>{i < set.cursor ? <Icon name="check" size={16} /> : i + 1}</span>
-        <div><strong>{labels[purpose]}</strong><small>{missionById(activityId).title}</small></div>
+        <div><strong>{labels[purpose]}</strong><small>{missionById(activityId).title}</small>
+          <small>{i < set.cursor ? "Solved" : i === set.cursor ? "Up next" : "Ahead"}</small></div>
       </li>)}
     </ol></aside>
   </div> : <div className="paper">{paused

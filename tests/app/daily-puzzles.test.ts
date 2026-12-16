@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { Puzzles } from "../../src/components/ExplorerPages";
 import { dailyPuzzleCatalog, dailyPuzzleSetFor, type DailyPuzzleSet } from "../../src/dailyPuzzles";
 import { correctMovementTrace, exactTargets, missionById, validateCatalog } from "../../src/engine";
 import { createProfile, ensureDailyPuzzles, exportBackup, importBackup, localDate, recordEvent, resetProfile, retainHelp, validateState } from "../../src/learning";
@@ -105,6 +108,18 @@ describe("SQ-13 AC-01: daily puzzle selection and calendar", () => {
     expect(activityIds(set)).not.toContain("move-rook-04");
   });
 
+  it("revisits a familiar attack rule and allows a different attacker only with evidence", () => {
+    const rookMiss = (state: ReturnType<typeof explorer>) => play(state, "danger-01", visit, { outcome: "wrong-answer" });
+    const setFor = (state: ReturnType<typeof explorer>) => dailyPuzzleSetFor(state.profiles[0], {}, returning.today);
+    expect(setFor(rookMiss(explorer())).steps[1]).toMatchObject({ activityId: "danger-04", purpose: "detective" });
+    expect(setFor(rookMiss(play(explorer(), "move-bishop-02", visit, { assistance: "hinted" }))).steps[1])
+      .toMatchObject({ activityId: "danger-04", purpose: "detective" });
+    expect(setFor(rookMiss(play(explorer(), "move-bishop-02"))).steps[1])
+      .toMatchObject({ activityId: "danger-02", purpose: "detective" });
+    expect(setFor(rookMiss(play(explorer(), "danger-04", visit, { assistance: "hinted" }))).steps[1])
+      .toMatchObject({ activityId: "danger-01", purpose: "detective" });
+  });
+
   it("does not label solved, stale, future-dated, or ineligible difficulty as detective work", () => {
     const miss = play(explorer(), "place-01", visit, { outcome: "wrong-answer" });
     const recovered = play(miss, "place-02", returning);
@@ -121,6 +136,19 @@ describe("SQ-13 AC-01: daily puzzle selection and calendar", () => {
   });
 
   describe("SQ-13 AC-02: puzzle provenance", () => {
+    it("renders a readable status alongside each board's title and role", () => {
+      const set = dailyPuzzleSetFor(learner(), {}, start);
+      const noop = () => {};
+      const html = renderToStaticMarkup(createElement(Puzzles, {
+        set: { ...set, cursor: 1 }, paused: false, onBack: noop, onStart: noop, onToday: noop,
+      }));
+      const rows = [...html.matchAll(/<li\b([^>]*)>(.*?)<\/li>/g)];
+      const rowText = rows.map(([, , body]) => body.replace(/<svg.*?<\/svg>|<[^>]+>/g, " ").replace(/\s+/g, " ").trim());
+      expect(rowText).toEqual(set.steps.map((step, i) => expect.stringContaining(
+        `Board practice ${missionById(step.activityId).title} ${["Solved", "Up next", "Ahead"][i]}`,
+      )));
+      expect(rows.filter(([, attributes]) => attributes.includes('aria-current="step"'))).toEqual([rows[1]]);
+    });
     it.each(["pinned step", "older activity-only save"])("preserves help (%s) through an Explore solve, backup and puzzle resume", helpSource => {
       let state = explorer();
       const id = state.activeId!;

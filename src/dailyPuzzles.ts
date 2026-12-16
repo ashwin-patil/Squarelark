@@ -27,6 +27,10 @@ const starterIds = ["square-01", "place-01", "place-02"] as const;
 const difficulty = { introductory: 0, standard: 1, challenge: 2 };
 const puzzleId = (profileId: string, day: string) => `puzzles:${day}:${profileId}`;
 
+function dangerAttackers(mission: ReturnType<typeof missionById>) {
+  return mission.kind === "danger" ? mission.pieces.filter(piece => piece.color === "black").map(piece => piece.type) : [];
+}
+
 function eligible(exercise: Exercise, includeSavedPieceChoices = false) {
   if (exercise.mode !== "world" || exercise.variant.kind === "guided") return false;
   const mission = missionById(exercise.activityId);
@@ -74,6 +78,12 @@ function select(profile: Learner, today: string, id: string): DailyPuzzleSet["st
   cutoff.setUTCDate(cutoff.getUTCDate() - 7);
   const earliest = cutoff.toISOString().slice(0, 10);
   const dueByEvent = new Map(queue.map(item => [item.reason.eventId, item]));
+  const knownAttackers = new Set(recent.filter(event => independentEvents.has(event.id)).flatMap(event => {
+    const mission = missionById(event.activityId);
+    if (mission.kind === "movement") return [mission.piece];
+    if (mission.kind === "rook" || mission.kind === "bishop" || mission.kind === "knight") return [mission.kind];
+    return dangerAttackers(mission);
+  }));
   const available = (exercise: Exercise) => eligible(exercise) && !used.has(exercise.activityId) &&
     (exercise.variant.kind !== "transfer" || seen.has(exercise.activityId)) &&
     (exercise.difficulty !== "challenge" || seen.has(exercise.activityId));
@@ -85,8 +95,12 @@ function select(profile: Learner, today: string, id: string): DailyPuzzleSet["st
     const due = dueByEvent.get(event.id);
     if (due?.reason.kind !== "retry" && due?.reason.kind !== "assisted") continue;
     const equivalents = curriculum.forConcept(source.conceptId)
-      .filter(exercise => exercise.format === source.format && exercise.variant.kind !== "transfer" && !seen.has(exercise.activityId));
-    revisit = [curriculum.lookup(due), ...equivalents, source].find(available);
+      .filter(exercise => exercise.format === source.format && exercise.variant.kind !== "transfer");
+    const familiarAttackers = dangerAttackers(missionById(source.activityId));
+    const familiarRepeats = familiarAttackers.length ? equivalents.filter(exercise => seen.has(exercise.activityId)) : [];
+    revisit = [curriculum.lookup(due), ...equivalents.filter(exercise => !seen.has(exercise.activityId)), source, ...familiarRepeats]
+      .find(exercise => available(exercise) &&
+      dangerAttackers(missionById(exercise.activityId)).every(piece => familiarAttackers.includes(piece) || knownAttackers.has(piece)));
     if (revisit) break;
   }
   return [warmUp, choose(revisit, "detective"), choose(transfer, "transfer")];
