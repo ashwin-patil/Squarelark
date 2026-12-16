@@ -16,6 +16,15 @@ import { LessonAction, LessonCompanion, LessonFeedback, LessonProgress, LessonPr
 import { PageTitle } from "./ExplorerPages";
 
 type NotationMission = Extract<Mission, { kind: "notation" }>;
+
+function startingPieceCue({ san, from, to }: Move) {
+  const qualifier = san.slice(1, san.indexOf(to, 1)).replace(/x$/, "");
+  if (qualifier === from) return `Start on ${from}. The move names both its file and rank.`;
+  if (qualifier === from[0]) return `Start with the piece on file ${from[0]}.`;
+  if (qualifier === from[1]) return `Start with the piece on rank ${from[1]}.`;
+  return null;
+}
+
 export function NotationLobby({ profile, onStage, onStart }: {
   profile: Learner; onStage: (stage: NotationStage) => void; onStart: (mission: NotationMission) => void;
 }) {
@@ -180,10 +189,11 @@ export default function NotationPlayer({ mission: m, backLabel, initialHelp, onH
           );
         }
         const attemptedPiece = meta && position.pieces.find(piece => piece.square === meta.from);
-        const retryCue = solution.isKingsideCastle() || solution.isQueensideCastle()
+        const originCue = m.topic === "disambiguation" && move?.to === solution.to ? startingPieceCue(solution) : null;
+        const retryCue = originCue ?? (solution.isKingsideCastle() || solution.isQueensideCastle()
           ? "O-O and O-O-O name different sides."
           : solution.promotion ? "The letter after = names the new piece."
-            : `${solution.to} is the destination in ${m.san}.`;
+            : `${solution.to} is the destination in ${m.san}.`);
         setMessage({ retry: true, text: move ? `That legal move is ${move.san}, not ${m.san}. ${retryCue}`
           : `That move is not legal here. ${attemptedPiece ? `${pieceRuleCues[attemptedPiece.type]}.` : "Choose the piece named by the move."}` });
       }
@@ -220,6 +230,7 @@ export default function NotationPlayer({ mission: m, backLabel, initialHelp, onH
         setHelp(help === 0 ? 1 : 2);
         setInvalidStreak(0);
         setIllegalMove(null);
+        setMessage(null);
       }
     } finally { busy.current = false; }
   }
@@ -264,6 +275,11 @@ export default function NotationPlayer({ mission: m, backLabel, initialHelp, onH
     : m.topic === "results" ? "Read the score after the move."
       : "Look for the annotator’s marks after the move.";
   const promotionNames: Record<PieceSymbol, string> = { q: "Queen", r: "Rook", b: "Bishop", n: "Knight", p: "Pawn", k: "King" };
+  const helpCue = done ? null : revealed
+    ? `Try together: ${solution.from} to ${solution.to}${solution.promotion ? `, promote to ${promotionNames[solution.promotion]}` : ""}.${question ? ` Then choose: ${question.answer}.` : ""}`
+    : help === 1 ? `Look at the ${solution.piece === "p" ? "pawn's file" : "piece letter"}, then find the destination at the end of the move. ${m.hint}` : null;
+  const listenText = result?.text ?? (message?.retry ? message.text : moved && question
+    ? question.prompt : helpCue ?? `Play ${m.san}. ${instruction}`);
   return <section className="activity board-activity notation-activity">
     <div className="lesson-bar">
       <button className="back-action" onClick={onBack}><Icon name="back" size={16} /> {backLabel ?? "Back to Read the Move"}</button>
@@ -271,7 +287,7 @@ export default function NotationPlayer({ mission: m, backLabel, initialHelp, onH
         <span className="eyebrow">{notationStageNames[topic.stage]} · {topic.name} · <LessonProgress current={index + 1} total={examples.length} /></span>
         <h1 id="page-title" tabIndex={-1}>{m.title}</h1>
       </div>
-      <Listen text={result?.text ?? (message?.retry ? message.text : moved && question ? question.prompt : `Play ${m.san}. ${instruction}`)} interruptKey={speechVersion} />
+      <Listen text={listenText} interruptKey={speechVersion} />
     </div>
     <div className="board-stage">
       <div className="play play-stage">
@@ -308,9 +324,7 @@ export default function NotationPlayer({ mission: m, backLabel, initialHelp, onH
           <button className="text-action" onClick={restart}><Icon name="replay" size={16} /> Restart board</button>
         </div>}
         <LessonFeedback message={message}>
-          {!done && (revealed || help === 1) && <p className="hint-message">{revealed
-            ? `Try together: ${solution.from} to ${solution.to}${solution.promotion ? `, promote to ${promotionNames[solution.promotion]}` : ""}.${question ? ` Then choose: ${question.answer}.` : ""}`
-            : `Look at the ${solution.piece === "p" ? "pawn's file" : "piece letter"}, then find the destination at the end of the move. ${m.hint}`}</p>}
+          {helpCue && <p className="hint-message">{helpCue}</p>}
         </LessonFeedback>
         {moved && question && !done && <div className="record-question"><h3 ref={questionHeading} tabIndex={-1}>{question.prompt}</h3>
           <div className="actions-row">{question.choices.map(answer => <button className="secondary" disabled={!!pending} key={answer} onClick={() => record(answer === question.answer ? "completed" : "wrong-answer", () => {
