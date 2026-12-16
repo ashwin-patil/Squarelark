@@ -87,14 +87,15 @@ export default function Home() {
     busy.current = true; setSaving(true);
     try {
       const saved = await loadLearning(), learner = activeLearner(saved);
-      const previousId = current.current?.activeId;
+      const previous = activeLearner(current.current);
       current.current = saved; setState(saved); setStorageError(""); setTemporary(false);
       const a = ongoing.current;
-      if (!learner || previousId !== learner.id || (a && (a.profileId !== learner.id || learner.settings.paused ||
+      if (!learner || previous?.id !== learner.id || (a && (a.profileId !== learner.id || learner.settings.paused ||
         a.adventureId && (learner.adventure?.id !== a.adventureId || learner.adventure?.missionIds[learner.adventure.cursor] !== a.mission.id) ||
-        a.journeyPosition !== undefined && learner.journey.cursor !== a.journeyPosition ||
+        a.journeyPosition !== undefined && (learner.journey.cursor !== a.journeyPosition ||
+          learner.journey.run !== previous.journey.run || stopsFor(learner.journey) !== stopsFor(previous.journey)) ||
         a.visionRoundId && (learner.vision.round?.id !== a.visionRoundId || learner.vision.round?.cursor !== a.visionCursor)))) {
-        show(learner ? (previousId === learner.id && (a?.source === "vision" || a?.source === "parentVision") ? "vision" : "today") : "profiles");
+        show(learner ? (previous?.id === learner.id && (a?.source === "vision" || a?.source === "parentVision") ? "vision" : "today") : "profiles");
       } else if (screen !== "lesson") setRefreshKey(n => n + 1);
     } catch { setStorageError("Could not read the latest saved progress. Close other Squarelark tabs and try again. Your pending change has not been applied."); }
     finally { busy.current = false; setSaving(false); }

@@ -22,6 +22,7 @@ State v6 stores the last classic run number (`journey.classicThroughRun`) for ea
 - V1–v3 have no journey cursor. Keep the original first-unfinished classic prefix as `start` and `cursor` on run 0. This is a starting place, not synthetic journey events.
 - V4–v5 keep the exact stored start, cursor, run, outing count and evidence. All runs through that run use the frozen 39 IDs in `classicStops`: zero-based 0–3 board clues, 4 Vision, 5–8 notation, 9–20 piece/guide pairs, 21–25 routes/race/danger, 26–29 interactions, 30 fork, 31–38 tactics. Only marker four of an ordered round finishes Vision. Cursor 39 is still finished; a repeated run at 1 still resumes the lantern row. This also applies without Daily.
 - **Replay adventure** starts the new sequence in a later run without changing any prior entries. New and explicitly reset explorers have no classic boundary. Old help, diagnostic codes (including absent codes), badge evidence and activity versions are not remapped. Daily and Vision retain separate cursors.
+- After a save conflict, **Read latest saved progress** returns to Today if another tab changed the journey route, run or position. A classic first stop and a new first stop both use position zero, but a pending answer cannot carry over between them.
 
 The backup envelope and IndexedDB version remain 1. The next successful write commits v6. **No downgrade or merge:** keep a private pre-upgrade backup; only restore that copy with an older build in a separate browser profile. It cannot include later play. See [backup safety](CONTENT_AND_RULES.md#backup-safety).
 
@@ -29,7 +30,7 @@ The backup envelope and IndexedDB version remain 1. The next successful write co
 |---|---|
 | AC-01 | [Content](../tests/app/content.test.ts) and [learning](../tests/app/learning.test.ts): prerequisite order, transfer boards, catalog coverage, finite end, detours and replay. |
 | AC-02 | [Independent wire records](../tests/fixtures/progress.ts) and [restore tests](../tests/app/learning.test.ts): IndexedDB, backups, run boundaries, tampering, partial Vision, diagnostics and badge links. |
-| AC-03 | [Journey](../tests/e2e/journey.spec.ts) and [worlds](../tests/e2e/foundations.spec.ts): first moves, transitions, deliberate swipe, outing, paused return, classic route and towers. |
+| AC-03 | [Journey](../tests/e2e/journey.spec.ts), [cross-tab resets](../tests/e2e/learning.spec.ts) and [worlds](../tests/e2e/foundations.spec.ts): first moves, transitions, deliberate swipe, outing, paused return, classic route and towers. |
 | AC-04 | **Needs independent educator/parent review.** Try the opening without prompts, a world crossing, the safety-to-check sequence and a classic return. Record the tested revision, confusing language and decision on the PR. |
 
 For the SQ-01 compatibility checks, known exceptions and integration owners, see the [regression baseline](REGRESSION_BASELINE.md). The acceptance IDs below refer to the original connected journey.

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
-import type { LearningState } from "../../src/learning";
+import { createProfile, emptyState, replayJourney, type LearningState } from "../../src/learning";
+import { classicStart, readProgress, seedProgress } from "../fixtures/progress";
 
 const button = (p: Page, name: string) => p.getByRole("button", { name, exact: true });
 const heading = (p: Page, name: string) => p.getByRole("heading", { name, exact: true });
@@ -203,6 +204,42 @@ test("a stale mission remains retryable without overwriting another tab's change
   await button(page, "Back to Today").click(); await button(page, "Practice journal").click();
   await expect(page.locator(".history-list li").filter({ hasText: "Completed" })).toHaveCount(1);
 });
+
+for (const route of ["classic", "replayed"]) {
+  test(`reading a reset in another tab closes the ${route} journey at the same cursor`, async ({ page, context }) => {
+    await page.goto("/");
+    await expect(page.getByTestId("create-profile")).toBeVisible();
+    if (route === "classic") await page.evaluate(seedProgress, classicStart);
+    else {
+      const state = createProfile(emptyState(), "Fern", "owl");
+      await page.evaluate(seedProgress, replayJourney(state, state.activeId!));
+    }
+    await page.reload();
+    await page.getByTestId("continue-journey").click();
+    await expect(heading(page, route === "classic" ? "Follow the lanterns" : "Meet the pawn")).toBeVisible();
+
+    const other = await context.newPage();
+    await other.goto("/");
+    await grownups(other);
+    await button(other, "Reset learning progress").click();
+    await button(other, "Confirm reset").click();
+    await expect(other.getByText(/Fern’s learning progress was reset/)).toBeVisible();
+
+    if (route === "classic") {
+      for (const id of ["c2", "c3", "c4"]) await square(page, id).click();
+      await button(page, "Check selection").click();
+    } else await button(page, "Pawn").click();
+    await expect(page.getByText(/Change not saved\. Another tab/)).toBeVisible();
+    await button(page, "Read latest saved progress").click();
+    await expect(page.locator(".journey-entry").getByRole("heading")).toHaveText("Meet the pawn");
+    await page.getByTestId("continue-journey").click();
+    await button(page, "Pawn").click();
+    await expect(button(page, "Next: Pawn parcel path")).toBeVisible();
+    expect((await page.evaluate(readProgress)).profiles[0].history).toMatchObject([
+      { activityId: "piece-04", journeyPosition: 0, journeyRun: 0 },
+    ]);
+  });
+}
 
 test("backup from a stale tab includes another tab's saved progress and new explorers", async ({ page, context }, testInfo) => {
   await newExplorer(page, "Zoë 🦉");
