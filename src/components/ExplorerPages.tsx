@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { badgeCriteria, catalog, challengeTopics, missionById, skillName, skills, towerFor, towerTrails, visionRoundSize, worldDefinitions, type Kind, type Mission } from "../engine";
 import { foundationTopics, pieceTopics } from "../curriculum";
 import { boardSquares, isDark, squares, type Orientation } from "../game";
@@ -144,10 +144,22 @@ export function Daily({ profile, onStart, onWorlds }: { profile: Learner; onStar
       </aside></div>}</>;
 }
 
-export function Puzzles({ set, today, paused, onStart, onToday, onBack }: {
-  set: DailyPuzzleSet | undefined; today: string; paused: boolean;
+export function Puzzles({ set, paused, onStart, onToday, onBack }: {
+  set: DailyPuzzleSet | undefined; paused: boolean;
   onStart: (replay: boolean) => void; onToday: () => void; onBack: () => void;
 }) {
+  const [today, setToday] = useState(localDate);
+  useEffect(() => {
+    const refresh = () => setToday(localDate());
+    const interval = window.setInterval(refresh, 1000);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, []);
   const complete = set?.cursor === 3;
   const labels = { starter: "Board practice", "warm-up": "Warm-up", detective: "Detective revisit", transfer: "Try it on a new board" };
   return <><PageTitle eyebrow="Three little challenges" title="Daily Puzzles">

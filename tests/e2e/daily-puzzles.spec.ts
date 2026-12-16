@@ -85,6 +85,31 @@ test("SQ-13 AC-02: puzzles save separately, resume offline, retry a failed write
   expect(await page.evaluate(readProgress)).toEqual(after);
 });
 
+test("SQ-13 AC-02: the completed screen offers today's set after midnight without a reload", async ({ page }) => {
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const time = new Date(2028, 1, 28, 12);
+  await page.clock.install({ time });
+  await page.goto("/");
+  await page.getByRole("textbox").fill("Robin");
+  await page.getByTestId("create-profile").click();
+  await openPractice(page, "Daily Puzzles");
+  await button("Start puzzles").click();
+  for (const [square, next] of [["d4", "Next puzzle"], ["b4", "Next puzzle"], ["g7", "Finish puzzles"]]) {
+    await page.getByTestId(`square-${square}`).click();
+    if (square !== "d4") await button("Check selection").click();
+    await button(next).click();
+  }
+  await expect(button("Replay puzzles")).toBeVisible();
+  await expect(button("Open today’s puzzle set")).toHaveCount(0);
+  const before = await page.evaluate(readProgress);
+  await page.clock.fastForward(24 * 60 * 60 * 1000);
+  await expect(button("Open today’s puzzle set")).toBeVisible();
+  expect(await page.evaluate(readProgress)).toEqual(before);
+  await page.clock.setSystemTime(time);
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(button("Open today’s puzzle set")).toHaveCount(0);
+});
+
 test("SQ-13 AC-02: reading latest discards a pending puzzle solve after another tab resets the explorer", async ({ page, context }) => {
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await page.goto("/");

@@ -3,7 +3,7 @@ import { dailyCatalog, dailyKinds, isGuided, isParentVision, isVision, kinds, mi
 import { orientations, type Orientation } from "./game";
 import { notationStages, notationTopic, type NotationStage } from "./notation";
 import { classicPositionFor, classicStops, isVisionJourneyStop, stopsFor } from "./journey";
-import { dailyPuzzlesSchema, dailyPuzzleSetFor, puzzleProvenanceSchema, validateDailyPuzzles, type DailyPuzzleSet, type PuzzleProvenance } from "./dailyPuzzles";
+import { dailyPuzzlesSchema, dailyPuzzleSetFor, puzzleProvenanceSchema, savedPuzzleSetFor, validateDailyPuzzles, type DailyPuzzleSet, type PuzzleProvenance } from "./dailyPuzzles";
 
 const assistance = z.enum(["independent", "hinted", "demonstrated"]);
 export type Assistance = z.infer<typeof assistance>;
@@ -270,13 +270,34 @@ export function beginVision(state: LearningState, id: string): LearningState {
   });
 }
 const helpRank: Assistance[] = ["independent", "hinted", "demonstrated"];
-export function retainHelp(state: LearningState, id: string, activityId: string, mode: Assistance) {
+const strongestHelp = (...modes: (Assistance | undefined)[]) =>
+  helpRank[Math.max(0, ...modes.map(mode => helpRank.indexOf(mode ?? "independent")))];
+
+export function puzzleHelp(profile: Learner, activityId: string, puzzle: PuzzleProvenance) {
+  const set = profile.puzzles?.[puzzle.day];
+  return strongestHelp(profile.pendingHelp[activityId],
+    set?.cursor === puzzle.position ? set.pendingHelp : undefined);
+}
+
+function currentPuzzle(profile: Learner, activityId: string, { day, position }: PuzzleProvenance, resetId?: string) {
+  const set = profile.puzzles?.[day];
+  if (resetId !== profile.journey.resetId || set?.cursor !== position || set.steps[position].activityId !== activityId) {
+    throw new Error("This set has changed. Return to Daily Puzzles.");
+  }
+  return set;
+}
+
+export function retainHelp(state: LearningState, id: string, activityId: string, mode: Assistance,
+  puzzle?: PuzzleProvenance & { resetId?: string }) {
   missionById(activityId);
   return updateProfile(state, id, p => {
     if (p.settings.paused) throw new Error("This explorer is paused in grown-up settings.");
-    return { ...p, pendingHelp: { ...p.pendingHelp,
-      [activityId]: helpRank[Math.max(helpRank.indexOf(p.pendingHelp[activityId] ?? "independent"), helpRank.indexOf(mode))],
-    } };
+    const help = strongestHelp(p.pendingHelp[activityId], mode);
+    if (!puzzle) return { ...p, pendingHelp: { ...p.pendingHelp, [activityId]: help } };
+    const set = currentPuzzle(p, activityId, puzzle, puzzle.resetId);
+    const pinnedHelp = strongestHelp(help, set.pendingHelp);
+    return { ...p, pendingHelp: { ...p.pendingHelp, [activityId]: pinnedHelp },
+      puzzles: { ...p.puzzles, [puzzle.day]: { ...set, pendingHelp: pinnedHelp === "independent" ? undefined : pinnedHelp } } };
   });
 }
 export function introduce(state: LearningState, id: string, introduced: Kind[]) {
@@ -340,17 +361,29 @@ export function recordEvent(state: LearningState, profileId: string, input: Reco
     if (p.settings.paused) throw new Error("This explorer is paused in grown-up settings.");
     if (input.outcome !== "completed" && !supportsPractice(mission, input.outcome)) throw new Error("Invalid attempt diagnostic.");
     if (input.adventureId && (p.adventure?.id !== input.adventureId || p.adventure.missionIds[p.adventure.cursor] !== mission.id)) throw new Error("This adventure has changed. Return to Today.");
+    const activityHelp = p.pendingHelp[mission.id];
+    const effectiveHelp = isGuided(mission) ? "demonstrated" : strongestHelp(input.assistance,
+      input.puzzle ? puzzleHelp(p, mission.id, input.puzzle) : activityHelp);
     let updatedPuzzles = p.puzzles;
     if (input.puzzle) {
       const { day, position } = puzzleProvenanceSchema.parse(input.puzzle);
-      const set = p.puzzles?.[day];
-      if (input.puzzleResetId !== p.journey.resetId || set?.cursor !== position || set.steps[position].activityId !== mission.id || input.adventureId ||
+      const set = currentPuzzle(p, mission.id, input.puzzle, input.puzzleResetId);
+      if (input.adventureId ||
         input.journeyPosition !== undefined || input.visionRoundId || input.visionMode || input.sessionId === p.adventure?.id) {
         throw new Error("This set has changed. Return to Daily Puzzles.");
       }
       if (input.outcome === "completed") {
         const cursor: DailyPuzzleSet["cursor"] = position === 0 ? 1 : position === 1 ? 2 : 3;
-        updatedPuzzles = { ...p.puzzles, [day]: { ...set, cursor, solvedEventIds: [...set.solvedEventIds, input.id] } };
+        updatedPuzzles = { ...p.puzzles, [day]: { ...set, pendingHelp: undefined, cursor, solvedEventIds: [...set.solvedEventIds, input.id] } };
+      } else if (effectiveHelp !== "independent") {
+        updatedPuzzles = { ...p.puzzles, [day]: { ...set, pendingHelp: effectiveHelp } };
+      }
+    } else if (input.outcome === "completed" && activityHelp && activityHelp !== "independent") {
+      // Older saves can have only activity-wide help, which this solve is about to clear.
+      const set = savedPuzzleSetFor(p.puzzles, localDate(now));
+      if (set && set.cursor !== 3 && set.steps[set.cursor].activityId === mission.id) {
+        const pendingHelp = strongestHelp(activityHelp, set.pendingHelp);
+        if (pendingHelp !== "independent") updatedPuzzles = { ...p.puzzles, [set.localDate]: { ...set, pendingHelp } };
       }
     }
     if (input.journeyPosition !== undefined) {
@@ -371,8 +404,6 @@ export function recordEvent(state: LearningState, profileId: string, input: Reco
         input.visionRoundId && (!round || round.id !== input.visionRoundId || visionRoundIds(round.index)[round.cursor] !== mission.id)) {
       throw new Error("This vision round has changed. Return to Vision practice.");
     }
-    const effectiveHelp = isGuided(mission) ? "demonstrated" :
-      helpRank[Math.max(helpRank.indexOf(p.pendingHelp[mission.id] ?? "independent"), helpRank.indexOf(input.assistance))];
     const pendingHelp = { ...p.pendingHelp };
     if (input.outcome === "completed") delete pendingHelp[mission.id];
     else pendingHelp[mission.id] = effectiveHelp;

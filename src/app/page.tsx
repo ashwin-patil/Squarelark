@@ -5,7 +5,7 @@ import { activities, type Orientation } from "../game";
 import { isParentVision, isVision, missionById, notationCatalog, parentVisionMission, visionRoundIds, visionRoundSize, worldDefinitions, worldFor, type Mission } from "../engine";
 import type { NotationStage } from "../notation";
 import {
-  beginVision, continueJourney, createProfile, emptyState, ensureAdventure, ensureDailyPuzzles, finishJourneyOuting, loadLearning, localDate, recordEvent, replayJourney, retainHelp, saveLearning, setNotationStage, setVisionCoordinates, setVisionOrientation,
+  beginVision, continueJourney, createProfile, emptyState, ensureAdventure, ensureDailyPuzzles, finishJourneyOuting, loadLearning, localDate, puzzleHelp, recordEvent, replayJourney, retainHelp, saveLearning, setNotationStage, setVisionCoordinates, setVisionOrientation,
   type Assistance, type Learner, type LearningState,
 } from "../learning";
 import { isVisionJourneyStop, stopsFor, journeyWorld, type JourneyStop } from "../journey";
@@ -243,7 +243,7 @@ export default function Home() {
   function help(a: Outing, mode: Assistance) {
     if (ongoing.current?.key !== a.key || current.current?.activeId !== a.profileId) return Promise.resolve(false);
     if (a.puzzle?.replay) return Promise.resolve(true);
-    return persist(s => retainHelp(s, a.profileId, a.mission.id, mode));
+    return persist(s => retainHelp(s, a.profileId, a.mission.id, mode, a.puzzle));
   }
   async function record(a: Outing, event: AttemptEvent) {
     if (ongoing.current?.key !== a.key || current.current?.activeId !== a.profileId) return false;
@@ -324,7 +324,8 @@ export default function Home() {
             } : undefined}
             onDoneForNow={() => void doneForNow(lesson)} onReplayJourney={() => void replayTheJourney()} onExplore={() => show("worlds")} />
             : <MissionPlayer key={lesson.key} mission={lesson.mission} trail={lesson.title} introduced={lesson.introduced} firstTrophy={lesson.firstTrophy}
-            initialHelp={lesson.puzzle?.replay ? undefined : active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
+            initialHelp={lesson.puzzle ? lesson.puzzle.replay ? undefined : puzzleHelp(active, lesson.mission.id, lesson.puzzle)
+              : active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
             nextLabel={lesson.puzzle ? lesson.puzzle.position === 2 ? "Finish puzzles" : "Next puzzle" : undefined}
             back={lesson.puzzle ? "Back to Daily Puzzles" : lesson.source === "journey" ? "Back to journey" : lesson.source === "vision" ? "Leave round" : lesson.source === "parentVision" ? "Back to Vision practice" : lesson.source === "daily" ? "Back to daily adventure" : lesson.source === "worlds" ? "Back to worlds" : lesson.source === "practice" ? "Back to practice" : "Back to Adventure"}
             journey={nextJourneyMarker ? {
@@ -370,7 +371,7 @@ export default function Home() {
             : screen === "daily" ? <Daily profile={active} onWorlds={() => show("worlds")} onStart={() => {
               const a = active.adventure; if (a && a.cursor < a.missionIds.length) start(missionById(a.missionIds[a.cursor]), "daily");
             }} />
-            : screen === "puzzles" ? <Puzzles set={viewedPuzzle} today={localDate()} paused={active.settings.paused}
+            : screen === "puzzles" ? <Puzzles set={viewedPuzzle} paused={active.settings.paused}
               onStart={replay => { if (viewedPuzzle) startPuzzle(viewedPuzzle, replay); }}
               onToday={() => void openDestination("puzzles")} onBack={() => show("practice")} />
             : screen === "castle" ? <Castle profile={active} onJournal={() => void openDestination("journal")}

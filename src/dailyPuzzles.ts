@@ -18,6 +18,7 @@ export type PuzzleProvenance = z.infer<typeof puzzleProvenanceSchema>;
 const dailyPuzzleSetSchema = z.strictObject({
   id: z.string().min(1), localDate: daySchema, steps: z.tuple([puzzleStepSchema, puzzleStepSchema, puzzleStepSchema]),
   cursor: z.union([puzzlePosition, z.literal(3)]), solvedEventIds: z.array(z.string().min(1)).max(3),
+  pendingHelp: z.enum(["hinted", "demonstrated"]).optional(),
 });
 export const dailyPuzzlesSchema = z.record(daySchema, dailyPuzzleSetSchema);
 export type DailyPuzzleSet = z.infer<typeof dailyPuzzleSetSchema>;
@@ -26,11 +27,12 @@ const starterIds = ["square-01", "place-01", "place-02"] as const;
 const difficulty = { introductory: 0, standard: 1, challenge: 2 };
 const puzzleId = (profileId: string, day: string) => `puzzles:${day}:${profileId}`;
 
-function eligible(exercise: Exercise) {
+function eligible(exercise: Exercise, includeSavedPieceChoices = false) {
   if (exercise.mode !== "world" || exercise.variant.kind === "guided") return false;
   const mission = missionById(exercise.activityId);
   switch (mission.kind) {
-    case "piece": case "movement": case "danger": case "fork": case "interaction": case "tactic": return true;
+    case "piece": return includeSavedPieceChoices;
+    case "movement": case "danger": case "fork": case "interaction": case "tactic": return true;
     case "coordinate": return mission.objective === "square";
     case "knight": case "rook": case "bishop": return mission.maxMoves === 1;
     default: return false;
@@ -49,7 +51,7 @@ function select(profile: Learner, today: string, id: string): DailyPuzzleSet["st
   const { independentEvents, queue } = recallWithEvidence({ ...profile, history }, { today, sessionId: id });
   const seen = new Set([...Object.keys(profile.completed), ...profile.history.map(event => event.activityId)]);
   const recent = [...history].reverse();
-  const completed = recent.filter(event => event.outcome === "completed").map(curriculum.lookup).filter(eligible);
+  const completed = recent.filter(event => event.outcome === "completed").map(curriculum.lookup).filter(exercise => eligible(exercise));
   const transfer = recent.flatMap(event => {
     if (!independentEvents.has(event.id)) return [];
     const source = curriculum.lookup(event);
@@ -73,13 +75,12 @@ function select(profile: Learner, today: string, id: string): DailyPuzzleSet["st
   const earliest = cutoff.toISOString().slice(0, 10);
   const dueByEvent = new Map(queue.map(item => [item.reason.eventId, item]));
   const available = (exercise: Exercise) => eligible(exercise) && !used.has(exercise.activityId) &&
+    (exercise.variant.kind !== "transfer" || seen.has(exercise.activityId)) &&
     (exercise.difficulty !== "challenge" || seen.has(exercise.activityId));
-  const resolved = new Set<string>();
   let revisit: Exercise | undefined;
   for (const event of recent) {
     const source = curriculum.lookup(event);
-    if (event.localDate < earliest || source.mode !== "world" || resolved.has(source.conceptId)) continue;
-    if (independentEvents.has(event.id)) resolved.add(source.conceptId);
+    if (event.localDate < earliest || source.mode !== "world") continue;
     if (!eligible(source) || (event.outcome === "completed" && event.assistance !== "hinted")) continue;
     const due = dueByEvent.get(event.id);
     if (due?.reason.kind !== "retry" && due?.reason.kind !== "assisted") continue;
@@ -113,11 +114,12 @@ export function validateDailyPuzzles(profile: Learner) {
   let activeDay: string | undefined;
   for (const [day, set] of Object.entries(sets)) {
     if (set.id !== puzzleId(profile.id, day) || set.localDate !== day || set.cursor !== set.solvedEventIds.length ||
+      (set.cursor === 3 && set.pendingHelp !== undefined) ||
       new Set(set.steps.map(step => step.activityId)).size !== 3 ||
       set.steps.some((step, i) => {
         const exercise = curriculum.lookup(step);
         return step.purpose === "starter" ? !starterIds.some(id => id === step.activityId) :
-          !eligible(exercise) || (step.purpose === "warm-up" ? i !== 0 :
+          !eligible(exercise, true) || (step.purpose === "warm-up" ? i !== 0 :
             step.purpose === "detective" ? i !== 1 : i !== 2 || exercise.variant.kind !== "transfer");
       })) throw new Error("Invalid Daily Puzzles set.");
   }

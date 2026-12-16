@@ -50,6 +50,22 @@ describe("SQ-13 AC-01: daily puzzle selection and calendar", () => {
     expect(new Set(activityIds(set)).size).toBe(3);
   });
 
+  it("chooses a familiar board rather than an introductory piece choice", () => {
+    const state = play(play(explorer(), "place-01"), "piece-01");
+    const set = dailyPuzzleSetFor(state.profiles[0], {}, returning.today);
+    expect(set.steps[0]).toMatchObject({ activityId: "place-01", purpose: "warm-up" });
+    expect(dailyPuzzleCatalog.some(mission => mission.kind === "piece")).toBe(false);
+  });
+
+  it("restores an already pinned piece choice without changing the saved route", () => {
+    const state = explorer();
+    const profile = state.profiles[0];
+    const set = dailyPuzzleSetFor(profile, {}, start);
+    const saved: DailyPuzzleSet = { ...set, steps: [{ ...set.steps[0], activityId: "piece-01", purpose: "warm-up" }, set.steps[1], set.steps[2]] };
+    const restored = importBackup(exportBackup({ ...state, profiles: [{ ...profile, puzzles: { [start]: saved } }] }), state.revision);
+    expect(dailyPuzzleSetFor(restored.profiles[0], restored.profiles[0].puzzles!, start)).toEqual(saved);
+  });
+
   it("uses a qualifying source after an independent sibling but not a quick correction or assisted source", () => {
     const sibling = play(explorer(), "move-rook-03");
     const source = "move-rook-02";
@@ -76,6 +92,19 @@ describe("SQ-13 AC-01: daily puzzle selection and calendar", () => {
       .toMatchObject({ activityId: "square-05", purpose: "detective" });
   });
 
+  it("uses an assisted review still due after an independent sibling in the same visit", () => {
+    const hinted = play(explorer(), "move-rook-02", visit, { assistance: "hinted" });
+    const sibling = play(hinted, "move-rook-03");
+    expect(dailyPuzzleSetFor(sibling.profiles[0], {}, returning.today).steps[1].purpose).toBe("detective");
+  });
+
+  it("does not spend an unseen transfer as a detective board after a miss", () => {
+    const missed = play(explorer(), "move-rook-02", visit, { outcome: "bad-trace" });
+    const set = dailyPuzzleSetFor(missed.profiles[0], {}, returning.today);
+    expect(set.steps[1].purpose).toBe("detective");
+    expect(activityIds(set)).not.toContain("move-rook-04");
+  });
+
   it("does not label solved, stale, future-dated, or ineligible difficulty as detective work", () => {
     const miss = play(explorer(), "place-01", visit, { outcome: "wrong-answer" });
     const recovered = play(miss, "place-02", returning);
@@ -92,6 +121,20 @@ describe("SQ-13 AC-01: daily puzzle selection and calendar", () => {
   });
 
   describe("SQ-13 AC-02: puzzle provenance", () => {
+    it.each(["pinned step", "older activity-only save"])("preserves help (%s) through an Explore solve, backup and puzzle resume", helpSource => {
+      let state = explorer();
+      const id = state.activeId!;
+      state = ensureDailyPuzzles(state, id, start);
+      state = play(state, "square-01", visit, { puzzle: { day: start, position: 0 } });
+      state = retainHelp(state, id, "place-01", "hinted", helpSource === "pinned step" ? { day: start, position: 1 } : undefined);
+      state = play(state, "place-01");
+      expect(state.profiles[0].pendingHelp).toEqual({});
+      state = importBackup(exportBackup(state), state.revision);
+      state = play(state, "place-01", returning, { puzzle: { day: start, position: 1 } });
+      expect(state.profiles[0].history.at(-1)?.assistance).toBe("hinted");
+      state = play(state, "place-02", returning, { puzzle: { day: start, position: 2 } });
+      expect(state.profiles[0].history.at(-1)?.assistance).toBe("independent");
+    });
     it("rejects a pre-reset attempt even when the new set has the same date and first board", () => {
       const state = explorer();
       const id = state.activeId!;
