@@ -175,6 +175,45 @@ function awards(profile: Learner, timestamp: string): Learner {
   const totals = practice(profile);
   return { ...profile, badges, milestones: [...new Set([...profile.milestones, ...milestoneRules.filter(m => totals[m.unit] >= m.count).map(m => m.id)])] };
 }
+function validateBadges(profile: Learner) {
+  const { history, badges, stars: { start } } = profile;
+  const legacyIds = new Set(history.slice(0, start).map(e => e.id));
+  for (const badge of badges) {
+    const links = new Set(badge.evidence);
+    const legacy = badge.evidence.every(id => legacyIds.has(id));
+    const eligible = qualifyingEvidence(profile, badge.id, legacy);
+    const evidence = legacy ? eligible.filter(e => links.has(e.id)) : eligible.slice(0, links.size);
+    if (!skills.some(s => s.id === badge.id) || links.size !== badge.evidence.length ||
+        evidence.length !== links.size || !evidenceReady(evidence, badge.id) ||
+        (!legacy && evidence.some((e, i) => e.id !== badge.evidence[i]))) throw new Error("Broken badge evidence.");
+    if (legacy) continue;
+    // New badges must link the complete first qualifying prefix, not a later replay.
+    const trigger = evidence.at(-1)!;
+    if (trigger.timestamp !== badge.awardedAt ||
+        (trigger !== history[start] && evidenceReady(evidence.slice(0, -1), badge.id))) {
+      throw new Error("Invalid badge award event.");
+    }
+  }
+  if (history.length === start) return;
+  for (const skill of skills) {
+    if (!badges.some(b => b.id === skill.id) && evidenceReady(qualifyingEvidence(profile, skill.id), skill.id)) {
+      throw new Error("Missing earned badge.");
+    }
+  }
+}
+const helpRank: Assistance[] = ["independent", "hinted", "demonstrated"];
+function validateHelp(profile: Learner) {
+  const pending = new Map<string, Assistance>();
+  for (const event of profile.history.slice(profile.stars.start)) {
+    const previous = pending.get(event.activityId) ?? "independent";
+    if (helpRank.indexOf(event.assistance) < helpRank.indexOf(previous)) throw new Error("Attempt lost recorded help.");
+    if (event.outcome === "completed") pending.delete(event.activityId);
+    else pending.set(event.activityId, event.assistance);
+  }
+  for (const [id, mode] of pending) {
+    if (helpRank.indexOf(profile.pendingHelp[id] ?? "independent") < helpRank.indexOf(mode)) throw new Error("Missing pending help.");
+  }
+}
 export function validateState(input: unknown): LearningState {
   const state = stateSchema.parse(input);
   const unique = (values: string[]) => new Set(values).size === values.length;
@@ -196,15 +235,8 @@ export function validateState(input: unknown): LearningState {
       const recordedDate = new Date(new Date(e.timestamp).getTime() - e.timezoneOffset * 60_000).toISOString().slice(0, 10);
       if (recordedDate !== e.localDate) throw new Error("Practice date does not match its recorded timezone.");
     }
-    for (const badge of p.badges) {
-      const evidence = qualifyingEvidence(p, badge.id, true).filter(e => badge.evidence.includes(e.id));
-      if (!skills.some(s => s.id === badge.id) || !unique(badge.evidence) || evidence.length !== badge.evidence.length || !evidenceReady(evidence, badge.id)) throw new Error("Broken badge evidence.");
-      const trigger = evidence.at(-1)!;
-      if (p.history.indexOf(trigger) >= p.stars.start &&
-          (trigger.timestamp !== badge.awardedAt || evidence.some((e, i) => e.id !== badge.evidence[i] || e.activityId === "square-01"))) {
-        throw new Error("Invalid badge award event.");
-      }
-    }
+    validateHelp(p);
+    validateBadges(p);
     const totals = practice(p);
     for (const id of p.milestones) {
       const rule = milestoneRules.find(m => m.id === id);
@@ -279,7 +311,6 @@ export function beginVision(state: LearningState, id: string): LearningState {
     return { ...p, vision: { ...p.vision, round: { id: crypto.randomUUID(), index: previous ? previous.index + 1 : 0, cursor: 0 } } };
   });
 }
-const helpRank: Assistance[] = ["independent", "hinted", "demonstrated"];
 export function retainHelp(state: LearningState, id: string, activityId: string, mode: Assistance) {
   missionById(activityId);
   return updateProfile(state, id, p => {

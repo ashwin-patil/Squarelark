@@ -42,6 +42,8 @@ Learning state v7 adds `stars: { start, awards }` to every profile. V1-v6 migrat
 
 The [ledger](../src/stars.ts) stores the first `eventId` per `(reason, subject)` in journal order. Subjects are `activityId@contentVersion`, concept ID, set day, world ID or badge ID as appropriate. Dates come from each event's recorded local date and offset, not the viewer's clock. Moving the clock changes the queried day, never the lifetime sum. Totals, points and rank are not imported counters. Loading, saving and restoring replay the rules and reject mismatches, duplicates, missing entries and broken links. This checks consistency, not authenticity of a locally editable file. Changes to point values, identities or qualifying curriculum mappings require explicit versioning so prior awards remain valid.
 
+Post-upgrade attempts cannot drop recorded help on a board until its completion, even across sessions or detours. A later replay can start independently. New badges must include the first qualifying sequence of independent evidence in order; omitting a badge and its stars together or moving both to a later replay is invalid. Historical badge links retain their earlier validation rules.
+
 ## Acceptance evidence
 
 | ID | Evidence |

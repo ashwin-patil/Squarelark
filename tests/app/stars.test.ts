@@ -150,6 +150,7 @@ describe("AC-02: saved rewards", () => {
     expect(totals(restored, returning.today).daily).toBe(20);
     expect(totals(restored).awards.at(-1)).toMatchObject({ reason: "recall", localDate: returning.today });
     restored.profiles[0].history[0].assistance = "hinted";
+    restored.profiles[0].pendingHelp["move-bishop-02"] = "hinted";
     await expect(saveLearning(restored)).rejects.toThrow(/recall/i);
     expect(totals(await loadLearning()).lifetime).toBe(20);
   });
@@ -237,6 +238,9 @@ describe("AC-02: saved rewards", () => {
 
   it("cannot import independent credit by dropping stronger help before the same board is finished", () => {
     let state = play(explorer(), "knight-01", visit, { outcome: "illegal-move", assistance: "hinted" });
+    const missing = structuredClone(state);
+    delete missing.profiles[0].pendingHelp["knight-01"];
+    expect(() => exportBackup(missing)).toThrow(/pending help/i);
     state = play(state, "knight-02");
     state = play(state, "knight-01", returning);
     const valid = importBackup(exportBackup(state), 0);
