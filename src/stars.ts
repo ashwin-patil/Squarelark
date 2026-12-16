@@ -29,6 +29,10 @@ type Award = z.infer<typeof awardSchema>;
 export const starsSchema = z.strictObject({
   start: z.number().int().nonnegative(),
   awards: z.array(awardSchema),
+  helpRequests: z.array(z.strictObject({
+    after: z.number().int().nonnegative(), activityId: z.string().min(1), contentVersion: z.literal(1),
+    localDate: z.iso.date(), assistance: z.enum(["hinted", "demonstrated"]),
+  })).optional(),
 });
 export const emptyStars = (start = 0): z.infer<typeof starsSchema> => ({ start, awards: [] });
 
@@ -55,7 +59,7 @@ function checkRecall(history: LearningEvent[], index: number, missId: string, he
 
 // The same deterministic projection creates the ledger and verifies it on import.
 export function earnedStars(profile: Learner): Award[] {
-  const { start } = profile.stars;
+  const { start, helpRequests = [] } = profile.stars;
   const legacy = profile.history.slice(0, start);
   if (start > profile.history.length || legacy.some(e => e.starEvidence || e.dailyAdventure)) {
     throw new Error("Invalid Lark Star history boundary.");
@@ -72,7 +76,13 @@ export function earnedStars(profile: Learner): Award[] {
     }
   }
   const daily = new Map<string, Set<string>>();
+  let request = 0;
   for (const [index, event] of history.entries()) {
+    // Journal order, not the device clock, decides which requests preceded this solve.
+    while (helpRequests[request]?.after === start + index) {
+      const help = helpRequests[request++];
+      helped.add(`${help.activityId}@${help.contentVersion}:${help.localDate}`);
+    }
     if (!event.diagnostic) throw new Error("Missing Lark Star attempt diagnostic.");
     const { recallOf, dailySet } = event.starEvidence ?? {};
     const exercise = curriculum.lookup(event);

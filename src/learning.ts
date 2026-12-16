@@ -204,17 +204,31 @@ function validateBadges(profile: Learner) {
   }
 }
 const helpRank: Assistance[] = ["independent", "hinted", "demonstrated"];
+function strongestHelp(previous: Assistance | undefined, mode: Assistance) {
+  return helpRank[Math.max(helpRank.indexOf(previous ?? "independent"), helpRank.indexOf(mode))];
+}
 function validateHelp(profile: Learner) {
   const pending = new Map<string, Assistance>();
-  for (const [index, event] of profile.history.entries()) {
+  const { start, helpRequests = [] } = profile.stars;
+  let request = 0;
+  // Include the trailing prefix: help can be saved before the next attempt exists.
+  for (let index = 0; index <= profile.history.length; index++) {
+    while (index >= start && helpRequests[request]?.after === index) {
+      const help = helpRequests[request++];
+      missionById(help.activityId);
+      pending.set(help.activityId, strongestHelp(pending.get(help.activityId), help.assistance));
+    }
+    if (index === profile.history.length) break;
+    const event = profile.history[index];
     // Classified attempts can carry help into v7. A legacy practice twin cannot establish it.
     if (!event.diagnostic && event.outcome === "practice") continue;
     const previous = pending.get(event.activityId) ?? "independent";
     const weaker = helpRank.indexOf(event.assistance) < helpRank.indexOf(previous);
-    if (index >= profile.stars.start && weaker) throw new Error("Attempt lost recorded help.");
+    if (index >= start && weaker) throw new Error("Attempt lost recorded help.");
     if (event.outcome === "completed") pending.delete(event.activityId);
     else if (!weaker) pending.set(event.activityId, event.assistance);
   }
+  if (request !== helpRequests.length) throw new Error("Invalid help request order or history boundary.");
   for (const [id, mode] of pending) {
     if (helpRank.indexOf(profile.pendingHelp[id] ?? "independent") < helpRank.indexOf(mode)) throw new Error("Missing pending help.");
   }
@@ -320,9 +334,11 @@ export function retainHelp(state: LearningState, id: string, activityId: string,
   missionById(activityId);
   return updateProfile(state, id, p => {
     if (p.settings.paused) throw new Error("This explorer is paused in grown-up settings.");
-    return { ...p, pendingHelp: { ...p.pendingHelp,
-      [activityId]: helpRank[Math.max(helpRank.indexOf(p.pendingHelp[activityId] ?? "independent"), helpRank.indexOf(mode))],
-    } };
+    const pendingHelp = { ...p.pendingHelp, [activityId]: strongestHelp(p.pendingHelp[activityId], mode) };
+    if (mode === "independent") return { ...p, pendingHelp };
+    const helpRequests = [...(p.stars.helpRequests ?? [])];
+    helpRequests.push({ after: p.history.length, activityId, contentVersion: 1, localDate: localDate(), assistance: mode });
+    return { ...p, pendingHelp, stars: { ...p.stars, helpRequests } };
   });
 }
 export function introduce(state: LearningState, id: string, introduced: Kind[]) {
@@ -407,8 +423,7 @@ function applyEvent(state: LearningState, profileId: string, input: RecordInput,
         input.visionRoundId && (!round || round.id !== input.visionRoundId || visionRoundIds(round.index)[round.cursor] !== mission.id)) {
       throw new Error("This vision round has changed. Return to Vision practice.");
     }
-    const effectiveHelp = isGuided(mission) ? "demonstrated" :
-      helpRank[Math.max(helpRank.indexOf(p.pendingHelp[mission.id] ?? "independent"), helpRank.indexOf(input.assistance))];
+    const effectiveHelp = isGuided(mission) ? "demonstrated" : strongestHelp(p.pendingHelp[mission.id], input.assistance);
     const pendingHelp = { ...p.pendingHelp };
     if (input.outcome === "completed") delete pendingHelp[mission.id];
     else pendingHelp[mission.id] = effectiveHelp;

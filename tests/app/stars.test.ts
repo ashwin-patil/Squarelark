@@ -217,6 +217,28 @@ describe("AC-02: saved rewards", () => {
     expect(() => exportBackup(requested)).toThrow(/pending help/i);
   });
 
+  it("orders requests by full history length, including pre-upgrade rows and trailing requests", () => {
+    const original = play(explorer(), "knight-03");
+    const { stars, ...old } = original.profiles[0];
+    expect(stars.awards).not.toHaveLength(0);
+    const upgraded = migrate({ ...original, version: 6, profiles: [old] });
+    const first = requestHelp(upgraded, "demonstrated");
+    const state = requestHelp(play(first, "rook-01"));
+    const { helpRequests } = state.profiles[0].stars;
+    expect(helpRequests?.map(h => h.after)).toEqual([1, 2]);
+    const restored = importBackup(exportBackup(state), 0);
+    const completed = play(restored, returnBoard, returning);
+    expect(completed.profiles[0].history.at(-1)?.assistance).toBe("demonstrated");
+    expect(() => play(spacedMiss(completed), returnBoard, visit, recovery)).toThrow(/recall/i);
+    completed.profiles[0].history.at(-1)!.assistance = "hinted";
+    expect(() => exportBackup(completed)).toThrow(/recorded help/i);
+    for (const [a, b] of [[0, 2], [1, 3], [2, 1]]) {
+      helpRequests![0].after = a;
+      helpRequests![1].after = b;
+      expect(() => importBackup(JSON.stringify({ format: "squarelark-backup", version: 1, state }), 0)).toThrow(/help request/i);
+    }
+  });
+
   it("keeps undated pending help without guessing a request day on older saves", () => {
     const { stars, ...old } = explorer().profiles[0];
     old.pendingHelp[returnBoard] = "hinted";
