@@ -1,0 +1,52 @@
+# Spaced recall for one explorer
+
+[SQ-11](https://github.com/ashwin-patil/Squarelark/issues/27) adds a **suggestion**, not a route or a reward. The intervals and level names are proposals for curriculum review, not measurements of learning.
+
+```ts
+const { concepts, queue } = recallFor(profile, { today: localDate(now), sessionId: visit });
+```
+
+Pass one validated explorer from [learning](../src/learning.ts), a local calendar date and the current session ID. [The projection](../src/recall.ts) replays the journal in saved order. `concepts` includes the evidence and schedule even when nothing is due. `queue` has at most one suggestion per due concept. Each includes a versioned activity, a `selection` code, an explanation and a `reason` pointing to the scheduling event. Resolve evidence IDs **within this explorer only**. No queue, new event or progress field is saved.
+
+The caller can offer the first item, pause or ignore the list. Do not make a child clear a backlog. Today, Daily, the journey, Vision rounds, help, points and badges continue to use their own rules. This module does not start an exercise or change the current UI.
+
+## When to offer another try
+
+| Recorded evidence | Next suggestion |
+|---|---|
+| Independent `wrong-answer`, `bad-trace`, `illegal-move` or `unsolved` | After two distinct completed activities outside this concept, or on another visit if there was no room. An unsolved game is not necessarily a rule error. |
+| Hinted, demonstrated or guided attempt | Next session. Help takes precedence over a miss. Requesting help without submitting does not create a turn. |
+| Independent solve | After 1 local day. Each independent solve on or after the due date advances one step: 3, 7, 14, then 30 days repeatedly (an approximation of monthly). |
+| Older completion without a diagnostic | Revisit next session; retain completion, but do not manufacture independent recall or transfer. Undated v1 keepsakes cannot start a schedule. |
+| Legal intermediate `progress` or unclassified old practice | No schedule, miss, spacing credit or level change. An attempted board is no longer unseen. |
+
+An immediate correction before the gap starts the gap again, not the interval ladder. Reopening the same board on the same date after a miss does not remove the two-activity safeguard. A same-day replay of a helped answer cannot earn independence, even across sessions. A fresh independent solve after help or a miss restarts at one day. Earlier achievements remain visible.
+
+Dates use each event's captured `localDate`, not its UTC date or the reader's current offset. Calendar boundaries, including short days and travel, are not proof that 24 hours elapsed. Early independent rehearsal does not postpone or advance the due date. A long absence adds no debt, level or penalty: just one invitation per concept, with the next interval measured from the actual return. The least recently addressed due concept comes first; serving it moves it behind untouched ones, even if it needs another try.
+
+## Which board and what the evidence means
+
+Look up `activityId` **and** `contentVersion` in the [curriculum](CURRICULUM_MAP.md). No prerequisite locks. Skip guided solutions and hidden parent targets. The free board has no journal entry. For app-chosen Vision, respect the next saved marker or the first marker of the next round; never jump the cursor for novelty.
+
+Prefer an unseen exercise of the same format, then an unseen alternative in the concept, then the least recently tried different exercise. Break ties in curriculum order. A single-example pool can repeat the last exercise when due. A board with pending help comes last; the player still retains that help. “Unseen” means no recorded exposure or completion here, not that the child has never encountered the board.
+
+| Highest evidence reached | Required event links |
+|---|---|
+| Discovered | First qualifying attempt |
+| Learning | A completion, including guided work or a correction |
+| Growing | An independent solve, not a quick correction or copied demonstration |
+| Remembered | An independent solve due after a prior independent solve |
+| Mastered | At least two such delayed recalls and an independent solve of an authored transfer **after** its linked independent source |
+
+For example, solving `move-knight-02` and then `move-knight-04` independently today can show a change of board, but not delayed recall. Solving `-04` first and replaying it later today after `-02` does not qualify. Repeating `-02` tomorrow can show delayed recall, but not transfer. Never infer transfer from a new ID, orientation, title or points. Only the six movement concepts currently have authored source/target pairs, so the others can reach Remembered but not Mastered. A recorded solve cannot establish real-world understanding or rule out help outside the app.
+
+## Acceptance evidence
+
+The [controlled-clock cases](../tests/app/recall.test.ts) use [calendar fixtures](../tests/fixtures/recall.ts) and [published saves](../tests/fixtures/progress.ts).
+
+| ID | Review target |
+|---|---|
+| AC-01 | `spaced recall`: full ladder, early and same-day replay, miss recovery, spacing, sparse fallback, all-concept rotation, offset/year changes, leap day and long absence. Help is also exercised under AC-02. |
+| AC-02 | `concept evidence`: linked transfer vs repeated recall, guidance, copying, selection fallbacks, legal progress, explicit diagnostics and old practice. |
+| AC-03 | `local replay`: two profiles with saved journeys, adventures and rounds, IndexedDB reload and backup replacement, hidden targets and unchanged selectors. |
+| AC-04 | **Needs human curriculum review.** Try a missed single-example activity, a helped trace, a changed board and a return after a long gap. Check that the interval assumptions, evidence thresholds, explanations and optional stopping point feel appropriate. Record reviewer, revision, decision and exceptions on the PR. Automated checks do not establish this. |
