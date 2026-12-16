@@ -1,13 +1,13 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { ChessCompanion } from "../../src/components/ChessCompanion";
+import { ChessCompanion, companionCue } from "../../src/components/ChessCompanion";
 import { correctMovementTrace, movementActivities, movementDemonstration, movementPaths } from "../../src/engine";
 
 const cast = [
   { piece: "rook", name: "Rolly", rule: /straight.*cannot turn or jump/, legal: ["d4", "d5", "d6", "d7"], illegal: ["d4", "d5", "e5"] },
   { piece: "bishop", name: "Benny", rule: /diagonal.*cannot jump/, legal: ["d4", "e5", "f6", "g7"], illegal: ["d4", "e5", "f5"] },
-  { piece: "knight", name: "Nibbles", rule: /one L-shaped jump.*not extra moves/, legal: ["d4", "e4", "f4", "f5"], illegal: ["d4", "d5", "e5"] },
+  { piece: "knight", name: "Nibbles", rule: /one L-shaped jump.*two squares one way and one sideways/, legal: ["d4", "e4", "f4", "f5"], illegal: ["d4", "d5", "e5"] },
   { piece: "pawn", name: "Pip", rule: /empty square straight ahead.*captures one square diagonally forward/, legal: ["d2", "d3", "d4"], illegal: ["d2", "e3"] },
   { piece: "queen", name: "Queenie", rule: /straight or diagonally.*cannot turn or jump/, legal: ["d4", "e5", "f6", "g7", "h8"], illegal: ["d4", "d5", "e5"] },
   { piece: "king", name: "King Wobble", rule: /one square.*never into check/, legal: ["d4", "e5"], illegal: ["d4", "d5", "d6"] },
@@ -24,6 +24,12 @@ it.each(cast)("$name has three distinct reactions with the same truthful rule cu
     return markup.match(/<svg.*<\/svg>/)?.[0];
   });
   expect(new Set(views).size).toBe(3);
+});
+
+it("keeps the knight's default visible and spoken cue independent of trace ribbons", () => {
+  const markup = renderToStaticMarkup(createElement(ChessCompanion, { piece: "knight" }));
+  expect(markup).not.toMatch(/ribbon|trace/i);
+  expect(companionCue("knight")).not.toMatch(/ribbon|trace/i);
 });
 
 it.each(cast)("$name uses the existing guided board without teaching an illegal route", ({ piece, legal, illegal }) => {

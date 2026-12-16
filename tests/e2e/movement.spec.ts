@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import type { LearningState } from "../../src/learning";
 import { readProgress } from "../fixtures/progress";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
@@ -154,7 +155,7 @@ test("knight drawings validate the L, cancel safely, accept keyboard input and r
   await expect(button(page, "Get a hint")).toBeVisible();
 });
 
-test("companion speech is opt-in and stops without stealing replay or board focus", async ({ page }) => {
+async function installSpeechSpy(page: Page) {
   await page.addInitScript(() => {
     const calls: string[] = [];
     Object.defineProperties(window, {
@@ -167,21 +168,29 @@ test("companion speech is opt-in and stops without stealing replay or board focu
       } },
     });
   });
-  const speechCalls = () => page.evaluate(() => {
+}
+
+function speechCalls(page: Page) {
+  return page.evaluate(() => {
     const calls = "companionSpeechCalls" in window ? window.companionSpeechCalls : undefined;
     if (!Array.isArray(calls) || !calls.every(call => typeof call === "string")) throw new Error("Missing speech spy.");
     return calls;
   });
+}
+
+test("companion speech is opt-in and stops without stealing replay or board focus", async ({ page }) => {
+  await installSpeechSpy(page);
   await create(page);
   await parade(page);
   await open(page, "Knight ribbon trail");
-  expect((await speechCalls()).filter(call => call !== "cancel")).toEqual([]);
+  expect((await speechCalls(page)).filter(call => call !== "cancel")).toEqual([]);
   await button(page, "Listen").press("Enter");
   await expect(button(page, "Stop audio")).toBeFocused();
-  expect((await speechCalls()).at(-1)).toContain("one L-shaped jump");
+  expect((await speechCalls(page)).at(-1)).toContain("one L-shaped jump");
+  expect((await speechCalls(page)).at(-1)).toContain("not extra moves");
   await button(page, "Stop audio").press("Enter");
   await expect(button(page, "Listen")).toBeFocused();
-  expect((await speechCalls()).at(-1)).toBe("cancel");
+  expect((await speechCalls(page)).at(-1)).toBe("cancel");
 
   await button(page, "Listen").press("Enter");
   const replay = button(page, "Replay guide");
@@ -189,7 +198,7 @@ test("companion speech is opt-in and stops without stealing replay or board focu
   await expect(page.getByTestId("replay-guide")).toBeVisible();
   await expect(replay).toBeFocused();
   await expect(button(page, "Listen")).toBeVisible();
-  expect((await speechCalls()).at(-1)).toBe("cancel");
+  expect((await speechCalls(page)).at(-1)).toBe("cancel");
   await square(page, "d4").press("Enter");
   await expect(square(page, "d4")).toBeFocused();
   await expect(page.getByTestId("replay-guide")).toHaveCount(0);
@@ -198,12 +207,59 @@ test("companion speech is opt-in and stops without stealing replay or board focu
   await replay.press("Enter");
   await button(page, "Listen").press("Enter");
   await button(page, "Back to worlds").press("Enter");
-  expect((await speechCalls()).at(-1)).toBe("cancel");
+  expect((await speechCalls(page)).at(-1)).toBe("cancel");
   await open(page, "Knight ribbon trail");
   await expect(page.getByTestId("replay-guide")).toHaveCount(0);
   await expect(page.getByTestId("chess-companion")).toHaveAttribute("data-reaction", "normal");
   await expect(button(page, "Listen")).toBeVisible();
 });
+
+for (const stage of ["discovery", "destinations"] as const) {
+  test(`companion ${stage} save retry stops speech and commits the same action once`, async ({ page }) => {
+    await installSpeechSpy(page);
+    await create(page);
+    await parade(page);
+    if (stage === "discovery") {
+      await button(page, "Start Knight").click();
+      await expect(button(page, "Knight")).toBeVisible();
+    } else {
+      await open(page, "Knight landing stars");
+      await tapPath(page, ["b5", "f3"]);
+    }
+    const before = await page.evaluate(readProgress);
+    await page.evaluate(() => {
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (value: LearningState) {
+        IDBObjectStore.prototype.put = put;
+        const event = value.profiles[0].history.at(-1);
+        if (!event) throw new Error("Missing attempt to retry.");
+        document.body.dataset.failedId = event.id;
+        throw new DOMException("Storage full", "QuotaExceededError");
+      };
+    });
+    await button(page, stage === "discovery" ? "Knight" : "Check selection").press("Enter");
+    const retry = button(page, "Retry saving this action");
+    await expect(retry).toBeVisible();
+    expect(await page.evaluate(readProgress)).toEqual(before);
+    const id = await page.locator("body").getAttribute("data-failed-id");
+    expect(id).toBeTruthy();
+
+    await button(page, "Listen").press("Enter");
+    await expect(button(page, "Stop audio")).toBeFocused();
+    const spoken = (await speechCalls(page)).at(-1);
+    expect(spoken).toContain("one L-shaped jump");
+    await retry.press("Enter");
+    await expect(heading(page, "Nicely explored!")).toBeFocused();
+    expect((await page.evaluate(readProgress)).profiles[0].history).toEqual([
+      ...before.profiles[0].history,
+      expect.objectContaining({ id, activityId: stage === "discovery" ? "piece-01" : "move-knight-03", diagnostic: "solved" }),
+    ]);
+    await expect(button(page, "Listen")).toBeVisible();
+    expect((await speechCalls(page)).at(-1)).toBe("cancel");
+    expect(spoken).not.toMatch(/ribbon|trace/i);
+    await expect(page.getByTestId("chess-companion")).not.toContainText(/ribbon|trace/i);
+  });
+}
 
 test("offline companion gives retry and success with reduced motion and unavailable audio", async ({ page, context }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -233,7 +289,7 @@ test("offline companion gives retry and success with reduced motion and unavaila
   await button(page, "Check path").tap();
   await expect(companion).toHaveAttribute("data-reaction", "encouragement");
   await expect(companion).toContainText("Try again");
-  await expect(companion).toContainText("not extra moves");
+  await expect(companion).toContainText("two squares one way and one sideways");
   await expect(button(page, "Continue")).toHaveCount(0);
   const retry = testInfo.outputPath("companion-retry.png");
   await page.screenshot({ path: retry, fullPage: true, animations: "disabled" });

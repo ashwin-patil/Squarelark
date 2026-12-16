@@ -195,6 +195,7 @@ export default function MissionPlayer({ mission: m, trail, back, firstTrophy, in
 
   async function submit(action: NonNullable<typeof pending>) {
     if (busy.current) return;
+    if (companionPiece) interruptGuide();
     busy.current = true;
     try {
       if (await onRecord(action.event)) { setPending(null); action.accept(); }
@@ -203,7 +204,6 @@ export default function MissionPlayer({ mission: m, trail, back, firstTrophy, in
   }
   function record(outcome: AttemptEvent["outcome"], accept: () => void) {
     if (!open || busy.current) return;
-    if (companionPiece) interruptGuide();
     const assistance: Assistance = isGuided(m) || help === 2 ? "demonstrated" : help === 1 ? "hinted" : "independent";
     const event = { id: crypto.randomUUID(), now: new Date(), outcome, assistance };
     void submit({ event, accept: () => {

@@ -18,7 +18,7 @@ const cast = {
   },
   knight: {
     name: "Nibbles the knight",
-    cue: "Nibbles makes one L-shaped jump over intervening pieces; the ribbon shows its shape, not extra moves.",
+    cue: "Nibbles makes one L-shaped jump: two squares one way and one sideways, even over other pieces.",
     color: "#f7d0ac",
     shape: "M24 43c2-7 6-10 9-16l-8 5-8-4 9-11 9-3 3-5 4 7c7 5 7 16 6 27Z",
     flourish: "m42 19 3 5m-2 2 3 5m-25-3 3 1",
