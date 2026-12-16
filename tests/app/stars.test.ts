@@ -244,6 +244,51 @@ describe("AC-02: saved rewards", () => {
     expect(totals(await loadLearning()).lifetime).toBe(45);
   });
 
+  it("does not invalidate another tab when redelivering a committed event", async () => {
+    const state = await saveLearning(explorer()), id = state.activeId!, input = solve("first");
+    const { state: tabA } = await saveEvent(state, id, input);
+    const tabB = await loadLearning();
+    const duplicate = await saveEvent(tabA, id, input);
+    const next = await saveEvent(tabB, id, solve("second", "knight-02"));
+    expect(duplicate).toEqual({ state: tabB, newAwards: [] });
+    expect(next.state.revision).toBe(tabB.revision + 1);
+    expect(totals(await loadLearning()).lifetime).toBe(20);
+    await expect(saveEvent(tabA, id, input)).rejects.toThrow("Another tab");
+    expect(await loadLearning()).toEqual(next.state);
+  });
+
+  it("acknowledges a durable duplicate without a quota-sensitive write or returning unsaved state", async () => {
+    const state = await saveLearning(explorer()), id = state.activeId!, input = solve("first");
+    const { state: saved } = await saveEvent(state, id, input);
+    const draft = recordEvent(saved, id, solve("pending", "knight-02"));
+    const put = vi.spyOn(IDBObjectStore.prototype, "put").mockImplementation(() => {
+      throw new DOMException("Storage full", "QuotaExceededError");
+    });
+    try {
+      expect(await saveEvent(draft, id, input)).toEqual({ state: saved, newAwards: [] });
+      expect(put).not.toHaveBeenCalled();
+    } finally { put.mockRestore(); }
+    expect(await loadLearning()).toEqual(saved);
+  });
+
+  it("rejects a caller-only duplicate even when another explorer saved the same ID", async () => {
+    const state = await saveLearning(createProfile(explorer(), "Other", "fox"));
+    const [a, b] = state.profiles, input = solve("shared");
+    const { state: saved } = await saveEvent(state, a.id, input);
+    const proposed = recordEvent(saved, b.id, input);
+    await expect(saveEvent(proposed, b.id, input)).rejects.toThrow(/reload|not saved/i);
+    expect(await loadLearning()).toEqual(saved);
+    expect((await saveEvent(saved, b.id, input)).newAwards.map(a => a.points)).toEqual([5, 5]);
+  });
+
+  it("does not pay a durable event again when the caller's same-revision history omits it", async () => {
+    const state = await saveLearning(explorer()), id = state.activeId!, input = solve("first");
+    const { state: saved } = await saveEvent(state, id, input);
+    const incomplete = { ...state, revision: saved.revision };
+    expect(await saveEvent(incomplete, id, input)).toEqual({ state: saved, newAwards: [] });
+    expect(await loadLearning()).toEqual(saved);
+  });
+
   it("groups by captured local day through clock reversals, breaks, backup, restore and reset", async () => {
     let state = createProfile(explorer(), "Other", "fox");
     const [a, b] = state.profiles;
