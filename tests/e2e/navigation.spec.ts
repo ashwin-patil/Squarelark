@@ -75,9 +75,30 @@ test("AC-01: an outing limit and long nickname keep Continue above the fold at 3
   await expect(play).toHaveAccessibleDescription(/outing length of 4 stops/);
   const doneBottom = await aboveFold(page.getByRole("button", { name: "Done for now", exact: true }), 568);
   const mapBottom = await aboveFold(page.getByRole("button", { name: "Journey map", exact: true }), 568);
-  await testInfo.attach("outing control bottom edges (CSS px)", {
-    body: JSON.stringify({ continueBottom, doneBottom, mapBottom }), contentType: "application/json",
+  const notice = page.getByRole("status").filter({ hasText: "outing length of 4 stops" });
+  await expect(notice).toBeVisible();
+  const cueBottom = await notice.evaluate(element => {
+    const cue = "4 stops";
+    const start = element.textContent!.indexOf(cue);
+    if (start < 0) throw new Error("Missing the outing stop count");
+    let remaining = start + cue.length;
+    const text = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    while (text.nextNode()) {
+      const length = text.currentNode.textContent!.length;
+      if (remaining <= length) {
+        range.setEnd(text.currentNode, remaining);
+        return range.getBoundingClientRect().bottom;
+      }
+      remaining -= length;
+    }
+    throw new Error("Could not measure the outing stop count");
   });
+  await testInfo.attach("outing control bottom edges (CSS px)", {
+    body: JSON.stringify({ continueBottom, doneBottom, mapBottom, cueBottom }), contentType: "application/json",
+  });
+  expect(cueBottom, "outing limit and stop count are visible before scrolling").toBeLessThanOrEqual(568);
 });
 
 test("AC-01: long similar nicknames remain visibly distinct when switching explorers at 320×568", async ({ page }, testInfo) => {

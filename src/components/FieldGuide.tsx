@@ -195,8 +195,8 @@ export function Today({ profile, onTrail, onJourney, onJourneyMap, onDoneForNow 
       {atOutingLimit && <button className="text-action" onClick={onDoneForNow}>Done for now</button>}
       <button className={journeyComplete ? "primary" : "secondary"} onClick={onJourneyMap}>Journey map <Icon name="trail" size={16} /></button>
     </div>
-    <p className="active-explorer">Playing as <strong>{displayName(profile)}</strong></p>
     {atOutingLimit && <p className="journey-length-note" role="status" id="adventure-outing-note">That’s your grown-up’s outing length of {profile.settings.sessionLength} stops. You can stop here or deliberately continue.</p>}
+    <p className="active-explorer">Playing as <strong>{displayName(profile)}</strong></p>
     <p className="lede">{journeyComplete ? "Replay the route or choose a detour in Practice." :
       `${route === classicStops ? "Classic journey" : destinationFor(journeyStop).level} · ${journeyWorld(journeyStop, profile.journey)}`}</p>
   </section>
