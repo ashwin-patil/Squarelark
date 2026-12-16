@@ -97,6 +97,7 @@ export function BoardOverlay({
     const stroke = replayStrokeRef.current;
     const bead = replayBeadRef.current;
     let raf = 0;
+    let tail: number | undefined;
     const duration = Math.min(820, Math.max(460, totalLen * 2.1));
     const started = performance.now();
     if (stroke) {
@@ -129,11 +130,14 @@ export function BoardOverlay({
       if (raw < 1) {
         raf = requestAnimationFrame(tick);
       } else {
-        window.setTimeout(() => onReplayDone?.(replayGuide.id), 260);
+        tail = window.setTimeout(() => onReplayDone?.(replayGuide.id), 260);
       }
     };
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(tail);
+    };
   }, [replayGuide, orientation, onReplayDone]);
 
   // Accepted piece move animation (glide or knight hop arc; skipped under reduced motion).
