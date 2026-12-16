@@ -107,8 +107,8 @@ export default function GrownUps({ profile: p, state, temporary, onStore, onProf
           <fieldset><legend>Trail buddy</legend><div className="avatars">{(["owl", "fox", "frog"] as const).map(a => <label key={a} className={`avatar-choice ${a === avatar ? "chosen" : ""}`}>
             <input type="radio" name="edit-buddy" value={a} checked={a === avatar} onChange={() => setAvatar(a)} /><Avatar animal={a} /> {titleCase(a)}<span className="avatar-check"><Icon name="check" size={11} /></span>
           </label>)}</div></fieldset><button type="submit" className="secondary">Save explorer details</button>
-        </form></section><section className="field-note"><h2>Time to play</h2><p className="lede">Choose the length of the next new daily adventure. An outing already started keeps its stops.</p>
-          <label className="form-label" htmlFor="outing-length">Daily adventure length</label>
+        </form>        </section><section className="field-note"><h2>Time to play</h2><p className="lede">Choose how many journey stops or daily-adventure activities make a short outing. You can stop at that point or deliberately continue.</p>
+          <label className="form-label" htmlFor="outing-length">Daily adventure and journey length</label>
           <select id="outing-length" value={p.settings.sessionLength} onChange={e => {
             const length = e.target.value === "5" ? 5 : 4;
             void save(s => updateProfile(s, p.id, learner => ({ ...learner, settings: { ...learner.settings, sessionLength: length } })), "Adventure length saved.");

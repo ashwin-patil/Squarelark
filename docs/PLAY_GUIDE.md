@@ -9,7 +9,8 @@
 | Screen / control | Do this |
 |---|---|
 | **Explorer picker** | Choose an explorer or create one with an optional nickname and an owl, fox or frog buddy. Use the header switcher to change explorers. |
-| **Today** | Start with Board Explorer in Foundation garden, then try Vision practice and meet the pieces. Come back to a board idea later. Open **The Knight Trail** here to continue or replay the original trail. |
+| **Today** | Use **Continue adventure** to resume the recommended route, or open its map. The separate practice suggestion and **The Knight Trail** remain available. |
+| **Journey map** | Follow the winding, named route through all six open worlds. Completed, current and upcoming stops are labeled; choose another stop to explore without changing the saved place. Replay or explore when you reach the end. |
 | **Vision practice** | Place a marker on each of four app-chosen squares. Choose White-facing or Black-facing before or during a round. A grown-up can choose a hidden target and say it aloud before handing over. Open **Explore the board** for unscored free play. |
 | **Daily adventure** | Optional mixed outing with its own saved route. It is not the recommended next stop on Today. |
 | **Read the Move** | Choose a learning stage: Basic moves, Captures and check, Complete notation, or Game-record reading. Start with basics or jump to any stage; use Continue for the first unfinished example. Select the piece and its destination, then answer a record question where offered. |
@@ -19,11 +20,15 @@
 | **Help** | Use hints, demonstrations or Listen where available. Text remains available without speech. |
 | **Grown-ups** | Open the small arithmetic challenge for settings and recovery. It prevents accidental taps, not unauthorized access. |
 
-Reload opens **Today**. Your next foundation activity, unfinished Knight Trail, Daily adventure stop and Vision round are still available from their entries. Transient board selections are not saved, but help already requested is kept. Turning the Vision board changes where a square appears, not its name: `a4` stays `a4`. For a parent prompt, choose the coordinate before handing over, then say it aloud; the learner-facing board keeps the answer hidden until placement. Free-board markers are temporary and do not enter the journal. Listen is optional.
+Reload opens **Today**. The recommended journey place, unfinished Knight Trail, Daily adventure stop and Vision round are saved per explorer. The unfinished activity board itself is not restored: transient moves/selections start fresh, while requested help and recorded progress remain. Journey stops advance only when completed through the journey; exploring another activity does not move its place. Turning the Vision board changes where a square appears, not its name: `a4` stays `a4`. For a parent prompt, choose the coordinate before handing over, then say it aloud; the learner-facing board keeps the answer hidden until placement. Free-board markers are temporary and do not enter the journal. Listen is optional.
+
+After a journey stop, choose the named **Next** action or swipe left on the celebration to continue. Neither action is automatic; **Done for now** is always available. The selected outing length offers a natural pause, with an explicit option to keep going. An unfinished board is never claimed to resume.
 
 After foundations and Vision, Today suggests each piece's introduction and movement games, with board revisits between learning. In **Piece Parade**, use **Continue Pawn/Rook/Knight/Bishop/Queen/King** to return to that piece's first unfinished activity. You may instead pick any card. In new interaction/tactic games, choose a white piece and a destination. An incorrect legal move counts as practice; restart to try another. A king's unsafe square is not a legal move, and a pinned piece cannot expose its king. These are bounded examples only: no castling, en passant, promotion choice or full-game opponent is included.
 
 Use **File and rank labels: on/off** in Vision to hide or restore the small letters and numbers on the board edges. Labels start on and the choice is saved for each explorer across rounds, grown-up prompts and the free board. Turning them off does not hide an app-chosen target prompt, change square names for assistive technology or alter progress. You can turn the labels back on during practice.
+
+The grown-up **Daily adventure and journey length** setting controls when the route offers a stopping point (four or five stops); it never blocks an intentional continuation. The route has a clear ending with replay or open-world exploration.
 
 ## Read the Move at your pace
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import type { Move, PieceSymbol } from "chess.js";
 import { notationCatalog, type Mission } from "../engine";
 import {
@@ -6,7 +6,7 @@ import {
   notationStageNames, notationStages, notationTopic, notationTopics, type NotationStage,
 } from "../notation";
 import type { Learner } from "../learning";
-import { Board, type AttemptEvent, type PlayerCallbacks } from "./MissionPlayer";
+import { Board, type AttemptEvent, type JourneyCelebration, type PlayerCallbacks } from "./MissionPlayer";
 import { Icon, Listen } from "./FieldGuide";
 import { PageTitle } from "./ExplorerPages";
 
@@ -43,7 +43,9 @@ export function NotationLobby({ profile, onStage, onStart }: {
   </>;
 }
 
-export default function NotationPlayer({ mission: m, initialHelp, onHelp, onRecord, onNext, onBack }: PlayerCallbacks & { mission: NotationMission }) {
+export default function NotationPlayer({ mission: m, backLabel, initialHelp, onHelp, onRecord, onNext, onBack, journey, onDoneForNow, onReplayJourney, onExplore }: PlayerCallbacks & {
+  mission: NotationMission; backLabel?: string; journey?: JourneyCelebration; onDoneForNow?: () => void; onReplayJourney?: () => void; onExplore?: () => void;
+}) {
   const [game, setGame] = useState(() => notationGame(m));
   const [selected, setSelected] = useState<string[]>([]);
   const [promotions, setPromotions] = useState<Move[]>([]);
@@ -52,6 +54,7 @@ export default function NotationPlayer({ mission: m, initialHelp, onHelp, onReco
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState<{ events: AttemptEvent[]; accept: () => void } | null>(null);
   const busy = useRef(false), success = useRef<HTMLHeadingElement>(null), questionHeading = useRef<HTMLHeadingElement>(null);
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
   const solution = useMemo(() => notationMove(m), [m]);
   const question = notationQuestion(m), topic = notationTopic(m);
   const examples = notationCatalog.filter(example => example.topic === m.topic);
@@ -59,6 +62,18 @@ export default function NotationPlayer({ mission: m, initialHelp, onHelp, onReco
   const revealed = m.guided || help === 2;
   const position = notationPosition(game);
   useEffect(() => { if (done) success.current?.focus(); else if (moved) questionHeading.current?.focus(); }, [done, moved]);
+  function startSwipe(e: PointerEvent<HTMLDivElement>) {
+    if (!journey || e.pointerType !== "touch" || !e.isPrimary || !(e.target instanceof Element) ||
+      e.target.closest("button,a,input,select,textarea,[role=button]")) return;
+    swipeStart.current = { x: e.clientX, y: e.clientY };
+  }
+  function finishSwipe(e: PointerEvent<HTMLDivElement>) {
+    const start = swipeStart.current;
+    swipeStart.current = null;
+    if (!start || e.pointerType !== "touch" || journey?.complete || !journey?.nextTitle ||
+      !(e.target instanceof Element) || e.target.closest("button,a,input,select,textarea,[role=button]")) return;
+    if (e.clientX - start.x < -64 && Math.abs(e.clientY - start.y) < 52) onNext();
+  }
   async function submit(action: NonNullable<typeof pending>) {
     if (busy.current) return;
     busy.current = true;
@@ -103,7 +118,7 @@ export default function NotationPlayer({ mission: m, initialHelp, onHelp, onReco
   function restart() { setGame(notationGame(m)); setSelected([]); setPromotions([]); setMoved(false); setMessage("A fresh board. Your requested help stays with this practice."); }
   const promotionNames: Record<PieceSymbol, string> = { q: "Queen", r: "Rook", b: "Bishop", n: "Knight", p: "Pawn", k: "King" };
   return <section className="activity board-activity notation-activity">
-    <button className="back-action" onClick={onBack}><Icon name="back" size={16} /> Back to Read the Move</button>
+    <button className="back-action" onClick={onBack}><Icon name="back" size={16} /> {backLabel ?? "Back to Read the Move"}</button>
     <div className="lesson-top"><p className="eyebrow">{notationStageNames[topic.stage]} · {topic.name} · Example {index + 1} of {examples.length}</p>
       <h1 id="page-title" tabIndex={-1}>{m.title}</h1></div>
     <div className="lesson-layout"><div className="lesson-guide paper">
@@ -139,11 +154,25 @@ export default function NotationPlayer({ mission: m, initialHelp, onHelp, onReco
         })}>{answer}</button>)}</div></div>}
       {pending && <div className="retry-note" role="alert"><p>Your last action has not been saved. The board is waiting.</p>
         <button className="secondary" onClick={() => void submit(pending)}>Retry saving this action</button></div>}
-      {done && <div className="success"><h3 ref={success} tabIndex={-1}>Notation explored!</h3>
-        <p>Your practice is saved. Stay, stop, or choose the next example.</p><div className="actions-row">
-          <button className="primary" onClick={onNext}>{index < examples.length - 1 ? "Next example" : "Finish section"}</button>
-          <button className="text-action" onClick={onBack}>Done for now</button>
-        </div></div>}
+      {done && <div className="success" data-journey={journey ? "true" : undefined} onPointerDown={startSwipe} onPointerUp={finishSwipe} onPointerCancel={() => { swipeStart.current = null; }}>
+        <h3 ref={success} tabIndex={-1}>Notation explored!</h3>
+        <p>Your practice is saved. Stay, stop, or choose what comes next.</p>
+        {journey ? journey.complete
+          ? <><p className="journey-crossing">You’ve completed the recommended adventure. Your progress and rewards are saved.</p>
+            <div className="actions-row"><button className="primary" onClick={onReplayJourney}>Replay adventure</button>
+              <button className="secondary" onClick={onExplore}>Explore worlds <Icon name="arrow" size={16} /></button></div></>
+          : <><p className="journey-crossing">{journey.nextWorld && journey.nextWorld !== "Foundation garden"
+            ? `The path now winds into ${journey.nextWorld}.` : `Next on your journey: ${journey.nextTitle}.`}</p>
+            {journey.nextWorld && journey.nextWorld !== "Foundation garden" && <p>Next activity: {journey.nextTitle}.</p>}
+            {journey.lengthReached && <p>Your {journey.outingLength}-stop outing is complete. You can stop here or deliberately continue.</p>}
+            <div className="actions-row"><button className="primary" onClick={onNext}>{journey.lengthReached ? "Keep going" : `Next: ${journey.nextTitle}`} <Icon name="arrow" size={16} /></button>
+              <button className="text-action" onClick={onDoneForNow}>Done for now</button></div>
+            <p className="play-note">You can also swipe left here to go next. The Next button works with keyboard and touch.</p></>
+          : <div className="actions-row">
+            <button className="primary" onClick={onNext}>{index < examples.length - 1 ? "Next example" : "Finish section"}</button>
+            <button className="text-action" onClick={onBack}>Done for now</button>
+          </div>}
+      </div>}
     </div></div>
   </section>;
 }

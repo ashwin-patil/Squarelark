@@ -16,12 +16,13 @@
 |---|---|---|
 | App shell | Active explorer, screen navigation, save guard and visible persistence errors. | [`src/app/page.tsx`](../src/app/page.tsx) |
 | Field guide | Entry experience, avatars, reusable artwork/icons, Today and local speech. | [`FieldGuide.tsx`](../src/components/FieldGuide.tsx) |
+| Recommended journey | Curated route through six open worlds, responsive winding map, route selection and an explicit end state. | [`journey.ts`](../src/journey.ts), [`ExplorerPages.tsx`](../src/components/ExplorerPages.tsx) |
 | Mission player | Board input, activity feedback, hints/demonstrations and attempt delivery. | [`MissionPlayer.tsx`](../src/components/MissionPlayer.tsx) |
 | Notation learning | Four-stage lobby, finite board/record tasks, promotion choices and explanations, reusing the shared board and save boundary. | [`NotationPlayer.tsx`](../src/components/NotationPlayer.tsx), [`notation.ts`](../src/notation.ts) |
 | Explorer pages | Daily outings, six open worlds, app-chosen/parent Vision, unscored free board, treasure room and journal. | [`ExplorerPages.tsx`](../src/components/ExplorerPages.tsx) |
 | Grown-up area | Profile settings, pause, backup/restore and confirmed reset/deletion. | [`GrownUps.tsx`](../src/components/GrownUps.tsx) |
 | Content + rules | Original first trail/full catalog, schemas, move geometry, objectives and bounded solving. | [`content/`](../content/), [`game.ts`](../src/game.ts), [`engine.ts`](../src/engine.ts) |
-| Learning + storage | Foundation recommendations, event validation, assistance, round and adventure continuation, badges/calendar, migration and revision-checked transactions. | [`curriculum.ts`](../src/curriculum.ts), [`learning.ts`](../src/learning.ts) |
+| Learning + storage | Foundation recommendations, per-explorer journey cursor/outing count, event validation, assistance, round and adventure continuation, badges/calendar, migration and revision-checked transactions. | [`curriculum.ts`](../src/curriculum.ts), [`journey.ts`](../src/journey.ts), [`learning.ts`](../src/learning.ts) |
 | Offline delivery | Cache readiness, update messaging, content-hashed precache and static preview. | [`pwa.tsx`](../src/pwa.tsx), [`build.mjs`](../scripts/build.mjs), [`service-worker.js`](../scripts/service-worker.js) |
 
 The static host is a delivery dependency, not a learning-record API. Shared-browser profiles separate records but are **not an authorization boundary**.
@@ -32,13 +33,13 @@ The static host is a delivery dependency, not a learning-record API. Shared-brow
 
 | Invariant | Why it matters |
 |---|---|
-| Completion, outing cursor and awards commit together. | A saved reward cannot get ahead of its learning evidence. |
+| Completion, journey/daily outing cursor and awards commit together. | A saved reward cannot get ahead of its learning evidence. |
 | Duplicate event IDs do not create new history/rewards. | Retrying delivery does not double-count. |
 | Hinted/demonstrated work stays marked as assisted. | Participation is not silently promoted to independent mastery. |
 | A stale revision cannot overwrite newer progress. | Another tab's committed work is protected; this is conflict detection, not live collaboration. |
 | Stable activity IDs, skill mappings and content versions persist. | Content edits must not reinterpret old evidence. |
 
-Vision records canonical target IDs, facing and round-versus-parent mode. Parent targets use stable per-square IDs but generic learner-facing titles and prompts; they do not advance app-chosen round cursors. Orientation changes board order, labels and keyboard travel, not the coordinate passed to the rule engine. Free-board state is ephemeral and emits no progress. The learning schema remains v3; optional event-mode defaults preserve older round history and backups.
+Vision records canonical target IDs, facing and round-versus-parent mode. Parent targets use stable per-square IDs but generic learner-facing titles and prompts; they do not advance app-chosen round cursors. Orientation changes board order, labels and keyboard travel, not the coordinate passed to the rule engine. Free-board state is ephemeral and emits no progress. The learning schema is v4. Migration preserves v1-v3 records and initializes a per-explorer journey position after existing completed route stops; it does not invent learning evidence. Journey detours do not move the cursor, and replay uses a new run identifier so earlier route evidence cannot advance a replay. Optional event-mode defaults preserve older round history and backups. Only the journey place and outing count resume; in-progress board selections/moves do not.
 
 Movement activities add a discriminated `movement` content kind and distinct `movement-<piece>` practice skills, not new badge evidence. The player validates full square sequences against empty-board geometry and renders SVG movement arrows over the shared keyboard-accessible board. Pointer samples are interpolated in board coordinates; taps and keyboard choices feed the same path check. Existing v3 history/completion/help fields persist the new activities without a storage-shape change; old IDs and skill mappings are untouched. The explicit `dailyKinds`/`dailyCatalog` keep new practice out of the legacy Daily discovery schedule.
 

@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import {
-  actions, challengeTopics, correctMovementTrace, exactTargets, initialPosition, isGuided, lessons, movementDemonstration, movementPaths, movementRules, pieceNames, play, solution, targetSquares,
+  actions, challengeTopics, correctMovementTrace, exactTargets, initialPosition, isGuided, lessons, movementDemonstration, movementPaths, movementRules, pieceNames, play, solution, targetSquares, worldFor,
   type Action, type Mission, type Position,
 } from "../engine";
 import { boardSquares, isDark, squares, type Orientation } from "../game";
@@ -14,12 +14,19 @@ export type PlayerCallbacks = {
   onNext: () => void;
   onBack: () => void;
 };
+export type JourneyCelebration = {
+  nextTitle?: string; nextWorld?: string; lengthReached: boolean; outingProgress: number; outingLength: number; complete: boolean;
+};
 type Props = PlayerCallbacks & {
   mission: Exclude<Mission, { kind: "notation" }>;
   trail: string;
   back: string;
   firstTrophy: boolean;
   introduced: boolean;
+  journey?: JourneyCelebration;
+  onDoneForNow?: () => void;
+  onReplayJourney?: () => void;
+  onExplore?: () => void;
   vision?: { orientation: Orientation; onOrient: (orientation: Orientation) => void; showCoordinates: boolean; onCoordinates: (shown: boolean) => void; last: boolean; mode: "round" | "parent" };
 };
 export type AttemptEvent = Pick<RecordInput, "id" | "assistance" | "outcome" | "now" | "visionMode">;
@@ -172,7 +179,8 @@ function PieceChoices({ mission, demonstrated, locked, onPick }: {
 const headings = { piece: "Meet the piece", movement: "Learn the movement", coordinate: "Read the board", knight: "Make an L", rook: "Follow a straight path", bishop: "Find a diagonal", danger: "Look for attacks", fork: "Plan two threats", pawn: "Race to the far bank", interaction: "Play the interaction", tactic: "Explore a tactic" };
 const objectives = { piece: "Choose a piece", movement: "Follow a movement pattern", coordinate: "Explore the squares", knight: "Guide your knight", rook: "Guide your rook", bishop: "Guide your bishop", danger: "Mark the pieces in danger", fork: "Find a knight fork", pawn: "Guide your pawns", interaction: "Make the idea happen", tactic: "Make the idea happen" };
 
-export default function MissionPlayer({ mission: m, trail, back, firstTrophy, introduced, initialHelp, onHelp, onRecord, onNext, onBack, vision }: Props) {
+export default function MissionPlayer({ mission: m, trail, back, firstTrophy, introduced, initialHelp, onHelp, onRecord, onNext, onBack, vision,
+  journey, onDoneForNow, onReplayJourney, onExplore }: Props) {
   const [position, setPosition] = useState(() => initialPosition(m));
   const [selected, setSelected] = useState<string[]>([]);
   const [help, setHelp] = useState<0 | 1 | 2>(initialHelp === "demonstrated" ? 2 : initialHelp === "hinted" ? 1 : 0);
@@ -181,6 +189,7 @@ export default function MissionPlayer({ mission: m, trail, back, firstTrophy, in
   const [pending, setPending] = useState<{ events: AttemptEvent[]; accept: () => void } | null>(null);
   const busy = useRef(false);
   const success = useRef<HTMLHeadingElement>(null);
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
   const open = position.result === "playing" && !done && !pending;
   const options = useMemo(() => actions(m, position), [m, position]);
   const demonstrationPlan = useMemo(() => {
@@ -212,6 +221,19 @@ export default function MissionPlayer({ mission: m, trail, back, firstTrophy, in
     ? challengeTopics[m.kind].find(topic => topic.id === m.topic)?.name : undefined;
   const showIntroduction = !introduced || m.kind === "movement" || m.kind === "interaction" || m.kind === "tactic" || (m.kind === "coordinate" && m.guided);
   useEffect(() => { if (done) success.current?.focus(); }, [done]);
+  function startSwipe(e: PointerEvent<HTMLDivElement>) {
+    if (!journey || e.pointerType !== "touch" || !e.isPrimary || !(e.target instanceof Element) ||
+      e.target.closest("button,a,input,select,textarea,[role=button]")) return;
+    swipeStart.current = { x: e.clientX, y: e.clientY };
+  }
+  function finishSwipe(e: PointerEvent<HTMLDivElement>) {
+    const start = swipeStart.current;
+    swipeStart.current = null;
+    if (!start || e.pointerType !== "touch" || journey?.complete || !journey?.nextTitle ||
+      !(e.target instanceof Element) || e.target.closest("button,a,input,select,textarea,[role=button]")) return;
+    const dx = e.clientX - start.x, dy = e.clientY - start.y;
+    if (dx < -64 && Math.abs(dy) < 52) onNext();
+  }
 
   async function submit(action: NonNullable<typeof pending>) {
     if (busy.current) return;
@@ -342,10 +364,22 @@ export default function MissionPlayer({ mission: m, trail, back, firstTrophy, in
         {position.result === "draw" && <p>This race is a draw. Your practice counts. Restart to try a different path.</p>}</>}</div>
       {pending ? <div className="retry-note" role="alert"><p>Your last action hasn’t been saved. Your board is waiting here.</p><button className="secondary" onClick={() => void submit(pending)}>Retry saving this action</button></div>
         : !compact && controls}
-      {done && <div className="success"><p className="eyebrow"><Icon name={firstTrophy ? "trophy" : "check"} size={16} /> Stop complete</p>
+      {done && <div className="success" data-journey={journey ? "true" : undefined} onPointerDown={startSwipe} onPointerUp={finishSwipe} onPointerCancel={() => { swipeStart.current = null; }}>
+        <p className="eyebrow"><Icon name={firstTrophy ? "trophy" : "check"} size={16} /> Stop complete</p>
         <h3 ref={success} tabIndex={-1}>{vision ? `Marker placed on ${targets[0]}!` : firstTrophy ? "Your first knight trophy!" : "Nicely explored!"}</h3>
         <p>{vision ? "Leave whenever you’re ready. Your markers count as practice." : firstTrophy ? "You’ve earned a trophy and a golden pennant for your castle." : "Stay a moment, or see what’s next on your trail."}</p>
-        <button className="primary" onClick={onNext}>{vision ? vision.mode === "parent" ? "Back to Vision practice" : vision.last ? "Finish round" : "Next marker" : "Continue"} <Icon name="arrow" size={16} /></button></div>}
+        {journey ? journey.complete
+          ? <><p className="journey-crossing">You’ve completed the recommended adventure. Your progress and rewards are saved.</p>
+            <div className="actions-row"><button className="primary" onClick={onReplayJourney}><Icon name="replay" size={16} /> Replay adventure</button>
+              <button className="secondary" onClick={onExplore}>Explore worlds <Icon name="arrow" size={16} /></button></div></>
+          : <><p className="journey-crossing">{journey.nextWorld && journey.nextWorld !== worldFor(m.kind)
+            ? `The path now winds into ${journey.nextWorld}.` : `Next on your journey: ${journey.nextTitle}.`}</p>
+            {journey.nextWorld && journey.nextWorld !== worldFor(m.kind) && <p>Next activity: {journey.nextTitle}.</p>}
+            {journey.lengthReached && <p>Your {journey.outingLength}-stop outing is complete. You can stop here or deliberately continue.</p>}
+            <div className="actions-row"><button className="primary" onClick={onNext}>{journey.lengthReached ? "Keep going" : `Next: ${journey.nextTitle}`} <Icon name="arrow" size={16} /></button>
+              <button className="text-action" onClick={onDoneForNow}>Done for now</button></div>
+            <p className="play-note">You can also swipe left here to go next. The Next button works with keyboard and touch.</p></>
+          : <button className="primary" onClick={onNext}>{vision ? vision.mode === "parent" ? "Back to Vision practice" : vision.last ? "Finish round" : "Next marker" : "Continue"} <Icon name="arrow" size={16} /></button>}</div>}
     </div></div>
   </section>;
 }

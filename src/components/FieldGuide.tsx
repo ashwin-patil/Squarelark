@@ -2,6 +2,7 @@ import { useState, useEffect, type FormEvent } from "react";
 import { activities, orientations, type Orientation } from "../game";
 import type { Piece as BoardPiece, Mission } from "../engine";
 import { foundationTopics, recommend } from "../curriculum";
+import { journeyStops, journeyWorld } from "../journey";
 import type { Learner as Profile, LearningState as State } from "../learning";
 
 type Piece = BoardPiece["type"];
@@ -134,18 +135,36 @@ export function ProfilePicker({ state, onChoose, onCreate }: { state: State; onC
   </div>;
 }
 
-export function Today({ profile, sessionId, onStart, onVision, onTrail }: {
+export function Today({ profile, sessionId, onStart, onVision, onTrail, onJourney, onJourneyMap, onExplore, onDoneForNow }: {
   profile: Profile; sessionId?: string; onStart: (mission: Mission) => void;
-  onVision: () => void; onTrail: (activity: Activity) => void;
+  onVision: () => void; onTrail: (activity: Activity) => void; onJourney: () => void; onJourneyMap: () => void; onExplore: () => void; onDoneForNow: () => void;
 }) {
   const recommended = recommend(profile, sessionId);
   const title = recommended.kind === "vision" ? "Find a square in Vision practice" : recommended.mission.title;
   const titleFor = { foundation: "Board Explorer", review: "Back to the board", explore: "Meet the pieces and try their moves", vision: "Vision practice" };
   const all = foundationTopics.flatMap(topic => topic.activities);
   const explored = all.filter(id => profile.completed[id]).length;
+  const journeyStop = journeyStops[profile.journey.cursor];
+  const journeyComplete = !journeyStop;
+  const outingComplete = profile.journey.outingProgress >= profile.settings.sessionLength;
   return <><div className="lesson-top page-heading"><p className="eyebrow"><Icon name="flag" size={16} /> Today</p>
     <h1 id="page-title" tabIndex={-1}>Your next stop</h1>
     <p className="lede">Hi, {displayName(profile)}. Take one small step, or choose any world.</p></div>
+    <section className="paper journey-entry">
+      <p className="eyebrow"><Icon name={journeyComplete ? "flag" : "trail"} size={16} /> {journeyComplete ? "Adventure complete" : "Continue your adventure"}</p>
+      <h2>{journeyComplete ? "You’ve reached the end of the recommended route." : journeyStop.title}</h2>
+      <p className="lede">{journeyComplete ? "Replay the route or explore any world." : `${journeyWorld(journeyStop)} · Your place is saved for ${displayName(profile)}.`}</p>
+      {outingComplete && !journeyComplete && <p className="journey-length-note" role="status">That’s your grown-up’s outing length of {profile.settings.sessionLength} stops. You can stop here or deliberately continue.</p>}
+      <div className="actions-row">
+        <button className="primary" disabled={profile.settings.paused} data-testid="continue-journey" onClick={onJourney}>
+          {journeyComplete ? "View journey map" : outingComplete ? "Continue anyway" : "Continue adventure"} <Icon name="arrow" size={17} />
+        </button>
+        {outingComplete && <button className="text-action" onClick={onDoneForNow}>Done for now</button>}
+        <button className="secondary" onClick={journeyComplete ? onJourneyMap : onExplore}>
+          {journeyComplete ? "Replay or explore" : "View journey map"} <Icon name="trail" size={16} />
+        </button>
+      </div>
+    </section>
     <div className="spread"><section className="paper">
       <p className="eyebrow"><Icon name="trail" size={16} /> Recommended · {titleFor[recommended.kind]}</p>
       <h2>{title}</h2>

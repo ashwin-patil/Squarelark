@@ -1,8 +1,9 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
-import { beginVision, createProfile, deleteProfile, emptyState, ensureAdventure, exportBackup, importBackup, introduce, loadLearning, migrate, practice, recordEvent, renameProfile, resetProfile, retainHelp, saveLearning, setNotationStage, setVisionCoordinates, setVisionOrientation, validateState, weekKey, type LearningState, type RecordInput } from "../../src/learning";
-import { catalog, dailyKinds, kinds, missionById, movementActivities, pieceTeachingOrder, skills, visionRoundIds } from "../../src/engine";
+import { beginVision, continueJourney, createProfile, deleteProfile, emptyState, ensureAdventure, exportBackup, finishJourneyOuting, importBackup, introduce, loadLearning, migrate, practice, recordEvent, renameProfile, replayJourney, resetProfile, retainHelp, saveLearning, setNotationStage, setVisionCoordinates, setVisionOrientation, validateState, weekKey, type LearningState, type RecordInput } from "../../src/learning";
+import { catalog, dailyKinds, kinds, missionById, movementActivities, pieceTeachingOrder, skills, visionRoundIds, worldDefinitions } from "../../src/engine";
 import { foundationTopics, pieceTopics, recommend } from "../../src/curriculum";
+import { isVisionJourneyStop, journeyPositionFor, journeyStops, journeyWorld } from "../../src/journey";
 
 const scout = () => createProfile(emptyState(), "Scout", "owl");
 const event = (activityId: string, sessionId = "session-one", more: Partial<RecordInput> = {}): RecordInput => ({
@@ -260,14 +261,15 @@ describe("foundation and vision progress", () => {
       state = recordEvent(state, state.activeId!, event(id, `visit-${i}`));
     }
     expect(learner(state).badges).toEqual([]);
-    const { vision, notationStage, ...legacy } = learner(state);
+    const { vision, notationStage, journey: _journey, ...legacy } = learner(state);
+    expect(_journey.cursor).toBe(0);
     const old = structuredClone(legacy);
     old.history[0].assistance = "independent";
     old.completed["square-01"] = "independent";
     const oldBadge = { id: "board", evidence: old.history.map(e => e.id), awardedAt: old.history[2].timestamp };
     old.badges.push(oldBadge);
     const loaded = migrate({ version: 2, revision: 1, activeId: id, profiles: [old] });
-    expect(learner(loaded)).toEqual({ ...old, vision, notationStage });
+    expect(learner(loaded)).toEqual({ ...old, vision, notationStage, journey: { cursor: 0, start: 0, outingProgress: 0, run: 0 } });
     state = recordEvent(loaded, id, event("square-01", "new-visit"));
     expect(learner(state).history.at(-1)?.assistance).toBe("demonstrated");
     expect(learner(state).badges).toEqual([oldBadge]);
@@ -333,6 +335,61 @@ describe("new curriculum progress without legacy mastery inflation", () => {
     expect(learner(state).pendingHelp).toEqual({});
     expect(learner(state).completed).toEqual({});
     expect(importBackup(exportBackup(state), state.revision).profiles[0]).toEqual(first);
+  });
+  it("defines one ordered, open route through all six worlds and the existing activity types", () => {
+    const ids = journeyStops.filter(stop => !isVisionJourneyStop(stop)).map(stop => stop.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.every(id => missionById(id).id === id)).toBe(true);
+    expect(journeyStops.some(isVisionJourneyStop)).toBe(true);
+    expect([...new Set(journeyStops.map(journeyWorld))]).toEqual(worldDefinitions.map(world => world.name));
+    expect(journeyStops[0]).toMatchObject({ id: "file-01", title: "Follow the lanterns" });
+    expect(journeyStops.some(stop => !isVisionJourneyStop(stop) && stop.kind === "notation")).toBe(true);
+    expect(journeyStops.some(stop => !isVisionJourneyStop(stop) && stop.kind === "movement")).toBe(true);
+    expect(journeyStops.some(stop => !isVisionJourneyStop(stop) && stop.kind === "interaction")).toBe(true);
+    expect(journeyStops.some(stop => !isVisionJourneyStop(stop) && stop.kind === "tactic")).toBe(true);
+  });
+  it("saves journey position per explorer, advances only on a journey completion and honors outing choices", async () => {
+    let state = scout();
+    const id = state.activeId!;
+    const first = journeyStops[0];
+    expect(learner(state).journey).toEqual({ cursor: 0, start: 0, outingProgress: 0, run: 0 });
+    state = recordEvent(state, id, event(first.id, "journey", { journeyPosition: 0 }));
+    expect(learner(state).journey).toEqual({ cursor: 1, start: 0, outingProgress: 1, run: 0 });
+    state = await saveLearning(state);
+    state = await loadLearning();
+    const detour = journeyStops[2];
+    state = recordEvent(state, id, event(detour.id, "detour"));
+    expect(learner(state).journey.cursor).toBe(1);
+    state = createProfile(state, "Other", "frog");
+    const otherId = state.activeId!;
+    expect(learner(state).journey.cursor).toBe(0);
+    expect(state.profiles.find(profile => profile.id === id)?.journey).toEqual({ cursor: 1, start: 0, outingProgress: 1, run: 0 });
+    for (let index = 1; index < 4; index++) {
+      state = recordEvent(state, id, event(journeyStops[index].id, `journey-${index}`, { journeyPosition: index }));
+    }
+    expect(state.profiles.find(profile => profile.id === id)?.journey).toEqual({ cursor: 4, start: 0, outingProgress: 4, run: 0 });
+    state = continueJourney(state, id);
+    expect(state.profiles.find(profile => profile.id === id)?.journey.outingProgress).toBe(0);
+    state = finishJourneyOuting(state, id);
+    expect(state.profiles.find(profile => profile.id === id)?.journey.cursor).toBe(4);
+    expect(state.profiles.find(profile => profile.id === id)?.journey.outingProgress).toBe(0);
+    state = replayJourney(state, id);
+    expect(state.profiles.find(profile => profile.id === id)?.journey).toEqual({ cursor: 0, start: 0, outingProgress: 0, run: 1 });
+    expect(state.profiles.find(profile => profile.id === otherId)?.journey.cursor).toBe(0);
+    expect(validateState(state)).toEqual(state);
+  });
+  it("migrates version 3 explorers without changing evidence and starts after already completed route stops", () => {
+    let state = scout();
+    const id = state.activeId!;
+    state = recordEvent(state, id, event(journeyStops[0].id, "old-session"));
+    const { journey: _journey, ...oldProfile } = learner(state);
+    expect(_journey.cursor).toBe(0);
+    const oldState = { version: 3, revision: state.revision, activeId: id, profiles: [oldProfile] };
+    const migrated = migrate(oldState);
+    expect(migrated.profiles[0].history).toEqual(oldProfile.history);
+    expect(migrated.profiles[0].completed).toEqual(oldProfile.completed);
+    expect(migrated.profiles[0].journey).toEqual({ cursor: 1, start: 1, outingProgress: 0, run: 0 });
+    expect(journeyPositionFor(migrated.profiles[0])).toBe(1);
   });
   it("continues piece-by-piece after foundations and Vision, interleaving board revisits without gates", async () => {
     let state = scout();

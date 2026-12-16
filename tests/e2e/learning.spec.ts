@@ -36,7 +36,7 @@ async function solvePiece(p: Page) {
 test("daily outing resumes, finishes, and links mastery to independent journal entries", async ({ page }, testInfo) => {
   await newExplorer(page, "Robin");
   await grownups(page);
-  await page.getByLabel("Daily adventure length").selectOption("5");
+  await page.getByLabel("Daily adventure and journey length").selectOption("5");
   await button(page, "Daily adventure").click();
   await expect(page.getByText(/^0 of 5 stops explored/)).toBeVisible();
   await button(page, "Start daily adventure").click();

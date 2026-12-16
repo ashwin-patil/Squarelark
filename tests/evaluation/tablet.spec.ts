@@ -218,7 +218,7 @@ test("EVAL-02: S01-S12 tablet walkthrough (synthetic adult-operated learner)", a
   });
   await test.step("S12 parent-child heuristic: outing length, pause and retained journal", async () => {
     await grownups(page);
-    await page.getByLabel("Daily adventure length").selectOption("5");
+    await page.getByLabel("Daily adventure and journey length").selectOption("5");
     await button(page, "Pause play").tap();
     await snapshot(page, info, "grownups");
     await button(page, "Today").tap();

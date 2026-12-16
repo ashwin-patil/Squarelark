@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a per-explorer connected 39-stop journey with a responsive winding map, cross-world named next actions, deliberate swipe continuation, outing-length stopping choices, replay/exploration end state and v1-v3 progress migration; side activities preserve the journey cursor.
+- Document the journey acceptance evidence map, migration/resume boundary and the human visual, gesture and accessibility reviews still required before merge.
 - Add a step-by-step local human-review checklist with isolated preview setup, adult reproduction checks, all eleven finding/backlog links, voluntary child and return observations, physical-device limitations, and acceptance/triage/sign-off templates; no application behavior changed.
 
 - Evaluate the shipped Squarelark experience with a 50-mission curriculum audit, four-size touch-browser scenario matrix, curated screenshots, twelve learning-through-games proposals, and a dependency-linked redesign backlog; compare Practice/Adventure alternatives without implementing new modes or changing application behavior. Include an ethical parent observation guide and explicitly separate automated/source evidence from unverified child outcomes.
