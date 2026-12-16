@@ -262,6 +262,9 @@ describe("AC-02: saved rewards", () => {
         mode: "digital", sessionId: "older", assistance: "hinted", outcome: "practice", diagnostic: "illegal-move",
         timestamp: "2028-02-28T12:00:00.000Z", timezoneOffset: 0, localDate: start }],
     }] };
+    const ambiguous = { ...raw, profiles: [{ ...raw.profiles[0], pendingHelp: {},
+      history: [{ ...raw.profiles[0].history[0], diagnostic: undefined }] }] };
+    expect(totals(play(migrate(ambiguous), "knight-01")).lifetime).toBe(10);
     await seedProgress(raw);
     const state = await loadLearning();
     expect(totals(state).lifetime).toBe(0);

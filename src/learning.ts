@@ -204,11 +204,14 @@ function validateBadges(profile: Learner) {
 const helpRank: Assistance[] = ["independent", "hinted", "demonstrated"];
 function validateHelp(profile: Learner) {
   const pending = new Map<string, Assistance>();
-  for (const event of profile.history.slice(profile.stars.start)) {
+  for (const [index, event] of profile.history.entries()) {
+    // Classified attempts can carry help into v7. A legacy practice twin cannot establish it.
+    if (!event.diagnostic && event.outcome === "practice") continue;
     const previous = pending.get(event.activityId) ?? "independent";
-    if (helpRank.indexOf(event.assistance) < helpRank.indexOf(previous)) throw new Error("Attempt lost recorded help.");
+    const weaker = helpRank.indexOf(event.assistance) < helpRank.indexOf(previous);
+    if (index >= profile.stars.start && weaker) throw new Error("Attempt lost recorded help.");
     if (event.outcome === "completed") pending.delete(event.activityId);
-    else pending.set(event.activityId, event.assistance);
+    else if (!weaker) pending.set(event.activityId, event.assistance);
   }
   for (const [id, mode] of pending) {
     if (helpRank.indexOf(profile.pendingHelp[id] ?? "independent") < helpRank.indexOf(mode)) throw new Error("Missing pending help.");
