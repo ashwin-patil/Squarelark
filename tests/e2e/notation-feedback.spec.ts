@@ -5,7 +5,7 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 const square = (page: Page, name: string) => page.getByTestId(`square-${name}`);
 const retry = (page: Page) => page.locator(".feedback .feedback-error");
 
-async function openNotation(page: Page, stage: "basics" | "complete", title: string) {
+async function openNotation(page: Page, stage: "basics" | "complete" | "records", title: string) {
   await page.goto("/");
   await page.getByTestId("create-profile").click();
   await openPractice(page, "Read the Move");
@@ -53,6 +53,16 @@ async function lastSpeech(page: Page) {
   });
 }
 
+async function rejectNextWrite(page: Page) {
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function () {
+      IDBObjectStore.prototype.put = put;
+      throw new DOMException("Test write failure", "QuotaExceededError");
+    };
+  });
+}
+
 for (const stage of ["hint", "demonstration"] as const) {
   test(`AC-01/02: Listen reads the current notation ${stage}, not the previous retry`, async ({ page }) => {
     await installSpeechSpy(page);
@@ -64,13 +74,7 @@ for (const stage of ["hint", "demonstration"] as const) {
     expect(await lastSpeech(page)).toContain("d3");
     await button(page, "Stop audio").press("Enter");
 
-    await page.evaluate(() => {
-      const put = IDBObjectStore.prototype.put;
-      IDBObjectStore.prototype.put = function () {
-        IDBObjectStore.prototype.put = put;
-        throw new DOMException("Test write failure", "QuotaExceededError");
-      };
-    });
+    await rejectNextWrite(page);
     await button(page, "Get a hint").click();
     await expect(page.getByText(/Change not saved/)).toBeVisible();
     await expect(page.locator(".hint-message")).toHaveCount(0);
@@ -87,6 +91,42 @@ for (const stage of ["hint", "demonstration"] as const) {
     expect(await lastSpeech(page)).toBe(await cue.innerText());
     await expect(retry(page)).toHaveCount(0);
     await square(page, "d2").press("Enter");
+    await expect(button(page, "Listen")).toBeVisible();
+    expect(await lastSpeech(page)).toBe("cancel");
+  });
+
+  test(`AC-01/02: Listen starts with the record question, then reads accepted ${stage} guidance`, async ({ page }) => {
+    await installSpeechSpy(page);
+    await openNotation(page, "records", "Black's first move");
+    await square(page, "e7").tap();
+    await square(page, "e5").tap();
+    const question = page.getByRole("heading", { name: "Whose move did you just play?" });
+    await expect(question).toBeFocused();
+    await button(page, "Listen").press("Enter");
+    expect(await lastSpeech(page)).toBe(await question.innerText());
+    await button(page, "Stop audio").press("Enter");
+
+    await button(page, "White, move 1").click();
+    await expect(retry(page)).toContainText("count the dots");
+    await rejectNextWrite(page);
+    await button(page, "Get a hint").click();
+    await expect(page.getByText(/Change not saved/)).toBeVisible();
+    await expect(page.locator(".hint-message")).toHaveCount(0);
+    await button(page, "Listen").press("Enter");
+    expect(await lastSpeech(page)).toContain("count the dots");
+    await button(page, "Stop audio").press("Enter");
+
+    await button(page, "Get a hint").click();
+    if (stage === "demonstration") await button(page, "Show me").click();
+    const cue = page.locator(".hint-message");
+    await expect(cue).toContainText(stage === "hint" ? /1\.\.\./ : "Black, move 1");
+    await expect(retry(page)).toHaveCount(0);
+    await button(page, "Listen").press("Enter");
+    expect(await lastSpeech(page)).toBe(await cue.innerText());
+    await expect(page.getByTestId("move-result")).toHaveCount(0);
+
+    await button(page, "Black, move 1").press("Enter");
+    await expect(page.getByTestId("move-result")).toContainText("e5");
     await expect(button(page, "Listen")).toBeVisible();
     expect(await lastSpeech(page)).toBe("cancel");
   });
