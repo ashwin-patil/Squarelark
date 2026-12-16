@@ -2,26 +2,27 @@
 
 import { useEffect, useRef, useState } from "react";
 import { activities, type Orientation } from "../game";
-import { isParentVision, missionById, notationCatalog, parentVisionMission, visionRoundIds, visionRoundSize, worldFor, type Mission } from "../engine";
+import { isParentVision, isVision, missionById, notationCatalog, parentVisionMission, visionRoundIds, visionRoundSize, worldFor, type Mission } from "../engine";
 import type { NotationStage } from "../notation";
 import {
-  beginVision, createProfile, emptyState, ensureAdventure, loadLearning, localDate, recordEvent, retainHelp, saveLearning, setNotationStage, setVisionCoordinates, setVisionOrientation,
+  beginVision, continueJourney, createProfile, emptyState, ensureAdventure, finishJourneyOuting, loadLearning, localDate, recordEvent, replayJourney, retainHelp, saveLearning, setNotationStage, setVisionCoordinates, setVisionOrientation,
   type Assistance, type Learner, type LearningState,
 } from "../learning";
+import { isVisionJourneyStop, journeyStops, journeyWorld, type JourneyStop } from "../journey";
 import { Avatar, Hero, Icon, ProfilePicker, Today, displayName, firstKnight } from "../components/FieldGuide";
-import { Castle, Daily, Journal, Vision, Worlds } from "../components/ExplorerPages";
+import { Castle, Daily, Journal, JourneyMap, Vision, Worlds } from "../components/ExplorerPages";
 import GrownUps from "../components/GrownUps";
 import MissionPlayer, { type AttemptEvent } from "../components/MissionPlayer";
 import NotationPlayer, { NotationLobby } from "../components/NotationPlayer";
 
-type Screen = "profiles" | "today" | "daily" | "worlds" | "vision" | "notation" | "castle" | "journal" | "grownups" | "lesson";
-type Source = "today" | "worlds" | "daily" | "trail" | "vision" | "parentVision" | "notation";
+type Screen = "profiles" | "today" | "journey" | "daily" | "worlds" | "vision" | "notation" | "castle" | "journal" | "grownups" | "lesson";
+type Source = "today" | "journey" | "worlds" | "daily" | "trail" | "vision" | "parentVision" | "notation";
 type Outing = {
   key: string; profileId: string; mission: Mission; source: Source; sessionId: string;
-  adventureId?: string; visionRoundId?: string; visionCursor?: number; title: string; firstTrophy: boolean; introduced: boolean;
+  adventureId?: string; visionRoundId?: string; visionCursor?: number; journeyPosition?: number; title: string; firstTrophy: boolean; introduced: boolean;
 };
-const labels = { today: "Today", worlds: "Explore worlds", vision: "Vision practice", notation: "Read the Move", daily: "Daily adventure", castle: "Treasure room", journal: "Practice journal", grownups: "Grown-ups" } as const;
-const tabIcons = { today: "flag", daily: "trail", worlds: "leaf", vision: "spark", notation: "book", castle: "castle", journal: "book", grownups: "device" } as const;
+const labels = { today: "Today", journey: "Journey map", worlds: "Explore worlds", vision: "Vision practice", notation: "Read the Move", daily: "Daily adventure", castle: "Treasure room", journal: "Practice journal", grownups: "Grown-ups" } as const;
+const tabIcons = { today: "flag", journey: "trail", daily: "trail", worlds: "leaf", vision: "spark", notation: "book", castle: "castle", journal: "book", grownups: "device" } as const;
 const destinations = Object.keys(labels) as (keyof typeof labels)[];
 const activeLearner = (s: LearningState | null) => s?.profiles.find(p => p.id === s.activeId);
 
@@ -91,6 +92,7 @@ export default function Home() {
       const a = ongoing.current;
       if (!learner || previousId !== learner.id || (a && (a.profileId !== learner.id || learner.settings.paused ||
         a.adventureId && (learner.adventure?.id !== a.adventureId || learner.adventure?.missionIds[learner.adventure.cursor] !== a.mission.id) ||
+        a.journeyPosition !== undefined && learner.journey.cursor !== a.journeyPosition ||
         a.visionRoundId && (learner.vision.round?.id !== a.visionRoundId || learner.vision.round?.cursor !== a.visionCursor)))) {
         show(learner ? (previousId === learner.id && (a?.source === "vision" || a?.source === "parentVision") ? "vision" : "today") : "profiles");
       } else if (screen !== "lesson") setRefreshKey(n => n + 1);
@@ -119,19 +121,67 @@ export default function Home() {
     if (!p || !visit || p.settings.paused || busy.current) return;
     const a = source === "daily" ? p.adventure : null;
     if (source === "daily" && (!a || a.missionIds[a.cursor] !== m.id)) return;
-    const round = source === "vision" ? p.vision.round : null;
-    if (source === "vision" && (!round || visionRoundIds(round.index)[round.cursor] !== m.id)) return;
+    const journeyPosition = source === "journey" ? p.journey.cursor : undefined;
+    const journeyStop = journeyPosition === undefined ? undefined : journeyStops[journeyPosition];
+    if (source === "journey" && (!journeyStop || (isVisionJourneyStop(journeyStop)
+      ? !isVision(m.id) : journeyStop.id !== m.id))) return;
+    const round = source === "vision" || source === "journey" && isVision(m.id) ? p.vision.round : null;
+    if ((source === "vision" || source === "journey" && isVision(m.id)) && (!round || visionRoundIds(round.index)[round.cursor] !== m.id)) return;
     if (source === "parentVision" && !isParentVision(m.id)) return;
     const next = {
       key: crypto.randomUUID(), profileId: p.id, mission: m, source, sessionId: a?.id ?? visit,
-      adventureId: a?.id, visionRoundId: round?.id, visionCursor: round?.cursor, firstTrophy: m.id === firstKnight?.id && !p.completed[m.id],
+      adventureId: a?.id, visionRoundId: round?.id, visionCursor: round?.cursor, journeyPosition,
+      firstTrophy: m.id === firstKnight?.id && !p.completed[m.id],
       introduced: round ? round.cursor > 0 : p.introduced.includes(m.kind) && !(a && a.cursor === 0 && a.introducedKind === m.kind),
       title: round ? `Vision practice · Marker ${round.cursor + 1} of ${visionRoundSize}`
         : source === "parentVision" ? "Parent-called Vision target"
-        : a ? `Daily adventure · Stop ${a.cursor + 1} of ${a.missionIds.length}` : source === "trail"
+        : a ? `Daily adventure · Stop ${a.cursor + 1} of ${a.missionIds.length}` : source === "journey"
+        ? journeyWorld(journeyStop!) : source === "trail"
         ? `The Knight Trail · Stop ${activities.findIndex(item => item.id === m.id) + 1} of ${activities.length}` : worldFor(m.kind),
     };
     ongoing.current = next; setOuting(next); show("lesson");
+  }
+  async function startCurrentJourney() {
+    let p = activeLearner(current.current);
+    if (!p || p.settings.paused || busy.current) return;
+    const stop = journeyStops[p.journey.cursor];
+    if (!stop) { show("journey"); return; }
+    if (p.journey.outingProgress >= p.settings.sessionLength &&
+      !await persist(s => continueJourney(s, p!.id))) return;
+    p = activeLearner(current.current);
+    if (!p) return;
+    if (isVisionJourneyStop(stop)) {
+      if (!p.vision.round || p.vision.round.cursor === visionRoundSize) {
+        if (!await persist(s => beginVision(s, p!.id))) return;
+        p = activeLearner(current.current);
+        if (!p?.vision.round) return;
+      }
+      const id = visionRoundIds(p.vision.round.index)[p.vision.round.cursor];
+      if (id) start(missionById(id), "journey", p);
+      return;
+    }
+    start(stop, "journey", p);
+  }
+  function selectJourneyStop(stop: JourneyStop, index: number) {
+    const p = activeLearner(current.current);
+    if (!p || p.settings.paused) return;
+    if (index === p.journey.cursor) { void startCurrentJourney(); return; }
+    if (isVisionJourneyStop(stop)) { show("vision"); return; }
+    if (isVision(stop.id)) { show("vision"); return; }
+    start(stop, stop.kind === "notation" ? "notation" : "worlds", p);
+  }
+  async function doneForNow(a: Outing) {
+    const p = activeLearner(current.current);
+    if (!p || p.id !== a.profileId || ongoing.current?.key !== a.key) return;
+    if (await persist(s => finishJourneyOuting(s, p.id))) show("journey");
+  }
+  async function replayTheJourney() {
+    const p = activeLearner(current.current);
+    if (p && !p.settings.paused && await persist(s => replayJourney(s, p.id))) show("journey");
+  }
+  async function stopJourneyForNow() {
+    const p = activeLearner(current.current);
+    if (p) await persist(s => finishJourneyOuting(s, p.id));
   }
   async function startVision() {
     const p = activeLearner(current.current);
@@ -166,11 +216,14 @@ export default function Home() {
     return persist(s => events.reduce((s, event) => recordEvent(s, a.profileId, {
       ...event, activityId: a.mission.id, sessionId: a.sessionId, adventureId: a.adventureId, visionRoundId: a.visionRoundId,
       visionMode: a.source === "parentVision" ? "parent" : a.source === "vision" ? "round" : undefined,
+      ...(a.source === "journey" && a.journeyPosition !== undefined && event.outcome === "completed" &&
+        (!isVision(a.mission.id) || a.visionCursor === visionRoundSize - 1) ? { journeyPosition: a.journeyPosition } : {}),
     }), s));
   }
   function continueOuting(a: Outing) {
     const p = activeLearner(current.current);
     if (!p || p.id !== a.profileId || ongoing.current?.key !== a.key) return;
+    if (a.source === "journey") { void startCurrentJourney(); return; }
     if (a.source === "trail") { const m = activities.find(item => !p.completed[item.id]); if (m) { start(missionById(m.id), "trail", p); return; } }
     if (a.source === "vision") { resumeVision(p); return; }
     if (a.source === "parentVision") { show("vision"); return; }
@@ -188,6 +241,11 @@ export default function Home() {
     show(a.source === "trail" ? "today" : a.source);
   }
   const lesson = active && screen === "lesson" && outing?.profileId === active.id ? outing : null;
+  const journeyNext = lesson?.source === "journey" && lesson.journeyPosition !== undefined
+    ? journeyStops[lesson.journeyPosition + 1] : undefined;
+  const journeyAtEnd = lesson?.source === "journey" && !journeyNext;
+  const journeyLengthReached = lesson?.source === "journey" && !!active &&
+    active.journey.outingProgress >= active.settings.sessionLength;
   return <><a className="skip" href="#main">Skip to adventure</a>
     <header className="mast"><div className="frame mast-inner"><div className="wordmark"><span className="brand-mark"><Icon name="bird" size={31} /></span>Squarelark</div>
       {active && screen !== "profiles" ? <button className="switcher" disabled={saving} onClick={() => show("profiles")} aria-label={`Switch profile: ${displayName(active)}`}>
@@ -205,24 +263,42 @@ export default function Home() {
           {active?.settings.paused && screen !== "profiles" && <p className="storage-warning" role="status">Play is paused for {active.name}. Your journal and castle are still here. A grown-up can resume play in settings.</p>}
           {lesson && active ? lesson.mission.kind === "notation" ? <NotationPlayer key={lesson.key} mission={lesson.mission}
             initialHelp={active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
-            onBack={() => show("notation")} onRecord={events => record(lesson, events)} onNext={() => continueOuting(lesson)} />
+            onBack={() => show(lesson.source === "journey" ? "journey" : "notation")} onRecord={events => record(lesson, events)} onNext={() => continueOuting(lesson)}
+            backLabel={lesson.source === "journey" ? "Back to journey" : undefined}
+            journey={lesson.source === "journey" ? {
+              nextTitle: journeyNext?.title, nextWorld: journeyNext ? journeyWorld(journeyNext) : undefined,
+              lengthReached: journeyLengthReached, outingProgress: active.journey.outingProgress,
+              outingLength: active.settings.sessionLength, complete: !!journeyAtEnd,
+            } : undefined}
+            onDoneForNow={() => void doneForNow(lesson)} onReplayJourney={() => void replayTheJourney()} onExplore={() => show("worlds")} />
             : <MissionPlayer key={lesson.key} mission={lesson.mission} trail={lesson.title} introduced={lesson.introduced} firstTrophy={lesson.firstTrophy}
             initialHelp={active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
-            back={lesson.source === "vision" ? "Leave round" : lesson.source === "parentVision" ? "Back to Vision practice" : lesson.source === "daily" ? "Back to daily adventure" : lesson.source === "worlds" ? "Back to worlds" : "Back to Today"}
+            back={lesson.source === "journey" ? "Back to journey" : lesson.source === "vision" ? "Leave round" : lesson.source === "parentVision" ? "Back to Vision practice" : lesson.source === "daily" ? "Back to daily adventure" : lesson.source === "worlds" ? "Back to worlds" : "Back to Today"}
+            journey={lesson.source === "journey" ? {
+              nextTitle: journeyNext?.title, nextWorld: journeyNext ? journeyWorld(journeyNext) : undefined,
+              lengthReached: journeyLengthReached, outingProgress: active.journey.outingProgress,
+              outingLength: active.settings.sessionLength, complete: !!journeyAtEnd,
+            } : undefined}
+            onDoneForNow={() => void doneForNow(lesson)} onReplayJourney={() => void replayTheJourney()} onExplore={() => show("worlds")}
             vision={lesson.source === "parentVision" || lesson.visionCursor !== undefined ? {
               orientation: active.vision.orientation, onOrient: side => void orient(side),
               showCoordinates: active.vision.showCoordinates, onCoordinates: shown => void coordinates(shown),
               last: lesson.source === "parentVision" || lesson.visionCursor === visionRoundSize - 1,
               mode: lesson.source === "parentVision" ? "parent" : "round",
             } : undefined}
-            onBack={() => show(lesson.source === "trail" ? "today" : lesson.source === "parentVision" ? "vision" : lesson.source)} onRecord={events => record(lesson, events)} onNext={() => continueOuting(lesson)} />
+            onBack={() => show(lesson.source === "journey" ? "journey" : lesson.source === "trail" ? "today" : lesson.source === "parentVision" ? "vision" : lesson.source)} onRecord={events => record(lesson, events)} onNext={() => continueOuting(lesson)} />
             : screen === "grownups" ? <><GrownUps key={`${active?.id}-${refreshKey}`} state={state} temporary={temporary} profile={active} onStore={persist} onProfiles={() => show("profiles")}
               onJournal={() => void openTab("journal")} onCastle={() => show("castle")} onReplaced={() => { setVisit(crypto.randomUUID()); show("profiles"); }} />
               {!active && <button className="back-action section-gap" onClick={() => show("profiles")}>Back to explorers</button>}</>
             : !active || screen === "profiles" ? <><Hero /><ProfilePicker state={state} onChoose={choose} onCreate={create} />
               <button className="text-action section-gap" onClick={() => show("grownups")}><Icon name="device" size={16} /> Grown-ups: settings and restore</button></>
             : screen === "today" ? <Today profile={active} sessionId={visit} onStart={m => start(m, "today")}
-              onVision={() => show("vision")} onTrail={a => start(missionById(a.id), "trail")} />
+              onVision={() => show("vision")} onTrail={a => start(missionById(a.id), "trail")}
+              onJourney={() => void startCurrentJourney()} onJourneyMap={() => show("journey")} onExplore={() => show("worlds")}
+              onDoneForNow={() => void stopJourneyForNow()} />
+            : screen === "journey" ? <JourneyMap profile={active} onContinue={() => void startCurrentJourney()}
+              onSelect={selectJourneyStop} onReplay={() => void replayTheJourney()} onExplore={() => show("worlds")}
+              onDoneForNow={() => void stopJourneyForNow()} />
             : screen === "worlds" ? <Worlds profile={active} world={world} onWorld={setWorld} onStart={m => start(m, "worlds")} onVision={() => show("vision")} onNotation={() => show("notation")} />
             : screen === "notation" ? <NotationLobby profile={active} onStage={stage => void notationStage(stage)} onStart={m => start(m, "notation")} />
             : screen === "vision" ? <Vision profile={active} onStart={() => void startVision()} onParentTarget={target => start(parentVisionMission(target), "parentVision")}

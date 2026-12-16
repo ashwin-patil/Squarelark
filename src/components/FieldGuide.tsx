@@ -2,6 +2,7 @@ import { useState, useEffect, type FormEvent } from "react";
 import { activities, orientations, type Orientation } from "../game";
 import type { Piece as BoardPiece, Mission } from "../engine";
 import { foundationTopics, recommend } from "../curriculum";
+import { isVisionJourneyStop, journeyStops, journeyWorld } from "../journey";
 import type { Learner as Profile, LearningState as State } from "../learning";
 
 type Piece = BoardPiece["type"];
@@ -56,7 +57,48 @@ export function PieceArt({ piece }: { piece: Piece }) {
     rook: <path d="M17 11h7v6h5v-6h6v6h5v-6h7v13l-6 4 2 13H21l2-13-6-4Zm6 14h18" />,
     bishop: <><circle cx="32" cy="7" r="3" /><path d="M31 10c-4 5-12 10-10 18l7 5-6 8h20l-6-8 7-5c2-7-5-13-7-15l-6 9-3-2 6-9z" /><path d="M25 32h14" /></>,
   };
-  return <svg viewBox="0 0 64 54" fill="var(--piece-fill, #f8eaca)" stroke="var(--piece-line, #204635)" strokeWidth="2.3" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true" focusable="false">{shape[piece]}<path d="M19 41h26l2 5H17zM17 46h30l3 4H14z" /></svg>;
+  return <svg viewBox="9 2 46 50" fill="var(--piece-fill, #f8eaca)" stroke="var(--piece-line, #204635)" strokeWidth="2.3" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true" focusable="false">{shape[piece]}<path d="M19 41h26l2 5H17zM17 46h30l3 4H14z" /></svg>;
+}
+
+export function MeadowScene({ badge, mood = "calm" }: { badge?: string; mood?: "calm" | "celebrate" | "error" }) {
+  return <div className={`meadow-scene meadow-${mood}`} aria-hidden="true">
+    <svg viewBox="0 0 260 112" preserveAspectRatio="xMidYMax slice" focusable="false">
+      <defs>
+        <linearGradient id="sl-sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#EBF5E5" />
+          <stop offset="100%" stopColor="#FAF5DF" />
+        </linearGradient>
+      </defs>
+      <rect width="260" height="112" fill="url(#sl-sky)" />
+      <circle cx="212" cy="30" r="19" fill="#FFCB61" opacity="0.92" />
+      <circle cx="212" cy="30" r="27" fill="#FFCB61" opacity="0.2" />
+      <path d="M0 84 Q 58 60 126 76 T 260 66 L 260 112 L 0 112 Z" fill="#C4DBBD" />
+      <path d="M0 94 Q 78 76 154 90 T 260 82 L 260 112 L 0 112 Z" fill="#79A68A" />
+      <path d="M108 112 C 122 98, 146 94, 174 84 C 194 78, 212 80, 224 72 C 216 84, 198 88, 176 96 C 154 104, 142 108, 134 112 Z" fill="#EFF0CD" opacity="0.9" />
+      <g transform="translate(26, 44)" fill="#2D6A57">
+        <path d="M12 0 L24 24 L0 24 Z" />
+        <path d="M12 12 L26 36 L-2 36 Z" fill="#204B40" />
+        <rect x="10" y="35" width="4" height="8" fill="#5A4528" />
+      </g>
+      <g transform="translate(52, 54) scale(0.75)" fill="#2D6A57">
+        <path d="M12 0 L24 24 L0 24 Z" />
+        <path d="M12 12 L26 36 L-2 36 Z" fill="#204B40" />
+        <rect x="10" y="35" width="4" height="8" fill="#5A4528" />
+      </g>
+      <g className="meadow-lark" transform="translate(106, 26)">
+        <ellipse cx="26" cy="56" rx="16" ry="4" fill="#163F38" opacity="0.18" />
+        <path d="M22 46 L20 55 M29 46 L31 55" stroke="#8C5D1A" strokeWidth="2.2" strokeLinecap="round" />
+        <path d="M6 34 C 12 22, 26 12, 38 14 C 46 15, 50 22, 46 31 C 42 42, 26 49, 12 46 C 4 44, 1 39, 6 34 Z" fill="#204B40" />
+        <path d="M15 36 C 21 26, 33 20, 42 23 C 44 33, 35 43, 21 44 Z" fill="#79A68A" />
+        <path d="M18 33 C 25 29, 32 28, 37 26" stroke="#EFF0CD" strokeWidth="1.8" strokeLinecap="round" fill="none" />
+        <path d="M46 19 L55 21 L46 25 Z" fill="#E89D24" />
+        <circle cx="40" cy="19" r="2.2" fill="#FFFDF5" />
+        <circle cx="40.6" cy="19" r="1.1" fill="#163F38" />
+        <path d="M35 14 L38 7 L41 13" fill="#204B40" />
+      </g>
+    </svg>
+    {badge && <span className="meadow-badge">{badge}</span>}
+  </div>;
 }
 
 export function Avatar({ animal }: { animal: string }) {
@@ -134,35 +176,67 @@ export function ProfilePicker({ state, onChoose, onCreate }: { state: State; onC
   </div>;
 }
 
-export function Today({ profile, sessionId, onStart, onVision, onTrail }: {
+export function Today({ profile, sessionId, onStart, onVision, onTrail, onJourney, onJourneyMap, onExplore, onDoneForNow }: {
   profile: Profile; sessionId?: string; onStart: (mission: Mission) => void;
-  onVision: () => void; onTrail: (activity: Activity) => void;
+  onVision: () => void; onTrail: (activity: Activity) => void; onJourney: () => void; onJourneyMap: () => void; onExplore: () => void; onDoneForNow: () => void;
 }) {
   const recommended = recommend(profile, sessionId);
   const title = recommended.kind === "vision" ? "Find a square in Vision practice" : recommended.mission.title;
   const titleFor = { foundation: "Board Explorer", review: "Back to the board", explore: "Meet the pieces and try their moves", vision: "Vision practice" };
   const all = foundationTopics.flatMap(topic => topic.activities);
   const explored = all.filter(id => profile.completed[id]).length;
+  const journeyStop = journeyStops[profile.journey.cursor];
+  const journeyComplete = !journeyStop;
+  const outingComplete = profile.journey.outingProgress >= profile.settings.sessionLength;
+  const sameStop = Boolean(
+    journeyStop && (
+      (isVisionJourneyStop(journeyStop) && recommended.kind === "vision") ||
+      (!isVisionJourneyStop(journeyStop) && recommended.kind !== "vision" && journeyStop.id === recommended.mission.id)
+    )
+  );
+  const practiceLabel = recommended.kind === "vision" ? "Open Vision practice" : recommended.kind === "review" ? "Revisit the board" : "Play this stop";
+  const openRecommended = () => recommended.kind === "vision" ? onVision() : onStart(recommended.mission);
+  const pathAside = <aside className="field-note"><p className="eyebrow"><Icon name="leaf" size={16} /> Your path</p><h2>Foundation garden</h2>
+    <ol className="trail-overview">{foundationTopics.map((topic, index) => <li key={topic.title}><span>{index + 1}</span><div><strong>{topic.title}</strong>
+      <small>{topic.activities.filter(id => profile.completed[id]).length} of {topic.activities.length} explored</small></div></li>)}
+      <li><span><Icon name="flag" size={15} /></span><div><strong>Vision practice</strong><small>Find squares from both sides.</small></div></li></ol>
+    <p className="note-foot">{explored} of {all.length} board activities explored. No stops are locked.</p>
+  </aside>;
+  const journeyCard = <section className="paper journey-entry">
+    <p className="eyebrow"><Icon name={journeyComplete ? "flag" : "trail"} size={16} /> {journeyComplete ? "Adventure complete" : sameStop ? `Continue your adventure · ${titleFor[recommended.kind]}` : "Continue your adventure"}</p>
+    <h2>{journeyComplete ? "You’ve reached the end of the recommended route." : journeyStop.title}</h2>
+    <p className="lede">{journeyComplete ? "Replay the route or explore any world." : `${journeyWorld(journeyStop)} · Your place is saved for ${displayName(profile)}.`}</p>
+    {outingComplete && !journeyComplete && <p className="journey-length-note" role="status">That’s your grown-up’s outing length of {profile.settings.sessionLength} stops. You can stop here or deliberately continue.</p>}
+    <div className="actions-row">
+      <button className="primary" disabled={profile.settings.paused} data-testid="continue-journey" onClick={onJourney}>
+        {journeyComplete ? "View journey map" : outingComplete ? "Continue anyway" : "Continue adventure"} <Icon name="arrow" size={17} />
+      </button>
+      {outingComplete && <button className="text-action" onClick={onDoneForNow}>Done for now</button>}
+      <button className="secondary" onClick={journeyComplete ? onExplore : onJourneyMap}>
+        {journeyComplete ? "Explore worlds" : "View journey map"} <Icon name="trail" size={16} />
+      </button>
+      {sameStop && <button className="text-action" disabled={profile.settings.paused} data-testid="continue-adventure" onClick={openRecommended}>
+        {practiceLabel} <Icon name="arrow" size={15} />
+      </button>}
+    </div>
+  </section>;
   return <><div className="lesson-top page-heading"><p className="eyebrow"><Icon name="flag" size={16} /> Today</p>
     <h1 id="page-title" tabIndex={-1}>Your next stop</h1>
     <p className="lede">Hi, {displayName(profile)}. Take one small step, or choose any world.</p></div>
-    <div className="spread"><section className="paper">
-      <p className="eyebrow"><Icon name="trail" size={16} /> Recommended · {titleFor[recommended.kind]}</p>
-      <h2>{title}</h2>
-      <p className="lede">{recommended.kind === "foundation" ? "Get to know the board in Foundation garden. Then use what you found in Vision practice."
-        : recommended.kind === "review" ? "Try a different board puzzle to remember what you learned."
-        : recommended.kind === "explore" ? "Try something new. We’ll come back to the board along the way."
-        : "Place four markers, one at a time. Try either side of the board."}</p>
-      <div className="actions-row"><button className="primary" disabled={profile.settings.paused} data-testid="continue-adventure"
-        onClick={() => recommended.kind === "vision" ? onVision() : onStart(recommended.mission)}>
-        {recommended.kind === "vision" ? "Open Vision practice" : recommended.kind === "review" ? "Revisit the board" : "Play this stop"} <Icon name="arrow" size={17} />
-      </button></div>
-    </section><aside className="field-note"><p className="eyebrow"><Icon name="leaf" size={16} /> Your path</p><h2>Foundation garden</h2>
-      <ol className="trail-overview">{foundationTopics.map((topic, index) => <li key={topic.title}><span>{index + 1}</span><div><strong>{topic.title}</strong>
-        <small>{topic.activities.filter(id => profile.completed[id]).length} of {topic.activities.length} explored</small></div></li>)}
-        <li><span><Icon name="flag" size={15} /></span><div><strong>Vision practice</strong><small>Find squares from both sides.</small></div></li></ol>
-      <p className="note-foot">{explored} of {all.length} board activities explored. No stops are locked.</p>
-    </aside></div>
+    {sameStop ? <div className="spread">{journeyCard}{pathAside}</div> : <>
+      {journeyCard}
+      <div className="spread"><section className="paper">
+        <p className="eyebrow"><Icon name="trail" size={16} /> Recommended · {titleFor[recommended.kind]}</p>
+        <h2>{title}</h2>
+        <p className="lede">{recommended.kind === "foundation" ? "Get to know the board in Foundation garden. Then use what you found in Vision practice."
+          : recommended.kind === "review" ? "Try a different board puzzle to remember what you learned."
+          : recommended.kind === "explore" ? "Try something new. We’ll come back to the board along the way."
+          : "Place four markers, one at a time. Try either side of the board."}</p>
+        <div className="actions-row"><button className="primary" disabled={profile.settings.paused} data-testid="continue-adventure" onClick={openRecommended}>
+          {practiceLabel} <Icon name="arrow" size={17} />
+        </button></div>
+      </section>{pathAside}</div>
+    </>}
     <details className="summary paper"><summary><Icon name="trail" size={17} /> The Knight Trail</summary>
       <KnightTrail profile={profile} onStart={onTrail} />
     </details>

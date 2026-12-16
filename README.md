@@ -26,7 +26,7 @@ Make the first steps in chess feel like exploration, not an exam. Begin with pie
 | | Capability | What it means |
 |---|---|---|
 | ♞ | **Learn through play** | 164 original world activities, including 44 Read the Move examples, plus four-target Vision rounds, grown-up-selected coordinate prompts and an unscored free board. Start with Foundation garden or pick any world. |
-| 🗺️ | **Take a short adventure** | Four or five stops, saved outing progress, review and at most one new activity kind. Replay worlds whenever you like. |
+| 🗺️ | **Follow one connected adventure** | Continue the per-explorer recommended route through all six open worlds, with a winding map, named next stops and an explicit end. Four/five-stop outing breaks are optional, not locks; replay and world browsing stay open. |
 | 💡 | **Get help without penalty** | Hints, demonstrations and optional local English narration; text is always available. Help is distinguished from independent mastery. |
 | 🏰 | **See progress grow** | A practice journal, castle rewards and ten evidence-linked mastery badges. Practice days and weeks accumulate without resetting after breaks. |
 | 👥 | **Share a device** | Separate explorers with optional nicknames, avatars, histories and rewards. No online identity required. |
@@ -45,7 +45,7 @@ These are simplified learning games, not a full-game chess opponent. See [activi
 
 ## 🚶 Your first adventure
 
-Start with **Today** for the suggested board activities, **Vision practice** for coordinate placement, or **Explore worlds** for any other activity. Foundation garden, Piece Parade, Movement Forest, Pawn Paths, Interactions Garden and Tactics Trail organize the curriculum; every world stays accessible. Vision includes app-chosen rounds, a grown-up-chosen hidden target and an unscored free board.
+Use **Continue adventure** on Today to resume the recommended route, or open the winding journey map to inspect and choose activities. The finite route crosses Foundation garden, Piece Parade, Movement Forest, Pawn Paths, Interactions Garden and Tactics Trail; each world and replay remains open. **Vision practice** and **Explore worlds** remain available independently. Vision includes app-chosen rounds, a grown-up-chosen hidden target and an unscored free board. An unfinished activity board starts fresh after leaving; the saved journey place, requested help and recorded progress remain.
 
 In **Piece Parade**, meet each piece, follow its movement arrows, then try four games per piece: guided tracing, your own paths and reachable-star choices. **Interactions Garden** teaches attack, defense, fair trades and gambits. **Tactics Trail** explores pins, skewers, batteries, discovered attacks, check, checkmate, stalemate and safe king movement. These are bounded mini-positions, not a complete chess ruleset. Draw with a finger or mouse, tap the squares in order, or use arrow keys and Enter. Hints are welcome; breaks never remove earned milestones. Follow the [visual play guide](docs/PLAY_GUIDE.md) for screen-by-screen actions.
 

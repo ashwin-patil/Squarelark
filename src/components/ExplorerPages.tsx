@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { badgeCriteria, catalog, challengeTopics, missionById, skillName, skills, visionRoundSize, worldDefinitions, worldFor, type Kind, type Mission } from "../engine";
 import { foundationTopics, pieceTopics } from "../curriculum";
 import { boardSquares, isDark, squares, type Orientation } from "../game";
+import { journeyStops, journeyWorld, type JourneyStop } from "../journey";
 import { localDate, milestoneRules, practice, type Learner, type LearningEvent } from "../learning";
 import { CoordinateLabelsToggle, firstKnight, Icon, OrientationPicker, PieceArt, titleCase } from "./FieldGuide";
 
@@ -14,6 +15,73 @@ export const kindNames: Record<Kind, string> = {
 export function PageTitle({ eyebrow, title, children }: { eyebrow: string; title: string; children?: React.ReactNode }) {
   return <div className="lesson-top page-heading"><p className="eyebrow"><Icon name="book" size={16} /> {eyebrow}</p>
     <h1 id="page-title" tabIndex={-1}>{title}</h1>{children && <div className="lede">{children}</div>}</div>;
+}
+
+export function JourneyMap({ profile, onContinue, onSelect, onReplay, onExplore, onDoneForNow }: {
+  profile: Learner; onContinue: () => void; onSelect: (mission: JourneyStop, index: number) => void;
+  onReplay: () => void; onExplore: () => void; onDoneForNow: () => void;
+}) {
+  const [columns, setColumns] = useState(4);
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 42rem)");
+    const update = () => setColumns(query.matches ? 2 : 4);
+    update(); query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  const rows = Math.ceil(journeyStops.length / columns);
+  const points = journeyStops.map((_, index) => {
+    const row = Math.floor(index / columns), offset = index % columns;
+    const column = row % 2 ? columns - 1 - offset : offset;
+    return `${(column + .5) * 400 / columns},${row * 136 + 60}`;
+  }).join(" ");
+  const complete = profile.journey.cursor === journeyStops.length;
+  const current = journeyStops[profile.journey.cursor];
+  return <><PageTitle eyebrow="One connected adventure" title="Your learning journey">
+    Follow the winding route through every open world. Choose a stop, take a break whenever you like, and come back to this saved place.
+  </PageTitle>
+    <section className="paper journey-intro"><p className="eyebrow"><Icon name={complete ? "flag" : "trail"} size={16} /> {complete ? "Journey complete" : "Your place is saved"}</p>
+      <h2>{complete ? "You’ve reached the end of the adventure." : current!.title}</h2>
+      <p className="lede">{complete
+        ? "Replay the recommended route or explore any world. Nothing is locked."
+        : `${journeyWorld(current!)} · Stop ${profile.journey.cursor + 1} of ${journeyStops.length}. The unfinished board itself starts fresh if you leave.`}</p>
+      {!complete && profile.journey.outingProgress >= profile.settings.sessionLength &&
+        <p className="journey-length-note" role="status">That’s your grown-up’s outing length of {profile.settings.sessionLength} stops. You can stop here or deliberately keep going.</p>}
+      <div className="actions-row">
+        {!complete
+          ? <button className="primary" data-testid="continue-journey" disabled={profile.settings.paused} onClick={onContinue}>
+            {profile.journey.outingProgress >= profile.settings.sessionLength ? "Continue anyway" : "Continue adventure"} <Icon name="arrow" size={16} /></button>
+          : <button className="primary" disabled={profile.settings.paused} onClick={onReplay}><Icon name="replay" size={16} /> Replay adventure</button>}
+        <button className="secondary" onClick={onExplore}>Explore worlds <Icon name="arrow" size={16} /></button>
+        {!complete && <button className="text-action" onClick={onDoneForNow}>Done for now</button>}
+      </div>
+    </section>
+    <section className="paper journey-map-section section-gap" aria-label="Recommended journey map">
+      <p className="eyebrow"><Icon name="trail" size={16} /> A route through six open worlds</p>
+      <p className="lede">Completed, current and upcoming stops are named as well as marked. Explore any activity without moving your saved place.</p>
+      <div className="journey-map" style={{ "--journey-rows": rows } as React.CSSProperties}>
+        <svg viewBox={`0 0 400 ${rows * 136}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
+          <polyline points={points} />
+        </svg>
+        <ol className="journey-map-stops" aria-label="Recommended journey stops">
+          {journeyStops.map((mission, index) => {
+            const row = Math.floor(index / columns), offset = index % columns;
+            const column = row % 2 ? columns - offset : offset + 1;
+            const status = index < profile.journey.cursor ? "Completed stop" : index === profile.journey.cursor ? "Current stop" : "Upcoming stop";
+            return <li key={mission.id} style={{ gridColumn: column, gridRow: row + 1 }}>
+              <button type="button" className={`journey-stop ${status.toLowerCase().replace(" ", "-")}`}
+                aria-label={`${mission.title}, ${status}${index === profile.journey.cursor ? ", recommended next" : ""}`}
+                aria-current={index === profile.journey.cursor ? "step" : undefined} disabled={profile.settings.paused}
+                onClick={() => index === profile.journey.cursor ? onContinue() : onSelect(mission, index)}>
+                <span className="journey-stop-number">{index < profile.journey.cursor ? <Icon name="check" size={15} /> : index + 1}</span>
+                <strong>{mission.title}</strong><small>{journeyWorld(mission)} · {status}</small>
+              </button>
+            </li>;
+          })}
+        </ol>
+      </div>
+      {complete && <p className="play-note">The recommended route ends here. Replay it, or use Explore worlds to choose any activity.</p>}
+    </section>
+  </>;
 }
 export function Worlds({ profile, world, onWorld, onStart, onVision, onNotation }: { profile: Learner; world: string; onWorld: (world: string) => void; onStart: (m: Mission) => void; onVision: () => void; onNotation: () => void }) {
   const selectedWorld = worldDefinitions.find(definition => definition.name === world);

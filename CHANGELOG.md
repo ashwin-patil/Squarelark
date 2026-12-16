@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Extract the shared accessible board into `src/components/board/` (`Board`, `BoardOverlay`, `useBoardGesture`, `geometry`) with a meadow-inspired visual palette, framed board-led lesson layout fitting phone (`360×800`) and tablet (`1024×768`) viewports at scroll 0, and tightened piece art proportions.
+- Add unified pointer tracing and drag-and-drop movement with tap and keyboard parity across missions and Read the Move (including promotion drag), tap-to-replay golden guide ribbons, piece hop/glide/capture and sequential pawn-reply motion, a three-miss hint nudge, and `prefers-reduced-motion` support.
+- Add all-piece interactive trace and illegal-move visual feedback on the board (dashed error path, `×` marker, and per-piece rule cue) when a learner traces or moves outside a piece's rule, while keeping scoring, assistance provenance, progression, explicit Check/Next behavior, and offline IndexedDB storage unchanged.
+- Route Today's **View journey map** button directly to the journey map and remove the duplicate next-stop heading when the journey and practice recommendation share a title, restoring the single-heading foundation browser assertion.
+- Add board-geometry unit tests (`tests/app/board-geometry.test.ts`) and phone/tablet Chromium + WebKit board-input browser tests (`tests/e2e/board-input.spec.ts`).
+- Add a per-explorer connected 39-stop journey with a responsive winding map, cross-world named next actions, deliberate swipe continuation, outing-length stopping choices, replay/exploration end state and v1-v3 progress migration; side activities preserve the journey cursor.
+- Document the journey acceptance evidence map, migration/resume boundary and the human visual, gesture and accessibility reviews still required before merge.
 - Add a step-by-step local human-review checklist with isolated preview setup, adult reproduction checks, all eleven finding/backlog links, voluntary child and return observations, physical-device limitations, and acceptance/triage/sign-off templates; no application behavior changed.
 
 - Evaluate the shipped Squarelark experience with a 50-mission curriculum audit, four-size touch-browser scenario matrix, curated screenshots, twelve learning-through-games proposals, and a dependency-linked redesign backlog; compare Practice/Adventure alternatives without implementing new modes or changing application behavior. Include an ethical parent observation guide and explicitly separate automated/source evidence from unverified child outcomes.
