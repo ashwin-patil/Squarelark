@@ -82,7 +82,8 @@ function select(profile: Learner, today: string, id: string): DailyPuzzleSet["st
   const dueByEvent = new Map(queue.map(item => [item.reason.eventId, item]));
   const knownAttackers = new Set(recent.filter(event => independentEvents.has(event.id)).flatMap(event => {
     const mission = missionById(event.activityId);
-    if (mission.kind === "movement") return [mission.piece];
+    // White pawn movement does not teach a black pawn's diagonal attacks.
+    if (mission.kind === "movement" && mission.piece !== "pawn") return [mission.piece];
     if (mission.kind === "rook" || mission.kind === "bishop" || mission.kind === "knight") return [mission.kind];
     return dangerAttackers(mission);
   }));

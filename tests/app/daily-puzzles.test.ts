@@ -138,6 +138,16 @@ describe("SQ-13 AC-01: daily puzzle selection and calendar", () => {
       .toMatchObject({ activityId: "danger-01", purpose: "detective" });
   });
 
+  it("does not mistake a white pawn step for knowledge of a black pawn attack", () => {
+    let state = play(explorer(), "move-pawn-02");
+    for (const id of ["danger-02", "danger-03", "danger-04", "danger-01"]) {
+      state = play(state, id, visit, { outcome: "wrong-answer" });
+    }
+    const set = dailyPuzzleSetFor(state.profiles[0], {}, returning.today);
+    expect(set.steps[1]).toMatchObject({ purpose: "detective" });
+    expect(activityIds(set)).not.toContain("danger-05");
+  });
+
   it("does not label solved, stale, future-dated, or ineligible difficulty as detective work", () => {
     const miss = play(explorer(), "place-01", visit, { outcome: "wrong-answer" });
     const recovered = play(miss, "place-02", returning);
