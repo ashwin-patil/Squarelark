@@ -242,7 +242,7 @@ export default function MissionPlayer({ mission: m, trail, back, introduced, ini
     record(won ? "completed" : "wrong-answer", () => {
       if (won) setInvalidStreak(0);
       else setInvalidStreak(n => n + 1);
-      setMessage(won ? "" : retry);
+      setMessage(won ? "" : vision ? retry : `Have another look. ${retry}`);
     }, result);
   }
   function move(a: Action, dropPoint?: BoardPoint) {
@@ -438,6 +438,7 @@ export default function MissionPlayer({ mission: m, trail, back, introduced, ini
   const showHelpButton = open && help < 2 && !(m.kind === "movement" && m.guided);
   const nudgeHelp = showHelpButton && invalidStreak >= 3;
   const listenText = result?.text || (!pending && (companionRetry || traceError || illegalMove || invalidStreak > 0) && message) || [m.instruction, companionPiece && companionCue(companionPiece),
+    tracing && companionPiece === "knight" && "The ribbon shows one jump, not extra moves.",
     help === 2 ? demonstration : help === 1 ? m.hint : ""].filter(Boolean).join(" ");
   const controls = !pending && !done && <div className="actions-row lesson-controls">
     {showHelpButton && <button className={`secondary${nudgeHelp ? " help-nudge" : ""}`} onClick={() => void askForHelp()}>
