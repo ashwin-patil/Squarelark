@@ -63,6 +63,19 @@ async function rejectNextWrite(page: Page) {
   });
 }
 
+test("AC-02: prior notation help does not displace a newly reached record question", async ({ page }) => {
+  await installSpeechSpy(page);
+  await openNotation(page, "records", "Black's first move");
+  await button(page, "Get a hint").click();
+  await expect(page.locator(".hint-message")).toBeVisible();
+  await square(page, "e7").tap();
+  await square(page, "e5").tap();
+  const question = page.getByRole("heading", { name: "Whose move did you just play?" });
+  await expect(question).toBeFocused();
+  await button(page, "Listen").press("Enter");
+  expect(await lastSpeech(page)).toBe(await question.innerText());
+});
+
 for (const stage of ["hint", "demonstration"] as const) {
   test(`AC-01/02: Listen reads the current notation ${stage}, not the previous retry`, async ({ page }) => {
     await installSpeechSpy(page);

@@ -34,7 +34,7 @@ The [move result](../src/components/MoveFeedback.tsx) shows what happened: the p
 
 The players show the result only after the current attempt is accepted. A failed write keeps the same action available to retry. New trophy, pennant and mastery badge labels compare the same explorer immediately before and after the accepted save; repeats, other explorers, and temporary play cannot announce a new keepsake. The result does not advance the lesson. Use the named **Next** or deliberate swipe in the success area, or choose **Done for now**.
 
-When two legal notation moves reach the same square, the retry points back to the file, rank, or square that names the starting piece. An accepted hint or demonstration replaces the retry and **Listen** reads the displayed help. A failed help write leaves the previous cue in place without revealing new help.
+When two legal notation moves reach the same square, the retry points back to the file, rank, or square that names the starting piece. **Listen** reads the record question when it first appears. An accepted hint or demonstration before or after the move replaces the prior cue and **Listen** reads the displayed help. A failed help write leaves the previous cue in place without revealing new help.
 
 | [SQ-10](https://github.com/ashwin-patil/Squarelark/issues/32) | Evidence and review |
 |---|---|

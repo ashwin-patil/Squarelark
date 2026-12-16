@@ -66,6 +66,7 @@ export default function NotationPlayer({ mission: m, backLabel, initialHelp, onH
   const [moved, setMoved] = useState(false), [done, setDone] = useState(false);
   const [awards, setAwards] = useState<LessonAwards | null>(null);
   const [help, setHelp] = useState(initialHelp === "demonstrated" ? 2 : initialHelp === "hinted" ? 1 : 0);
+  const [helpAtQuestionEntry, setHelpAtQuestionEntry] = useState(help);
   const [message, setMessage] = useState<LessonMessage | null>(null);
   const [pending, setPending] = useState<{ event: AttemptEvent; accept: () => void } | null>(null);
   const [illegalMove, setIllegalMove] = useState<IllegalMoveVisual | null>(null);
@@ -166,6 +167,7 @@ export default function NotationPlayer({ mission: m, backLabel, initialHelp, onH
         setInvalidStreak(0);
         const next = notationGame(m); next.move(move);
         setGame(next); setSelected([]); setMoved(true); setDone(!question); setMessage(null);
+        if (question) setHelpAtQuestionEntry(help);
         if (movingPiece) {
           setMoveAnimation({
             id: ++fxId.current,
@@ -278,7 +280,7 @@ export default function NotationPlayer({ mission: m, backLabel, initialHelp, onH
   const helpCue = done ? null : revealed
     ? `Try together: ${solution.from} to ${solution.to}${solution.promotion ? `, promote to ${promotionNames[solution.promotion]}` : ""}.${question ? ` Then choose: ${question.answer}.` : ""}`
     : help === 1 ? `Look at the ${solution.piece === "p" ? "pawn's file" : "piece letter"}, then find the destination at the end of the move. ${m.hint}` : null;
-  const listenText = result?.text ?? (message?.retry ? message.text : moved && question
+  const listenText = result?.text ?? (message?.retry ? message.text : moved && question && help === helpAtQuestionEntry
     ? question.prompt : helpCue ?? `Play ${m.san}. ${instruction}`);
   return <section className="activity board-activity notation-activity">
     <div className="lesson-bar">
