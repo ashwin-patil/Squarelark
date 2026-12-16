@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { badgeCriteria, catalog, challengeTopics, missionById, skillName, skills, visionRoundSize, worldDefinitions, worldFor, type Kind, type Mission } from "../engine";
+import { badgeCriteria, catalog, challengeTopics, missionById, skillName, skills, towerFor, towerTrails, visionRoundSize, worldDefinitions, type Kind, type Mission } from "../engine";
 import { foundationTopics, pieceTopics } from "../curriculum";
 import { boardSquares, isDark, squares, type Orientation } from "../game";
-import { journeyStops, journeyWorld, type JourneyStop } from "../journey";
+import { classicStops, destinationFor, stopsFor, journeyWorld, type JourneyStop } from "../journey";
 import { localDate, milestoneRules, practice, type Learner, type LearningEvent } from "../learning";
 import { CoordinateLabelsToggle, firstKnight, Icon, OrientationPicker, PieceArt, titleCase } from "./FieldGuide";
 
@@ -28,6 +28,8 @@ export function JourneyMap({ profile, onContinue, onSelect, onReplay, onExplore,
     update(); query.addEventListener("change", update);
     return () => query.removeEventListener("change", update);
   }, []);
+  const journeyStops = stopsFor(profile.journey);
+  const classic = journeyStops === classicStops;
   const rows = Math.ceil(journeyStops.length / columns);
   const points = journeyStops.map((_, index) => {
     const row = Math.floor(index / columns), offset = index % columns;
@@ -37,13 +39,13 @@ export function JourneyMap({ profile, onContinue, onSelect, onReplay, onExplore,
   const complete = profile.journey.cursor === journeyStops.length;
   const current = journeyStops[profile.journey.cursor];
   return <><PageTitle eyebrow="One connected adventure" title="Your learning journey">
-    Follow the winding route through every open world. Choose a stop, take a break whenever you like, and come back to this saved place.
+    Choose a stop, take a break whenever you like, and come back to this saved place. Explore worlds for extra challenges.
   </PageTitle>
     <section className="paper journey-intro"><p className="eyebrow"><Icon name={complete ? "flag" : "trail"} size={16} /> {complete ? "Journey complete" : "Your place is saved"}</p>
       <h2>{complete ? "You’ve reached the end of the adventure." : current!.title}</h2>
       <p className="lede">{complete
-        ? "Replay the recommended route or explore any world. Nothing is locked."
-        : `${journeyWorld(current!)} · Stop ${profile.journey.cursor + 1} of ${journeyStops.length}. The unfinished board itself starts fresh if you leave.`}</p>
+        ? "Replay from Chess Playground or explore any world. Nothing is locked."
+        : `${classic ? "Classic journey" : destinationFor(current!).level} · ${journeyWorld(current!, profile.journey)} · Stop ${profile.journey.cursor + 1} of ${journeyStops.length}. The unfinished board itself starts fresh if you leave.`}</p>
       {!complete && profile.journey.outingProgress >= profile.settings.sessionLength &&
         <p className="journey-length-note" role="status">That’s your grown-up’s outing length of {profile.settings.sessionLength} stops. You can stop here or deliberately keep going.</p>}
       <div className="actions-row">
@@ -56,7 +58,7 @@ export function JourneyMap({ profile, onContinue, onSelect, onReplay, onExplore,
       </div>
     </section>
     <section className="paper journey-map-section section-gap" aria-label="Recommended journey map">
-      <p className="eyebrow"><Icon name="trail" size={16} /> A route through six open worlds</p>
+      <p className="eyebrow"><Icon name="trail" size={16} /> {classic ? "Your original six trails" : "From first moves to keeping your king safe"}</p>
       <p className="lede">Completed, current and upcoming stops are named as well as marked. Explore any activity without moving your saved place.</p>
       <div className="journey-map" style={{ "--journey-rows": rows } as React.CSSProperties}>
         <svg viewBox={`0 0 400 ${rows * 136}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
@@ -73,7 +75,7 @@ export function JourneyMap({ profile, onContinue, onSelect, onReplay, onExplore,
                 aria-current={index === profile.journey.cursor ? "step" : undefined} disabled={profile.settings.paused}
                 onClick={() => index === profile.journey.cursor ? onContinue() : onSelect(mission, index)}>
                 <span className="journey-stop-number">{index < profile.journey.cursor ? <Icon name="check" size={15} /> : index + 1}</span>
-                <strong>{mission.title}</strong><small>{journeyWorld(mission)} · {status}</small>
+                <strong>{mission.title}</strong><small>{journeyWorld(mission, profile.journey)} · {status}</small>
               </button>
             </li>;
           })}
@@ -86,30 +88,36 @@ export function JourneyMap({ profile, onContinue, onSelect, onReplay, onExplore,
 export function Worlds({ profile, world, onWorld, onStart, onVision, onNotation }: { profile: Learner; world: string; onWorld: (world: string) => void; onStart: (m: Mission) => void; onVision: () => void; onNotation: () => void }) {
   const selectedWorld = worldDefinitions.find(definition => definition.name === world);
   if (!selectedWorld) throw new Error(`Unknown world: ${world}`);
+  const missions = selectedWorld.activities;
+  const groups = [...new Set(missions.map(m => m.kind))];
+  function atlasHeading(kind: Kind) {
+    if (kind === "tactic" && !missions.some(m => m.kind === kind && m.topic === "king-safety")) return "Tactics";
+    if (kind !== "interaction") return kindNames[kind];
+    const topics = challengeTopics.interaction.filter(topic => missions.some(m => m.kind === kind && m.topic === topic.id));
+    return topics.length === 1 ? `${topics[0].name} games` : topics.map(topic => topic.name).join(" · ");
+  }
   function links(missions: Mission[]) {
     return <div className="mission-grid">{missions.map(m => <button className="mission-link" disabled={profile.settings.paused} key={m.id} onClick={() => onStart(m)}>
       <strong>{m.title}</strong><span>{profile.completed[m.id] ? <><Icon name="replay" size={14} /> Revisit</> : <><Icon name="arrow" size={14} /> Explore</>}</span>
     </button>)}</div>;
   }
   return <><PageTitle eyebrow="The field atlas" title="Explore the worlds">Pick any trail. You don’t have to finish one world to visit another.</PageTitle>
-    <div className="world-grid" role="group" aria-label="Worlds">{worldDefinitions.map((definition, index) => <button key={definition.id} type="button" className="world-card" aria-pressed={world === definition.name} onClick={() => onWorld(definition.name)}>
-      <span className="world-emblem"><PieceArt piece={definition.art} /></span><span className="world-card-copy"><small>World {String(index + 1).padStart(2, "0")}</small><strong>{definition.name}</strong></span>
+    <div className="world-grid" role="group" aria-label="Worlds">{worldDefinitions.map(definition => <button key={definition.id} type="button" className="world-card" aria-pressed={world === definition.name} onClick={() => onWorld(definition.name)}>
+      <span className="world-emblem"><PieceArt piece={definition.art} /></span><span className="world-card-copy"><small>{definition.level}</small><strong>{definition.name}</strong></span>
       {world === definition.name && <Icon name="check" size={16} />}</button>)}</div>
-    <section className="paper section-gap" aria-label={`Activities in ${world}`}><p className="eyebrow"><Icon name="flag" size={16} /> World guide</p>
-      <h2>{selectedWorld.name}</h2><p className="lede">{selectedWorld.blurb}</p>
-      {world === worldFor("coordinate") && <>
-        <div className="atlas-section"><h3>Board Explorer</h3>
-          {foundationTopics.map(topic => <section key={topic.title} className="board-topic"><h4>{topic.title}</h4>
-            {links(topic.activities.map(missionById))}</section>)}
-        </div>
+    <section className="paper section-gap" aria-label={`Activities in ${world}`}><p className="eyebrow"><Icon name="flag" size={16} /> {selectedWorld.level}</p>
+      <h2>{selectedWorld.name}</h2>
+      {selectedWorld.id === "vision" && <>
         <div className="atlas-section"><h3>Vision practice</h3><p className="lede">Put those board clues together. Play a short round from either side.</p>
           <div className="actions-row"><button className="secondary" onClick={onVision}>Open Vision practice <Icon name="arrow" size={16} /></button></div>
         </div>
-        <div className="atlas-section"><h3>Read the Move</h3><p className="lede">Move gradually from basic moves to complete notation and game records. All four stages are open.</p>
+        <div className="atlas-section"><h3>Read the Move</h3><p className="lede">Optional: try reading a move or a game record. All four stages are open.</p>
           <button className="secondary" onClick={onNotation}>Open Read the Move <Icon name="arrow" size={16} /></button></div>
       </>}
-      {selectedWorld.kinds.filter(kind => kind !== "coordinate" && kind !== "movement" && kind !== "notation").map(kind => <div key={kind} className="atlas-section"><h3>{kindNames[kind]}</h3>
-        {kind === "piece" ? pieceTopics.map(({ piece, activities }) => {
+      {groups.filter(kind => kind !== "movement" && kind !== "notation").map(kind => <div key={kind} className="atlas-section"><h3>{atlasHeading(kind)}</h3>
+        {kind === "coordinate" ? foundationTopics.map(topic => <section key={topic.title} className="board-topic"><h4>{topic.title}</h4>
+          {links(topic.activities.map(missionById))}</section>)
+        : kind === "piece" ? pieceTopics.filter(topic => missions.includes(topic.activities[0])).map(({ piece, activities }) => {
           const next = activities.find(m => !profile.completed[m.id]);
           const count = activities.filter(m => m.kind === "movement" && profile.completed[m.id]).length;
           return <section key={piece} className="piece-topic"><h4>{titleCase(piece)}</h4>
@@ -118,12 +126,13 @@ export function Worlds({ profile, world, onWorld, onStart, onVision, onNotation 
               {activities.some(m => profile.completed[m.id]) ? "Continue" : "Start"} {titleCase(piece)} <Icon name="arrow" size={16} /></button>}
             {links(activities)}</section>;
         }) : kind === "interaction" || kind === "tactic" ? challengeTopics[kind].map(topic => {
-          const activities = catalog.filter((mission): mission is Extract<Mission, { kind: "interaction" | "tactic" }> =>
+          const activities = missions.filter((mission): mission is Extract<Mission, { kind: "interaction" | "tactic" }> =>
             mission.kind === kind && mission.topic === topic.id);
+          if (!activities.length) return null;
           const count = activities.filter(mission => profile.completed[mission.id]).length;
           return <section key={topic.id} className="piece-topic"><h4>{topic.name}</h4>
             <p>{topic.hint} {count} of {activities.length} games explored.</p>{links(activities)}</section>;
-        }) : links(catalog.filter(mission => mission.kind === kind))}
+        }) : links(missions.filter(mission => mission.kind === kind))}
       </div>)}
     </section></>;
 }
@@ -135,7 +144,7 @@ export function Vision({ profile, onStart, onParentTarget, onOrient, onCoordinat
   const { orientation, round } = profile.vision;
   const complete = round?.cursor === visionRoundSize;
   const [target, setTarget] = useState("a4");
-  return <><PageTitle eyebrow="Foundation garden · Play anytime" title="Vision practice">
+  return <><PageTitle eyebrow="Vision Valley · Play anytime" title="Vision practice">
     Read or listen to a letter and number. Tap where they meet to place a marker. You’re finding a square, not making a chess move.
   </PageTitle><div className="spread">
     <section className="paper"><h2>{complete ? "Round complete!" : round ? "Your round is waiting" : "Find four squares"}</h2>
@@ -216,12 +225,12 @@ function CastleArt({ towers, pennant, lights }: { towers: number; pennant: boole
   </svg>;
 }
 export function Castle({ profile, onEvidence }: { profile: Learner; onEvidence: (id: string) => void }) {
-  const explored = new Set(catalog.filter(m => profile.completed[m.id]).map(m => worldFor(m.kind)));
+  const explored = new Set(catalog.filter(m => profile.completed[m.id]).map(m => towerFor(m.kind)));
   const pennant = !!firstKnight && !!profile.completed[firstKnight.id];
   return <><PageTitle eyebrow="The treasure room" title="Your castle">A place for keepsakes, earned skills, and the paths you’ve explored.</PageTitle>
     <section className="castle-banner field-note"><div><p className="eyebrow"><Icon name="castle" size={16} /> {profile.name}’s keep</p>
-      <h2>{explored.size ? "Look what you’ve built" : "A little castle awaits"}</h2><p className="lede">Finish a mission in each world to add its tower. Each earned skill lights a window.</p>
-      <p className="play-note">{explored.size} of {worldDefinitions.length} world towers · {profile.badges.length} of {skills.length} badge windows{pennant && " · Knight Trail pennant"}</p></div>
+      <h2>{explored.size ? "Look what you’ve built" : "A little castle awaits"}</h2><p className="lede">Towers count six classic trails, not worlds: board and notation, pieces, routes, pawn races, interactions and tactics. Each earned skill lights a window.</p>
+      <p className="play-note">{explored.size} of {towerTrails.length} trail towers · {profile.badges.length} of {skills.length} badge windows{pennant && " · Knight Trail pennant"}</p></div>
       <CastleArt towers={explored.size} pennant={pennant} lights={profile.badges.length} /></section>
     <section className="paper section-gap"><p className="eyebrow"><Icon name="spark" size={16} /> Skills</p><h2>Mastery badges</h2>
       <p className="lede">Earn each badge by solving three different activities for its skill independently, across at least two sessions. Hints and demonstrations still count as practice.</p>

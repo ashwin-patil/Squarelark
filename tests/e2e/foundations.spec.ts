@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { catalog, worldFor } from "../../src/engine";
+import { classicStart, seedProgress } from "../fixtures/progress";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const heading = (page: Page, name: string) => page.getByRole("heading", { name, exact: true });
@@ -11,41 +12,66 @@ async function createExplorer(page: Page, name: string) {
   await expect(heading(page, "Your next stop")).toBeVisible();
 }
 
-test("the foundation route teaches with cues, then connects to a replayable round and later review", async ({ page }) => {
+test("all ten playable worlds expose their full activities without empty future destinations", async ({ page }) => {
   test.setTimeout(60_000);
   await page.goto("/");
   await createExplorer(page, "Board scout");
-  await expect(heading(page, "Follow the lanterns")).toBeVisible();
+  await expect(heading(page, "Meet the pawn")).toBeVisible();
   await button(page, "Explore worlds").click();
   const worlds = page.getByRole("group", { name: "Worlds" }).getByRole("button");
-  await expect(worlds).toHaveCount(6);
-  for (const world of ["Foundation garden", "Piece Parade", "Movement Forest", "Pawn Paths", "Interactions Garden", "Tactics Trail"]) {
+  await expect(worlds).toHaveCount(10);
+  const challenges: Record<string, [string, string[]][]> = {
+    "Treasure Traders": [["Attack games", ["Attack"]]],
+    "Guardian Forest": [["Defend · Trade", ["Defend", "Trade"]]],
+    "King Rescue": [["Tactics and king safety", ["Check", "Keep your king safe"]]],
+    "Pattern Academy": [["Tactics", ["Pin", "Skewer"]]],
+    "Tactics Mountain": [["Gambit games", ["Gambit"]], ["Tactics", ["Battery", "Discovered attack", "Checkmate", "Stalemate"]]],
+  };
+  for (const world of ["Chess Playground", "Straight & Diagonal Kingdom", "Jumping Island", "Royal Village", "Vision Valley",
+    "Treasure Traders", "Guardian Forest", "King Rescue", "Pattern Academy", "Tactics Mountain"]) {
     await page.getByRole("button", { name: new RegExp(world) }).click();
     const activities = page.getByRole("region", { name: `Activities in ${world}` });
     const missions = activities.locator(".mission-link");
-    const cards = catalog.filter(m => m.kind !== "notation" && worldFor(m.kind) === world);
+    const cards = catalog.filter(m => m.kind !== "notation" && worldFor(m) === world);
     await expect(missions).toHaveCount(cards.length);
+    for (const [name, topics] of challenges[world] ?? []) {
+      const group = activities.locator(".atlas-section").filter({ has: page.getByRole("heading", { level: 3, name, exact: true }) });
+      await expect(group.getByRole("heading", { level: 4 })).toHaveText(topics);
+    }
+    if (world === "Vision Valley") {
+      await expect(button(page, "Open Vision practice")).toBeEnabled();
+      await expect(button(page, "Open Read the Move")).toBeEnabled();
+      continue;
+    }
     await expect(missions.first()).toBeEnabled();
     expect((await missions.locator("strong").allTextContents()).sort()).toEqual(cards.map(m => m.title).sort());
     await expect(activities.locator(".mission-link:disabled")).toHaveCount(0);
-    if (world === "Foundation garden") {
+    if (world === "Chess Playground") {
       for (const topic of ["Files", "Ranks", "Light and dark", "Coordinates"]) {
         await expect(activities.locator(".board-topic").filter({ has: heading(page, topic) }).getByRole("button")).toHaveCount(4);
       }
     }
-    if (world === "Piece Parade") {
-      for (const piece of ["King", "Queen", "Rook", "Bishop", "Knight", "Pawn"]) {
-        await expect(activities.locator(".piece-topic").filter({ has: heading(page, piece) }).locator(".mission-link")).toHaveCount(5);
-      }
+    for (const card of cards) {
+      if (card.kind !== "piece") continue;
+      const piece = card.answer[0].toUpperCase() + card.answer.slice(1);
+      await expect(activities.locator(".piece-topic").filter({ has: heading(page, piece) }).locator(".mission-link")).toHaveCount(5);
     }
-    if (world === "Movement Forest") {
+    if (world === "Jumping Island" || world === "Straight & Diagonal Kingdom") {
       for (const [section, kind] of [["Hungry Knight", "knight"], ["Rook Treasure Hunt", "rook"], ["Bishop Maze", "bishop"]]) {
         const links = activities.locator(".atlas-section").filter({ has: heading(page, section) }).getByRole("button");
         await expect(links).toHaveCount(cards.filter(m => m.kind === kind).length);
       }
     }
   }
-  await button(page, "Today").click();
+});
+
+test("the classic foundation route teaches with cues, then connects to a replayable round and later review", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.goto("/");
+  await expect(page.getByTestId("create-profile")).toBeVisible();
+  await page.evaluate(seedProgress, classicStart);
+  await page.reload();
+  await expect(heading(page, "Follow the lanterns")).toBeVisible();
   const stops = [
     { title: "Follow the lanterns", squares: ["c2", "c3", "c4"], guided: true },
     { title: "A column by the hedge", squares: ["f5", "f6", "f7"], guided: false },
@@ -247,10 +273,12 @@ for (const [width, height] of [[768, 1024], [1024, 768], [820, 1180], [1180, 820
   test(`foundation and vision touch controls fit ${width}x${height}`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height });
     await page.goto("/");
-    await createExplorer(page, "Tablet scout");
+    await expect(page.getByTestId("create-profile")).toBeVisible();
+    await page.evaluate(seedProgress, classicStart);
+    await page.reload();
   await button(page, "Explore worlds").tap();
   const worldCards = page.getByRole("group", { name: "Worlds" }).getByRole("button");
-  await expect(worldCards).toHaveCount(6);
+  await expect(worldCards).toHaveCount(10);
   for (const card of await worldCards.all()) {
     const bounds = await card.boundingBox();
     expect(bounds).not.toBeNull();

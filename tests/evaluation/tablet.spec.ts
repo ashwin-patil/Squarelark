@@ -24,7 +24,7 @@ async function grownups(page: Page) {
 }
 async function openMission(page: Page, mission: Mission) {
   await button(page, "Explore worlds").tap();
-  await page.getByRole("group", { name: "Worlds" }).getByRole("button", { name: new RegExp(worldFor(mission.kind)) }).tap();
+  await page.getByRole("group", { name: "Worlds" }).getByRole("button", { name: new RegExp(worldFor(mission)) }).tap();
   await page.getByRole("button").filter({ has: page.locator("strong", { hasText: new RegExp(`^${mission.title}$`) }) }).tap();
   await expect(heading(page, mission.title)).toBeVisible();
 }

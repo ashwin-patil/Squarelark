@@ -1,5 +1,6 @@
 import { catalog, isVision, missionById, movementActivities, pieceTeachingOrder, visionRoundSize, type Mission } from "./engine";
 import type { Learner } from "./learning";
+import { isVisionJourneyStop, journeyStops, stopsFor } from "./journey";
 
 export const foundationTopics = [
   { conceptId: "board.files", title: "Files", activities: ["file-01", "file-02", "square-03", "file-03"] },
@@ -16,6 +17,10 @@ const laterSteps = [...pieceTopics.flatMap(topic => topic.activities), ...catalo
 type Recommendation = { kind: "foundation" | "review" | "explore"; mission: Mission } | { kind: "vision" };
 
 export function recommend(profile: Learner, sessionId?: string): Recommendation {
+  const route = stopsFor(profile.journey);
+  const current = route[profile.journey.cursor];
+  if (route === journeyStops && current && !isVisionJourneyStop(current) &&
+    (current.kind === "piece" || current.kind === "movement")) return { kind: "explore", mission: current };
   const first = firstSteps.find(id => !profile.completed[id]);
   if (first) return { kind: "foundation", mission: missionById(first) };
   const round = profile.vision.round;

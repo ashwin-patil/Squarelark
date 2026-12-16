@@ -1,6 +1,6 @@
 # Curriculum author guide
 
-[SQ-03](https://github.com/ashwin-patil/Squarelark/issues/23) adds a recommendation map, not a new route. [The map](../src/curriculumMap.ts) has no learner input or writes. Its order does not replace [Today](../src/curriculum.ts), the [39-stop journey](CONNECTED_JOURNEY.md), the Daily pool or access to any world.
+[SQ-03](https://github.com/ashwin-patil/Squarelark/issues/23) adds a recommendation map, not a new route. [The map](../src/curriculumMap.ts) has no learner input or writes. Its order does not replace [Today](../src/curriculum.ts), the [versioned journey](CONNECTED_JOURNEY.md), the Daily pool or access to any world.
 
 ## Look up an exercise
 
@@ -17,7 +17,7 @@ const suggestions = curriculum.recommendedOrder;
 | Field | Meaning |
 |---|---|
 | `conceptId` | Stable teaching goal, not a title, world, badge, event or skill. For example, `board.files` includes `square-03`, while `board.coordinates` includes `square-01`. Both retain the saved skill `board`. |
-| `worldId`, `mode` | World ID from the [engine](../src/engine.ts), not its display name. `world` covers 164 published activities. Foundation also has 12 `round` and 64 `parent` targets under `vision.coordinates`. `vision-a4` and `parent-vision-a4` are separate; only the former advances a round. `curriculum.freeBoard` has no activity ID, concept, score or completion. |
+| `worldId`, `mode` | Readiness world ID from the [engine](../src/engine.ts), not a display name, tower or saved identity. `world` covers 164 published activities. Vision Valley also has 12 `round` and 64 `parent` targets under `vision.coordinates`. `vision-a4` and `parent-vision-a4` are separate; only the former advances a round. `curriculum.freeBoard` has no activity ID, concept, score or completion. |
 | `stage`, `difficulty` | Teaching purpose (`introduce`, `practice`, `recall`, `apply`) and estimated task demand (`introductory`, `standard`, `challenge`). These are editorial choices, not readiness thresholds or the four notation menu stages. A guided promotion can introduce a challenging topic. |
 | `side`, `format` | Learner's moving color, not screen orientation. Read the Move uses the turn **after** setup. Recognition, coordinates and danger selection have no mover (`none`). Movement distinguishes `trace` from `destinations`; other formats use the mission kind. |
 | `variant` | `guided` reveals the solution; `example` offers an independent attempt; `transfer` links a changed board to an example by versioned `from` and has its own stable variant ID. A prompt is not evidence of how a learner solved it. |

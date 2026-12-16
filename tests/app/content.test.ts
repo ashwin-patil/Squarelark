@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { activities, canJump, isDark, squares, validateActivities } from "../../src/game";
 import { buildCurriculum, curriculum, curriculumPlan, type Concept } from "../../src/curriculumMap";
-import { catalog, dailyCatalog, isGuided, missionById, missionSkills, pieceTeachingOrder, registeredMissions, validateCatalog, worldDefinitions, type Mission } from "../../src/engine";
+import { catalog, dailyCatalog, isGuided, missionById, missionSkills, pieceTeachingOrder, readinessLevels, registeredMissions, validateCatalog, worldDefinitions, type Mission } from "../../src/engine";
+import { isVisionJourneyStop, journeyStops } from "../../src/journey";
 import { originalDaily, originalWorlds, recognition, rounds } from "../fixtures/curriculum";
 
 const extra: Mission = {
@@ -45,7 +46,7 @@ describe("published activity identities", () => {
       expect(mapped.map(m => m.activityId).sort()).toEqual(registeredMissions.map(m => m.id).sort());
       for (const { id, guided, skill } of originalWorlds) {
         const mission = missionById(id);
-        const world = worldDefinitions.find(w => w.kinds.some(kind => kind === mission.kind));
+        const world = worldDefinitions.find(w => w.activities.includes(mission));
         const entry = curriculum.lookup(ref(id));
         expect(entry, id).toMatchObject({ ...ref(id), worldId: world?.id, mode: "world" });
         expect(entry.variant.kind === "guided", id).toBe(guided);
@@ -79,9 +80,41 @@ describe("published activity identities", () => {
 
     it("accepts a solvable extension even if registered first, without changing previous identities", () => {
       const extended = buildCurriculum([pack, ...curriculumPlan], validateCatalog(available));
-      expect(extended.lookup(ref(extra.id))).toMatchObject({ conceptId: pack.id, worldId: "movement" });
+      expect(extended.lookup(ref(extra.id))).toMatchObject({ conceptId: pack.id, worldId: "jumps" });
       expect(extended.recommendedOrder.indexOf(pack.id)).toBeGreaterThan(extended.recommendedOrder.indexOf("movement.knight"));
       for (const m of registeredMissions) expect(extended.lookup(ref(m.id))).toEqual(curriculum.lookup(ref(m.id)));
+    });
+
+    it("exposes only playable worlds and places every published activity exactly once (SQ-07 AC-01)", () => {
+      const registered = readinessLevels.flatMap(level => level.worlds.map(world => world.id));
+      expect(new Set(registered).size).toBe(16);
+      expect(readinessLevels.map(level => level.worlds.length)).toEqual([4, 4, 4, 4]);
+      expect(worldDefinitions.map(world => world.id)).toEqual(registered.slice(0, 10));
+      const exposed = worldDefinitions.flatMap(world => world.activities.map(m => m.id));
+      expect(exposed.sort()).toEqual(catalog.map(m => m.id).sort());
+      expect(worldDefinitions.every(world => world.activities.length > 0)).toBe(true);
+    });
+
+    it("teaches the right shape, guided copy, independent trace and new board in prerequisite order (SQ-07 AC-01)", () => {
+      const seen = new Set<string>();
+      for (const [i, stop] of journeyStops.entries()) {
+        const entry = curriculum.lookup(ref(isVisionJourneyStop(stop) ? "vision-a4" : stop.id));
+        for (const prerequisite of curriculumPlan.find(c => c.id === entry.conceptId)!.prerequisites) {
+          expect(seen.has(prerequisite), `${prerequisite} before ${entry.conceptId}`).toBe(true);
+        }
+        seen.add(entry.conceptId);
+        if (stop.kind !== "piece") continue;
+        const [guide, independent, transfer] = journeyStops.slice(i + 1, i + 4);
+        for (const move of [guide, independent, transfer]) {
+          expect(move).toMatchObject({ kind: "movement", piece: stop.answer, objective: "trace" });
+        }
+        expect(guide).toMatchObject({ guided: true });
+        expect(independent).toMatchObject({ guided: false });
+        expect(curriculum.lookup(ref(transfer.id)).variant).toMatchObject({ kind: "transfer", from: ref(independent.id) });
+      }
+      for (const piece of pieceTeachingOrder) expect(seen.has(`movement.${piece}`)).toBe(true);
+      expect([...seen].slice(-2)).toEqual(["tactic.king-safety", "tactic.check"]);
+      expect(journeyStops.some(stop => stop.kind === "notation" || stop.kind === "fork")).toBe(false);
     });
 
     it("rejects missing prerequisites, indirect cycles, duplicate concepts and incomplete registration", () => {

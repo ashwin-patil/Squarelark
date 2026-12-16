@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import {
-  actions, challengeTopics, correctMovementTrace, exactTargets, initialPosition, isGuided, lessons, movementDemonstration, movementPaths, movementRules, opponent, pieceNames, solution, step, targetSquares, worldFor,
+  actions, challengeTopics, correctMovementTrace, exactTargets, initialPosition, isGuided, lessons, movementDemonstration, movementPaths, movementRules, opponent, pieceNames, solution, step, targetSquares,
   type Action, type Mission,
 } from "../engine";
 import { type Orientation } from "../game";
@@ -33,7 +33,7 @@ type Props = PlayerCallbacks & {
   back: string;
   firstTrophy: boolean;
   introduced: boolean;
-  journey?: JourneyCelebration & { insideStop?: boolean };
+  journey?: JourneyCelebration & { insideStop?: boolean; currentWorld?: string };
   onDoneForNow?: () => void;
   onReplayJourney?: () => void;
   onExplore?: () => void;
@@ -399,9 +399,9 @@ export default function MissionPlayer({ mission: m, trail, back, firstTrophy, in
       ? <><p className="journey-crossing">You’ve completed the recommended adventure.</p>
         <div className="actions-row"><button className="primary" onClick={onReplayJourney}><Icon name="replay" size={16} /> Replay adventure</button>
           <button className="secondary" onClick={onExplore}>Explore worlds <Icon name="arrow" size={16} /></button></div></>
-      : <><p className="journey-crossing">{journey.insideStop ? `Next in this round: ${journey.nextTitle}.` : journey.nextWorld && journey.nextWorld !== worldFor(m.kind)
+      : <><p className="journey-crossing">{journey.insideStop ? `Next in this round: ${journey.nextTitle}.` : journey.nextWorld && journey.nextWorld !== journey.currentWorld
         ? `The path now winds into ${journey.nextWorld}.` : `Next on your journey: ${journey.nextTitle}.`}</p>
-        {journey.nextWorld && journey.nextWorld !== worldFor(m.kind) && <p>Next activity: {journey.nextTitle}.</p>}
+        {journey.nextWorld && journey.nextWorld !== journey.currentWorld && <p>Next activity: {journey.nextTitle}.</p>}
         {journey.lengthReached && <p>Your {journey.outingLength}-stop outing is complete. You can stop here or deliberately continue.</p>}
         <div className="actions-row"><button className="primary" onClick={onNext}>{journey.lengthReached ? "Keep going" : `Next: ${journey.nextTitle}`} <Icon name="arrow" size={16} /></button>
           <button className="text-action" onClick={onDoneForNow}>Done for now</button></div>

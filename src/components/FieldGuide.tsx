@@ -2,7 +2,7 @@ import { useState, useEffect, type FormEvent } from "react";
 import { activities, orientations, type Orientation } from "../game";
 import type { Piece as BoardPiece, Mission } from "../engine";
 import { foundationTopics, recommend } from "../curriculum";
-import { isVisionJourneyStop, journeyStops, journeyWorld } from "../journey";
+import { classicStops, destinationFor, isVisionJourneyStop, stopsFor, journeyWorld } from "../journey";
 import type { Learner as Profile, LearningState as State } from "../learning";
 
 type Piece = BoardPiece["type"];
@@ -143,7 +143,7 @@ export function Hero() {
     <Landscape />
     <div className="hero-copy"><span className="hero-overline"><span className="rule" /> The Squarelark field guide</span>
       <h1 id="hero-title" tabIndex={-1}>Your first chess moves,<br /><em>at your pace.</em></h1>
-      <span className="hero-caption"><Icon name="trail" size={16} /> Start in Foundation garden, or pick any trail.</span>
+      <span className="hero-caption"><Icon name="trail" size={16} /> Start in Chess Playground, or pick any trail.</span>
     </div>
   </section>;
 }
@@ -168,10 +168,10 @@ export function ProfilePicker({ state, onChoose, onCreate }: { state: State; onC
         <button type="submit" className="primary" data-testid="create-profile">Create explorer <Icon name="arrow" size={17} /></button>
       </form>
     </section>
-    <aside className="field-note"><p className="eyebrow"><Icon name="book" size={17} /> Field notes</p><h2>A peek at the trail</h2><ol className="trail-overview">
-      <li><span>01</span><div><strong>Explore the board</strong><small>Follow lanterns through rows and columns.</small></div></li>
-      <li><span>02</span><div><strong>Play Vision practice</strong><small>Find squares from either side.</small></div></li>
-      <li><span>03</span><div><strong>Meet the pieces</strong><small>Find a favorite and try a move.</small></div></li>
+    <aside className="field-note"><p className="eyebrow"><Icon name="book" size={17} /> Field notes</p><h2>How new explorers start</h2><ol className="trail-overview">
+      <li><span>01</span><div><strong>Find the pawn and move it</strong><small>Follow the arrow, then try on your own.</small></div></li>
+      <li><span>02</span><div><strong>Explore the board</strong><small>Follow lanterns through rows and columns.</small></div></li>
+      <li><span>03</span><div><strong>Meet more pieces</strong><small>Try their moves before Vision practice.</small></div></li>
     </ol><p className="note-foot"><Icon name="leaf" size={16} /> No timers. Hints are always welcome.</p></aside>
   </div>;
 }
@@ -185,7 +185,8 @@ export function Today({ profile, sessionId, onStart, onVision, onTrail, onJourne
   const titleFor = { foundation: "Board Explorer", review: "Back to the board", explore: "Meet the pieces and try their moves", vision: "Vision practice" };
   const all = foundationTopics.flatMap(topic => topic.activities);
   const explored = all.filter(id => profile.completed[id]).length;
-  const journeyStop = journeyStops[profile.journey.cursor];
+  const route = stopsFor(profile.journey);
+  const journeyStop = route[profile.journey.cursor];
   const journeyComplete = !journeyStop;
   const outingComplete = profile.journey.outingProgress >= profile.settings.sessionLength;
   const sameStop = Boolean(
@@ -196,7 +197,7 @@ export function Today({ profile, sessionId, onStart, onVision, onTrail, onJourne
   );
   const practiceLabel = recommended.kind === "vision" ? "Open Vision practice" : recommended.kind === "review" ? "Revisit the board" : "Practice this activity";
   const openRecommended = () => recommended.kind === "vision" ? onVision() : onStart(recommended.mission);
-  const pathAside = <aside className="field-note"><p className="eyebrow"><Icon name="leaf" size={16} /> Your path</p><h2>Foundation garden</h2>
+  const pathAside = <aside className="field-note"><p className="eyebrow"><Icon name="leaf" size={16} /> Play anytime</p><h2>Board clues</h2>
     <ol className="trail-overview">{foundationTopics.map((topic, index) => <li key={topic.title}><span>{index + 1}</span><div><strong>{topic.title}</strong>
       <small>{topic.activities.filter(id => profile.completed[id]).length} of {topic.activities.length} explored</small></div></li>)}
       <li><span><Icon name="flag" size={15} /></span><div><strong>Vision practice</strong><small>Find squares from both sides.</small></div></li></ol>
@@ -205,7 +206,8 @@ export function Today({ profile, sessionId, onStart, onVision, onTrail, onJourne
   const journeyCard = <section className="paper journey-entry">
     <p className="eyebrow"><Icon name={journeyComplete ? "flag" : "trail"} size={16} /> {journeyComplete ? "Adventure complete" : sameStop ? `Continue your adventure · ${titleFor[recommended.kind]}` : "Continue your adventure"}</p>
     <h2>{journeyComplete ? "You’ve reached the end of the recommended route." : journeyStop.title}</h2>
-    <p className="lede">{journeyComplete ? "Replay the route or explore any world." : `${journeyWorld(journeyStop)} · Your place is saved for ${displayName(profile)}.`}</p>
+    <p className="lede">{journeyComplete ? "Replay the route or explore any world." :
+      `${route === classicStops ? "Classic journey" : destinationFor(journeyStop).level} · ${journeyWorld(journeyStop, profile.journey)} · Your place is saved for ${displayName(profile)}.`}</p>
     {outingComplete && !journeyComplete && <p className="journey-length-note" role="status">That’s your grown-up’s outing length of {profile.settings.sessionLength} stops. You can stop here or deliberately continue.</p>}
     <div className="actions-row">
       <button className="primary" disabled={profile.settings.paused} data-testid="continue-journey" onClick={onJourney}>
@@ -225,7 +227,7 @@ export function Today({ profile, sessionId, onStart, onVision, onTrail, onJourne
       <div className="spread"><section className="paper">
         <p className="eyebrow"><Icon name="trail" size={16} /> Side practice · {titleFor[recommended.kind]}</p>
         <h2>{title}</h2>
-        <p className="lede">{recommended.kind === "foundation" ? "Get to know the board in Foundation garden. Then use what you found in Vision practice."
+        <p className="lede">{recommended.kind === "foundation" ? "Get to know the board in Chess Playground. Then use what you found in Vision practice."
           : recommended.kind === "review" ? "Try a different board puzzle to remember what you learned."
           : recommended.kind === "explore" ? "Try something new. We’ll come back to the board along the way."
           : "Place four markers, one at a time. Try either side of the board."}</p>

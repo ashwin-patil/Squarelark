@@ -104,7 +104,7 @@ function side(m: Mission): "white" | "black" | "none" {
 function resolveExercise(item: Exercise, id: string, m: Mission) {
   if (isGuided(m) !== (item.variant.kind === "guided")) throw new Error(`Guidance mismatch: ${m.id}`);
   return {
-    ...item, conceptId: id, worldId: worldDefinitionFor(m.kind).id, side: side(m),
+    ...item, conceptId: id, worldId: worldDefinitionFor(m).id, side: side(m),
     mode: isParentVision(m.id) ? "parent" : isVision(m.id) ? "round" : "world",
     format: m.kind === "movement" ? m.objective : m.kind,
   } as const;
