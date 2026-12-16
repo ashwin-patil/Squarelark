@@ -20,7 +20,7 @@ export { Board } from "./board/Board";
 export type PlayerCallbacks = {
   initialHelp?: Assistance;
   onHelp: (mode: Assistance) => Promise<boolean>;
-  onRecord: (events: AttemptEvent[]) => Promise<boolean>;
+  onRecord: (event: AttemptEvent) => Promise<boolean>;
   onNext: () => void;
   onBack: () => void;
 };
@@ -39,7 +39,7 @@ type Props = PlayerCallbacks & {
   onExplore?: () => void;
   vision?: { orientation: Orientation; onOrient: (orientation: Orientation) => void; showCoordinates: boolean; onCoordinates: (shown: boolean) => void; last: boolean; mode: "round" | "parent" };
 };
-export type AttemptEvent = Pick<RecordInput, "id" | "assistance" | "outcome" | "now" | "visionMode">;
+export type AttemptEvent = Pick<RecordInput, "id" | "assistance" | "outcome" | "now">;
 type Move = Extract<Action, { from: string }>;
 
 function PieceChoices({ mission, demonstrated, locked, onPick }: {
@@ -69,7 +69,7 @@ export default function MissionPlayer({ mission: m, trail, back, firstTrophy, in
   const [help, setHelp] = useState<0 | 1 | 2>(initialHelp === "demonstrated" ? 2 : initialHelp === "hinted" ? 1 : 0);
   const [message, setMessage] = useState("");
   const [done, setDone] = useState(false);
-  const [pending, setPending] = useState<{ events: AttemptEvent[]; accept: () => void } | null>(null);
+  const [pending, setPending] = useState<{ event: AttemptEvent; accept: () => void } | null>(null);
   const [traceError, setTraceError] = useState<TraceErrorVisual | null>(null);
   const [illegalMove, setIllegalMove] = useState<IllegalMoveVisual | null>(null);
   const [moveAnimation, setMoveAnimation] = useState<MoveAnimation | null>(null);
@@ -177,20 +177,19 @@ export default function MissionPlayer({ mission: m, trail, back, firstTrophy, in
     if (busy.current) return;
     busy.current = true;
     try {
-      if (await onRecord(action.events)) { setPending(null); action.accept(); }
+      if (await onRecord(action.event)) { setPending(null); action.accept(); }
       else setPending(action);
     } finally { busy.current = false; }
   }
-  function record(won: boolean, accept: () => void) {
+  function record(outcome: AttemptEvent["outcome"], accept: () => void) {
     if (!open || busy.current) return;
     const assistance: Assistance = isGuided(m) || help === 2 ? "demonstrated" : help === 1 ? "hinted" : "independent";
-    const event = (outcome: AttemptEvent["outcome"]): AttemptEvent => ({ id: crypto.randomUUID(), now: new Date(), outcome, assistance,
-      ...(vision ? { visionMode: vision.mode } : {}) });
-    void submit({ events: won ? [event("practice"), event("completed")] : [event("practice")], accept: () => { accept(); if (won) setDone(true); } });
+    const event = { id: crypto.randomUUID(), now: new Date(), outcome, assistance };
+    void submit({ event, accept: () => { accept(); if (outcome === "completed") setDone(true); } });
   }
   function check(answers: string[]) {
     const won = exactTargets(m, answers);
-    record(won, () => {
+    record(won ? "completed" : "wrong-answer", () => {
       if (won) setInvalidStreak(0);
       else setInvalidStreak(n => n + 1);
       setMessage(won ? "" : vision ? `That was ${answers[0]}. Try again, or look for the file and rank.` : "Have another look. You can change your selection and try again.");
@@ -216,7 +215,7 @@ export default function MissionPlayer({ mission: m, trail, back, firstTrophy, in
     const blackMoving = blackAction && "from" in blackAction ? afterWhite.pieces.find(p => p.square === blackAction.from) : undefined;
     const blackCaptured = blackAction && "from" in blackAction ? afterWhite.pieces.find(p => p.square === blackAction.to) : undefined;
 
-    record(next.result === "won", () => {
+    record(next.result === "won" ? "completed" : next.result === "playing" ? "progress" : "unsolved", () => {
       clearTransientVisuals();
       setInvalidStreak(0);
       setPosition(next);
@@ -255,6 +254,10 @@ export default function MissionPlayer({ mission: m, trail, back, firstTrophy, in
       move(action, dropPoint);
       return;
     }
+    record("illegal-move", () => showIllegalFeedback(from, to, input));
+  }
+
+  function showIllegalFeedback(from: string, to: string, input: "tap" | "drag" | "keyboard") {
     const piece = position.pieces.find(p => p.square === from);
     setSelected([from]);
     setInvalidStreak(n => n + 1);
@@ -319,7 +322,7 @@ export default function MissionPlayer({ mission: m, trail, back, firstTrophy, in
     const won = correctMovementTrace(m, selected);
     const validPaths = targets.flatMap(to => movementPaths(m, to));
     const mistake = won ? null : classifyTraceMistake(m.piece, selected, validPaths, m.from);
-    record(won, () => {
+    record(won ? "completed" : "bad-trace", () => {
       if (won) {
         clearTransientVisuals();
         setInvalidStreak(0);
@@ -393,7 +396,7 @@ export default function MissionPlayer({ mission: m, trail, back, firstTrophy, in
     <h3 ref={success} tabIndex={-1}>{vision ? `Marker placed on ${targets[0]}!` : firstTrophy ? "Your first knight trophy!" : "Nicely explored!"}</h3>
     <p>{vision ? "Leave whenever you’re ready. Your markers count as practice." : firstTrophy ? "You’ve earned a trophy and a golden pennant for your castle." : "Stay a moment, or see what’s next on your trail."}</p>
     {journey ? journey.complete
-      ? <><p className="journey-crossing">You’ve completed the recommended adventure. Your progress and rewards are saved.</p>
+      ? <><p className="journey-crossing">You’ve completed the recommended adventure.</p>
         <div className="actions-row"><button className="primary" onClick={onReplayJourney}><Icon name="replay" size={16} /> Replay adventure</button>
           <button className="secondary" onClick={onExplore}>Explore worlds <Icon name="arrow" size={16} /></button></div></>
       : <><p className="journey-crossing">{journey.nextWorld && journey.nextWorld !== worldFor(m.kind)
@@ -435,7 +438,7 @@ export default function MissionPlayer({ mission: m, trail, back, firstTrophy, in
           <p className="eyebrow"><Icon name="leaf" size={16} /> Your turn</p>
           <h2>{objectives[m.kind]}</h2>
           <p className="play-note">Both colors have the same shapes. Choose either {m.answer}.</p>
-          <PieceChoices mission={m} locked={!open} demonstrated={help === 2 || done} onPick={p => record(p === m.answer, () => setMessage(`That’s the ${p}. Let’s look for the ${m.answer} together.`))} />
+          <PieceChoices mission={m} locked={!open} demonstrated={help === 2 || done} onPick={p => record(p === m.answer ? "completed" : "wrong-answer", () => setMessage(`That’s the ${p}. Let’s look for the ${m.answer} together.`))} />
           {feedbackBox}
           {pending ? <div className="retry-note" role="alert"><p>Your last action hasn’t been saved. Your board is waiting here.</p><button className="secondary" onClick={() => void submit(pending)}>Retry saving this action</button></div> : controls}
           {celebration}

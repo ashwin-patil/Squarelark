@@ -89,6 +89,7 @@ test("world missions use selection, blockers, forks and pawn turns without revea
   await page.setViewportSize(viewport);
   await expect(square(page, "d1")).toHaveAccessibleName(/highlighted goal/);
   await square(page, "a1").click(); await square(page, "a4").click();
+  await expect(page.getByText(/doesn’t quite fit/)).toBeVisible();
   await expect(page.getByText("Moves: 0 of 3 · 2 goals left", { exact: true })).toBeVisible();
   await square(page, "d1").focus(); await page.keyboard.press("Enter");
   await expect(page.getByText("Moves: 1 of 3 · 1 goal left", { exact: true })).toBeVisible();

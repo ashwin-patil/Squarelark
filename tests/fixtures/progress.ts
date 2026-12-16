@@ -1,4 +1,5 @@
-import { originalWorlds, rounds } from "./curriculum";
+import { originalDaily, originalWorlds, rounds } from "./curriculum";
+import type { LearningState } from "../../src/learning";
 
 // Raw wire records, not exports made with today's profile, award or migration code.
 const fern = { id: "fern", name: "Fern", avatar: "owl" };
@@ -95,7 +96,34 @@ const replayed = {
     history: [...finishedHistory, { ...completion("file-01", "again", "board", "demonstrated"), journeyPosition: 0, journeyRun: 1 }],
   }],
 };
-export const saves = { v1, v2, v3, v4, replayed };
+const legacyPair = {
+  ...v4, profiles: [{
+    ...inRound, history: [
+      { ...jumps[0], id: "unclassified", outcome: "practice" },
+      ...inRound.history,
+      { ...completion("piece-02", "outing", "pieces", "hinted"), id: "unfinished", outcome: "practice" },
+    ],
+  }, finished],
+};
+export const saves = { v1, v2, v3, v4, replayed, legacyPair };
+
+export function dailyHistory(withPair: boolean) {
+  const history = originalDaily.filter(m => m.id !== "rook-05").map(m =>
+    completion(m.id, "first", m.skill, m.guided ? "demonstrated" : "independent"));
+  if (withPair) {
+    const solve = completion("rook-05", "return", "rook");
+    history.push({ ...solve, id: "pair", outcome: "practice" }, solve);
+  }
+  return {
+    ...base, version: 4, profiles: [{
+      ...inRound, history, badges: [], adventure: null, pendingHelp: {},
+      introduced: ["piece", "coordinate", "knight", "rook", "bishop", "danger", "fork", "pawn"],
+      completed: Object.fromEntries(history.map(e => [e.activityId, e.assistance])),
+      vision: { orientation: "white", round: null },
+      journey: { start: 0, cursor: 0, outingProgress: 0, run: 0 },
+    }],
+  };
+}
 
 export async function seedProgress(saved: unknown) {
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -110,6 +138,21 @@ export async function seedProgress(saved: unknown) {
       tx.objectStore("progress").put(saved, "local");
       tx.oncomplete = () => resolve();
       tx.onabort = () => reject(tx.error);
+    });
+  } finally { db.close(); }
+}
+
+export async function readProgress(): Promise<LearningState> {
+  const db = await new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open("squarelark", 1);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  try {
+    return await new Promise<LearningState>((resolve, reject) => {
+      const read = db.transaction("progress").objectStore("progress").get("local");
+      read.onsuccess = () => resolve(read.result);
+      read.onerror = () => reject(read.error);
     });
   } finally { db.close(); }
 }

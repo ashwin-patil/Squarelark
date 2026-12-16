@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
+import { readProgress } from "../fixtures/progress";
 
 async function startTrail(page: Page) {
   await page.locator("summary").filter({ hasText: "The Knight Trail" }).click();
@@ -21,6 +22,9 @@ test("production cache reloads and completes a saved explorer's mission offline"
   await page.reload();
   await expect(page.getByRole("button", { name: "Switch profile: Offline explorer" })).toBeVisible();
   await startTrail(page);
+  await page.getByRole("button", { name: "Queen", exact: true }).click();
+  await expect(page.getByText(/That’s the queen/)).toBeVisible();
+  await page.getByRole("button", { name: "Get a hint", exact: true }).click();
   await page.getByRole("button", { name: "Knight", exact: true }).click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByTestId("square-d4").click();
@@ -29,6 +33,9 @@ test("production cache reloads and completes a saved explorer's mission offline"
   await page.reload();
   await startTrail(page);
   await expect(page.getByRole("heading", { name: "The hungry knight", exact: true })).toBeVisible();
+  expect((await page.evaluate(readProgress)).profiles[0].history.map(e => [e.diagnostic, e.assistance])).toEqual([
+    ["wrong-answer", "independent"], ["solved", "hinted"], ["solved", "demonstrated"],
+  ]);
 });
 
 test("new production assets wait for old windows to close and preserve IndexedDB progress", async ({ context, page }) => {

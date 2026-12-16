@@ -211,14 +211,14 @@ export default function Home() {
     if (ongoing.current?.key !== a.key || current.current?.activeId !== a.profileId) return Promise.resolve(false);
     return persist(s => retainHelp(s, a.profileId, a.mission.id, mode));
   }
-  async function record(a: Outing, events: AttemptEvent[]) {
+  async function record(a: Outing, event: AttemptEvent) {
     if (ongoing.current?.key !== a.key || current.current?.activeId !== a.profileId) return false;
-    return persist(s => events.reduce((s, event) => recordEvent(s, a.profileId, {
+    return persist(s => recordEvent(s, a.profileId, {
       ...event, activityId: a.mission.id, sessionId: a.sessionId, adventureId: a.adventureId, visionRoundId: a.visionRoundId,
       visionMode: a.source === "parentVision" ? "parent" : a.source === "vision" ? "round" : undefined,
       ...(a.source === "journey" && a.journeyPosition !== undefined && event.outcome === "completed" &&
         (!isVision(a.mission.id) || a.visionCursor === visionRoundSize - 1) ? { journeyPosition: a.journeyPosition } : {}),
-    }), s));
+    }));
   }
   function continueOuting(a: Outing) {
     const p = activeLearner(current.current);
@@ -263,7 +263,7 @@ export default function Home() {
           {active?.settings.paused && screen !== "profiles" && <p className="storage-warning" role="status">Play is paused for {active.name}. Your journal and castle are still here. A grown-up can resume play in settings.</p>}
           {lesson && active ? lesson.mission.kind === "notation" ? <NotationPlayer key={lesson.key} mission={lesson.mission}
             initialHelp={active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
-            onBack={() => show(lesson.source === "journey" ? "journey" : "notation")} onRecord={events => record(lesson, events)} onNext={() => continueOuting(lesson)}
+            onBack={() => show(lesson.source === "journey" ? "journey" : "notation")} onRecord={event => record(lesson, event)} onNext={() => continueOuting(lesson)}
             backLabel={lesson.source === "journey" ? "Back to journey" : undefined}
             journey={lesson.source === "journey" ? {
               nextTitle: journeyNext?.title, nextWorld: journeyNext ? journeyWorld(journeyNext) : undefined,
@@ -286,7 +286,7 @@ export default function Home() {
               last: lesson.source === "parentVision" || lesson.visionCursor === visionRoundSize - 1,
               mode: lesson.source === "parentVision" ? "parent" : "round",
             } : undefined}
-            onBack={() => show(lesson.source === "journey" ? "journey" : lesson.source === "trail" ? "today" : lesson.source === "parentVision" ? "vision" : lesson.source)} onRecord={events => record(lesson, events)} onNext={() => continueOuting(lesson)} />
+            onBack={() => show(lesson.source === "journey" ? "journey" : lesson.source === "trail" ? "today" : lesson.source === "parentVision" ? "vision" : lesson.source)} onRecord={event => record(lesson, event)} onNext={() => continueOuting(lesson)} />
             : screen === "grownups" ? <><GrownUps key={`${active?.id}-${refreshKey}`} state={state} temporary={temporary} profile={active} onStore={persist} onProfiles={() => show("profiles")}
               onJournal={() => void openTab("journal")} onCastle={() => show("castle")} onReplaced={() => { setVisit(crypto.randomUUID()); show("profiles"); }} />
               {!active && <button className="back-action section-gap" onClick={() => show("profiles")}>Back to explorers</button>}</>

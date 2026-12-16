@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { dailyCatalog, dailyKinds, isGuided, isParentVision, isVision, kinds, missionById, missionSkills, skills, visionRoundIds, visionRoundSize, type Kind, type SkillId } from "./engine";
+import { dailyCatalog, dailyKinds, isGuided, isParentVision, isVision, kinds, missionById, missionSkills, skills, visionRoundIds, visionRoundSize, type Kind, type Mission, type SkillId } from "./engine";
 import { orientations, type Orientation } from "./game";
-import { notationStages, type NotationStage } from "./notation";
+import { notationStages, notationTopic, type NotationStage } from "./notation";
 import { isVisionJourneyStop, journeyPositionFor, journeyStops } from "./journey";
 
 const assistance = z.enum(["independent", "hinted", "demonstrated"]);
@@ -10,7 +10,7 @@ const dateKey = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(s => {
   const parsed = new Date(`${s}T12:00:00Z`);
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === s;
 }, "Invalid calendar date");
-const eventSchema = z.strictObject({
+const previousEventSchema = z.strictObject({
   id: z.string().min(1), activityId: z.string().min(1), contentVersion: z.literal(1),
   title: z.string().min(1), skills: z.array(z.string()).min(1),
   timestamp: z.string().datetime(), localDate: dateKey, timezoneOffset: z.number().int().min(-840).max(840),
@@ -18,6 +18,9 @@ const eventSchema = z.strictObject({
   journeyPosition: z.number().int().nonnegative().optional(), journeyRun: z.number().int().nonnegative().optional(),
   vision: z.strictObject({ roundId: z.string().min(1).optional(), orientation: z.enum(orientations), mode: z.enum(["round", "parent"]).default("round") }).optional(),
 });
+const diagnostic = z.enum(["wrong-answer", "bad-trace", "illegal-move", "progress", "unsolved", "solved"]);
+type PracticeDiagnostic = Exclude<z.infer<typeof diagnostic>, "solved">;
+const eventSchema = previousEventSchema.extend({ diagnostic: diagnostic.optional() });
 const badgeSchema = z.strictObject({ id: z.string(), evidence: z.array(z.string()).min(3), awardedAt: z.string().datetime() });
 const adventureSchema = z.strictObject({
   id: z.string().min(1), localDate: dateKey, missionIds: z.array(z.string()).min(4).max(5),
@@ -27,7 +30,7 @@ const previousProfileSchema = z.strictObject({
   id: z.string().min(1), name: z.string().max(24), avatar: z.enum(["owl", "fox", "frog"]),
   completed: z.record(z.string(), assistance),
   pendingHelp: z.record(z.string(), assistance),
-  history: z.array(eventSchema), introduced: z.array(z.enum(kinds as [Kind, ...Kind[]])),
+  history: z.array(previousEventSchema), introduced: z.array(z.enum(kinds as [Kind, ...Kind[]])),
   badges: z.array(badgeSchema), milestones: z.array(z.string()),
   adventure: adventureSchema.nullable(),
   settings: z.strictObject({ paused: z.boolean(), sessionLength: z.union([z.literal(4), z.literal(5)]) }),
@@ -42,10 +45,14 @@ const journeySchema = z.strictObject({
   run: z.number().int().nonnegative(),
 });
 const previousCurrentProfileSchema = previousProfileSchema.extend({ vision: visionSchema, notationStage: z.enum(notationStages).default("basics") });
-const profileSchema = previousCurrentProfileSchema.extend({ journey: journeySchema });
-const stateSchema = z.strictObject({
+const previousV4ProfileSchema = previousCurrentProfileSchema.extend({ journey: journeySchema });
+const previousV4StateSchema = z.strictObject({
   version: z.literal(4), revision: z.number().int().nonnegative(), activeId: z.string().nullable(),
-  profiles: z.array(profileSchema),
+  profiles: z.array(previousV4ProfileSchema),
+});
+const profileSchema = previousV4ProfileSchema.extend({ history: z.array(eventSchema) });
+const stateSchema = previousV4StateSchema.extend({
+  version: z.literal(5), profiles: z.array(profileSchema),
 });
 const previousV3StateSchema = z.strictObject({
   version: z.literal(3), revision: z.number().int().nonnegative(), activeId: z.string().nullable(),
@@ -58,21 +65,54 @@ const previousStateSchema = z.strictObject({
 export type Learner = z.infer<typeof profileSchema>;
 export type LearningEvent = z.infer<typeof eventSchema>;
 export type LearningState = z.infer<typeof stateSchema>;
+function supportsPractice(mission: Mission, value: PracticeDiagnostic) {
+  switch (mission.kind) {
+    case "piece": case "coordinate": case "danger": return value === "wrong-answer";
+    case "movement": return value === (mission.objective === "trace" ? "bad-trace" : "wrong-answer");
+    case "notation": return value === "illegal-move" || value === "wrong-answer" || (value === "progress" && notationTopic(mission).stage === "records");
+    case "knight": case "rook": case "bishop": case "pawn":
+      return value === "illegal-move" || value === "unsolved" || (value === "progress" && (mission.kind === "pawn" || mission.maxMoves > 1));
+    case "interaction": case "tactic": case "fork": return value === "illegal-move" || value === "unsolved";
+  }
+}
 const emptyVision = (): Learner["vision"] => ({ orientation: "white", showCoordinates: true, round: null });
 const emptyJourney = (cursor = 0, run = 0): Learner["journey"] => ({ cursor, start: cursor, outingProgress: 0, run });
 const initialJourney = (profile: Pick<Learner, "completed"> & Partial<Pick<Learner, "history">>) => emptyJourney(journeyPositionFor(profile));
-export const emptyState = (): LearningState => ({ version: 4, revision: 0, activeId: null, profiles: [] });
+export const emptyState = (): LearningState => ({ version: 5, revision: 0, activeId: null, profiles: [] });
 function journeyEvidenceMatches(profile: Learner, index: number, event: LearningEvent) {
   const stop = journeyStops[index];
-  if (!stop) return false;
+  if (!stop || event.outcome !== "completed") return false;
   if (!isVisionJourneyStop(stop)) return event.activityId === stop.id;
   const roundId = event.vision?.roundId;
-  if (!roundId || event.outcome !== "completed" || event.vision?.mode !== "round") return false;
+  if (!roundId || event.vision?.mode !== "round") return false;
+  const round = profile.history.filter(e => e.outcome === "completed" && e.vision?.roundId === roundId);
+  if (round.length !== visionRoundSize || round.at(-1) !== event) return false;
   return [0, 1, 2].some(roundIndex => {
     const ids = visionRoundIds(roundIndex);
-    const round = profile.history.filter(e => e.outcome === "completed" && e.vision?.roundId === roundId);
-    return event.activityId === ids.at(-1) && ids.every(id => round.some(e => e.activityId === id));
+    return ids.every((id, i) => round[i].activityId === id);
   });
+}
+function validateJourney(profile: Learner) {
+  const { cursor, start, run, outingProgress } = profile.journey;
+  if (cursor > journeyStops.length || start > cursor || outingProgress > cursor - start ||
+    (start > 0 && (run !== 0 || start > journeyPositionFor(profile)))) throw new Error("Invalid journey cursor.");
+  let next = start;
+  let previousRun = -1, previousPosition = -1;
+  for (const event of profile.history) {
+    const { journeyPosition: position, journeyRun } = event;
+    if (position === undefined && journeyRun === undefined) continue;
+    if (position === undefined || journeyRun === undefined || journeyRun > run || journeyRun < previousRun ||
+      (journeyRun === previousRun && position !== previousPosition + 1) ||
+      (journeyRun !== previousRun && journeyRun > 0 && position !== 0) ||
+      !journeyEvidenceMatches(profile, position, event)) throw new Error("Invalid journey evidence.");
+    if (journeyRun === run) {
+      if (position !== next) throw new Error("Invalid journey evidence.");
+      next++;
+    }
+    previousRun = journeyRun;
+    previousPosition = position;
+  }
+  if (next !== cursor) throw new Error("Journey cursor has no completion evidence.");
 }
 export function localDate(now = new Date()): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
@@ -123,11 +163,13 @@ export function validateState(input: unknown): LearningState {
     for (const id of Object.keys(p.pendingHelp)) missionById(id);
     for (const e of p.history) {
       const mission = missionById(e.activityId);
+      if (e.diagnostic && (e.diagnostic === "solved" ? e.outcome !== "completed" :
+        e.outcome !== "practice" || !supportsPractice(mission, e.diagnostic))) throw new Error("Invalid attempt diagnostic.");
       if (isVision(e.activityId) !== !!e.vision) throw new Error("Missing or unexpected vision evidence.");
       if (e.vision && (e.vision.mode === "parent" ? !isParentVision(e.activityId) || !!e.vision.roundId : isParentVision(e.activityId) || !e.vision.roundId)) {
         throw new Error("Invalid vision practice evidence.");
       }
-      if (isGuided(mission) && mission.id !== "square-01" && e.assistance === "independent") throw new Error("Guided practice is not independent.");
+      if (isGuided(mission) && (mission.id !== "square-01" || e.diagnostic) && e.assistance === "independent") throw new Error("Guided practice is not independent.");
       if (!unique(e.skills) || e.skills.length !== missionSkills(mission).length || e.skills.some(s => !missionSkills(mission).includes(s as SkillId))) throw new Error("Unknown skill evidence.");
       const recordedDate = new Date(new Date(e.timestamp).getTime() - e.timezoneOffset * 60_000).toISOString().slice(0, 10);
       if (recordedDate !== e.localDate) throw new Error("Practice date does not match its recorded timezone.");
@@ -147,21 +189,8 @@ export function validateState(input: unknown): LearningState {
       for (const id of p.adventure.missionIds.slice(0, p.adventure.cursor)) {
         if (!p.history.some(e => e.sessionId === p.adventure!.id && e.activityId === id && e.outcome === "completed")) throw new Error("Adventure cursor has no completion evidence.");
       }
-      if (p.journey.cursor > journeyStops.length || p.journey.start > p.journey.cursor) throw new Error("Invalid journey cursor.");
-      for (const event of p.history) {
-        if ((event.journeyPosition === undefined) !== (event.journeyRun === undefined) ||
-          event.journeyPosition !== undefined &&
-          (event.journeyPosition >= journeyStops.length || !journeyEvidenceMatches(p, event.journeyPosition, event))) {
-          throw new Error("Invalid journey evidence.");
-        }
-      }
-      for (let index = p.journey.start; index < p.journey.cursor; index++) {
-        if (!p.history.some(event => event.journeyRun === p.journey.run && event.journeyPosition === index &&
-          event.outcome === "completed" && journeyEvidenceMatches(p, index, event))) {
-          throw new Error("Journey cursor has no completion evidence.");
-        }
-      }
     }
+    validateJourney(p);
     const round = p.vision.round;
     if (round) {
       const finished = p.history.filter(e => e.vision?.roundId === round.id && e.outcome === "completed").map(e => e.activityId);
@@ -225,9 +254,12 @@ export function beginVision(state: LearningState, id: string): LearningState {
 const helpRank: Assistance[] = ["independent", "hinted", "demonstrated"];
 export function retainHelp(state: LearningState, id: string, activityId: string, mode: Assistance) {
   missionById(activityId);
-  return updateProfile(state, id, p => ({ ...p, pendingHelp: { ...p.pendingHelp,
-    [activityId]: helpRank[Math.max(helpRank.indexOf(p.pendingHelp[activityId] ?? "independent"), helpRank.indexOf(mode))],
-  } }));
+  return updateProfile(state, id, p => {
+    if (p.settings.paused) throw new Error("This explorer is paused in grown-up settings.");
+    return { ...p, pendingHelp: { ...p.pendingHelp,
+      [activityId]: helpRank[Math.max(helpRank.indexOf(p.pendingHelp[activityId] ?? "independent"), helpRank.indexOf(mode))],
+    } };
+  });
 }
 export function introduce(state: LearningState, id: string, introduced: Kind[]) {
   return updateProfile(state, id, p => ({ ...p, introduced: [...new Set([...p.introduced, ...introduced])] }));
@@ -245,10 +277,12 @@ export function ensureAdventure(state: LearningState, id: string, today = localD
     const nextKind = dailyKinds.find(k => !profile.introduced.includes(k)) ?? null;
     const available = dailyCatalog.filter(m => profile.introduced.includes(m.kind) || m.kind === nextKind);
     const score = (id: string) => {
-      const events = profile.history.filter(e => e.activityId === id);
+      // Daily historically saw two rows per solve and no illegal moves. Leave unclassified rows untouched.
+      const events = profile.history.filter(e => e.activityId === id && e.diagnostic !== "illegal-move");
+      const exposures = events.length + events.filter(e => e.diagnostic === "solved").length;
       const recent = events.slice(events.findLastIndex(e => e.outcome === "completed") + 1).slice(-3);
-      const frustration = recent.filter(e => e.outcome === "practice").length;
-      return events.length * 10 + frustration * 100 + (hash(`${profile.id}:${today}:${id}`) % 10);
+      const unfinished = recent.filter(e => e.outcome === "practice").length;
+      return exposures * 10 + unfinished * 100 + (hash(`${profile.id}:${today}:${id}`) % 10);
     };
     const ordered = available.toSorted((a, b) => score(a.id) - score(b.id) || a.id.localeCompare(b.id));
     const discover = nextKind ? ordered.find(m => m.kind === nextKind) : null;
@@ -260,7 +294,7 @@ export function ensureAdventure(state: LearningState, id: string, today = localD
   });
 }
 export type RecordInput = {
-  id: string; activityId: string; sessionId: string; assistance: Assistance; outcome: "completed" | "practice";
+  id: string; activityId: string; sessionId: string; assistance: Assistance; outcome: "completed" | PracticeDiagnostic;
   now?: Date; adventureId?: string; visionRoundId?: string; visionMode?: "round" | "parent"; journeyPosition?: number;
 };
 export function recordEvent(state: LearningState, profileId: string, input: RecordInput): LearningState {
@@ -268,14 +302,15 @@ export function recordEvent(state: LearningState, profileId: string, input: Reco
   return updateProfile(state, profileId, p => {
     if (p.history.some(e => e.id === input.id)) return p;
     if (p.settings.paused) throw new Error("This explorer is paused in grown-up settings.");
+    if (input.outcome !== "completed" && !supportsPractice(mission, input.outcome)) throw new Error("Invalid attempt diagnostic.");
     if (input.adventureId && (p.adventure?.id !== input.adventureId || p.adventure.missionIds[p.adventure.cursor] !== mission.id)) throw new Error("This adventure has changed. Return to Today.");
     if (input.journeyPosition !== undefined) {
       const stop = journeyStops[input.journeyPosition];
       const journeyStopMatches = stop && (isVisionJourneyStop(stop)
-        ? input.outcome === "completed" && isVision(mission.id) && p.vision.round &&
+        ? isVision(mission.id) && p.vision.round &&
           p.vision.round.cursor === visionRoundSize - 1 && visionRoundIds(p.vision.round.index)[p.vision.round.cursor] === mission.id
         : stop.id === mission.id);
-      if (p.journey.cursor !== input.journeyPosition || !journeyStopMatches) {
+      if (input.outcome !== "completed" || p.journey.cursor !== input.journeyPosition || !journeyStopMatches) {
         throw new Error("This journey has changed. Return to the journey map.");
       }
     }
@@ -294,13 +329,16 @@ export function recordEvent(state: LearningState, profileId: string, input: Reco
     else pendingHelp[mission.id] = effectiveHelp;
     const event: LearningEvent = { id: input.id, activityId: mission.id, contentVersion: 1, title: mission.title,
       skills: missionSkills(mission), timestamp: now.toISOString(), localDate: localDate(now), timezoneOffset: now.getTimezoneOffset(),
-      sessionId: input.sessionId, assistance: effectiveHelp, outcome: input.outcome, mode: "digital",
+      sessionId: input.sessionId, assistance: effectiveHelp, mode: "digital",
+      outcome: input.outcome === "completed" ? "completed" : "practice",
+      diagnostic: input.outcome === "completed" ? "solved" : input.outcome,
       ...(input.outcome === "completed" && input.journeyPosition !== undefined
         ? { journeyPosition: input.journeyPosition, journeyRun: p.journey.run } : {}),
       ...(input.visionRoundId ? { vision: { roundId: input.visionRoundId, orientation: p.vision.orientation, mode: "round" as const } }
         : parentVision ? { vision: { orientation: p.vision.orientation, mode: "parent" as const } } : {}) };
+    const introducesKind = !isVision(mission.id) && (input.outcome !== "illegal-move" || mission.kind === "notation");
     return awards({ ...p, pendingHelp, history: [...p.history, event],
-      introduced: isVision(mission.id) ? p.introduced : [...new Set([...p.introduced, mission.kind])],
+      introduced: introducesKind ? [...new Set([...p.introduced, mission.kind])] : p.introduced,
       completed: input.outcome === "completed" && !Object.hasOwn(p.completed, mission.id) ? { ...p.completed, [mission.id]: effectiveHelp } : p.completed,
       adventure: input.adventureId && input.outcome === "completed" && p.adventure ? { ...p.adventure, cursor: p.adventure.cursor + 1 } : p.adventure,
       journey: input.journeyPosition !== undefined && input.outcome === "completed"
@@ -318,18 +356,21 @@ export function migrate(input: unknown): LearningState {
       profiles: z.array(z.strictObject({ id: z.string(), name: z.string(), avatar: z.string(), completed: z.record(z.string(), assistance) })),
     }).parse(input);
     // Legacy completions have no timestamps or sessions. Preserve keepsakes, never invent mastery/calendar evidence.
-    return validateState({ version: 4, revision: 0, activeId: old.activeId, profiles: old.profiles.map(p => ({
+    return validateState({ version: 5, revision: 0, activeId: old.activeId, profiles: old.profiles.map(p => ({
       ...p, pendingHelp: {}, history: [], badges: [], milestones: [], introduced: [...new Set(Object.keys(p.completed).map(id => missionById(id).kind))],
       adventure: null, vision: emptyVision(), notationStage: "basics", journey: initialJourney(p), settings: { paused: false, sessionLength: 4 },
     })) });
   }
+  if (typeof input === "object" && input !== null && "version" in input && input.version === 4) {
+    return validateState({ ...previousV4StateSchema.parse(input), version: 5 });
+  }
   if (typeof input === "object" && input !== null && "version" in input && input.version === 3) {
     const old = previousV3StateSchema.parse(input);
-    return validateState({ ...old, version: 4, profiles: old.profiles.map(p => ({ ...p, journey: initialJourney(p) })) });
+    return validateState({ ...old, version: 5, profiles: old.profiles.map(p => ({ ...p, journey: initialJourney(p) })) });
   }
   if (typeof input === "object" && input !== null && "version" in input && input.version === 2) {
     const old = previousStateSchema.parse(input);
-    return validateState({ ...old, version: 4, profiles: old.profiles.map(p => ({
+    return validateState({ ...old, version: 5, profiles: old.profiles.map(p => ({
       ...p, vision: emptyVision(), notationStage: "basics", journey: initialJourney(p),
     })) });
   }

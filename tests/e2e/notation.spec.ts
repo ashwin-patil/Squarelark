@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { readProgress } from "../fixtures/progress";
 import { notationExamples, notationMove, notationQuestion, notationTopic, notationTopics, notationStages, type NotationExample } from "../../src/notation";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
@@ -59,6 +60,11 @@ for (const stage of notationStages) {
       await expect(page.getByLabel("Learning stage")).toHaveValue(stage);
     }
     await expect(page.getByText(/examples explored in this stage/)).toContainText(`${notationExamples.filter(example => notationTopic(example).stage === stage).length} of`);
+    if (stage === "records") {
+      const { history } = (await page.evaluate(readProgress)).profiles[0];
+      expect(history.map(e => e.diagnostic)).toEqual(notationExamples.filter(example => notationTopic(example).stage === stage)
+        .flatMap(() => ["progress", "wrong-answer", "solved"]));
+    }
     if (stage !== "records") {
       await page.getByRole("button", { name: /^Try next stage:/ }).click();
       await expect(page.getByLabel("Learning stage")).toHaveValue(notationStages[notationStages.indexOf(stage) + 1]);
@@ -98,6 +104,9 @@ test("notation starts simple, preserves stage and help per explorer, and accepts
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Notation explored!" })).toBeVisible();
+  expect((await page.evaluate(readProgress)).profiles[0].history.map(e => [e.diagnostic, e.assistance])).toEqual([
+    ["solved", "demonstrated"], ["illegal-move", "independent"], ["wrong-answer", "independent"], ["solved", "demonstrated"],
+  ]);
   await button(page, "Done for now").click();
   await button(page, "Practice journal").click();
   await expect(page.locator(".history-list").getByText(/With a demonstration/).first()).toBeVisible();
