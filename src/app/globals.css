@@ -440,6 +440,7 @@ fieldset, legend { margin: 0; padding: 0; border: 0; min-width: 0; }
 .lesson-guide > .board-instructions { margin-top: .4rem; font-size: .82rem; }
 .journey-entry .actions-row { column-gap: .5rem; }
 .journey-entry .secondary { padding-inline: .8rem; }
+.active-explorer { margin-top: .8rem; overflow-wrap: anywhere; }
 .journey-length-note { margin-top: .8rem; color: #62491b; font-weight: 650; }
 .journey-map-section > .lede { max-width: 62ch; }
 .journey-map { position: relative; margin-top: 1.15rem; overflow: hidden; }

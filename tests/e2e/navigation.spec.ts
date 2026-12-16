@@ -80,6 +80,37 @@ test("AC-01: an outing limit and long nickname keep Continue above the fold at 3
   });
 });
 
+test("AC-01: long similar nicknames remain visibly distinct when switching explorers at 320×568", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/");
+  await expect(page.getByTestId("create-profile")).toBeVisible();
+  const prefix = "W".repeat(23);
+  const first = `${prefix}A`, second = `${prefix}B`;
+  const state = createProfile(createProfile(emptyState(), first, "fox"), second, "fox");
+  await page.evaluate(seedProgress, state);
+  await page.reload();
+
+  const switcher = (name: string) => page.getByRole("button", { name: `Switch profile: ${name}`, exact: true });
+  const entry = page.locator(".journey-entry");
+  for (const [current, other] of [[second, first], [first, second]]) {
+    await expect(switcher(current)).toBeVisible();
+    const name = entry.getByText(current, { exact: true });
+    await expect(name).toBeVisible();
+    await expect(entry.getByText(other, { exact: true })).toHaveCount(0);
+    expect(await name.evaluate(element => {
+      const text = document.createRange();
+      text.selectNodeContents(element);
+      const rects = [...text.getClientRects()];
+      return rects.length > 0 && rects.every(rect => rect.left >= 0 && rect.right <= window.innerWidth);
+    })).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    await page.screenshot({ path: testInfo.outputPath(`active-explorer-${current.at(-1)}.png`) });
+    await switcher(current).tap();
+    await page.getByRole("button", { name: other, exact: true }).tap();
+  }
+  await expect(switcher(second)).toBeVisible();
+});
+
 test("AC-02: grouped destinations work with keyboard, touch and in-app Back", async ({ page }) => {
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const title = page.locator("#page-title");
