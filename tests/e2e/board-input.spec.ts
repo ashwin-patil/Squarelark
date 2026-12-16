@@ -50,7 +50,7 @@ async function tracePath(page: Page, squares: string[]) {
 
 test("UI-01: Today shows one next-stop heading and View journey map opens the journey map", async ({ page }) => {
   await createExplorer(page, "Trail walker");
-  await expect(heading(page, "Follow the lanterns")).toHaveCount(1);
+  await expect(heading(page, "Meet the pawn")).toHaveCount(1);
   await button(page, "View journey map").click();
   await expect(heading(page, "Your learning journey")).toBeVisible();
   await expect(page.locator(".journey-map-stops")).toBeVisible();
@@ -64,7 +64,7 @@ for (const [label, width, height, minSquare] of [
     await page.setViewportSize({ width, height });
     await createExplorer(page, `Fit ${label}`);
 
-    await openWorld(page, "Piece Parade");
+    await openWorld(page, "Jumping Island");
     await openMissionCard(page, "Knight ribbon trail");
     await page.evaluate(() => window.scrollTo(0, 0));
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -82,7 +82,7 @@ for (const [label, width, height, minSquare] of [
     expect(Math.abs(cellBox.width - cellBox.height)).toBeLessThanOrEqual(1.5);
 
     await button(page, "Back to worlds").click();
-    await page.getByRole("group", { name: "Worlds" }).getByRole("button", { name: /Movement Forest/ }).click();
+    await page.getByRole("group", { name: "Worlds" }).getByRole("button", { name: /Jumping Island/ }).click();
     await openMissionCard(page, "The hungry knight");
     await page.evaluate(() => window.scrollTo(0, 0));
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -99,7 +99,7 @@ for (const [label, width, height, minSquare] of [
 
 test("UI-03: Tracing replays gold guide on tap and shows visual error cues across piece rules", async ({ page }) => {
   await createExplorer(page, "Ribbon artist");
-  await openWorld(page, "Piece Parade");
+  await openWorld(page, "Jumping Island");
 
   // Knight: tap an arrow target to replay, then trace an invalid straight path, then valid L.
   await openMissionCard(page, "Knight ribbon trail");
@@ -120,6 +120,7 @@ test("UI-03: Tracing replays gold guide on tap and shows visual error cues acros
 
   // Rook: diagonal trace shows visual mistake feedback.
   await button(page, "Back to worlds").click();
+  await page.getByRole("group", { name: "Worlds" }).getByRole("button", { name: /Straight & Diagonal Kingdom/ }).click();
   await openMissionCard(page, "Rook lantern line");
   await tracePath(page, ["d4", "e5"]);
   await button(page, "Check path").click();
@@ -142,7 +143,7 @@ test("UI-04..07: Drag-and-drop moves, illegal visual return, help nudge, pawn re
   await createExplorer(page, "Drag scout");
 
   // 1. The hungry knight: illegal drag shows visual cue; 3 misses nudge help; legal drag captures.
-  await openWorld(page, "Movement Forest");
+  await openWorld(page, "Jumping Island");
   await openMissionCard(page, "The hungry knight");
   for (let miss = 0; miss < 3; miss++) {
     await dragPiece(page, "d4", "f4");
@@ -157,9 +158,9 @@ test("UI-04..07: Drag-and-drop moves, illegal visual return, help nudge, pawn re
   await expect(page.getByTestId("illegal-move-visual")).toHaveCount(0);
   await expect(button(page, "Continue")).toBeVisible();
 
-  // 2. Pawn Paths: dragging a white pawn triggers Black's sequential reply and lets White win.
+  // 2. Dragging a white pawn triggers Black's sequential reply and lets White win.
   await button(page, "Back to worlds").click();
-  await page.getByRole("group", { name: "Worlds" }).getByRole("button", { name: /Pawn Paths/ }).click();
+  await page.getByRole("group", { name: "Worlds" }).getByRole("button", { name: /Chess Playground/ }).click();
   await page.getByRole("button", { name: /^First to the far bank / }).click();
   await dragPiece(page, "a6", "a7");
   await expect(square(page, "a7")).toHaveAccessibleName(/white pawn/);

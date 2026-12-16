@@ -186,28 +186,79 @@ export const badgeCriteria = (id: string) => id === "route-planner"
   : id === "threat-reader"
     ? "Three distinct independent danger/fork missions across two sessions, including both activity types."
     : "Three distinct independently completed activities for this skill across at least two sessions.";
-export const worldDefinitions = [
-  { id: "foundation", name: "Foundation garden", art: "bishop", blurb: "Explore the board, try Vision practice, then learn to Read the Move in four open stages.", kinds: ["coordinate", "notation"] },
-  { id: "pieces", name: "Piece Parade", art: "queen", blurb: "Meet each piece, follow its movement arrows, then try four little movement games. Pick any piece; nothing is locked.", kinds: ["piece", "movement"] },
-  { id: "movement", name: "Movement Forest", art: "knight", blurb: "Explore the existing knight jumps, rook routes and bishop paths.", kinds: ["knight", "rook", "bishop"] },
-  { id: "pawns", name: "Pawn Paths", art: "pawn", blurb: "Race pawns across the board in short, turn-based games.", kinds: ["pawn"] },
-  { id: "interactions", name: "Interactions Garden", art: "rook", blurb: "Attack, defend, trade and offer a gambit with short board games.", kinds: ["danger", "interaction"] },
-  { id: "tactics", name: "Tactics Trail", art: "king", blurb: "Explore pins, skewers, batteries, discovered attacks and safe king puzzles.", kinds: ["fork", "tactic"] },
-] as const satisfies readonly {
-  id: string;
-  name: string;
-  art: (typeof pieceNames)[number];
-  blurb: string;
-  kinds: readonly Kind[];
-}[];
+// Tower credit and the names on saved journeys predate readiness worlds.
+export const towerTrails = [
+  { name: "Foundation garden", kinds: ["coordinate", "notation"] },
+  { name: "Piece Parade", kinds: ["piece", "movement"] },
+  { name: "Movement Forest", kinds: ["knight", "rook", "bishop"] },
+  { name: "Pawn Paths", kinds: ["pawn"] },
+  { name: "Interactions Garden", kinds: ["danger", "interaction"] },
+  { name: "Tactics Trail", kinds: ["fork", "tactic"] },
+] as const satisfies readonly { name: string; kinds: readonly Kind[] }[];
+export function towerFor(kind: Kind) {
+  const trail = towerTrails.find(t => t.kinds.some(k => k === kind));
+  if (!trail) throw new Error(`No tower trail for activity kind: ${kind}`);
+  return trail.name;
+}
+
+export const readinessLevels = [
+  { name: "Little Explorer", worlds: [
+    { id: "playground", name: "Chess Playground", art: "pawn" },
+    { id: "lines", name: "Straight & Diagonal Kingdom", art: "bishop" },
+    { id: "jumps", name: "Jumping Island", art: "knight" },
+    { id: "royals", name: "Royal Village", art: "queen" },
+  ] },
+  { name: "Chess Adventurer", worlds: [
+    { id: "vision", name: "Vision Valley", art: "bishop" },
+    { id: "treasure", name: "Treasure Traders", art: "rook" },
+    { id: "guardian", name: "Guardian Forest", art: "pawn" },
+    { id: "rescue", name: "King Rescue", art: "king" },
+  ] },
+  { name: "Chess Detective", worlds: [
+    { id: "patterns", name: "Pattern Academy", art: "knight" },
+    { id: "tactics", name: "Tactics Mountain", art: "king" },
+    { id: "thinking", name: "Thinking Island", art: "bishop" },
+    { id: "endgame", name: "Endgame Valley", art: "pawn" },
+  ] },
+  { name: "Chess Champion", worlds: [
+    { id: "opening", name: "Opening Academy", art: "pawn" },
+    { id: "strategy", name: "Strategy Kingdom", art: "rook" },
+    { id: "puzzles", name: "Puzzle Masters", art: "queen" },
+    { id: "castle", name: "Championship Castle", art: "king" },
+  ] },
+] as const;
+type WorldId = typeof readinessLevels[number]["worlds"][number]["id"];
+const pieceWorld = {
+  pawn: "playground", rook: "lines", bishop: "lines", knight: "jumps", queen: "royals", king: "royals",
+} as const satisfies Record<Piece["type"], WorldId>;
+function worldId(m: Mission): WorldId {
+  switch (m.kind) {
+    case "piece": return pieceWorld[m.answer];
+    case "movement": return pieceWorld[m.piece];
+    case "knight": case "rook": case "bishop": case "pawn": return pieceWorld[m.kind];
+    case "coordinate": return isVision(m.id) ? "vision" : "playground";
+    case "notation": return "vision";
+    case "danger": return "treasure";
+    case "interaction": return ({ attack: "treasure", defend: "guardian", trade: "treasure", gambit: "tactics" } as const)[m.topic];
+    case "fork": return "patterns";
+    case "tactic": return ({
+      "king-safety": "rescue", check: "rescue", pin: "patterns", skewer: "patterns",
+      battery: "tactics", discovered: "tactics", checkmate: "tactics", stalemate: "tactics",
+    } as const)[m.topic];
+  }
+}
+export const worldDefinitions = readinessLevels.flatMap(level => level.worlds.map(world => ({
+  ...world, level: level.name, activities: catalog.filter(m => worldId(m) === world.id),
+}))).filter(world => world.activities.length > 0);
 export const dailyKinds: Kind[] = ["piece", "coordinate", "knight", "rook", "bishop", "danger", "fork", "pawn"];
 export const kinds: Kind[] = [...dailyKinds, "movement", "interaction", "tactic", "notation"];
-export function worldDefinitionFor(kind: Kind) {
-  const world = worldDefinitions.find(definition => definition.kinds.some(worldKind => worldKind === kind));
-  if (!world) throw new Error(`No world is configured for activity kind: ${kind}`);
+export function playableWorld(id: WorldId) {
+  const world = worldDefinitions.find(definition => definition.id === id);
+  if (!world) throw new Error(`World has no playable activities: ${id}`);
   return world;
 }
-export const worldFor = (kind: Kind) => worldDefinitionFor(kind).name;
+export const worldDefinitionFor = (mission: Mission) => playableWorld(worldId(mission));
+export const worldFor = (mission: Mission) => worldDefinitionFor(mission).name;
 
 const xy = (s: string) => [s.charCodeAt(0) - 97, Number(s[1])] as const;
 function clearRay(from: string, to: string, pieces: Piece[]) {

@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { actions, attacks, catalog, challengeTopics, correctMovementTrace, dailyCatalog, exactTargets, initialPosition, isInCheck, legalMoves, missionById, missionSkills, movementActivities, movementDemonstration, movementPaths, opponent, parentVisionCatalog, pieceTeachingOrder, play, safeMoves, solution, step, targetSquares, validateCatalog, visionCatalog, visionRoundIds, worldDefinitions, worldFor, type Mission, type Piece } from "../../src/engine";
+import { actions, attacks, catalog, challengeTopics, correctMovementTrace, dailyCatalog, exactTargets, initialPosition, isInCheck, legalMoves, missionById, missionSkills, movementActivities, movementDemonstration, movementPaths, opponent, parentVisionCatalog, pieceTeachingOrder, play, safeMoves, solution, step, targetSquares, towerFor, towerTrails, validateCatalog, visionCatalog, visionRoundIds, type Mission, type Piece } from "../../src/engine";
 import { foundationTopics } from "../../src/curriculum";
 import { boardSquares } from "../../src/game";
 import { rounds } from "../fixtures/curriculum";
 
 describe("the published curriculum", () => {
-  it("organizes every existing activity into the open Foundation, piece, interaction and tactics worlds", () => {
-    expect(worldDefinitions.map(world => world.name)).toEqual([
+  it("keeps the original six tower trails independent of readiness worlds", () => {
+    expect(towerTrails.map(world => world.name)).toEqual([
       "Foundation garden", "Piece Parade", "Movement Forest", "Pawn Paths", "Interactions Garden", "Tactics Trail",
     ]);
-    expect(worldDefinitions.flatMap(world => world.kinds).toSorted()).toEqual([
+    expect(towerTrails.flatMap(world => world.kinds).toSorted()).toEqual([
       "bishop", "coordinate", "danger", "fork", "interaction", "knight", "movement", "notation", "pawn", "piece", "rook", "tactic",
     ]);
-    expect(Object.fromEntries(worldDefinitions.map(world => [world.name, world.kinds]))).toEqual({
+    expect(Object.fromEntries(towerTrails.map(world => [world.name, world.kinds]))).toEqual({
       "Foundation garden": ["coordinate", "notation"],
       "Piece Parade": ["piece", "movement"],
       "Movement Forest": ["knight", "rook", "bishop"],
@@ -20,11 +20,11 @@ describe("the published curriculum", () => {
       "Interactions Garden": ["danger", "interaction"],
       "Tactics Trail": ["fork", "tactic"],
     });
-    const assigned = worldDefinitions.flatMap(world => world.kinds.flatMap(kind =>
+    const assigned = towerTrails.flatMap(world => world.kinds.flatMap(kind =>
       catalog.filter(mission => mission.kind === kind).map(mission => mission.id)));
     expect(assigned.toSorted()).toEqual(catalog.map(mission => mission.id).toSorted());
     expect(new Set(assigned).size).toBe(catalog.length);
-    expect(worldFor("coordinate")).toBe("Foundation garden");
+    expect(towerFor("coordinate")).toBe("Foundation garden");
   });
 
   it("validates the world activities and every bounded route against its actual objective", () => {

@@ -55,7 +55,7 @@ test("daily outing resumes, finishes, and links mastery to independent journal e
   await button(page, "Daily adventure").click();
   await expect(heading(page, "Adventure complete!")).toBeVisible();
   await button(page, "Explore for fun").click();
-  await world(page, "Piece Parade");
+  await world(page, "Jumping Island");
   await page.getByRole("button", { name: /^Meet the knight / }).click();
   await solvePiece(page);
   await button(page, "Back to worlds").click();
@@ -78,7 +78,7 @@ test("daily outing resumes, finishes, and links mastery to independent journal e
 
 test("world missions use selection, blockers, forks and pawn turns without revealing answers", async ({ page }, testInfo) => {
   await newExplorer(page, "Finch");
-  await world(page, "Movement Forest");
+  await world(page, "Straight & Diagonal Kingdom");
   await page.getByRole("button", { name: /^Around the garden wall / }).click();
   const viewport = page.viewportSize()!;
   await page.setViewportSize({ width: 320, height: 640 });
@@ -97,7 +97,7 @@ test("world missions use selection, blockers, forks and pawn turns without revea
   await square(page, "d1").click(); await square(page, "d4").click();
   await expect(heading(page, "Nicely explored!")).toBeVisible();
   await button(page, "Back to worlds").click();
-  await world(page, "Interactions Garden");
+  await world(page, "Treasure Traders");
   await page.getByRole("button", { name: /^Watch the tower / }).click();
   await expect(square(page, "d3")).not.toHaveAccessibleName(/goal/);
   await square(page, "e4").click(); await button(page, "Check selection").click();
@@ -108,13 +108,13 @@ test("world missions use selection, blockers, forks and pawn turns without revea
   await square(page, "d3").click(); await button(page, "Check selection").click();
   await expect(heading(page, "Nicely explored!")).toBeVisible();
   await button(page, "Back to worlds").click();
-  await world(page, "Tactics Trail");
+  await world(page, "Pattern Academy");
   await page.getByRole("button", { name: /^Two towers at once / }).click();
   await expect(square(page, "c2")).not.toHaveAccessibleName(/goal/);
   await square(page, "a1").click(); await square(page, "c2").click();
   await expect(heading(page, "Nicely explored!")).toBeVisible();
   await button(page, "Back to worlds").click();
-  await world(page, "Pawn Paths");
+  await world(page, "Chess Playground");
   await page.getByRole("button", { name: /^First to the far bank / }).click();
   await square(page, "a6").click(); await square(page, "a7").click();
   await expect(square(page, "h4")).toHaveAccessibleName(/black pawn/);

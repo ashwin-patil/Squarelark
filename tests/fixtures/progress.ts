@@ -105,7 +105,29 @@ const legacyPair = {
     ],
   }, finished],
 };
-export const saves = { v1, v2, v3, v4, replayed, legacyPair };
+export const classicStart = {
+  ...base, revision: 0, version: 5, profiles: [{
+    ...defaults, ...fern, history: [], milestones: [], introduced: [], completed: {}, notationStage: "basics",
+    vision: { orientation: "white", showCoordinates: true, round: null },
+    journey: { start: 0, cursor: 0, outingProgress: 0, run: 0 },
+  }],
+};
+const v5 = {
+  ...base, version: 5, profiles: [{
+    ...inRound, adventure: null,
+    history: [
+      ...inRound.history.slice(0, -1),
+      { ...completion("vision-a4", "garden", "board"), id: "miss", outcome: "practice", diagnostic: "wrong-answer",
+        vision: { orientation: "black", roundId: "markers", mode: "round" } },
+      { ...inRound.history.at(-1)!, diagnostic: "solved" },
+    ],
+  }, {
+    ...finished, journey: { start: 0, cursor: 1, outingProgress: 1, run: 1 },
+    history: [...finishedHistory, { ...completion("file-01", "again", "board", "demonstrated"),
+      diagnostic: "solved", journeyPosition: 0, journeyRun: 1 }],
+  }],
+};
+export const saves = { v1, v2, v3, v4, replayed, legacyPair, v5 };
 
 export function dailyHistory(withPair: boolean) {
   const history = originalDaily.filter(m => m.id !== "rook-05").map(m =>

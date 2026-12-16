@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { beginVision, continueJourney, createProfile, deleteProfile, emptyState, ensureAdventure, exportBackup, finishJourneyOuting, importBackup, introduce, loadLearning, migrate, practice, recordEvent, renameProfile, replayJourney, resetProfile, retainHelp, saveLearning, setNotationStage, setVisionCoordinates, setVisionOrientation, validateState, weekKey, type LearningState, type RecordInput } from "../../src/learning";
 import { catalog, dailyCatalog, dailyKinds, kinds, missionById, movementActivities, pieceTeachingOrder, skills, visionRoundIds, worldDefinitions } from "../../src/engine";
 import { foundationTopics, pieceTopics, recommend } from "../../src/curriculum";
-import { isVisionJourneyStop, journeyPositionFor, journeyStops, journeyWorld } from "../../src/journey";
-import { dailyHistory, saves, seedProgress, v4Route } from "../fixtures/progress";
+import { classicPositionFor, classicStops, isVisionJourneyStop, journeyStops, journeyWorld, stopsFor } from "../../src/journey";
+import { classicStart, dailyHistory, saves, seedProgress, v4Route } from "../fixtures/progress";
 
 const scout = () => createProfile(emptyState(), "Scout", "owl");
 const event = (activityId: string, sessionId = "session-one", more: Partial<RecordInput> = {}): RecordInput => ({
@@ -260,8 +260,8 @@ describe("daily adventures", () => {
 });
 
 describe("foundation and vision progress", () => {
-  it("recommends board practice first and a less familiar revisit after other practice or a later visit", () => {
-    let state = scout();
+  it("keeps classic board practice and less familiar revisits after other practice or a later visit", () => {
+    let state = migrate(classicStart);
     const id = state.activeId!;
     const complete = (activityId: string, sessionId = "visit", more: Partial<RecordInput> = {}) => {
       state = recordEvent(state, id, event(activityId, sessionId, more));
@@ -368,7 +368,7 @@ describe("foundation and vision progress", () => {
     const oldBadge = { id: "board", evidence: old.history.map(e => e.id), awardedAt: old.history[2].timestamp };
     old.badges.push(oldBadge);
     const loaded = migrate({ version: 2, revision: 1, activeId: id, profiles: [old] });
-    expect(learner(loaded)).toEqual({ ...old, vision, notationStage, journey: { cursor: 0, start: 0, outingProgress: 0, run: 0 } });
+    expect(learner(loaded)).toEqual({ ...old, vision, notationStage, journey: { cursor: 0, start: 0, outingProgress: 0, run: 0, classicThroughRun: 0 } });
     state = recordEvent(loaded, id, event("square-01", "new-visit"));
     expect(learner(state).history.at(-1)?.assistance).toBe("demonstrated");
     expect(learner(state).badges).toEqual([oldBadge]);
@@ -435,17 +435,48 @@ describe("new curriculum progress without legacy mastery inflation", () => {
     expect(learner(state).completed).toEqual({});
     expect(importBackup(exportBackup(state), state.revision).profiles[0]).toEqual(first);
   });
-  it("defines one ordered, open route through all six worlds and the existing activity types", () => {
+  it("starts with a playable piece, leaving notation and advanced tactics open for side practice", () => {
+    const { journey } = learner(scout());
     const ids = journeyStops.filter(stop => !isVisionJourneyStop(stop)).map(stop => stop.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids.every(id => missionById(id).id === id)).toBe(true);
     expect(journeyStops.some(isVisionJourneyStop)).toBe(true);
-    expect([...new Set(journeyStops.map(journeyWorld))]).toEqual(worldDefinitions.map(world => world.name));
-    expect(journeyStops[0]).toMatchObject({ id: "file-01", title: "Follow the lanterns" });
-    expect(journeyStops.some(stop => !isVisionJourneyStop(stop) && stop.kind === "notation")).toBe(true);
+    expect([...new Set(journeyStops.map(stop => journeyWorld(stop, journey)))]).toEqual(worldDefinitions.slice(0, 8).map(world => world.name));
+    expect(journeyStops[0]).toMatchObject({ id: "piece-04", answer: "pawn" });
+    expect(recommend(learner(scout()))).toMatchObject({ kind: "explore", mission: journeyStops[0] });
+    expect(journeyStops[1]).toMatchObject({ kind: "movement", piece: "pawn", guided: true });
+    expect(journeyStops.some(stop => stop.kind === "notation")).toBe(false);
+    expect(classicStops.some(stop => stop.kind === "notation")).toBe(true);
     expect(journeyStops.some(stop => !isVisionJourneyStop(stop) && stop.kind === "movement")).toBe(true);
     expect(journeyStops.some(stop => !isVisionJourneyStop(stop) && stop.kind === "interaction")).toBe(true);
     expect(journeyStops.some(stop => !isVisionJourneyStop(stop) && stop.kind === "tactic")).toBe(true);
+  });
+  it("finishes the recommended route once, restores its end and replays without side credit", () => {
+    let state = scout();
+    const id = state.activeId!;
+    const play = (activityId: string, extra: Partial<RecordInput>) => {
+      state = recordEvent(state, id, event(activityId, "outing", extra));
+    };
+    play("notation-pawns-01", {});
+    play("tactic-checkmate-01", {});
+    expect(learner(state).journey.cursor).toBe(0);
+    for (const [position, stop] of journeyStops.entries()) {
+      if (isVisionJourneyStop(stop)) {
+        state = beginVision(state, id);
+        const round = learner(state).vision.round!;
+        visionRoundIds(round.index).forEach((activityId, i) => play(activityId, {
+          visionRoundId: round.id, journeyPosition: i === 3 ? position : undefined,
+        }));
+      } else play(stop.id, { journeyPosition: position });
+    }
+    const restored = importBackup(exportBackup(state), 1);
+    const { journey, history } = learner(restored);
+    expect(journey.cursor).toBe(journeyStops.length);
+    expect(stopsFor(journey)[journey.cursor]).toBeUndefined();
+    expect(() => play("piece-04", { journeyPosition: journey.cursor })).toThrow("journey has changed");
+    const replay = learner(validateState(replayJourney(restored, id)));
+    expect(replay.history).toEqual(history);
+    expect(stopsFor(replay.journey)[replay.journey.cursor].id).toBe("piece-04");
   });
   it("saves journey position per explorer, advances only on a journey completion and honors outing choices", async () => {
     let state = scout();
@@ -480,7 +511,7 @@ describe("new curriculum progress without legacy mastery inflation", () => {
   it("migrates version 3 explorers without changing evidence and starts after already completed route stops", () => {
     let state = scout();
     const id = state.activeId!;
-    state = recordEvent(state, id, event(journeyStops[0].id, "old-session"));
+    state = recordEvent(state, id, event("file-01", "old-session"));
     const { journey: _journey, ...oldProfile } = learner(state);
     delete oldProfile.history[0].diagnostic;
     expect(_journey.cursor).toBe(0);
@@ -488,11 +519,11 @@ describe("new curriculum progress without legacy mastery inflation", () => {
     const migrated = migrate(oldState);
     expect(migrated.profiles[0].history).toEqual(oldProfile.history);
     expect(migrated.profiles[0].completed).toEqual(oldProfile.completed);
-    expect(migrated.profiles[0].journey).toEqual({ cursor: 1, start: 1, outingProgress: 0, run: 0 });
-    expect(journeyPositionFor(migrated.profiles[0])).toBe(1);
+    expect(migrated.profiles[0].journey).toEqual({ cursor: 1, start: 1, outingProgress: 0, run: 0, classicThroughRun: 0 });
+    expect(classicPositionFor(migrated.profiles[0])).toBe(1);
   });
   it("continues piece-by-piece after foundations and Vision, interleaving board revisits without gates", async () => {
-    let state = scout();
+    let state = migrate(classicStart);
     const id = state.activeId!;
     for (const topic of foundationTopics) for (const stop of topic.activities.slice(0, 2)) state = recordEvent(state, id, event(stop, "visit"));
     state = beginVision(state, id);
@@ -519,7 +550,7 @@ describe("saved explorer compatibility", () => {
   it.each(Object.entries(saves))("loads %s from IndexedDB and a backup, preserving both explorers through a rewrite", async (_, raw) => {
     await seedProgress(raw);
     const loaded = await loadLearning();
-    expect(loaded).toMatchObject({ ...raw, version: 5, revision: "revision" in raw ? raw.revision : 0 });
+    expect(loaded).toMatchObject({ ...raw, version: 6, revision: "revision" in raw ? raw.revision : 0 });
     if (raw.version === 1) {
       for (const profile of loaded.profiles) {
         expect(profile).toMatchObject({ history: [], badges: [], milestones: [], adventure: null });
@@ -528,11 +559,14 @@ describe("saved explorer compatibility", () => {
     }
     if (raw.version < 4) {
       const cursor = raw.version === 3 ? 4 : 0;
-      expect(loaded.profiles[0].journey).toEqual({ cursor, start: cursor, outingProgress: 0, run: 0 });
-      expect(loaded.profiles[1].journey).toEqual({ cursor: 0, start: 0, outingProgress: 0, run: 0 });
+      expect(loaded.profiles[0].journey).toEqual({ cursor, start: cursor, outingProgress: 0, run: 0, classicThroughRun: 0 });
+      expect(loaded.profiles[1].journey).toEqual({ cursor: 0, start: 0, outingProgress: 0, run: 0, classicThroughRun: 0 });
       expect(loaded.profiles.map(p => [p.notationStage, p.vision.showCoordinates])).toEqual([["basics", true], ["basics", true]]);
       if (raw.version === 3) expect(loaded.profiles[0].history.at(-1)?.vision?.mode).toBe("round");
-    } else expect(loaded).toEqual({ ...raw, version: 5 });
+    } else expect(loaded).toEqual({ ...raw, version: 6, profiles: raw.profiles.map(p => {
+      if (!("journey" in p)) throw new Error("Missing saved journey");
+      return { ...p, journey: { ...p.journey, classicThroughRun: p.journey.run } };
+    }) });
     const backup = JSON.stringify({ format: "squarelark-backup", version: 1, state: raw });
     expect(importBackup(backup, 42)).toEqual({ ...loaded, revision: 42 });
     const restored = importBackup(exportBackup(loaded), loaded.revision);
@@ -567,18 +601,43 @@ describe("saved explorer compatibility", () => {
   it("keeps completed route evidence on replay and ignores duplicate delivery from the previous run", async () => {
     await seedProgress(saves.v4);
     const state = await loadLearning();
-    expect(journeyStops.map(stop => stop.id)).toEqual(v4Route);
+    expect(classicStops.map(stop => stop.id)).toEqual(v4Route);
     const finished = state.profiles[1];
-    expect(finished.journey.cursor).toBe(journeyStops.length);
+    expect(finished.journey.cursor).toBe(classicStops.length);
     const replay = replayJourney(state, finished.id);
-    const first = event("file-01", "again", { journeyPosition: 0 });
+    expect(() => recordEvent(replay, finished.id, event("file-01", "again", { journeyPosition: 0 }))).toThrow("journey has changed");
+    const first = event("piece-04", "again", { journeyPosition: 0 });
     expect(recordEvent(replay, finished.id, { ...first, id: finished.history[0].id })).toEqual(replay);
     await saveLearning(recordEvent(replay, finished.id, first));
     const [other, resumed] = (await loadLearning()).profiles;
     expect(other).toEqual(state.profiles[0]);
-    expect(resumed.journey).toEqual({ cursor: 1, start: 0, outingProgress: 1, run: 1 });
+    expect(resumed.journey).toEqual({ cursor: 1, start: 0, outingProgress: 1, run: 1, classicThroughRun: 0 });
     expect(resumed.history.slice(0, -1)).toEqual(finished.history);
     expect(resumed.history.at(-1)).toMatchObject({ id: first.id, journeyRun: 1, journeyPosition: 0 });
+  });
+
+  it("validates v5 replay and no-Daily diagnostics against their original route, including after another replay", () => {
+    const state = migrate(saves.v5);
+    const [fern, moss] = state.profiles;
+    expect(fern.adventure).toBeNull();
+    expect(stopsFor(fern.journey)[fern.journey.cursor].id).toBe("vision-round");
+    expect(fern.history.slice(-2).map(e => e.diagnostic)).toEqual(["wrong-answer", "solved"]);
+    expect(stopsFor(moss.journey)[moss.journey.cursor].id).toBe("rank-01");
+    const continued = recordEvent(state, moss.id, event("rank-01", "classic", { journeyPosition: 1 }));
+    const replay = replayJourney(continued, moss.id);
+    const mixed = recordEvent(replay, moss.id, event("piece-04", "new", { journeyPosition: 0 }));
+    const restored = importBackup(exportBackup(mixed), 10);
+    expect(restored.profiles[0]).toEqual(fern);
+    const { journey, history } = restored.profiles[1];
+    expect(history.slice(0, -2)).toEqual(moss.history);
+    expect(stopsFor(journey)[journey.cursor].id).toBe("move-pawn-01");
+    for (const boundary of [0, 2, 3]) {
+      journey.classicThroughRun = boundary;
+      expect(() => validateState(restored)).toThrow(/journey/i);
+    }
+    const invalid = structuredClone(saves.v5);
+    invalid.profiles[0].journey.cursor++;
+    expect(() => migrate(invalid)).toThrow(/journey/i);
   });
 
   it("keeps pause and reset local to the selected legacy explorer", async () => {
@@ -607,7 +666,7 @@ describe("saved explorer compatibility", () => {
       const backup = JSON.stringify({ format: "squarelark-backup", version: 1, state: invalid });
       expect(() => importBackup(backup, state.revision)).toThrow(/journey/i);
     };
-    reject(p => { p.journey.cursor = journeyStops.length + 1; });
+    reject(p => { p.journey.cursor = classicStops.length + 1; });
     reject(p => { p.journey.cursor++; });
     reject(p => { p.journey.start = p.journey.cursor; });
     reject(p => { p.history.at(-1)!.journeyPosition = 1; });
@@ -631,7 +690,7 @@ describe("saved explorer compatibility", () => {
     altered.profiles[0].history[0].skills = ["rook"];
     const backup = JSON.stringify({ format: "squarelark-backup", version: 1, state: altered });
     expect(() => importBackup(backup, saves.v4.revision)).toThrow("Unknown skill evidence");
-    expect(await loadLearning()).toEqual({ ...saves.v4, version: 5 });
+    expect(await loadLearning()).toEqual(migrate(saves.v4));
   });
 
   it("rolls back a failed write and retries once without losing help or accepting a stale replacement", async () => {

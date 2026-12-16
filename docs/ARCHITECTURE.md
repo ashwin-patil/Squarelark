@@ -16,11 +16,11 @@
 |---|---|---|
 | App shell | Active explorer, screen navigation, save guard and visible persistence errors. | [`src/app/page.tsx`](../src/app/page.tsx) |
 | Field guide | Entry experience, avatars, reusable artwork/icons, Today and local speech. | [`FieldGuide.tsx`](../src/components/FieldGuide.tsx) |
-| Recommended journey | Curated route through six open worlds, responsive winding map, route selection and an explicit end state. | [`journey.ts`](../src/journey.ts), [`ExplorerPages.tsx`](../src/components/ExplorerPages.tsx) |
+| Recommended journey | Piece-first route, preserved classic runs, responsive winding map and an explicit end state. | [`journey.ts`](../src/journey.ts), [`ExplorerPages.tsx`](../src/components/ExplorerPages.tsx) |
 | Shared board | Accessible 8×8 board, pure board-space math, unified pointer tracing and drag-and-drop gestures, SVG ribbon/arrow/error overlays, and piece motion. | [`board/Board.tsx`](../src/components/board/Board.tsx), [`board/useBoardGesture.ts`](../src/components/board/useBoardGesture.ts), [`board/BoardOverlay.tsx`](../src/components/board/BoardOverlay.tsx), [`board/geometry.ts`](../src/components/board/geometry.ts) |
 | Mission player | Board-led lesson stage, activity feedback, all-piece trace and move mistake cues, hints/demonstrations and attempt delivery. | [`MissionPlayer.tsx`](../src/components/MissionPlayer.tsx) |
 | Notation learning | Four-stage lobby, finite board/record tasks, promotion choices and explanations, reusing the shared board and save boundary. | [`NotationPlayer.tsx`](../src/components/NotationPlayer.tsx), [`notation.ts`](../src/notation.ts) |
-| Explorer pages | Daily outings, six open worlds, app-chosen/parent Vision, unscored free board, treasure room and journal. | [`ExplorerPages.tsx`](../src/components/ExplorerPages.tsx) |
+| Explorer pages | Daily outings, playable readiness worlds, app-chosen/parent Vision, unscored free board, treasure room and journal. | [`ExplorerPages.tsx`](../src/components/ExplorerPages.tsx) |
 | Grown-up area | Profile settings, pause, backup/restore and confirmed reset/deletion. | [`GrownUps.tsx`](../src/components/GrownUps.tsx) |
 | Content + rules | Original first trail/full catalog, schemas, move geometry, objectives and bounded solving. | [`content/`](../content/), [`game.ts`](../src/game.ts), [`engine.ts`](../src/engine.ts) |
 | Learning + storage | Foundation recommendations, per-explorer journey cursor/outing count, event validation, assistance, round and adventure continuation, badges/calendar, migration and revision-checked transactions. | [`curriculum.ts`](../src/curriculum.ts), [`journey.ts`](../src/journey.ts), [`learning.ts`](../src/learning.ts) |
@@ -41,6 +41,8 @@ The static host is a delivery dependency, not a learning-record API. Shared-brow
 | Stable activity IDs, skill mappings and content versions persist. | Content edits must not reinterpret old evidence. |
 
 Vision records canonical target IDs, facing and round-versus-parent mode. Parent targets use stable per-square IDs but generic learner-facing titles and prompts; they do not advance app-chosen round cursors. Orientation changes board order, labels and keyboard travel, not the coordinate passed to the rule engine. Free-board state is ephemeral and emits no progress. Journey detours do not move the cursor, and replay uses a new run identifier so earlier route evidence cannot advance a replay. Only the journey place and outing count resume; in-progress board selections/moves do not.
+
+Learning state v6 [pins migrated runs to the original route](CONNECTED_JOURNEY.md#restoring-an-explorer-sq-07). The cursor is meaningful only with its run and route. World presentation uses the mission's piece or topic; classic tower credit, skill IDs and the attempt contract below do not use readiness world IDs.
 
 ### Attempt contract for recall and rewards (SQ-04)
 

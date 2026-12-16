@@ -10,9 +10,11 @@ async function create(page: Page, name = "Ribbon scout") {
   await page.getByTestId("create-profile").click();
   await expect(heading(page, "Your next stop")).toBeVisible();
 }
-async function parade(page: Page) {
+async function parade(page: Page, piece = "Knight") {
   await button(page, "Explore worlds").click();
-  await page.getByRole("group", { name: "Worlds" }).getByRole("button", { name: /Piece Parade/ }).click();
+  const world = piece === "Pawn" ? /Chess Playground/ : piece === "Knight" ? /Jumping Island/ :
+    piece === "Rook" || piece === "Bishop" ? /Straight & Diagonal Kingdom/ : /Royal Village/;
+  await page.getByRole("group", { name: "Worlds" }).getByRole("button", { name: world }).click();
 }
 async function open(page: Page, title: string) {
   await page.locator(".mission-link").filter({ has: page.getByText(title, { exact: true }) }).click();
@@ -48,14 +50,14 @@ for (const lesson of lessons) {
   test(`${lesson.piece} teaches arrows then four saved, varied movement games`, async ({ page }) => {
     test.setTimeout(60_000);
     await create(page);
-    await parade(page);
+    await parade(page, lesson.piece);
     await button(page, `Start ${lesson.piece}`).click();
     await button(page, lesson.piece).tap();
     await button(page, "Continue").click();
     for (const [index, path] of lesson.paths.entries()) {
       if (index === 1) {
         await page.reload();
-        await parade(page);
+        await parade(page, lesson.piece);
       }
       await button(page, `Continue ${lesson.piece}`).click();
       await expect(page.getByTestId("pattern-arrow")).toHaveCount(index === 0 ? lesson.arrows : 0);

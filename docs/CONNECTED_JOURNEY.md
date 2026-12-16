@@ -1,12 +1,38 @@
 # Connected learning journey
 
-The recommended adventure is a curated 39-stop path through all six open worlds: four board foundations, one resumable Vision round, one Read the Move example from each stage, one introduction and movement activity for each piece, and representative movement, pawn, interaction and tactic stops. The rest of the catalog remains available from Explore worlds. The route has a finite end with replay and exploration choices.
+New explorers start a 40-stop route in **Chess Playground**. Recognize the pawn, watch and copy its arrow, try a path without the guide, then apply it on another board. The same sequence applies to each piece. The destination-choice games remain open alongside these traces. Files, ranks, colors and coordinates join the pawn games before the rook and bishop, knight, queen and king. After Vision, spot danger, attack, defend and trade, then keep the king safe before giving check. The route ends there. Notation, forks, mate and other advanced challenges are optional, not requirements for replay.
+
+| Readiness suggestion | Open worlds | Registered for future content; not shown |
+|---|---|---|
+| Little Explorer | Chess Playground, Straight & Diagonal Kingdom, Jumping Island, Royal Village | None |
+| Chess Adventurer | Vision Valley, Treasure Traders, Guardian Forest, King Rescue | None |
+| Chess Detective | Pattern Academy, Tactics Mountain (optional) | Thinking Island, Endgame Valley |
+| Chess Champion | None yet | Opening Academy, Strategy Kingdom, Puzzle Masters, Championship Castle |
+
+These are recommendations, not ranks. All published activities remain available. The [registry](../src/engine.ts) maps whole missions, not just their kinds: for example, a rook trace and a knight trace go to different worlds. Castle credit still groups the original catalog by the six [classic trails](CONTENT_AND_RULES.md#open-world-organization); a new destination is not a seventh tower.
 
 The journey cursor and outing count are saved per explorer. Finishing a journey stop saves the following place with the learning event; playing the same activity from a world or another mode does not move that cursor. The grown-up outing length offers a stopping point, not a lock. A Vision round remains one route stop and retains its own round evidence. Read the Move keeps its notation rules and records. An unfinished board is not restored: requested help and saved progress remain, but the activity starts fresh.
 
 Today shows only **Continue adventure** (or **Continue anyway** at the outing limit) when the practice recommendation matches the current journey stop. A different recommendation is labeled **Side practice**; replaying from Explore worlds remains available. In a journey Vision round, markers 1–3 name the next marker; only marker 4 moves the route to the next stop. Standalone and parent-called Vision do not advance the journey.
 
-For the later SQ-01 compatibility checks, known exceptions and integration owners, see the [regression baseline](REGRESSION_BASELINE.md). The acceptance IDs below refer to the original connected journey.
+## Restoring an explorer (SQ-07)
+
+State v6 stores the last classic run number (`journey.classicThroughRun`) for each migrated explorer. [Route lookup](../src/journey.ts) uses the event's run for validation and the current run for Today, the map, completion and next actions. Never use a current list index to decode a previous run.
+
+- V1–v3 have no journey cursor. Keep the original first-unfinished classic prefix as `start` and `cursor` on run 0. This is a starting place, not synthetic journey events.
+- V4–v5 keep the exact stored start, cursor, run, outing count and evidence. All runs through that run use the frozen 39 IDs in `classicStops`: zero-based 0–3 board clues, 4 Vision, 5–8 notation, 9–20 piece/guide pairs, 21–25 routes/race/danger, 26–29 interactions, 30 fork, 31–38 tactics. Only marker four of an ordered round finishes Vision. Cursor 39 is still finished; a repeated run at 1 still resumes the lantern row. This also applies without Daily.
+- **Replay adventure** starts the new sequence in a later run without changing any prior entries. New and explicitly reset explorers have no classic boundary. Old help, diagnostic codes (including absent codes), badge evidence and activity versions are not remapped. Daily and Vision retain separate cursors.
+
+The backup envelope and IndexedDB version remain 1. The next successful write commits v6. **No downgrade or merge:** keep a private pre-upgrade backup; only restore that copy with an older build in a separate browser profile. It cannot include later play. See [backup safety](CONTENT_AND_RULES.md#backup-safety).
+
+| [SQ-07](https://github.com/ashwin-patil/Squarelark/issues/24) | Evidence |
+|---|---|
+| AC-01 | [Content](../tests/app/content.test.ts) and [learning](../tests/app/learning.test.ts): prerequisite order, transfer boards, catalog coverage, finite end, detours and replay. |
+| AC-02 | [Independent wire records](../tests/fixtures/progress.ts) and [restore tests](../tests/app/learning.test.ts): IndexedDB, backups, run boundaries, tampering, partial Vision, diagnostics and badge links. |
+| AC-03 | [Journey](../tests/e2e/journey.spec.ts) and [worlds](../tests/e2e/foundations.spec.ts): first moves, transitions, deliberate swipe, outing, paused return, classic route and towers. |
+| AC-04 | **Needs independent educator/parent review.** Try the opening without prompts, a world crossing, the safety-to-check sequence and a classic return. Record the tested revision, confusing language and decision on the PR. |
+
+For the SQ-01 compatibility checks, known exceptions and integration owners, see the [regression baseline](REGRESSION_BASELINE.md). The acceptance IDs below refer to the original connected journey.
 
 ## Acceptance evidence map
 

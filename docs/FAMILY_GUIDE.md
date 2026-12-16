@@ -11,7 +11,7 @@
 | Your next step | Try this |
 |---|---|
 | **Choose your buddy** | Pick an owl, fox or frog. Your explorer keeps your own adventures and rewards. |
-| **Start small** | Open **Today** for one suggested Foundation garden stop. Pick any other world or Vision practice anytime. |
+| **Start small** | Open **Today** to meet a pawn or continue your adventure. Pick any other world or Vision practice anytime. |
 | **Notice, then try** | Read or listen to the instruction. Tap a square, or use arrow keys and Enter. |
 | **Ask for help** | Use a hint or demonstration. Help is part of learning, not a mistake. |
 | **Look back** | Visit your journal or treasure room. Try a familiar activity again when you want. |
@@ -44,16 +44,16 @@ The app records its own hints/demonstrations, **not all help given by another pe
 | **Danger Detective** · 6 | Reading attack geometry and identifying threatened pieces without moving. | "Which piece attacks it? Can you trace that line?" |
 | **Knight forks** · 6 | Finding one legal knight move that attacks at least two targets. | "After that jump, which two pieces are threatened?" |
 | **Pawn races** · 6 | Forward moves versus diagonal captures, promotion and comparing outcomes against the published deterministic opponent. | "Does moving or capturing help this pawn reach the end?" |
-| **Interactions Garden** · 12 new games | Three each for attack, defense, even trades and gambits. | "What is under pressure? What does the offer gain?" |
-| **Tactics Trail** · 24 new games | Three each for pins, skewers, batteries, discovered attacks, check, checkmate, stalemate and safe king movement. | "Which line is open? Is the king checked? Is there a safe reply?" |
+| **Interactions** · 12 games | Three each for attack, defense, even trades and gambits. | "What is under pressure? What does the offer gain?" |
+| **Tactics and king safety** · 24 games | Three each for pins, skewers, batteries, discovered attacks, check, checkmate, stalemate and safe king movement. | "Which line is open? Is the king checked? Is there a safe reply?" |
 
 These are **intended chess practice opportunities**, not guaranteed learning gains. The activities may invite attention, comparison and explanation, but the project has not established broader cognitive, academic or therapeutic outcomes through learner studies.
 
 ## 🌍 Find a kind of activity
 
-The open world map keeps board learning in **Foundation garden**, groups recognition and four new movement games for each piece in **Piece Parade**, and puts the existing knight, rook and bishop games together in **Movement Forest**. **Pawn Paths**, **Interactions Garden** and **Tactics Trail** group pawn races, attacks/defenses/exchanges, and bounded tactics/king puzzles. Original activities and earned progress remain intact; no world is locked.
+Use **Explore worlds** for [open practice](CONNECTED_JOURNEY.md). **Little Explorer** covers pieces and board clues. **Chess Adventurer** covers Vision, attack, defense, trade and king safety. **Chess Detective** offers extra puzzles. These are suggestions, not ranks. A returning explorer keeps their classic journey until replay. Towers still count the six original activity groups, not the number of destinations visited.
 
-Piece Parade uses a demonstration, tracing in different directions and reachable-star choices. Drawing is optional: square taps or the keyboard can express the same path. New movement/challenge practice labels do not award the existing mastery badges. Tactics Trail teaches local check, mate and stalemate examples and safe king movement, but does not implement castling, en passant, promotion choice or full-game play.
+Movement games use a demonstration, tracing in different directions and reachable-star choices. Drawing is optional: square taps or the keyboard can express the same path. New movement/challenge practice labels do not award the existing mastery badges. Local check, mate, stalemate and safe king examples do not implement castling, en passant, promotion choice or full-game play.
 
 ## 🏰 Read progress fairly
 

@@ -8,7 +8,7 @@ test("a failed solve leaves only committed rook attempts until the same action i
   await page.goto("/");
   await page.getByTestId("create-profile").click();
   await button(page, "Explore worlds").click();
-  await page.getByRole("group", { name: "Worlds" }).getByRole("button", { name: /Movement Forest/ }).click();
+  await page.getByRole("group", { name: "Worlds" }).getByRole("button", { name: /Straight & Diagonal Kingdom/ }).click();
   await page.getByRole("button", { name: /^Around the garden wall / }).click();
   const square = (name: string) => page.getByTestId(`square-${name}`);
   await square("a1").tap();

@@ -2,13 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { activities, type Orientation } from "../game";
-import { isParentVision, isVision, missionById, notationCatalog, parentVisionMission, visionRoundIds, visionRoundSize, worldFor, type Mission } from "../engine";
+import { isParentVision, isVision, missionById, notationCatalog, parentVisionMission, visionRoundIds, visionRoundSize, worldDefinitions, worldFor, type Mission } from "../engine";
 import type { NotationStage } from "../notation";
 import {
   beginVision, continueJourney, createProfile, emptyState, ensureAdventure, finishJourneyOuting, loadLearning, localDate, recordEvent, replayJourney, retainHelp, saveLearning, setNotationStage, setVisionCoordinates, setVisionOrientation,
   type Assistance, type Learner, type LearningState,
 } from "../learning";
-import { isVisionJourneyStop, journeyStops, journeyWorld, type JourneyStop } from "../journey";
+import { isVisionJourneyStop, stopsFor, journeyWorld, type JourneyStop } from "../journey";
 import { Avatar, Hero, Icon, ProfilePicker, Today, displayName, firstKnight } from "../components/FieldGuide";
 import { Castle, Daily, Journal, JourneyMap, Vision, Worlds } from "../components/ExplorerPages";
 import GrownUps from "../components/GrownUps";
@@ -30,7 +30,7 @@ export default function Home() {
   const [state, setState] = useState<LearningState | null>(null);
   const current = useRef<LearningState | null>(null);
   const [screen, setScreen] = useState<Screen>("profiles");
-  const [world, setWorld] = useState<string>(worldFor("coordinate"));
+  const [world, setWorld] = useState<string>(worldDefinitions[0].name);
   const [evidence, setEvidence] = useState<string | null>(null);
   const [outing, setOuting] = useState<Outing | null>(null);
   const ongoing = useRef<Outing | null>(null);
@@ -122,7 +122,7 @@ export default function Home() {
     const a = source === "daily" ? p.adventure : null;
     if (source === "daily" && (!a || a.missionIds[a.cursor] !== m.id)) return;
     const journeyPosition = source === "journey" ? p.journey.cursor : undefined;
-    const journeyStop = journeyPosition === undefined ? undefined : journeyStops[journeyPosition];
+    const journeyStop = journeyPosition === undefined ? undefined : stopsFor(p.journey)[journeyPosition];
     if (source === "journey" && (!journeyStop || (isVisionJourneyStop(journeyStop)
       ? !isVision(m.id) : journeyStop.id !== m.id))) return;
     const round = source === "vision" || source === "journey" && isVision(m.id) ? p.vision.round : null;
@@ -136,15 +136,15 @@ export default function Home() {
       title: round ? `Vision practice · Marker ${round.cursor + 1} of ${visionRoundSize}`
         : source === "parentVision" ? "Parent-called Vision target"
         : a ? `Daily adventure · Stop ${a.cursor + 1} of ${a.missionIds.length}` : source === "journey"
-        ? journeyWorld(journeyStop!) : source === "trail"
-        ? `The Knight Trail · Stop ${activities.findIndex(item => item.id === m.id) + 1} of ${activities.length}` : worldFor(m.kind),
+        ? journeyWorld(journeyStop!, p.journey) : source === "trail"
+        ? `The Knight Trail · Stop ${activities.findIndex(item => item.id === m.id) + 1} of ${activities.length}` : worldFor(m),
     };
     ongoing.current = next; setOuting(next); show("lesson");
   }
   async function startCurrentJourney() {
     let p = activeLearner(current.current);
     if (!p || p.settings.paused || busy.current) return;
-    const stop = journeyStops[p.journey.cursor];
+    const stop = stopsFor(p.journey)[p.journey.cursor];
     if (!stop) { show("journey"); return; }
     if (p.journey.outingProgress >= p.settings.sessionLength &&
       !await persist(s => continueJourney(s, p!.id))) return;
@@ -241,8 +241,8 @@ export default function Home() {
     show(a.source === "trail" ? "today" : a.source);
   }
   const lesson = active && screen === "lesson" && outing?.profileId === active.id ? outing : null;
-  const journeyNext = lesson?.source === "journey" && lesson.journeyPosition !== undefined
-    ? journeyStops[lesson.journeyPosition + 1] : undefined;
+  const journeyNext = active && lesson?.source === "journey" && lesson.journeyPosition !== undefined
+    ? stopsFor(active.journey)[lesson.journeyPosition + 1] : undefined;
   const journeyAtEnd = lesson?.source === "journey" && !journeyNext;
   const journeyLengthReached = lesson?.source === "journey" && !!active &&
     active.journey.outingProgress >= active.settings.sessionLength;
@@ -268,7 +268,7 @@ export default function Home() {
             onBack={() => show(lesson.source === "journey" ? "journey" : "notation")} onRecord={event => record(lesson, event)} onNext={() => continueOuting(lesson)}
             backLabel={lesson.source === "journey" ? "Back to journey" : undefined}
             journey={lesson.source === "journey" ? {
-              nextTitle: journeyNext?.title, nextWorld: journeyNext ? journeyWorld(journeyNext) : undefined,
+              nextTitle: journeyNext?.title, nextWorld: journeyNext ? journeyWorld(journeyNext, active.journey) : undefined,
               lengthReached: journeyLengthReached, outingProgress: active.journey.outingProgress,
               outingLength: active.settings.sessionLength, complete: !!journeyAtEnd,
             } : undefined}
@@ -282,7 +282,8 @@ export default function Home() {
               outingLength: active.settings.sessionLength, complete: false,
               insideStop: true,
             } : lesson.source === "journey" ? {
-              nextTitle: journeyNext?.title, nextWorld: journeyNext ? journeyWorld(journeyNext) : undefined,
+              currentWorld: journeyWorld(lesson.mission, active.journey),
+              nextTitle: journeyNext?.title, nextWorld: journeyNext ? journeyWorld(journeyNext, active.journey) : undefined,
               lengthReached: journeyLengthReached, outingProgress: active.journey.outingProgress,
               outingLength: active.settings.sessionLength, complete: !!journeyAtEnd,
             } : undefined}

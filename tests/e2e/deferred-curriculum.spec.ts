@@ -30,17 +30,17 @@ test("interaction and tactic worlds provide three original games per concept and
   test.setTimeout(120_000);
   await create(page);
   const sections = [
-    { world: "Interactions Garden", topic: "Attack", title: "Pressure on the file", from: "d1", to: "a1", retryTo: "d4" },
-    { world: "Interactions Garden", topic: "Defend", title: "Protect the pawn", from: "e1", to: "d1", retryTo: "e2" },
-    { world: "Interactions Garden", topic: "Trade", title: "An even rook exchange", from: "d1", to: "d4", retryTo: "d2" },
-    { world: "Interactions Garden", topic: "Gambit", title: "Open a bishop's line", from: "d2", to: "d4", retryTo: "d3" },
-    { world: "Tactics Trail", topic: "Pin", title: "Pin the pawn", from: "a1", to: "a4" },
-    { world: "Tactics Trail", topic: "Skewer", title: "King in front", from: "a1", to: "a4" },
-    { world: "Tactics Trail", topic: "Battery", title: "Two rooks on one line", from: "a1", to: "a4" },
-    { world: "Tactics Trail", topic: "Discovered attack", title: "Uncover the bishop", from: "b2", to: "c4" },
-    { world: "Tactics Trail", topic: "Check", title: "Check along the rank", from: "a1", to: "a8" },
-    { world: "Tactics Trail", topic: "Checkmate", title: "No safe escape", from: "g6", to: "g7" },
-    { world: "Tactics Trail", topic: "Stalemate", title: "No check, no move", from: "g5", to: "g6" },
+    { world: "Treasure Traders", topic: "Attack", title: "Pressure on the file", from: "d1", to: "a1", retryTo: "d4" },
+    { world: "Guardian Forest", topic: "Defend", title: "Protect the pawn", from: "e1", to: "d1", retryTo: "e2" },
+    { world: "Treasure Traders", topic: "Trade", title: "An even rook exchange", from: "d1", to: "d4", retryTo: "d2" },
+    { world: "Tactics Mountain", topic: "Gambit", title: "Open a bishop's line", from: "d2", to: "d4", retryTo: "d3" },
+    { world: "Pattern Academy", topic: "Pin", title: "Pin the pawn", from: "a1", to: "a4" },
+    { world: "Pattern Academy", topic: "Skewer", title: "King in front", from: "a1", to: "a4" },
+    { world: "Tactics Mountain", topic: "Battery", title: "Two rooks on one line", from: "a1", to: "a4" },
+    { world: "Tactics Mountain", topic: "Discovered attack", title: "Uncover the bishop", from: "b2", to: "c4" },
+    { world: "King Rescue", topic: "Check", title: "Check along the rank", from: "a1", to: "a8" },
+    { world: "Tactics Mountain", topic: "Checkmate", title: "No safe escape", from: "g6", to: "g7" },
+    { world: "Tactics Mountain", topic: "Stalemate", title: "No check, no move", from: "g5", to: "g6" },
   ];
   for (const [index, section] of sections.entries()) {
     if (index === 0 || sections[index - 1].world !== section.world) {
@@ -50,7 +50,7 @@ test("interaction and tactic worlds provide three original games per concept and
     await expect(topic.locator(".mission-link")).toHaveCount(3);
     await complete(page, section.title, section.from, section.to, "retryTo" in section ? section.retryTo : undefined);
   }
-  await page.getByRole("button", { name: /Tactics Trail/ }).click();
+  await page.getByRole("button", { name: /King Rescue/ }).click();
   const safety = page.locator(".piece-topic").filter({ has: heading(page, "Keep your king safe") });
   await expect(safety.locator(".mission-link")).toHaveCount(3);
   await safety.locator(".mission-link").filter({ hasText: "Give the king room" }).click();

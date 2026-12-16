@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Start the recommended journey with a piece and a move, group playable destinations by readiness, and keep notation optional. Preserve saved routes, diagnostics and six-tower credit; replay starts the new sequence.
 - Give the multi-stop foundation journey browser test enough time to complete on the tablet WebKit runner without changing its assertions.
 - Give Today one progression action when practice matches the journey, show the next Vision marker until the round is finished, and draw a distinct tower for each of the six explored worlds.
 - Protect the Squarelark baseline with per-ID curriculum and badge checks, synthetic v1-v4 explorer saves, failed-write and replay cases, and a journey detour/reload browser test. Document shared-file ownership and known navigation and castle defects separately; no application behavior changed.
