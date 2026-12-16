@@ -1,10 +1,10 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { beginVision, continueJourney, createProfile, deleteProfile, emptyState, ensureAdventure, exportBackup, finishJourneyOuting, importBackup, introduce, loadLearning, migrate, practice, recordEvent, renameProfile, replayJourney, resetProfile, retainHelp, saveLearning, setNotationStage, setVisionCoordinates, setVisionOrientation, validateState, weekKey, type LearningState, type RecordInput } from "../../src/learning";
-import { catalog, dailyKinds, kinds, missionById, movementActivities, pieceTeachingOrder, skills, visionRoundIds, worldDefinitions } from "../../src/engine";
+import { catalog, dailyCatalog, dailyKinds, kinds, missionById, movementActivities, pieceTeachingOrder, skills, visionRoundIds, worldDefinitions } from "../../src/engine";
 import { foundationTopics, pieceTopics, recommend } from "../../src/curriculum";
 import { isVisionJourneyStop, journeyPositionFor, journeyStops, journeyWorld } from "../../src/journey";
-import { saves, seedProgress, v4Route } from "../fixtures/progress";
+import { dailyHistory, saves, seedProgress, v4Route } from "../fixtures/progress";
 
 const scout = () => createProfile(emptyState(), "Scout", "owl");
 const event = (activityId: string, sessionId = "session-one", more: Partial<RecordInput> = {}): RecordInput => ({
@@ -36,7 +36,8 @@ describe("evidence-backed learning", () => {
     const id = state.activeId!;
     const a = event(first), b = event(second), c = event(third, "return");
     const hinted = event(third, "return", { assistance: "hinted" });
-    for (const attempt of [a, b, event(third, "return", { outcome: "practice" }), hinted]) {
+    const outcome = ["piece", "coordinate", "danger"].includes(missionById(third).kind) ? "wrong-answer" : "illegal-move";
+    for (const attempt of [a, b, event(third, "return", { outcome }), hinted]) {
       state = recordEvent(state, id, attempt);
     }
     expect(learner(state).badges).toEqual([]);
@@ -94,7 +95,7 @@ describe("evidence-backed learning", () => {
     let state = scout();
     const id = state.activeId!;
     for (const day of ["2026-12-28", "2026-12-29", "2027-01-01", "2027-01-01", "2027-01-20", "2027-02-01"]) {
-      state = recordEvent(state, id, event("piece-01", "visit", { outcome: "practice", assistance: "demonstrated", now: new Date(`${day}T12:00:00`) }));
+      state = recordEvent(state, id, event("piece-01", "visit", { outcome: "wrong-answer", assistance: "demonstrated", now: new Date(`${day}T12:00:00`) }));
     }
     expect(practice(learner(state))).toEqual({ dates: ["2026-12-28", "2026-12-29", "2027-01-01", "2027-01-20", "2027-02-01"], days: 5, weeks: 3 });
     expect(weekKey("2027-01-03")).toBe("2026-12-28");
@@ -136,20 +137,90 @@ describe("evidence-backed learning", () => {
   });
 });
 
+describe("attempt diagnostics", () => {
+  it("round-trips committed actions and strongest help without rewarding practice or duplicating a retry", async () => {
+    let state = scout();
+    const id = state.activeId!;
+    state = retainHelp(state, id, "rook-01", "hinted");
+    for (const [activityId, outcome] of [
+      ["danger-01", "wrong-answer"], ["move-knight-02", "bad-trace"], ["rook-01", "illegal-move"],
+      ["rook-01", "progress"], ["fork-01", "unsolved"],
+    ] as const) {
+      const attempt = event(activityId, "visit", { outcome });
+      state = recordEvent(state, id, attempt);
+      expect(recordEvent(state, id, attempt)).toEqual(state);
+    }
+    expect(learner(state).completed).toEqual({});
+    expect(learner(state)).toMatchObject({ badges: [], milestones: ["days-1"] });
+    expect(learner(state).history.map(e => [e.outcome, e.diagnostic, e.assistance])).toEqual([
+      ["practice", "wrong-answer", "independent"], ["practice", "bad-trace", "independent"],
+      ["practice", "illegal-move", "hinted"], ["practice", "progress", "hinted"], ["practice", "unsolved", "independent"],
+    ]);
+    state = retainHelp(state, id, "rook-01", "demonstrated");
+    const solve = event("rook-01");
+    await saveLearning(recordEvent(state, id, solve));
+    const restored = importBackup(exportBackup(await loadLearning()), 1);
+    expect(recordEvent(restored, id, solve)).toEqual(restored);
+    expect(learner(restored).history.filter(e => e.outcome === "completed")).toMatchObject([
+      { id: solve.id, diagnostic: "solved", assistance: "demonstrated", skills: ["rook"], contentVersion: 1 },
+    ]);
+    expect(learner(restored).pendingHelp).not.toHaveProperty("rook-01");
+  });
+
+  it("never infers a failure from a legacy practice twin or unfinished entry", () => {
+    const state = migrate(saves.legacyPair);
+    const { history, badges } = learner(importBackup(exportBackup(state), state.revision));
+    expect(history.filter(e => e.outcome === "practice").map(e => [e.id, e.diagnostic])).toEqual([
+      ["unclassified", undefined], ["unfinished", undefined],
+    ]);
+    expect(history.filter(e => e.activityId === "knight-01" && e.outcome === "completed")).toHaveLength(1);
+    expect(badges).toEqual(saves.v2.profiles[0].badges);
+  });
+
+  it("rejects incompatible, duplicate, raw or backdated diagnostic evidence before replacement", async () => {
+    const state = await saveLearning(scout());
+    const next = recordEvent(state, state.activeId!, event("piece-01", "visit", { outcome: "wrong-answer" }));
+    const profile = learner(next), entry = profile.history[0];
+    const restore = (history: unknown[], version = 5) => importBackup(JSON.stringify({
+      format: "squarelark-backup", version: 1, state: { ...next, version, profiles: [{ ...profile, history }] },
+    }), state.revision);
+    expect(() => restore([entry, entry])).toThrow("Duplicate learning evidence");
+    expect(() => restore([entry], 4)).toThrow();
+    for (const patch of [{ diagnostic: "illegal-move" }, { diagnostic: "solved" }, { diagnostic: "cancelled" },
+      { outcome: "completed" }, { contentVersion: 2 }, { path: ["b2", "c4"] }]) {
+      expect(() => restore([{ ...entry, ...patch }])).toThrow();
+    }
+    expect(await loadLearning()).toEqual(state);
+  });
+});
+
 describe("daily adventures", () => {
+  it("selects the same Daily set for equivalent paired legacy and single-solve play", () => {
+    const choose = (state: LearningState) => learner(ensureAdventure(state, "fern", "2026-12-14")).adventure!.missionIds;
+    const old = choose(migrate(dailyHistory(true)));
+    expect(old).toEqual(["fork-02", "piece-06", "square-03", "fork-03"]);
+    let current = migrate(dailyHistory(false));
+    current = recordEvent(current, "fern", event("rook-05", "return"));
+    current = recordEvent(current, "fern", event("fork-02", "return", { outcome: "illegal-move" }));
+    expect(choose(current)).toEqual(old);
+    const newExplorer = scout();
+    const tried = recordEvent(newExplorer, newExplorer.activeId!, event("rook-01", "first", { outcome: "illegal-move" }));
+    expect(learner(tried).introduced).toEqual([]);
+  });
   it("does not treat practice leading to a completed route as frustration, but counts later attempts", () => {
     let state = scout();
     const id = state.activeId!;
     state = introduce(state, id, [...kinds]);
-    for (const mission of catalog.filter(m => !["knight-08", "rook-06"].includes(m.id))) {
-      for (let move = 0; move < 4; move++) state = recordEvent(state, id, event(mission.id, "earlier", { outcome: "practice" }));
+    for (const mission of dailyCatalog.filter(m => !["knight-08", "rook-06"].includes(m.id))) {
+      const outcome = ["piece", "coordinate", "danger"].includes(mission.kind) ? "wrong-answer" : "unsolved";
+      for (let move = 0; move < 4; move++) state = recordEvent(state, id, event(mission.id, "earlier", { outcome }));
     }
-    for (let move = 0; move < 3; move++) state = recordEvent(state, id, event("knight-08", "successful-route", { outcome: "practice" }));
+    for (let move = 0; move < 3; move++) state = recordEvent(state, id, event("knight-08", "successful-route", { outcome: "progress" }));
     state = recordEvent(state, id, event("knight-08", "successful-route"));
-    state = recordEvent(state, id, event("rook-06", "unfinished-route", { outcome: "practice" }));
+    state = recordEvent(state, id, event("rook-06", "unfinished-route", { outcome: "progress" }));
     const stops = learner(ensureAdventure(state, id, "2026-12-14")).adventure!.missionIds;
     expect(stops.slice(0, 2)).toEqual(["knight-08", "rook-06"]);
-    for (let move = 0; move < 2; move++) state = recordEvent(state, id, event("knight-08", "later-attempt", { outcome: "practice" }));
+    for (let move = 0; move < 2; move++) state = recordEvent(state, id, event("knight-08", "later-attempt", { outcome: "unsolved" }));
     const later = learner(ensureAdventure(state, id, "2026-12-14")).adventure!.missionIds;
     expect(later.slice(0, 2)).toEqual(["rook-06", "knight-08"]);
   });
@@ -181,7 +252,7 @@ describe("daily adventures", () => {
     let state = scout();
     state = ensureAdventure(state, state.activeId!);
     const daily = learner(state).adventure!;
-    state = recordEvent(state, state.activeId!, event(daily.missionIds[0], daily.id, { adventureId: daily.id, outcome: "practice" }));
+    state = recordEvent(state, state.activeId!, event(daily.missionIds[0], daily.id, { adventureId: daily.id, outcome: "wrong-answer" }));
     expect(learner(state).adventure!.cursor).toBe(0);
     state.profiles[0].settings.paused = true;
     expect(() => recordEvent(state, state.activeId!, event(daily.missionIds[0]))).toThrow("paused");
@@ -291,6 +362,7 @@ describe("foundation and vision progress", () => {
     const { vision, notationStage, journey: _journey, ...legacy } = learner(state);
     expect(_journey.cursor).toBe(0);
     const old = structuredClone(legacy);
+    for (const entry of old.history) delete entry.diagnostic;
     old.history[0].assistance = "independent";
     old.completed["square-01"] = "independent";
     const oldBadge = { id: "board", evidence: old.history.map(e => e.id), awardedAt: old.history[2].timestamp };
@@ -410,6 +482,7 @@ describe("new curriculum progress without legacy mastery inflation", () => {
     const id = state.activeId!;
     state = recordEvent(state, id, event(journeyStops[0].id, "old-session"));
     const { journey: _journey, ...oldProfile } = learner(state);
+    delete oldProfile.history[0].diagnostic;
     expect(_journey.cursor).toBe(0);
     const oldState = { version: 3, revision: state.revision, activeId: id, profiles: [oldProfile] };
     const migrated = migrate(oldState);
@@ -446,7 +519,7 @@ describe("saved explorer compatibility", () => {
   it.each(Object.entries(saves))("loads %s from IndexedDB and a backup, preserving both explorers through a rewrite", async (_, raw) => {
     await seedProgress(raw);
     const loaded = await loadLearning();
-    expect(loaded).toMatchObject({ ...raw, version: 4, revision: "revision" in raw ? raw.revision : 0 });
+    expect(loaded).toMatchObject({ ...raw, version: 5, revision: "revision" in raw ? raw.revision : 0 });
     if (raw.version === 1) {
       for (const profile of loaded.profiles) {
         expect(profile).toMatchObject({ history: [], badges: [], milestones: [], adventure: null });
@@ -459,7 +532,7 @@ describe("saved explorer compatibility", () => {
       expect(loaded.profiles[1].journey).toEqual({ cursor: 0, start: 0, outingProgress: 0, run: 0 });
       expect(loaded.profiles.map(p => [p.notationStage, p.vision.showCoordinates])).toEqual([["basics", true], ["basics", true]]);
       if (raw.version === 3) expect(loaded.profiles[0].history.at(-1)?.vision?.mode).toBe("round");
-    } else expect(loaded).toEqual(raw);
+    } else expect(loaded).toEqual({ ...raw, version: 5 });
     const backup = JSON.stringify({ format: "squarelark-backup", version: 1, state: raw });
     expect(importBackup(backup, 42)).toEqual({ ...loaded, revision: 42 });
     const restored = importBackup(exportBackup(loaded), loaded.revision);
@@ -513,12 +586,43 @@ describe("saved explorer compatibility", () => {
     const state = await loadLearning();
     expect(() => recordEvent(state, "moss", event("piece-03"))).toThrow("paused");
     expect(() => beginVision(state, "moss")).toThrow("paused");
+    expect(() => retainHelp(state, "moss", "piece-03", "hinted")).toThrow("paused");
     const updated = recordEvent(state, "fern", event("piece-03"));
     await saveLearning(resetProfile(updated, "moss"));
     const [fern, moss] = (await loadLearning()).profiles;
     expect(fern).toEqual(updated.profiles[0]);
     expect(moss.completed).toEqual({});
     expect(moss).toMatchObject({ settings: { paused: true, sessionLength: 5 }, history: [], milestones: [] });
+    await saveLearning(deleteProfile(await loadLearning(), "moss"));
+    expect((await loadLearning()).profiles).toEqual([fern]);
+  });
+
+  it("checks positions, runs, ordered round evidence and cursor even without a Daily adventure", async () => {
+    await seedProgress(saves.replayed);
+    const state = await loadLearning();
+    expect(learner(state).adventure).toBeNull();
+    const reject = (change: (profile: ReturnType<typeof learner>) => void) => {
+      const invalid = structuredClone(state);
+      change(learner(invalid));
+      const backup = JSON.stringify({ format: "squarelark-backup", version: 1, state: invalid });
+      expect(() => importBackup(backup, state.revision)).toThrow(/journey/i);
+    };
+    reject(p => { p.journey.cursor = journeyStops.length + 1; });
+    reject(p => { p.journey.cursor++; });
+    reject(p => { p.journey.start = p.journey.cursor; });
+    reject(p => { p.history.at(-1)!.journeyPosition = 1; });
+    reject(p => { p.history.at(-1)!.journeyRun = 2; });
+    reject(p => { delete p.history.at(-1)!.journeyRun; });
+    reject(p => { p.history.at(-1)!.outcome = "practice"; });
+    reject(p => { p.history.push({ ...p.history.at(-1)!, id: "repeat" }); });
+    reject(p => { [p.history[4], p.history[5]] = [p.history[5], p.history[4]]; });
+    const invalid = structuredClone(state);
+    learner(invalid).history.pop();
+    await expect(saveLearning(invalid)).rejects.toThrow("Journey cursor");
+    expect(await loadLearning()).toEqual(state);
+    const empty = scout();
+    learner(empty).journey = { start: 1, cursor: 1, run: 0, outingProgress: 0 };
+    expect(() => validateState(empty)).toThrow("Invalid journey cursor");
   });
 
   it("rejects changed historical skills before replacing either explorer", async () => {
@@ -527,7 +631,7 @@ describe("saved explorer compatibility", () => {
     altered.profiles[0].history[0].skills = ["rook"];
     const backup = JSON.stringify({ format: "squarelark-backup", version: 1, state: altered });
     expect(() => importBackup(backup, saves.v4.revision)).toThrow("Unknown skill evidence");
-    expect(await loadLearning()).toEqual(saves.v4);
+    expect(await loadLearning()).toEqual({ ...saves.v4, version: 5 });
   });
 
   it("rolls back a failed write and retries once without losing help or accepting a stale replacement", async () => {

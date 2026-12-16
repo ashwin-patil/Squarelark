@@ -33,7 +33,7 @@ export function LessonFeedback({ message, children }: { message: LessonMessage |
 }
 
 export function LessonCompanion({ mood }: { mood: "calm" | "celebrate" | "error" }) {
-  return <MeadowScene mood={mood} badge={mood === "celebrate" ? "Saved" : mood === "error" ? "Try again" : undefined} />;
+  return <MeadowScene mood={mood} badge={mood === "celebrate" ? "Well done" : mood === "error" ? "Try again" : undefined} />;
 }
 
 export function LessonSuccess({ title, headingRef, children, ...props }: Omit<ComponentProps<"div">, "title" | "className"> & {

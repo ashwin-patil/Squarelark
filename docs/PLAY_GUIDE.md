@@ -55,13 +55,14 @@ Movement ribbons have their own journal labels and participation records; they d
 | Situation | Action |
 |---|---|
 | Before clearing browser data or changing devices | Download a backup in **Grown-ups**. On the other browser/device, select that file and confirm restore. This is manual transfer, not automatic sync. |
+| Before updating | Keep the old backup separately. An older app cannot read the new saved format. See [upgrade and rollback](CONTENT_AND_RULES.md#backup-safety). |
 | Restoring a backup | Review first: restore **replaces all explorers**, not just the selected one. It does not merge histories. |
 | Another tab changed progress | Use **Read latest saved progress**, review the updated state, then retry. Do not assume the old tab has the latest data. |
 | **Temporary play — not saved** appears | Use **Download temporary-play backup** to rescue this tab's unsaved play before reloading. Existing saved explorers are separate. |
 | Backup exceeds 10 MB | The action reports an error without trimming local history. Do not clear browser data: no usable export was created. |
 | Reset/delete | Read the confirmation. Reset keeps nickname/avatar/settings; deletion removes that explorer. Other explorers remain. |
 
-Anyone using the browser can switch explorers. A backup contains nicknames and learning history; store and share it deliberately.
+Anyone using the browser can switch explorers. A backup contains nicknames, settings and learning history, including help and categories such as wrong answers, illegal moves and progress. It does not store drawings or finger movements. Keep it private.
 
 ## 📱 Go offline or update
 

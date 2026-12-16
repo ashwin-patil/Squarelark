@@ -55,7 +55,7 @@ export default function NotationPlayer({ mission: m, backLabel, initialHelp, onH
   const [moved, setMoved] = useState(false), [done, setDone] = useState(false);
   const [help, setHelp] = useState(initialHelp === "demonstrated" ? 2 : initialHelp === "hinted" ? 1 : 0);
   const [message, setMessage] = useState<LessonMessage | null>(null);
-  const [pending, setPending] = useState<{ events: AttemptEvent[]; accept: () => void } | null>(null);
+  const [pending, setPending] = useState<{ event: AttemptEvent; accept: () => void } | null>(null);
   const [illegalMove, setIllegalMove] = useState<IllegalMoveVisual | null>(null);
   const [moveAnimation, setMoveAnimation] = useState<MoveAnimation | null>(null);
   const [invalidStreak, setInvalidStreak] = useState(0);
@@ -97,17 +97,17 @@ export default function NotationPlayer({ mission: m, backLabel, initialHelp, onH
     if (busy.current) return;
     busy.current = true;
     try {
-      if (await onRecord(action.events)) { setPending(null); action.accept(); }
+      if (await onRecord(action.event)) { setPending(null); action.accept(); }
       else setPending(action);
     } finally { busy.current = false; }
   }
-  function record(complete: boolean, accept: () => void) {
+  function record(outcome: AttemptEvent["outcome"], accept: () => void) {
     if (busy.current || pending || done) return;
-    const event = (outcome: AttemptEvent["outcome"]): AttemptEvent => ({
+    const event: AttemptEvent = {
       id: crypto.randomUUID(), now: new Date(), outcome,
       assistance: revealed ? "demonstrated" : help === 1 ? "hinted" : "independent",
-    });
-    void submit({ events: complete ? [event("practice"), event("completed")] : [event("practice")], accept });
+    };
+    void submit({ event, accept });
   }
 
   function showIllegalFeedback(from: string, to: string, input: "tap" | "drag" | "keyboard", customCue?: string) {
@@ -132,7 +132,8 @@ export default function NotationPlayer({ mission: m, backLabel, initialHelp, onH
     const correct = move?.san === m.san;
     const movingPiece = move ? position.pieces.find(p => p.square === move.from) : undefined;
     const capturedPiece = move ? position.pieces.find(p => p.square === move.to) : undefined;
-    record(correct && !question, () => {
+    const outcome = !move ? "illegal-move" : !correct ? "wrong-answer" : question ? "progress" : "completed";
+    record(outcome, () => {
       setPromotions([]);
       if (correct && move) {
         if (errorTimer.current !== null) window.clearTimeout(errorTimer.current);
@@ -279,16 +280,16 @@ export default function NotationPlayer({ mission: m, backLabel, initialHelp, onH
             : `Look at the ${solution.piece === "p" ? "pawn's file" : "piece letter"}, then find the destination at the end of the move. ${m.hint}`}</p>}
         </LessonFeedback>
         {moved && question && !done && <div className="record-question"><h3 ref={questionHeading} tabIndex={-1}>{question.prompt}</h3>
-          <div className="actions-row">{question.choices.map(answer => <button className="secondary" disabled={!!pending} key={answer} onClick={() => record(answer === question.answer, () => {
+          <div className="actions-row">{question.choices.map(answer => <button className="secondary" disabled={!!pending} key={answer} onClick={() => record(answer === question.answer ? "completed" : "wrong-answer", () => {
             if (answer === question.answer) { setDone(true); setMessage(null); }
             else setMessage({ retry: true, text: "Have another look at the record. The played move stays on the board." });
           })}>{answer}</button>)}</div></div>}
         {pending && <LessonSaveRetry onRetry={() => void submit(pending)} />}
         {done && <div className="notation-explanation"><h2>Read its parts</h2><ul>{notationExplanation(m).map(part => <li key={part}>{part}</li>)}</ul></div>}
         {done && <LessonSuccess title="Notation explored!" headingRef={success} data-journey={journey ? "true" : undefined} onPointerDown={startSwipe} onPointerUp={finishSwipe} onPointerCancel={() => { swipeStart.current = null; }}>
-          <p>Your practice is saved. Stay, stop, or choose what comes next.</p>
+          <p>Stay, stop, or choose what comes next.</p>
           {journey ? journey.complete
-            ? <><p className="journey-crossing">You’ve completed the recommended adventure. Your progress and rewards are saved.</p>
+            ? <><p className="journey-crossing">You’ve completed the recommended adventure.</p>
               <div className="actions-row"><LessonAction onClick={onReplayJourney}>Replay adventure</LessonAction>
                 <button className="secondary" onClick={onExplore}>Explore worlds <Icon name="arrow" size={16} /></button></div></>
             : <><p className="journey-crossing">{journey.nextWorld && journey.nextWorld !== "Foundation garden"
@@ -301,8 +302,8 @@ export default function NotationPlayer({ mission: m, backLabel, initialHelp, onH
             : <div className="actions-row">
               <LessonAction onClick={onNext}>{index < examples.length - 1 ? "Next example" : "Finish section"}</LessonAction>
               <button className="text-action" onClick={onBack}>Done for now</button>
-                </div>}
-            </LessonSuccess>}
+            </div>}
+        </LessonSuccess>}
         {m.setup.length > 0 && <details className="rule-book" open={m.topic === "en-passant"}><summary>Moves already played</summary><p>{m.setup.join(" · ")}</p>
           {m.topic === "en-passant" && <p>Last move: {m.setup.at(-1)}. The capture is available only on this turn.</p>}</details>}
         {m.context && <details className="rule-book"><summary>Position story</summary><p>{m.context}</p></details>}

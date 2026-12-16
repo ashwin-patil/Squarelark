@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { readProgress } from "../fixtures/progress";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const heading = (page: Page, name: string) => page.getByRole("heading", { name, exact: true });
@@ -61,6 +62,10 @@ test("interaction and tactic worlds provide three original games per concept and
   await expect(heading(page, "Nicely explored!")).toBeVisible();
   await button(page, "Continue").click();
   await button(page, "Practice journal").click();
+  const { history } = (await page.evaluate(readProgress)).profiles[0];
+  expect(history.filter(e => e.outcome === "practice").map(e => e.diagnostic)).toEqual([
+    "unsolved", "unsolved", "unsolved", "unsolved", "illegal-move",
+  ]);
   await expect(page.locator(".history-list").getByText("Skills: Check practice", { exact: true }).first()).toBeVisible();
   await expect(page.locator(".history-list").getByText("Skills: Checkmate practice", { exact: true }).first()).toBeVisible();
 });
@@ -91,7 +96,9 @@ test("parent-selected Vision targets stay hidden until placement; free-board exp
   await expect(freeBoard.getByText("Marker on a4.")).toBeVisible();
   await freeBoard.getByRole("button", { name: "Clear marker" }).click();
   await button(page, "Practice journal").click();
-  await expect(page.locator(".history-list li")).toHaveCount(3);
-  await expect(page.locator(".history-list li").first()).toContainText("Grown-up's coordinate");
+  const entries = page.locator(".history-list li");
+  await expect(entries).toHaveCount(2);
+  await expect(entries.first()).toContainText("Grown-up's coordinate");
+  await expect(entries.locator(".history-stamp")).toHaveText(["Completed", "Practice"]);
   await expect(page.locator(".history-list")).not.toContainText("a4");
 });

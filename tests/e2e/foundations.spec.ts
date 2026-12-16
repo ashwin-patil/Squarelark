@@ -93,8 +93,9 @@ test("the foundation route teaches with cues, then connects to a replayable roun
   await expect(recommended(page)).toHaveText("Revisit the board");
   await expect(heading(page, "Follow a file")).toBeVisible();
   await button(page, "Practice journal").click();
-  await button(page, "Show more entries").click();
+  await expect(page.locator(".history-list li")).toHaveCount(14);
   const complete = page.locator(".history-list li").filter({ hasText: "Completed" });
+  await expect(complete).toHaveCount(13);
   await expect(complete.filter({ hasText: "Follow the lanterns" })).toContainText("With a demonstration");
   await expect(complete.filter({ hasText: "A column by the hedge" })).toContainText("Independent");
 });

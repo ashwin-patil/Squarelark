@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Give Read the Move reusable lesson prompts, progress and companion cues, clear retry and saved feedback, and a single large next action. Keep the same text and board outcome with sound off or reduced motion.
+- Give Read the Move reusable lesson prompts, progress and companion cues, clear retry and completion feedback, and a single large next action. Keep the same text and board outcome with sound off or reduced motion.
 - Give the multi-stop foundation journey browser test enough time to complete on the tablet WebKit runner without changing its assertions.
 - Give Today one progression action when practice matches the journey, show the next Vision marker until the round is finished, and draw a distinct tower for each of the six explored worlds.
 - Protect the Squarelark baseline with per-ID curriculum and badge checks, synthetic v1-v4 explorer saves, failed-write and replay cases, and a journey detour/reload browser test. Document shared-file ownership and known navigation and castle defects separately; no application behavior changed.
@@ -12,6 +12,7 @@
 - Add all-piece interactive trace and illegal-move visual feedback on the board (dashed error path, `×` marker, and per-piece rule cue) when a learner traces or moves outside a piece's rule, while keeping scoring, assistance provenance, progression, explicit Check/Next behavior, and offline IndexedDB storage unchanged.
 - Route Today's **View journey map** button directly to the journey map and remove the duplicate next-stop heading when the journey and practice recommendation share a title, restoring the single-heading foundation browser assertion.
 - Add board-geometry unit tests (`tests/app/board-geometry.test.ts`) and phone/tablet Chromium + WebKit board-input browser tests (`tests/e2e/board-input.spec.ts`).
+- Record one local result per submitted action, distinguishing wrong answers, checked traces, illegal moves, progress, unsolved endings and solves without retaining gestures. Migrate v1-v4 explorers to v5 without guessing older results, preserve Daily selection, validate journey evidence without Daily, and avoid promising a save during temporary play.
 - Add a per-explorer connected 39-stop journey with a responsive winding map, cross-world named next actions, deliberate swipe continuation, outing-length stopping choices, replay/exploration end state and v1-v3 progress migration; side activities preserve the journey cursor.
 - Document the journey acceptance evidence map, migration/resume boundary and the human visual, gesture and accessibility reviews still required before merge.
 - Add a step-by-step local human-review checklist with isolated preview setup, adult reproduction checks, all eleven finding/backlog links, voluntary child and return observations, physical-device limitations, and acceptance/triage/sign-off templates; no application behavior changed.

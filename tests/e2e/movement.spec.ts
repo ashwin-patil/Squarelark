@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { readProgress } from "../fixtures/progress";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const square = (page: Page, name: string) => page.getByTestId(`square-${name}`);
@@ -124,6 +125,11 @@ test("knight drawings validate the L, cancel safely, accept keyboard input and r
   await page.mouse.up();
   await expect(page.getByText(/Drawing cancelled/)).toBeVisible();
   await expect(button(page, "Check path")).toBeDisabled();
+  const beforeCheck = (await page.evaluate(readProgress)).profiles[0];
+  expect(beforeCheck.history.map(e => [e.activityId, e.diagnostic])).toEqual([
+    ["move-knight-02", "bad-trace"], ["move-knight-02", "solved"],
+  ]);
+  expect(beforeCheck.pendingHelp).toEqual({ "move-knight-04": "demonstrated" });
   await drag(page, ["b2", "b4", "b3", "b4", "c4"]);
   await expect(page.getByText("Ribbon: b2 → b3 → b4 → c4", { exact: true })).toBeVisible();
   await button(page, "Check path").click();

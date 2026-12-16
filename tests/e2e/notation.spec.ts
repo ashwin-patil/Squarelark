@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { readProgress } from "../fixtures/progress";
 import { notationExamples, notationMove, notationQuestion, notationTopic, notationTopics, notationStages, type NotationExample } from "../../src/notation";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
@@ -59,6 +60,11 @@ for (const stage of notationStages) {
       await expect(page.getByLabel("Learning stage")).toHaveValue(stage);
     }
     await expect(page.getByText(/examples explored in this stage/)).toContainText(`${notationExamples.filter(example => notationTopic(example).stage === stage).length} of`);
+    if (stage === "records") {
+      const { history } = (await page.evaluate(readProgress)).profiles[0];
+      expect(history.map(e => e.diagnostic)).toEqual(notationExamples.filter(example => notationTopic(example).stage === stage)
+        .flatMap(() => ["progress", "wrong-answer", "solved"]));
+    }
     if (stage !== "records") {
       await page.getByRole("button", { name: /^Try next stage:/ }).click();
       await expect(page.getByLabel("Learning stage")).toHaveValue(notationStages[notationStages.indexOf(stage) + 1]);
@@ -98,6 +104,9 @@ test("notation starts simple, preserves stage and help per explorer, and accepts
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Notation explored!" })).toBeVisible();
+  expect((await page.evaluate(readProgress)).profiles[0].history.map(e => [e.diagnostic, e.assistance])).toEqual([
+    ["solved", "demonstrated"], ["illegal-move", "independent"], ["wrong-answer", "independent"], ["solved", "demonstrated"],
+  ]);
   await button(page, "Done for now").click();
   await button(page, "Practice journal").click();
   await expect(page.locator(".history-list").getByText(/With a demonstration/).first()).toBeVisible();
@@ -222,7 +231,7 @@ for (const [width, height] of [[320, 740], [390, 844], [820, 1180], [1180, 820]]
       await page.keyboard.press("Enter");
       const success = page.getByRole("heading", { name: "Notation explored!" });
       await expect(success).toBeFocused();
-      await expect(page.getByText(/Your practice is saved/)).toBeVisible();
+      await expect(page.getByText("Stay, stop, or choose what comes next.", { exact: true })).toBeVisible();
       await expect(square(page, "e4")).toHaveAccessibleName(/white pawn/);
       const next = button(page, "Next example");
       await page.keyboard.press("Tab");
@@ -234,9 +243,9 @@ for (const [width, height] of [[320, 740], [390, 844], [820, 1180], [1180, 820]]
       expect(box.height).toBeGreaterThanOrEqual(44);
       await expectReadableText(next);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-      const path = testInfo.outputPath(`child-lesson-saved-${width}x${height}-${reducedMotion}.png`);
+      const path = testInfo.outputPath(`child-lesson-success-${width}x${height}-${reducedMotion}.png`);
       await page.screenshot({ path, fullPage: true, animations: "disabled" });
-      await testInfo.attach("Saved lesson and focused next action", { path, contentType: "image/png" });
+      await testInfo.attach("Completed lesson and focused next action", { path, contentType: "image/png" });
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { name: "The d-file start", exact: true })).toBeVisible();
       await expect(success).toHaveCount(0);
