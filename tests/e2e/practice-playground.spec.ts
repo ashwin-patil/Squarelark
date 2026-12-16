@@ -1,0 +1,118 @@
+import { expect, test, type Page } from "@playwright/test";
+import { beginPractice, beginVision, createProfile, emptyState, ensureAdventure, type LearningState } from "../../src/learning";
+import { readProgress, seedProgress } from "../fixtures/progress";
+
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+
+async function openPractice(page: Page) {
+  await button(page, "Practice").click();
+  await expect(page.getByRole("heading", { name: "Practice Playground" })).toBeVisible();
+}
+
+async function setup(page: Page, twoProfiles = false) {
+  await page.goto("/");
+  await expect(page.getByTestId("create-profile")).toBeVisible();
+  let state = createProfile(emptyState(), "Scout", "owl");
+  const id = state.activeId!;
+  state = beginVision(ensureAdventure(state, id, "2028-02-28"), id);
+  if (twoProfiles) state = { ...createProfile(state, "Fern", "frog"), activeId: id };
+  await page.evaluate(seedProgress, state);
+  await page.reload();
+  await openPractice(page);
+  return state.profiles[0];
+}
+
+async function pickSkill(page: Page, id: string) {
+  await page.getByLabel("Practice by").selectOption("skill");
+  await page.getByLabel("Pick a skill").selectOption(id);
+  await button(page, "Quick Play").click();
+  await button(page, "Start activity").click();
+}
+
+test("AC-02: leaving and reloading preserves a checkpoint and keeps explorers separate", async ({ page }) => {
+  const original = await setup(page, true);
+  await pickSkill(page, "movement.bishop");
+  await button(page, "Get a hint").click();
+  for (const square of ["f6", "e5", "d4", "c3", "b2"]) await page.getByTestId(`square-${square}`).tap();
+  await button(page, "Check path").click();
+  await button(page, "Continue").click();
+  await expect(page.getByText("1 of 4 activities complete")).toBeVisible();
+  await button(page, "Back to Adventure").click();
+  await page.reload();
+  await openPractice(page);
+  await expect(page.getByText("1 of 4 activities complete")).toBeVisible();
+  await button(page, "Resume practice").click();
+  await expect(page.getByText("Practice Playground · Activity 2 of 4")).toBeVisible();
+  await button(page, "Back to Practice Playground").click();
+  await button(page, "Switch profile: Scout").click();
+  await page.getByRole("button", { name: /Fern/ }).click();
+  await openPractice(page);
+  await expect(button(page, "Resume practice")).toHaveCount(0);
+  await expect(button(page, "Quick Play")).toBeVisible();
+  const [scout, fern] = (await page.evaluate(readProgress)).profiles;
+  expect(scout).toMatchObject({
+    adventure: original.adventure, vision: original.vision, journey: original.journey,
+    history: [{ activityId: "move-bishop-02", assistance: "hinted", outcome: "completed" }],
+  });
+  expect(fern.practice).toBeUndefined();
+  expect(fern.history).toEqual([]);
+});
+
+test("AC-02: retry saves the same attempt once; a completed offline replay is intentional", async ({ page, context }) => {
+  await setup(page);
+  await pickSkill(page, "recognition.bishop");
+  await button(page, "Get a hint").click();
+  const before = await page.evaluate(readProgress);
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value: LearningState) {
+      IDBObjectStore.prototype.put = put;
+      document.body.dataset.failedId = value.profiles[0].history.at(-1)!.id;
+      throw new DOMException("Storage full", "QuotaExceededError");
+    };
+  });
+  await button(page, "Bishop").click();
+  await expect(page.getByText(/Change not saved/)).toBeVisible();
+  expect(await page.evaluate(readProgress)).toEqual(before);
+  const id = await page.locator("body").getAttribute("data-failed-id");
+  await button(page, "Retry saving this action").click();
+  await button(page, "Continue").click();
+  await expect(page.getByRole("heading", { name: "Practice complete" })).toBeVisible();
+  const finished = (await page.evaluate(readProgress)).profiles[0];
+  expect(finished.practice?.completedEventIds).toEqual([id]);
+  expect(finished.history).toMatchObject([{ id, outcome: "completed", assistance: "hinted" }]);
+  await expect(page.getByTestId("offline-status")).toHaveText("Ready for offline play on this device.", { timeout: 30_000 });
+  await page.evaluate(() => new Promise<void>(resolve => {
+    if (navigator.serviceWorker.controller) resolve();
+    else navigator.serviceWorker.addEventListener("controllerchange", () => resolve(), { once: true });
+  }));
+  await context.setOffline(true);
+  await page.reload();
+  await openPractice(page);
+  await button(page, "Replay this set").click();
+  await button(page, "Start activity").click();
+  await button(page, "Bishop").click();
+  await button(page, "Continue").click();
+  await expect(page.getByRole("heading", { name: "Practice complete" })).toBeVisible();
+  const replayed = (await page.evaluate(readProgress)).profiles[0];
+  expect(replayed.practice?.id).not.toBe(finished.practice?.id);
+  expect(replayed.history).toHaveLength(2);
+  expect(replayed.history[1]).toMatchObject({ activityId: "piece-03", outcome: "completed", assistance: "independent" });
+  expect(replayed.history[1].id).not.toBe(id);
+  expect(replayed.completed).toEqual(finished.completed);
+});
+
+test("AC-02: Read Latest rejects a pending turn from a replaced set on the same board", async ({ page }) => {
+  await setup(page);
+  await pickSkill(page, "recognition.bishop");
+  const before = await page.evaluate(readProgress), id = before.activeId!;
+  const replacement = beginPractice(before, id, ["piece-03"]);
+  replacement.revision++;
+  await page.evaluate(seedProgress, replacement);
+  await button(page, "Bishop").click();
+  await expect(page.getByText(/Change not saved/)).toBeVisible();
+  await button(page, "Read latest saved progress").click();
+  await expect(page.getByRole("heading", { name: "Practice Playground" })).toBeVisible();
+  await expect(button(page, "Retry saving this action")).toHaveCount(0);
+  expect(await page.evaluate(readProgress)).toEqual(replacement);
+});

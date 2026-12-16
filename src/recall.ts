@@ -67,7 +67,7 @@ function dailyGroups({ adventure, history }: Learner) {
     if (stops.length !== 4 && stops.length !== 5) continue;
     // Replacement requires a different start date, not necessarily a later one.
     if (!rows.some(row => row.localDate !== adventure.localDate)) continue;
-    if (rows.every((row, i) => row.journeyPosition === undefined &&
+    if (rows.every((row, i) => row.journeyPosition === undefined && !row.practiceSetId &&
         dailyIds.has(row.activityId) && (row.outcome === "completed" || row.activityId === rows[i + 1]?.activityId))) {
       groups.add(id);
     }

@@ -46,8 +46,8 @@ export function NotationLobby({ profile, onStage, onStart }: {
   </>;
 }
 
-export default function NotationPlayer({ mission: m, backLabel, initialHelp, onHelp, onRecord, onNext, onBack, journey, onDoneForNow, onReplayJourney, onExplore }: PlayerCallbacks & {
-  mission: NotationMission; backLabel?: string; journey?: JourneyCelebration; onDoneForNow?: () => void; onReplayJourney?: () => void; onExplore?: () => void;
+export default function NotationPlayer({ mission: m, backLabel, practiceLabel, initialHelp, onHelp, onRecord, onNext, onBack, journey, onDoneForNow, onReplayJourney, onExplore }: PlayerCallbacks & {
+  mission: NotationMission; backLabel?: string; practiceLabel?: string; journey?: JourneyCelebration; onDoneForNow?: () => void; onReplayJourney?: () => void; onExplore?: () => void;
 }) {
   const [game, setGame] = useState(() => notationGame(m));
   const [selected, setSelected] = useState<string[]>([]);
@@ -239,7 +239,7 @@ export default function NotationPlayer({ mission: m, backLabel, initialHelp, onH
     <div className="lesson-bar">
       <button className="back-action" onClick={onBack}><Icon name="back" size={16} /> {backLabel ?? "Back to Read the Move"}</button>
       <div className="lesson-bar-title">
-        <span className="eyebrow">{notationStageNames[topic.stage]} · {topic.name} · <LessonProgress current={index + 1} total={examples.length} /></span>
+        <span className="eyebrow">{practiceLabel ?? <>{notationStageNames[topic.stage]} · {topic.name} · <LessonProgress current={index + 1} total={examples.length} /></>}</span>
         <h1 id="page-title" tabIndex={-1}>{m.title}</h1>
       </div>
       <Listen text={`${topic.lesson} ${m.instruction}`} />
@@ -301,7 +301,7 @@ export default function NotationPlayer({ mission: m, backLabel, initialHelp, onH
                 <button className="text-action" onClick={onDoneForNow}>Done for now</button></div>
               <p className="play-note">You can also swipe left here to go next. The Next button works with keyboard and touch.</p></>
             : <div className="actions-row">
-              <LessonAction onClick={onNext}>{index < examples.length - 1 ? "Next example" : "Finish section"}</LessonAction>
+              <LessonAction onClick={onNext}>{practiceLabel ? "Continue" : index < examples.length - 1 ? "Next example" : "Finish section"}</LessonAction>
               <button className="text-action" onClick={onBack}>Done for now</button>
             </div>}
         </LessonSuccess>}

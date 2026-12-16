@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { curriculum } from "../../src/curriculumMap";
 import { missionById, worldDefinitionFor } from "../../src/engine";
 import { beginVision, ensureAdventure, retainHelp } from "../../src/learning";
-import { advancePractice, currentPracticeActivity, planPractice } from "../../src/practice";
+import { currentPracticeActivity, planPractice } from "../../src/practice";
 import { recallFor } from "../../src/recall";
 import { explorer, play, returning, visit } from "../fixtures/recall";
 
@@ -72,26 +72,17 @@ describe("SQ-12 AC-01: untimed practice", () => {
     state = beginVision(ensureAdventure(state, id, visit.today), id);
     const { adventure, vision, journey } = structuredClone(state.profiles[0]);
     const set = planPractice(state.profiles[0], visit, "quick", { kind: "skill", id: "movement.bishop" });
-    let cursor = 0;
+    const cursor = 0;
     const first = currentPracticeActivity(set, cursor)!;
-    expect(advancePractice(set, cursor, 1, first)).toBe(cursor);
     state = retainHelp(state, state.activeId!, first, "hinted");
     state = play(state, first, visit, { outcome: "bad-trace" });
     expect(currentPracticeActivity(set, cursor)).toBe(first);
     state = play(state, first);
     expect(state.profiles[0].history.at(-1)).toMatchObject({ assistance: "hinted", outcome: "completed" });
     expect(state.profiles[0]).toMatchObject({ adventure, vision, journey });
-    cursor = advancePractice(set, cursor, cursor, first);
     // Leaving and returning does not have to regenerate the selection or advance its cursor.
-    const checkpoint = structuredClone({ set, cursor });
+    const checkpoint = structuredClone({ set, cursor: cursor + 1 });
     expect(currentPracticeActivity(checkpoint.set, checkpoint.cursor)).toBe(set.activityIds[1]);
-    expect(advancePractice(set, cursor, 0, first)).toBe(cursor);
-    for (const activityId of set.activityIds.slice(cursor)) {
-      expect(currentPracticeActivity(set, cursor)).toBe(activityId);
-      cursor = advancePractice(set, cursor, cursor, activityId);
-    }
-    expect(cursor).toBe(set.activityIds.length);
-    expect(currentPracticeActivity(set, cursor)).toBeUndefined();
-    expect(advancePractice(set, cursor, cursor, first)).toBe(cursor);
+    expect(currentPracticeActivity(set, set.activityIds.length)).toBeUndefined();
   });
 });
