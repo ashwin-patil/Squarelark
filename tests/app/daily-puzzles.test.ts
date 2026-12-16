@@ -1,0 +1,117 @@
+import { describe, expect, it } from "vitest";
+import { dailyPuzzleCatalog, dailyPuzzleSetFor, type DailyPuzzleSet } from "../../src/dailyPuzzles";
+import { correctMovementTrace, exactTargets, missionById, validateCatalog } from "../../src/engine";
+import { localDate } from "../../src/learning";
+import { explorer, play, returning, start, visit } from "../fixtures/recall";
+
+const learner = () => explorer().profiles[0];
+const activityIds = (set: DailyPuzzleSet) => set.steps.map(step => step.activityId);
+const clockIn = (instant: Date, timeZone: string) => {
+  const parts = new Intl.DateTimeFormat("en", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" })
+    .formatToParts(instant);
+  return ["year", "month", "day"].map(type => parts.find(part => part.type === type)!.value).join("-");
+};
+
+describe("SQ-13 AC-01: daily puzzle selection and calendar", () => {
+  it("uses a progressive, guided-first board route on the first cold-start day without claiming a difficulty", () => {
+    const profile = learner();
+    const set = dailyPuzzleSetFor(profile, {}, start);
+    expect(set).toMatchObject({
+      localDate: start, cursor: 0,
+      steps: [
+        { activityId: "square-01", purpose: "starter" },
+        { activityId: "place-01", purpose: "starter" },
+        { activityId: "place-02", purpose: "starter" },
+      ],
+    });
+    expect(dailyPuzzleSetFor(profile, {}, start)).toEqual(set);
+    expect(profile.history).toEqual([]);
+  });
+
+  it.each(["rook", "knight"])("revisits a recent difficulty and transfers a learned %s rule to an unseen board", piece => {
+    let state = play(explorer(), `move-${piece}-02`);
+    state = play(state, "place-01", visit, { outcome: "wrong-answer" });
+    const set = dailyPuzzleSetFor(state.profiles[0], {}, returning.today);
+    expect(set.steps).toMatchObject([
+      { activityId: `move-${piece}-02`, purpose: "warm-up" },
+      { activityId: "square-05", purpose: "detective" },
+      { activityId: `move-${piece}-04`, purpose: "transfer" },
+    ]);
+  });
+
+  it("uses honest, distinct alternatives when the learned concept has no new board", () => {
+    const state = play(explorer(), "place-01");
+    const set = dailyPuzzleSetFor(state.profiles[0], {}, returning.today);
+    expect(set.steps).toMatchObject([
+      { activityId: "place-01", purpose: "warm-up" },
+      { activityId: "square-01", purpose: "starter" },
+      { activityId: "place-02", purpose: "starter" },
+    ]);
+    expect(new Set(activityIds(set)).size).toBe(3);
+  });
+
+  it("does not label solved, stale, future-dated, or ineligible difficulty as detective work", () => {
+    const miss = play(explorer(), "place-01", visit, { outcome: "wrong-answer" });
+    const recovered = play(miss, "place-02", returning);
+    const future = play(explorer(), "place-01", returning, { outcome: "wrong-answer" });
+    const ineligible = play(explorer(), "file-02", visit, { outcome: "wrong-answer" });
+    for (const [profile, day] of [
+      [recovered.profiles[0], "2028-03-01"],
+      [miss.profiles[0], "2028-03-15"],
+      [future.profiles[0], start],
+      [ineligible.profiles[0], returning.today],
+    ] as const) {
+      expect(dailyPuzzleSetFor(profile, {}, day).steps[1].purpose).not.toBe("detective");
+    }
+  });
+
+  describe("SQ-13 AC-03: puzzle content", () => {
+    it("validates the eligible pool and every starter's exact square answer", () => {
+      validateCatalog(dailyPuzzleCatalog);
+      for (const [id, answer] of [["square-01", "d4"], ["place-01", "b4"], ["place-02", "g7"]]) {
+        const mission = missionById(id);
+        expect(exactTargets(mission, [answer]), id).toBe(true);
+        expect(exactTargets(mission, [answer, "h8"])).toBe(false);
+      }
+    });
+
+    it("accepts either valid L ribbon on the knight transfer board, not a shortcut", () => {
+      const profile = play(explorer(), "move-knight-02").profiles[0];
+      const final = missionById(dailyPuzzleSetFor(profile, {}, returning.today).steps[2].activityId);
+      if (final.kind !== "movement") throw new Error("Expected a movement transfer");
+      expect(correctMovementTrace(final, ["b2", "b3", "b4", "c4"])).toBe(true);
+      expect(correctMovementTrace(final, ["b2", "c2", "c3", "c4"])).toBe(true);
+      expect(correctMovementTrace(final, ["b2", "c4"])).toBe(false);
+    });
+  });
+
+  it("pins initialized selections across new evidence and resumes unfinished work at local midnight", () => {
+    const state = explorer();
+    const day = localDate(new Date(2028, 1, 28, 23, 59));
+    const midnight = localDate(new Date(2028, 1, 29));
+    const initial = dailyPuzzleSetFor(state.profiles[0], {}, day);
+    const paused = { ...initial, cursor: 1 as const };
+    const saved = { [day]: paused };
+    const changed = play(state, "move-knight-02", returning).profiles[0];
+    expect(dailyPuzzleSetFor(changed, saved, day)).toBe(paused);
+    expect(dailyPuzzleSetFor(changed, saved, midnight)).toBe(paused);
+    const finished = { ...paused, cursor: 3 as const };
+    expect(dailyPuzzleSetFor(changed, { [day]: finished }, midnight)).toMatchObject({ localDate: midnight, cursor: 0 });
+  });
+
+  it("reuses a saved day after timezone travel without granting a second set for that date", () => {
+    const instant = new Date("2028-02-29T04:30:00Z");
+    const west = clockIn(instant, "America/Los_Angeles");
+    const east = clockIn(instant, "Europe/Paris");
+    expect([west, east]).toEqual([start, returning.today]);
+    const profile = learner();
+    const first = { ...dailyPuzzleSetFor(profile, {}, west), cursor: 3 as const };
+    const second = dailyPuzzleSetFor(profile, { [west]: first }, east);
+    expect(second.id).not.toBe(first.id);
+    expect(dailyPuzzleSetFor(profile, { [west]: first, [east]: second }, west)).toBe(second);
+    const both = { [west]: first, [east]: { ...second, cursor: 3 as const } };
+    expect(dailyPuzzleSetFor(profile, both, west)).toBe(first);
+    expect(dailyPuzzleSetFor(profile, both, east)).toBe(both[east]);
+    expect(dailyPuzzleSetFor(learner(), {}, west).id).not.toBe(first.id);
+  });
+});
