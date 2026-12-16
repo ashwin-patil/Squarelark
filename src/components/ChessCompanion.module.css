@@ -1,0 +1,18 @@
+.card {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  padding: .35rem .55rem;
+  border: 1px solid #d5e0ca;
+  border-radius: .75rem;
+  background: #f5f9ec;
+  color: #233d33;
+  font-size: .82rem;
+  line-height: 1.35;
+}
+
+.card svg {
+  flex: 0 0 auto;
+  width: 3.25rem;
+  height: 2.5rem;
+}

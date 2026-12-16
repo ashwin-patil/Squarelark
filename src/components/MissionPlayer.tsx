@@ -5,6 +5,7 @@ import {
 } from "../engine";
 import { type Orientation } from "../game";
 import type { Assistance, RecordInput } from "../learning";
+import { ChessCompanion, companionCue } from "./ChessCompanion";
 import { CoordinateLabelsToggle, Icon, Listen, MeadowScene, OrientationPicker, PieceArt, pieceClues, titleCase } from "./FieldGuide";
 import {
   Board,
@@ -76,6 +77,8 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, firs
   const [moveAnimation, setMoveAnimation] = useState<MoveAnimation | null>(null);
   const [replayGuide, setReplayGuide] = useState<ReplayGuide | null>(null);
   const [invalidStreak, setInvalidStreak] = useState(0);
+  const [companionRetry, setCompanionRetry] = useState(false);
+  const [speechVersion, setSpeechVersion] = useState(0);
   const busy = useRef(false);
   const fxId = useRef(0);
   const queuedReply = useRef<MoveAnimation | null>(null);
@@ -94,6 +97,9 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, firs
   const isBoardMission = m.kind !== "piece";
   const isMoveMission = m.kind === "knight" || m.kind === "rook" || m.kind === "bishop" || m.kind === "fork" || m.kind === "pawn" || m.kind === "interaction" || m.kind === "tactic";
   const tracing = m.kind === "movement" && m.objective === "trace";
+  const companionPiece = m.kind === "piece" ? m.answer : m.kind === "movement" ? m.piece : undefined;
+  const companion = companionPiece && <ChessCompanion piece={companionPiece}
+    reaction={done ? "celebration" : companionRetry ? "encouragement" : "normal"} />;
   const revealMovement = m.kind === "movement" && (m.guided || help === 2);
   const multi = m.kind === "danger" || m.kind === "movement" && m.objective === "destinations" || (m.kind === "coordinate" && !vision && (!m.guided || m.objective !== "square"));
   const targets = useMemo(() => targetSquares(m), [m]);
@@ -153,12 +159,26 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, firs
     setReplayGuide(current => (current && current.id === id ? null : current));
   }, []);
 
+  const interruptCompanionSpeech = useCallback(() => {
+    if (companionPiece) setSpeechVersion(version => version + 1);
+  }, [companionPiece]);
+
+  function interruptGuide() {
+    interruptCompanionSpeech();
+    if (replayGuide) {
+      setReplayGuide(null);
+      setMessage("");
+    }
+  }
+
   const triggerReplay = useCallback((path: string[]) => {
     if (path.length < 2) return;
+    interruptCompanionSpeech();
+    setCompanionRetry(false);
     setTraceError(null);
     setReplayGuide({ id: ++fxId.current, path });
-    setMessage(`Watch the gold path, then trace from ${path[0]}.`);
-  }, []);
+    setMessage(`Follow the gold path from ${path.join(" to ")}, then trace it yourself.`);
+  }, [interruptCompanionSpeech]);
 
   function startSwipe(e: PointerEvent<HTMLDivElement>) {
     if (!journey || e.pointerType !== "touch" || !e.isPrimary || !(e.target instanceof Element) ||
@@ -176,6 +196,7 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, firs
 
   async function submit(action: NonNullable<typeof pending>) {
     if (busy.current) return;
+    if (companionPiece) interruptGuide();
     busy.current = true;
     try {
       if (await onRecord(action.event)) { setPending(null); action.accept(); }
@@ -186,7 +207,11 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, firs
     if (!open || busy.current) return;
     const assistance: Assistance = isGuided(m) || help === 2 ? "demonstrated" : help === 1 ? "hinted" : "independent";
     const event = { id: crypto.randomUUID(), now: new Date(), outcome, assistance };
-    void submit({ event, accept: () => { accept(); if (outcome === "completed") setDone(true); } });
+    void submit({ event, accept: () => {
+      accept();
+      if (companionPiece) setCompanionRetry(outcome === "wrong-answer" || outcome === "bad-trace");
+      if (outcome === "completed") setDone(true);
+    } });
   }
   function check(answers: string[]) {
     const won = exactTargets(m, answers);
@@ -286,6 +311,7 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, firs
     setTraceError(null);
     setReplayGuide(null);
     if (m.kind === "movement") {
+      setCompanionRetry(false);
       if (tracing) {
         if (s === m.from) { setSelected([s]); setMessage(""); return; }
         if (!selected.length) { setMessage(`Start with your ${m.piece} on ${m.from}.`); return; }
@@ -312,10 +338,12 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, firs
     }
   }
   function restart() {
+    interruptCompanionSpeech();
     clearTransientVisuals();
     setPosition(initialPosition(m));
     setSelected([]);
     setInvalidStreak(0);
+    setCompanionRetry(false);
     setMessage("A fresh board. Try another path.");
   }
   function checkPath() {
@@ -348,11 +376,13 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, firs
   }
   async function askForHelp() {
     if (!open || busy.current || help === 2) return;
+    if (companionPiece) interruptGuide();
     busy.current = true;
     try {
       if (await onHelp(help === 0 ? "hinted" : "demonstrated")) {
         setHelp(help === 0 ? 1 : 2);
         setInvalidStreak(0);
+        setCompanionRetry(false);
         setIllegalMove(null);
         setTraceError(null);
         setMessage("");
@@ -380,7 +410,8 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, firs
 
   const showHelpButton = open && help < 2 && !(m.kind === "movement" && m.guided);
   const nudgeHelp = showHelpButton && invalidStreak >= 3;
-  const listenText = [showIntroduction && introduction, m.instruction, help === 2 ? demonstration : help === 1 ? m.hint : ""].filter(Boolean).join(" ");
+  const listenText = [showIntroduction && introduction, m.instruction, companionPiece && companionCue(companionPiece),
+    help === 2 ? demonstration : help === 1 ? m.hint : ""].filter(Boolean).join(" ");
   const controls = !pending && !done && <div className="actions-row lesson-controls">
     {showHelpButton && <button className={`secondary${nudgeHelp ? " help-nudge" : ""}`} onClick={() => void askForHelp()}>
       <Icon name="spark" size={17} /> {help === 0 ? "Get a hint" : "Show me"}
@@ -424,7 +455,7 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, firs
       <div className="lesson-bar">
         <button className="back-action" onClick={onBack}><Icon name="back" size={16} /> {back}</button>
         <div className="lesson-bar-title"><span className="eyebrow"><Icon name="trail" size={14} /> {trail}</span><h1 tabIndex={-1} id="page-title">{m.title}</h1></div>
-        <Listen text={listenText} />
+        <Listen text={listenText} interruptKey={speechVersion} />
       </div>
       <div className="lesson-layout">
         <div className="lesson-guide paper">
@@ -434,6 +465,7 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, firs
           {showIntroduction && <p>{introduction}</p>}
           <p className="instruction">{m.instruction}</p>
           <details className="rule-book"><summary>{showIntroduction ? "How this works" : "Revisit the introduction"}</summary><p>{!showIntroduction && introduction !== lessons[m.kind] && <>{introduction} </>}{lessons[m.kind]}</p></details>
+          {companion}
         </div>
         <div className="play paper">
           <p className="eyebrow"><Icon name="leaf" size={16} /> Your turn</p>
@@ -459,7 +491,7 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, firs
         <span className="eyebrow"><Icon name="trail" size={14} /> {trail}</span>
         <h1 tabIndex={-1} id="page-title">{m.title}</h1>
       </div>
-      <Listen text={listenText} />
+      <Listen text={listenText} interruptKey={companionPiece ? speechVersion : undefined} />
     </div>
     <div className="board-stage">
       <div className="play play-stage">
@@ -486,21 +518,21 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, firs
           onReplayGuide={triggerReplay}
           onReplayDone={handleReplayDone}
           onInteract={() => {
-            if (replayGuide) setReplayGuide(null);
+            interruptGuide();
             if (illegalMove) setIllegalMove(null);
           }}
           drawing={tracing ? {
-            onChange: path => { setTraceError(null); setReplayGuide(null); setSelected(path); setMessage(""); },
-            onCancel: () => { setTraceError(null); setSelected([]); setMessage("Drawing cancelled. Start again at the piece, or tap the squares."); },
+            onChange: path => { setCompanionRetry(false); setTraceError(null); setReplayGuide(null); setSelected(path); setMessage(""); },
+            onCancel: () => { interruptGuide(); setTraceError(null); setSelected([]); setMessage("Drawing cancelled. Start again at the piece, or tap the squares."); },
           } : undefined}
           dragging={draggingConfig}
         />
       </div>
       <aside className="coach-panel paper">
-        <MeadowScene
-          badge={m.kind === "movement" ? titleCase(m.piece) : vision ? "Vision" : undefined}
+        {m.kind !== "movement" && <MeadowScene
+          badge={vision ? "Vision" : undefined}
           mood={done ? "celebrate" : traceError || illegalMove ? "error" : "calm"}
-        />
+        />}
         <div className="coach-head">
           <h2>{turnHeading}</h2>
           <p className="instruction">{m.instruction}</p>
@@ -508,7 +540,9 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, firs
         {tracing && !done && <div className="selection-bar">
           <span className="ribbon-readout" aria-live="polite">{selected.length ? `Ribbon: ${selected.join(" → ")}` : "Start at the piece"}</span>
           <button className="primary" disabled={!open || selected.length < 2} onClick={checkPath}>Check path</button>
-          <button className="text-action" disabled={!open} onClick={() => { setTraceError(null); setSelected([]); setMessage("Path cleared. Try another ribbon."); }}>Clear path</button>
+          <button className="text-action" disabled={!open} onClick={() => {
+            interruptGuide(); setCompanionRetry(false); setTraceError(null); setSelected([]); setMessage("Path cleared. Try another ribbon.");
+          }}>Clear path</button>
         </div>}
         {multi && !done && <div className="selection-bar">
           <span className="ribbon-readout" aria-live="polite">{selected.length ? `Marked: ${selected.join(", ")}` : "Nothing marked yet"}</span>
@@ -520,6 +554,7 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, firs
         {pending ? <div className="retry-note" role="alert"><p>Your last action hasn’t been saved. Your board is waiting here.</p><button className="secondary" onClick={() => void submit(pending)}>Retry saving this action</button></div>
           : controls}
         {feedbackBox}
+        {companion}
         {celebration}
         {vision ? <div className="vision-controls">
           <OrientationPicker orientation={vision.orientation} onChange={vision.onOrient} disabled={!open} />
