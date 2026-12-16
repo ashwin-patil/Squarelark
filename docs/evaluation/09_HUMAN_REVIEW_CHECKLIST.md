@@ -8,8 +8,8 @@ The app currently has Today, Daily adventure and Explore worlds, not implemented
 
 ## 1. Prepare the version and a safe review environment (adult, about 10 minutes)
 
-- [ ] Open the repository worktree for PR #13. Do not switch another session's checkout or overwrite uncommitted work.
-- [ ] In PowerShell, from that repository root, record:
+- [x] Open the repository worktree for PR #13. Do not switch another session's checkout or overwrite uncommitted work.
+- [x] In PowerShell, from that repository root, record:
 
 ```powershell
 git branch --show-current
@@ -21,23 +21,23 @@ python --version
 
 The original completed evaluation was verified at `d1f282514659d68a94baf6b3a97ee6192f3d737e`; its historical screenshots describe unchanged application/content revision `70dd2bacd7e3a2dcca2a2d34286d9260a7b25e90`. **Use the actual current full SHA in your review**, not either value copied blindly. If there are local changes, record the patch/diff as well; do not describe the working tree as the pristine commit.
 
-- [ ] Use Node 22.12+ and Python 3.12+. If dependencies are missing, follow [local setup](../../README.md#-run-locally); do not change dependency versions just for review.
-- [ ] Build the local production version. Stop if the build fails:
+- [x] Use Node 22.12+ and Python 3.12+. If dependencies are missing, follow [local setup](../../README.md#-run-locally); do not change dependency versions just for review.
+- [x] Build the local production version. Stop if the build fails:
 
 ```powershell
 npm run build
 ```
 
-- [ ] After a successful build, start the existing loopback-only preview on a separate review port:
+- [x] After a successful build, start the existing loopback-only preview on a separate review port:
 
 ```powershell
 python scripts\serve.py 3150 --directory out
 ```
 
-- [ ] Open **http://127.0.0.1:3150**. Keep this terminal open; Ctrl+C stops only this preview. If port 3150 is occupied, choose a free port and record the actual URL; do not terminate an unknown process. Automated suites use 3140, not this review port.
-- [ ] Use a **new, persistent browser profile** dedicated to this review, with only synthetic explorers. Do not use a child's existing browser storage, restore a real family backup, or clear all browser data. Private/incognito windows are unsuitable for return/offline persistence claims.
-- [ ] Record browser version, OS, actual URL, device, viewport and zoom. Keep the same origin: `localhost`, `127.0.0.1`, different ports and different browser profiles do not share progress.
-- [ ] On a reused review origin, close all Squarelark tabs/installed windows after rebuilding and reopen to allow a waiting worker to activate. If the version still looks stale, clear only this disposable review origin's service worker/cache/storage after preserving any needed synthetic evidence. Never clear real learner data to fix a preview.
+- [x] Open **http://127.0.0.1:3150**. Keep this terminal open; Ctrl+C stops only this preview. If port 3150 is occupied, choose a free port and record the actual URL; do not terminate an unknown process. Automated suites use 3140, not this review port.
+- [x] Use a **new, persistent browser profile** dedicated to this review, with only synthetic explorers. Do not use a child's existing browser storage, restore a real family backup, or clear all browser data. Private/incognito windows are unsuitable for return/offline persistence claims.
+- [x] Record browser version, OS, actual URL, device, viewport and zoom. Keep the same origin: `localhost`, `127.0.0.1`, different ports and different browser profiles do not share progress.
+- [x] On a reused review origin, close all Squarelark tabs/installed windows after rebuilding and reopen to allow a waiting worker to activate. If the version still looks stale, clear only this disposable review origin's service worker/cache/storage after preserving any needed synthetic evidence. Never clear real learner data to fix a preview.
 
 Do not rebuild while someone is reviewing that output: it can mix revisions with cached pages. The app does not show a commit SHA in its UI; a successful build, isolated origin and recorded checkout are the version trail.
 
