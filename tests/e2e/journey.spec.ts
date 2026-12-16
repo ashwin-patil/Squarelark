@@ -35,6 +35,12 @@ test("a new explorer stops, completes a world detour and resumes the next journe
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const heading = (name: string) => page.getByRole("heading", { name, exact: true });
   await page.goto("/");
+  await expect(heading("How new explorers start")).toBeVisible();
+  await expect(page.locator(".trail-overview").getByRole("listitem")).toHaveText([
+    /^01\s*Find the pawn and move it/,
+    /^02\s*Explore the board/,
+    /^03\s*Meet more pieces.*before Vision practice/,
+  ]);
   await page.getByRole("textbox").fill("Fern");
   await page.getByTestId("create-profile").click();
   await expect(heading("Meet the pawn")).toHaveCount(1);
@@ -107,6 +113,7 @@ test("a v5 explorer resumes Vision while a paused replay stays at its original s
   await expect(page.getByRole("heading", { name: "Find b4" })).toBeVisible();
   await page.getByRole("button", { name: "Back to journey" }).click();
   await page.getByRole("button", { name: "Switch profile: Fern" }).click();
+  await expect(page.getByRole("heading", { name: "How new explorers start" })).toBeVisible();
   await page.getByRole("button", { name: "Moss", exact: true }).click();
   await expect(page.getByTestId("continue-journey")).toBeDisabled();
   await page.getByRole("button", { name: "Journey map", exact: true }).click();

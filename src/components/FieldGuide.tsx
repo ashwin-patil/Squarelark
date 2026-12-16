@@ -168,10 +168,10 @@ export function ProfilePicker({ state, onChoose, onCreate }: { state: State; onC
         <button type="submit" className="primary" data-testid="create-profile">Create explorer <Icon name="arrow" size={17} /></button>
       </form>
     </section>
-    <aside className="field-note"><p className="eyebrow"><Icon name="book" size={17} /> Field notes</p><h2>A peek at the trail</h2><ol className="trail-overview">
-      <li><span>01</span><div><strong>Explore the board</strong><small>Follow lanterns through rows and columns.</small></div></li>
-      <li><span>02</span><div><strong>Play Vision practice</strong><small>Find squares from either side.</small></div></li>
-      <li><span>03</span><div><strong>Meet the pieces</strong><small>Find a favorite and try a move.</small></div></li>
+    <aside className="field-note"><p className="eyebrow"><Icon name="book" size={17} /> Field notes</p><h2>How new explorers start</h2><ol className="trail-overview">
+      <li><span>01</span><div><strong>Find the pawn and move it</strong><small>Follow the arrow, then try on your own.</small></div></li>
+      <li><span>02</span><div><strong>Explore the board</strong><small>Follow lanterns through rows and columns.</small></div></li>
+      <li><span>03</span><div><strong>Meet more pieces</strong><small>Try their moves before Vision practice.</small></div></li>
     </ol><p className="note-foot"><Icon name="leaf" size={16} /> No timers. Hints are always welcome.</p></aside>
   </div>;
 }
