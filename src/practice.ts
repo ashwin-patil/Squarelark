@@ -69,7 +69,7 @@ export function planPractice(
     const item = byId.get(event.activityId);
     return item && event.diagnostic && event.diagnostic !== "progress" ? [{ event, item }] : [];
   }).slice(-8);
-  const retryIds = new Set(concepts.filter(concept => concept.schedule.kind === "retry").map(concept => concept.schedule.eventId));
+  const retryIds = new Set(concepts.flatMap(({ retryEventId }) => retryEventId ? [retryEventId] : []));
   const latest = new Map(recent.map(row => [row.item.conceptId, row.event.id]));
   const missed = recent.findLast(({ event, item }) => {
     const assistedMiss = event.assistance !== "independent" && event.outcome === "practice" &&
@@ -77,12 +77,6 @@ export function planPractice(
     return (retryIds.has(event.id) || assistedMiss) && (!scope || inScope(item, scope));
   })?.item;
   const focus = missed ?? due[0];
-  const suggestion: Suggestion = scope ? { kind: "manual", label: "Practise your pick." } :
-    focus ? {
-      kind: missed ? "difficulty" : "recall", conceptId: focus.conceptId,
-      label: focus.conceptId === "movement.bishop-route" ? "Help Benny find a diagonal." : `Try ${missionById(focus.activityId).title}.`,
-    } : { kind: "starter", label: "Start with a playful board or piece activity." };
-
   const pool = scope ? exercises.filter(item => inScope(item, scope)) :
     exercises.filter(item => focus
       ? item.worldId === focus.worldId || due.includes(item)
@@ -108,7 +102,13 @@ export function planPractice(
     .sort((a, b) => easier(a, b) || hasHelp(a) - hasHelp(b) || lastSeen(a) - lastSeen(b));
   const limit = sizes[size];
   const body = [...new Set([...targets, ...due, ...remaining])].slice(0, finish ? limit - 1 : limit);
-  return { suggestion, activityIds: [...body, ...(finish ? [finish] : [])].map(item => item.activityId) };
+  const activityIds = [...body, ...(finish ? [finish] : [])].map(item => item.activityId);
+  const suggestion: Suggestion = scope ? { kind: "manual", label: "Practise your pick." } :
+    focus ? {
+      kind: missed ? "difficulty" : "recall", conceptId: focus.conceptId,
+      label: focus.conceptId === "movement.bishop-route" ? "Help Benny find a diagonal." : `Try ${missionById(activityIds[0]).title}.`,
+    } : { kind: "starter", label: "Start with a playful board or piece activity." };
+  return { suggestion, activityIds };
 }
 
 export function currentPracticeActivity(set: Pick<PracticeSet, "activityIds">, cursor: number): string | undefined {

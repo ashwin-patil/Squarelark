@@ -58,6 +58,26 @@ describe("SQ-12 AC-01: untimed practice", () => {
     expect(planPractice(state.profiles[0], visit, "quick").suggestion.kind).toBe("starter");
   });
 
+  it("keeps a same-visit knight miss after a guided sibling without offering early recall", () => {
+    let state = play(explorer(), "move-knight-02", visit, { outcome: "bad-trace" });
+    state = play(state, "move-knight-01");
+    const profile = state.profiles[0];
+    expect(recallFor(profile, visit).queue).toEqual([]);
+    const plan = planPractice(profile, visit, "quick");
+    expect(plan.suggestion).toMatchObject({ kind: "difficulty", conceptId: "movement.knight" });
+    expect(lookup(plan.activityIds[0]).conceptId).toBe("movement.knight");
+    expect(plan.activityIds[0]).not.toBe("move-knight-02");
+  });
+
+  it.each(["quick", "big"] as const)("names an activity actually included in the %s rook set", size => {
+    const profile = play(explorer(), "rook-03", visit, { outcome: "illegal-move" }).profiles[0];
+    const plan = planPractice(profile, visit, size);
+    expect(plan.activityIds).not.toContain("rook-03");
+    expect(plan.suggestion).toMatchObject({
+      kind: "difficulty", conceptId: "movement.rook-route", label: `Try ${missionById(plan.activityIds[0]).title}.`,
+    });
+  });
+
   it.each([["quick", 5], ["big", 9]] as const)("offers a safe %s starter without inventing a deficit", (size, count) => {
     const { activityIds, suggestion } = planPractice(explorer().profiles[0], visit, size);
     expect(activityIds).toHaveLength(count);

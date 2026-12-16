@@ -231,8 +231,9 @@ export function recallFor(profile: Learner, clock: Clock) {
 
   // Oldest last turn first, even when a more recently practised concept keeps missing.
   const ordered = [...tracks].sort(([, a], [, b]) => a.position - b.position);
-  const concepts = ordered.map(([conceptId, { evidence, schedule }]) => ({
+  const concepts = ordered.map(([conceptId, { evidence, schedule, retry }]) => ({
     conceptId, level: level(evidence), evidence, schedule,
+    ...(retry && { retryEventId: retry.eventId }),
   }));
   const queue = ordered.flatMap(([conceptId, track]) => {
     const reason = dueReason(track, clock, groups);

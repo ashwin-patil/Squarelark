@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { pieceTeachingOrder, worldDefinitions } from "../engine";
 import type { Learner } from "../learning";
 import { currentPracticeTurn, planPractice, practiceSkills, type PracticeScope } from "../practice";
@@ -27,8 +27,17 @@ export default function PracticePlayground({ profile, clock, onChoose, onResume,
   const checkpoint = profile.practice;
   const turn = currentPracticeTurn(checkpoint);
   const paused = profile.settings.paused;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const view = checkpoint && !choosing ? `checkpoint:${checkpoint.id}` : replacement && turn ? "confirmation" : "picker";
+  const previousView = useRef(view);
+  useEffect(() => {
+    if (previousView.current !== view) {
+      previousView.current = view;
+      heading.current?.focus();
+    }
+  }, [view]);
   if (checkpoint && !choosing) return <section className="paper" aria-labelledby="practice-playground">
-    <h2 id="practice-playground">Practice Playground</h2>
+    <h2 id="practice-playground" tabIndex={-1} ref={heading}>Practice Playground</h2>
     {!turn && <h3>Practice complete</h3>}
     <p>{checkpoint.completedEventIds.length} of {checkpoint.activityIds.length} {checkpoint.activityIds.length === 1 ? "activity" : "activities"} complete</p>
     {turn && <p>Keep going or take a break. Your Adventure stop stays the same.</p>}
@@ -64,7 +73,7 @@ export default function PracticePlayground({ profile, clock, onChoose, onResume,
   }
   if (replacement && turn) return <section className="paper" aria-labelledby="practice-playground">
     <h2 id="practice-playground">Practice Playground</h2>
-    <h3>Replace this unfinished set?</h3>
+    <h3 tabIndex={-1} ref={heading}>Replace this unfinished set?</h3>
     <p>You’ll start a different set. Your practice history and help stay, but you won’t return to this set.</p>
     <div className="actions-row">
       <button className="primary" disabled={paused} onClick={() => void save(replacement)}>Replace saved set</button>
@@ -72,7 +81,7 @@ export default function PracticePlayground({ profile, clock, onChoose, onResume,
     </div>
   </section>;
   return <section className="paper" aria-labelledby="practice-playground">
-    <h2 id="practice-playground">Practice Playground</h2>
+    <h2 id="practice-playground" tabIndex={-1} ref={heading}>Practice Playground</h2>
     <p>{quick.suggestion.label} Stop whenever you like. Times are estimates, not timers.</p>
     <div className="actions-row">
       <label>Practice by{" "}<select disabled={paused} value={kind} onChange={event => {

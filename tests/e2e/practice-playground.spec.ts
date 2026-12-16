@@ -188,3 +188,36 @@ test("AC-02: Read Latest closes a stale picker and exposes the other tab's check
   await button(page, "Resume practice").click();
   await expect(page.getByText("Practice Playground · Activity 2 of 4")).toBeVisible();
 });
+
+test("AC-01: keyboard focus follows the picker, confirmation question and checkpoint", async ({ page }) => {
+  await setup(page);
+  const playground = page.getByRole("heading", { name: "Practice Playground" });
+  const confirmation = page.getByRole("heading", { name: "Replace this unfinished set?" });
+  await button(page, "Quick Play").press("Enter");
+  await expect(playground).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(button(page, "Start activity")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(button(page, "Choose a new set")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(playground).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByLabel("Practice by")).toBeFocused();
+  await button(page, "Quick Play").press("Enter");
+  await expect(confirmation).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(button(page, "Replace saved set")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(button(page, "Keep current set")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(playground).toBeFocused();
+  await button(page, "Choose a new set").press("Enter");
+  await expect(playground).toBeFocused();
+  await button(page, "Big Adventure").press("Enter");
+  await expect(confirmation).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(button(page, "Replace saved set")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(playground).toBeFocused();
+  await expect(page.getByText("0 of 9 activities complete")).toBeVisible();
+});
