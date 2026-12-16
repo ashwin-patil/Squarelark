@@ -194,7 +194,7 @@ export function Today({ profile, sessionId, onStart, onVision, onTrail, onJourne
       (!isVisionJourneyStop(journeyStop) && recommended.kind !== "vision" && journeyStop.id === recommended.mission.id)
     )
   );
-  const practiceLabel = recommended.kind === "vision" ? "Open Vision practice" : recommended.kind === "review" ? "Revisit the board" : "Play this stop";
+  const practiceLabel = recommended.kind === "vision" ? "Open Vision practice" : recommended.kind === "review" ? "Revisit the board" : "Practice this activity";
   const openRecommended = () => recommended.kind === "vision" ? onVision() : onStart(recommended.mission);
   const pathAside = <aside className="field-note"><p className="eyebrow"><Icon name="leaf" size={16} /> Your path</p><h2>Foundation garden</h2>
     <ol className="trail-overview">{foundationTopics.map((topic, index) => <li key={topic.title}><span>{index + 1}</span><div><strong>{topic.title}</strong>
@@ -215,9 +215,6 @@ export function Today({ profile, sessionId, onStart, onVision, onTrail, onJourne
       <button className="secondary" onClick={journeyComplete ? onExplore : onJourneyMap}>
         {journeyComplete ? "Explore worlds" : "View journey map"} <Icon name="trail" size={16} />
       </button>
-      {sameStop && <button className="text-action" disabled={profile.settings.paused} data-testid="continue-adventure" onClick={openRecommended}>
-        {practiceLabel} <Icon name="arrow" size={15} />
-      </button>}
     </div>
   </section>;
   return <><div className="lesson-top page-heading"><p className="eyebrow"><Icon name="flag" size={16} /> Today</p>
@@ -226,7 +223,7 @@ export function Today({ profile, sessionId, onStart, onVision, onTrail, onJourne
     {sameStop ? <div className="spread">{journeyCard}{pathAside}</div> : <>
       {journeyCard}
       <div className="spread"><section className="paper">
-        <p className="eyebrow"><Icon name="trail" size={16} /> Recommended · {titleFor[recommended.kind]}</p>
+        <p className="eyebrow"><Icon name="trail" size={16} /> Side practice · {titleFor[recommended.kind]}</p>
         <h2>{title}</h2>
         <p className="lede">{recommended.kind === "foundation" ? "Get to know the board in Foundation garden. Then use what you found in Vision practice."
           : recommended.kind === "review" ? "Try a different board puzzle to remember what you learned."
