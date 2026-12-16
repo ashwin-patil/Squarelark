@@ -51,8 +51,13 @@ function JourneyMapView({ profile, onContinue, onSelect, onReplay, onExplore, on
   useLayoutEffect(() => {
     if (!focusOnViewChange.current) return;
     focusOnViewChange.current = false;
+    if (all) {
+      routeHeading.current?.focus({ preventScroll: true });
+      heading.current?.scrollIntoView({ block: "nearest" });
+      return;
+    }
     const savedAction = currentButton.current ?? replayButton.current;
-    const target = all ? routeHeading.current : savedAction?.disabled ? heading.current : savedAction;
+    const target = savedAction?.disabled ? heading.current : savedAction;
     target?.focus();
   }, [all]);
 
