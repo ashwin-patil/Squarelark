@@ -246,6 +246,8 @@ export default function Home() {
   const journeyAtEnd = lesson?.source === "journey" && !journeyNext;
   const journeyLengthReached = lesson?.source === "journey" && !!active &&
     active.journey.outingProgress >= active.settings.sessionLength;
+  const nextJourneyMarker = lesson?.source === "journey" && lesson.visionCursor !== undefined &&
+    lesson.visionCursor < visionRoundSize - 1 ? `Marker ${lesson.visionCursor + 2} of ${visionRoundSize}` : undefined;
   return <><a className="skip" href="#main">Skip to adventure</a>
     <header className="mast"><div className="frame mast-inner"><div className="wordmark"><span className="brand-mark"><Icon name="bird" size={31} /></span>Squarelark</div>
       {active && screen !== "profiles" ? <button className="switcher" disabled={saving} onClick={() => show("profiles")} aria-label={`Switch profile: ${displayName(active)}`}>
@@ -274,7 +276,12 @@ export default function Home() {
             : <MissionPlayer key={lesson.key} mission={lesson.mission} trail={lesson.title} introduced={lesson.introduced} firstTrophy={lesson.firstTrophy}
             initialHelp={active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
             back={lesson.source === "journey" ? "Back to journey" : lesson.source === "vision" ? "Leave round" : lesson.source === "parentVision" ? "Back to Vision practice" : lesson.source === "daily" ? "Back to daily adventure" : lesson.source === "worlds" ? "Back to worlds" : "Back to Today"}
-            journey={lesson.source === "journey" ? {
+            journey={nextJourneyMarker ? {
+              nextTitle: nextJourneyMarker,
+              lengthReached: false, outingProgress: active.journey.outingProgress,
+              outingLength: active.settings.sessionLength, complete: false,
+              insideStop: true,
+            } : lesson.source === "journey" ? {
               nextTitle: journeyNext?.title, nextWorld: journeyNext ? journeyWorld(journeyNext) : undefined,
               lengthReached: journeyLengthReached, outingProgress: active.journey.outingProgress,
               outingLength: active.settings.sessionLength, complete: !!journeyAtEnd,

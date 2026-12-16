@@ -33,7 +33,7 @@ type Props = PlayerCallbacks & {
   back: string;
   firstTrophy: boolean;
   introduced: boolean;
-  journey?: JourneyCelebration;
+  journey?: JourneyCelebration & { insideStop?: boolean };
   onDoneForNow?: () => void;
   onReplayJourney?: () => void;
   onExplore?: () => void;
@@ -392,14 +392,14 @@ export default function MissionPlayer({ mission: m, trail, back, firstTrophy, in
   const hint = !done && help > 0 && position.result === "playing" && <p className="hint-message"><Icon name="spark" size={17} /><span><strong>{help === 1 ? "A little hint: " : "Let’s look together: "}</strong>{help === 1 ? m.hint : demonstration}</span></p>;
 
   const celebration = done && <div className="success" data-journey={journey ? "true" : undefined} onPointerDown={startSwipe} onPointerUp={finishSwipe} onPointerCancel={() => { swipeStart.current = null; }}>
-    <p className="eyebrow"><Icon name={firstTrophy ? "trophy" : "check"} size={16} /> Stop complete</p>
+    <p className="eyebrow"><Icon name={firstTrophy ? "trophy" : "check"} size={16} /> {journey?.insideStop ? "Marker complete" : "Stop complete"}</p>
     <h3 ref={success} tabIndex={-1}>{vision ? `Marker placed on ${targets[0]}!` : firstTrophy ? "Your first knight trophy!" : "Nicely explored!"}</h3>
     <p>{vision ? "Leave whenever you’re ready. Your markers count as practice." : firstTrophy ? "You’ve earned a trophy and a golden pennant for your castle." : "Stay a moment, or see what’s next on your trail."}</p>
     {journey ? journey.complete
       ? <><p className="journey-crossing">You’ve completed the recommended adventure.</p>
         <div className="actions-row"><button className="primary" onClick={onReplayJourney}><Icon name="replay" size={16} /> Replay adventure</button>
           <button className="secondary" onClick={onExplore}>Explore worlds <Icon name="arrow" size={16} /></button></div></>
-      : <><p className="journey-crossing">{journey.nextWorld && journey.nextWorld !== worldFor(m.kind)
+      : <><p className="journey-crossing">{journey.insideStop ? `Next in this round: ${journey.nextTitle}.` : journey.nextWorld && journey.nextWorld !== worldFor(m.kind)
         ? `The path now winds into ${journey.nextWorld}.` : `Next on your journey: ${journey.nextTitle}.`}</p>
         {journey.nextWorld && journey.nextWorld !== worldFor(m.kind) && <p>Next activity: {journey.nextTitle}.</p>}
         {journey.lengthReached && <p>Your {journey.outingLength}-stop outing is complete. You can stop here or deliberately continue.</p>}
