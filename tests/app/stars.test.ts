@@ -177,7 +177,7 @@ describe("AC-02: saved rewards", () => {
     expect(totals(await loadLearning()).lifetime).toBe(20);
   });
 
-  it("keeps the first puzzle's captured day and offset if the timezone changes before retry", async () => {
+  it.each(["none", "event", "explorer"])("keeps the first puzzle's day and offset across timezone changes (interleaved: %s)", async interleaved => {
     const state = await saveLearning(explorer()), id = state.activeId!;
     const now = new Date(`${start}T23:30:00`), offset = now.getTimezoneOffset();
     const input: RecordInput = { ...solve("first"), now, starEvidence: { dailySet: { day: start, position: 1 } } };
@@ -189,6 +189,12 @@ describe("AC-02: saved rewards", () => {
     } finally { put.mockRestore(); }
     vi.spyOn(now, "getDate").mockReturnValue(29);
     vi.spyOn(now, "getTimezoneOffset").mockReturnValue(offset - 120);
+    if (interleaved !== "none") {
+      const next = interleaved === "explorer" ? createProfile(state, "Other", "fox") : state;
+      const attemptId = interleaved === "explorer" ? input.id : "other";
+      const other = recordEvent(next, next.activeId!, { ...solve(attemptId, "knight-02"), now });
+      expect(other.profiles.at(-1)!.history[0]).toMatchObject({ localDate: returning.today, timezoneOffset: offset - 120 });
+    }
     const saved = await saveEvent(state, id, { ...input });
     expect(saved.newAwards.map(a => a.localDate)).toEqual([start, start]);
     expect((await saveEvent(saved.state, id, input)).newAwards).toEqual([]);
