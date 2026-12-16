@@ -1,0 +1,62 @@
+.result {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  margin: .45rem 0;
+  font-weight: 700;
+}
+
+.art,
+.piece {
+  width: 3.25rem;
+  height: 3.25rem;
+  flex: none;
+  animation: arrive 300ms ease-out both;
+}
+
+.piece {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #ffedb9;
+}
+
+.piece svg {
+  width: 2rem;
+  height: 2rem;
+}
+
+.awards {
+  display: grid;
+  gap: .35rem;
+  margin: .5rem 0;
+  padding: .5rem .65rem;
+  list-style: none;
+  border: 1px solid #b99052;
+  border-radius: .55rem;
+  background: #fff3cd;
+  font-size: .9rem;
+  font-weight: 700;
+}
+
+.awards li {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+}
+
+.awards svg {
+  flex: none;
+}
+
+@keyframes arrive {
+  from { transform: scale(.85); opacity: .7; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .art,
+  .piece {
+    animation: none;
+  }
+}
