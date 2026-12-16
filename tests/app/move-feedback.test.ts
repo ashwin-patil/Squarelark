@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { acceptedAwards, describeMove, recognitionRetry } from "../../src/moveFeedback";
+import { acceptedAwards, describeMove, describeNotation, recognitionRetry } from "../../src/moveFeedback";
 
 describe("accepted lesson awards", () => {
   const before = { completed: {}, badges: [{ id: "knight" }] };
@@ -23,5 +23,15 @@ describe("feedback copy", () => {
     expect(describeMove({ piece: "rook", to: "d4" })).toEqual({ art: "lantern", text: "Your rook reached d4." });
     expect(describeMove({ piece: "knight", to: "e6", captured: "pawn" }))
       .toEqual({ art: "basket", text: "Your knight hopped to e6 and caught the pawn." });
+  });
+
+  it("shows captures on the notation destination even when the captured pawn was on a different square", () => {
+    expect(describeNotation({ san: "exd6", to: "d6", captured: "p" }))
+      .toEqual({ art: "basket", text: "exd6: You captured and landed on d6." });
+  });
+
+  it("shows both pieces moving when the notation castles", () => {
+    expect(describeNotation({ san: "O-O-O", to: "c1" }))
+      .toEqual({ art: "lantern", text: "O-O-O: Your king reached c1 and the rook moved beside it." });
   });
 });
