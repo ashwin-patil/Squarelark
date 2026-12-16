@@ -9,9 +9,18 @@ async function openPractice(page: Page) {
   await expect(page.getByRole("heading", { name: "Practice Playground" })).toBeVisible();
 }
 
-async function setup(page: Page, twoProfiles = false) {
+async function waitForOfflineControl(page: Page) {
+  await expect(page.getByTestId("offline-status")).toHaveText("Ready for offline play on this device.", { timeout: 30_000 });
+  await page.evaluate(() => new Promise<void>(resolve => {
+    if (navigator.serviceWorker.controller) resolve();
+    else navigator.serviceWorker.addEventListener("controllerchange", () => resolve(), { once: true });
+  }));
+}
+
+async function setup(page: Page, { twoProfiles = false, waitForFirstControl = false } = {}) {
   await page.goto("/");
   await expect(page.getByTestId("create-profile")).toBeVisible();
+  if (waitForFirstControl) await waitForOfflineControl(page);
   let state = createProfile(emptyState(), "Scout", "owl");
   const id = state.activeId!;
   state = beginVision(ensureAdventure(state, id, "2028-02-28"), id);
@@ -30,7 +39,7 @@ async function pickSkill(page: Page, id: string) {
 }
 
 test("AC-02: leaving and reloading preserves a checkpoint and keeps explorers separate", async ({ page }) => {
-  const original = await setup(page, true);
+  const original = await setup(page, { twoProfiles: true });
   await pickSkill(page, "movement.bishop");
   await button(page, "Get a hint").click();
   for (const square of ["f6", "e5", "d4", "c3", "b2"]) await page.getByTestId(`square-${square}`).tap();
@@ -58,8 +67,37 @@ test("AC-02: leaving and reloading preserves a checkpoint and keeps explorers se
   expect(fern.history).toEqual([]);
 });
 
-test("AC-02: retry saves the same attempt once; a completed offline replay is intentional", async ({ page, context }) => {
+test("AC-02: Practice notation resumes a saved board and advances after the record answer", async ({ page }) => {
   await setup(page);
+  await pickSkill(page, "notation.numbers");
+  const first = (await page.evaluate(readProgress)).profiles[0].practice!;
+  await expect(page.getByText("Practice Playground · Activity 1 of 3")).toBeVisible();
+  await expect(page.getByLabel("Notation to read")).toHaveText("1... e5");
+  await button(page, "Back to Practice Playground").click();
+  await expect(page.getByText("0 of 3 activities complete")).toBeVisible();
+  await button(page, "Start activity").click();
+  await expect(page.getByLabel("Notation to read")).toHaveText("1... e5");
+  await page.getByTestId("square-e7").tap();
+  await page.getByTestId("square-e5").tap();
+  await expect(page.getByRole("heading", { name: "Whose move did you just play?" })).toBeVisible();
+  expect((await page.evaluate(readProgress)).profiles[0].practice).toEqual(first);
+  await button(page, "Black, move 1").click();
+  await expect(page.getByRole("heading", { name: "Notation explored!" })).toBeVisible();
+  await button(page, "Continue").click();
+  await expect(page.getByText("1 of 3 activities complete")).toBeVisible();
+  const saved = (await page.evaluate(readProgress)).profiles[0];
+  expect(saved.history).toMatchObject([
+    { activityId: "notation-numbers-02", diagnostic: "progress", practiceSetId: first.id },
+    { activityId: "notation-numbers-02", diagnostic: "solved", practiceSetId: first.id },
+  ]);
+  expect(saved.practice).toEqual({ ...first, completedEventIds: [saved.history[1].id] });
+  await button(page, "Resume practice").click();
+  await expect(page.getByText("Practice Playground · Activity 2 of 3")).toBeVisible();
+  await expect(page.getByLabel("Notation to read")).toHaveText("2. Nf3");
+});
+
+test("AC-02: retry saves the same attempt once; a completed offline replay is intentional", async ({ page, context }) => {
+  await setup(page, { waitForFirstControl: true });
   await pickSkill(page, "recognition.bishop");
   await button(page, "Get a hint").click();
   const before = await page.evaluate(readProgress);
@@ -81,11 +119,7 @@ test("AC-02: retry saves the same attempt once; a completed offline replay is in
   const finished = (await page.evaluate(readProgress)).profiles[0];
   expect(finished.practice?.completedEventIds).toEqual([id]);
   expect(finished.history).toMatchObject([{ id, outcome: "completed", assistance: "hinted" }]);
-  await expect(page.getByTestId("offline-status")).toHaveText("Ready for offline play on this device.", { timeout: 30_000 });
-  await page.evaluate(() => new Promise<void>(resolve => {
-    if (navigator.serviceWorker.controller) resolve();
-    else navigator.serviceWorker.addEventListener("controllerchange", () => resolve(), { once: true });
-  }));
+  await waitForOfflineControl(page);
   await context.setOffline(true);
   await page.reload();
   await openPractice(page);
