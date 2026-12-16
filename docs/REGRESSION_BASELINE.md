@@ -26,13 +26,13 @@ The fixtures use fixed IDs, timestamps and offsets, not learner data. Tests seed
 | v4 | Partial journey, Vision and Daily coexist. Only marker four finishes the Vision stop. A quota failure leaves the old revision and help intact; retry and stale reset cannot double-count or lose work. |
 | v4 completed and replayed | The second explorer finishes all 39 stops, then resumes a new run after one stop. Old event IDs cannot advance replay. Numeric positions refer to the original route: migrate before reordering. |
 
-## Known exceptions, not passing requirements
+## SQ-02 follow-up: navigation and castle presentation
 
-These are [SQ-02 #20](https://github.com/ashwin-patil/Squarelark/issues/20) reports, not fixes or expected snapshots in SQ-01:
+The following [SQ-02 #20](https://github.com/ashwin-patil/Squarelark/issues/20) regressions were excluded from SQ-01's compatibility checks. The browser cases in [journey.spec.ts](../tests/e2e/journey.spec.ts) now cover the corrected outcomes:
 
-- On a new explorer, **Today → Play this stop → Follow the lanterns → Continue** can offer the same journey stop again. The new browser loop starts with **Continue adventure**. Deliberate world practice is different from this ambiguous start.
-- Journey Vision can promise **A pawn called e4** after marker one but open marker two. Only the fourth marker should finish the stop; the label is not a reliable cursor.
-- Exploring worlds five and six can increase the reported tower count while the illustration stops at four.
+- **AC-01:** Today offers one start action for the shared recommendation. Completing **Follow the lanterns** advances once; deliberately replaying from a world does not advance the journey, even after reload.
+- **AC-02:** The first three Vision successes name the next marker, including when swiping or resuming after reload. Only the fourth advances the journey. [Foundations](../tests/e2e/foundations.spec.ts) and [parent/free board](../tests/e2e/deferred-curriculum.spec.ts) cover unchanged practice flows.
+- **AC-03:** The castle has one visible tower per explored world, up to six, with duplicate completions adding none. Browser checks cover the visible geometry, accessible description, pennant, and badge windows; human phone/tablet legibility review is still required.
 
 Separately, [SQ-04 #21](https://github.com/ashwin-patil/Squarelark/issues/21) owns diagnostics and validation of journey evidence without a Daily adventure. Loading a valid no-Daily save does not prove that malformed ones are rejected.
 

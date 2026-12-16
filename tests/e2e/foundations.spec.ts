@@ -12,6 +12,7 @@ async function createExplorer(page: Page, name: string) {
 }
 
 test("the foundation route teaches with cues, then connects to a replayable round and later review", async ({ page }) => {
+  test.setTimeout(60_000);
   await page.goto("/");
   await createExplorer(page, "Board scout");
   await expect(heading(page, "Follow the lanterns")).toBeVisible();
@@ -57,7 +58,8 @@ test("the foundation route teaches with cues, then connects to a replayable roun
   ];
   for (const [i, stop] of stops.entries()) {
     if (i === 1) await page.reload();
-    await recommended(page).click();
+    const journey = i % 2 === 0;
+    await (journey ? page.getByTestId("continue-journey") : recommended(page)).click();
     await expect(heading(page, stop.title)).toBeVisible();
     const first = square(page, stop.squares[0]);
     if (stop.guided) await expect(first).toHaveAccessibleName(/highlighted goal/);
@@ -71,10 +73,12 @@ test("the foundation route teaches with cues, then connects to a replayable roun
     for (const s of stop.squares) await square(page, s).tap();
     if (i !== 6) await button(page, "Check selection").click();
     await expect(heading(page, "Nicely explored!")).toBeVisible();
-    await button(page, "Continue").click();
+    await button(page, journey ? "Done for now" : "Continue").click();
+    if (journey) await button(page, "Today").click();
   }
-  await expect(recommended(page)).toHaveText("Open Vision practice");
-  await recommended(page).click();
+  await expect(page.getByTestId("continue-journey")).toHaveText("Continue adventure");
+  await expect(recommended(page)).toHaveCount(0);
+  await button(page, "Vision practice").click();
   await button(page, "Start round").click();
   for (const s of ["a4", "b4", "h8", "f2"]) {
     await square(page, s).tap();
@@ -274,11 +278,11 @@ for (const [width, height] of [[768, 1024], [1024, 768], [820, 1180], [1180, 820
       await page.screenshot({ path, animations: "disabled" });
       await testInfo.attach(name, { path, contentType: "image/png" });
     };
-    await recommended(page).tap();
+    await page.getByTestId("continue-journey").tap();
     await initialViewport("foundation", [button(page, "Check selection"), button(page, "Get a hint"), button(page, "Listen")]);
     for (const s of ["c2", "c3", "c4"]) await square(page, s).tap();
     await button(page, "Check selection").tap();
-    await button(page, "Continue").tap();
+    await button(page, "Done for now").tap();
     await button(page, "Vision practice").tap();
     await button(page, "Black-facing").tap();
     await button(page, "Start round").tap();

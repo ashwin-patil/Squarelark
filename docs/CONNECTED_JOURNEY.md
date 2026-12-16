@@ -4,6 +4,8 @@ The recommended adventure is a curated 39-stop path through all six open worlds:
 
 The journey cursor and outing count are saved per explorer. Finishing a journey stop saves the following place with the learning event; playing the same activity from a world or another mode does not move that cursor. The grown-up outing length offers a stopping point, not a lock. A Vision round remains one route stop and retains its own round evidence. Read the Move keeps its notation rules and records. An unfinished board is not restored: requested help and saved progress remain, but the activity starts fresh.
 
+Today shows only **Continue adventure** (or **Continue anyway** at the outing limit) when the practice recommendation matches the current journey stop. A different recommendation is labeled **Side practice**; replaying from Explore worlds remains available. In a journey Vision round, markers 1–3 name the next marker; only marker 4 moves the route to the next stop. Standalone and parent-called Vision do not advance the journey.
+
 For the later SQ-01 compatibility checks, known exceptions and integration owners, see the [regression baseline](REGRESSION_BASELINE.md). The acceptance IDs below refer to the original connected journey.
 
 ## Acceptance evidence map

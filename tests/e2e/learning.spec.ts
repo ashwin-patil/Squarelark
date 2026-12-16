@@ -141,7 +141,7 @@ test("grown-up changes protect unrelated explorers and require confirmation befo
   await page.getByRole("checkbox", { name: "Rook Treasure Hunt" }).check();
   await button(page, "Save familiar topics").click();
   await button(page, "Pause play").click();
-  await button(page, "Today").click(); await expect(page.getByTestId("continue-adventure")).toBeDisabled();
+  await button(page, "Today").click(); await expect(page.getByTestId("continue-journey")).toBeDisabled();
   await button(page, "Treasure room").click();
   await expect(page.getByText("Still exploring", { exact: true })).toHaveCount(10);
   await grownups(page);
