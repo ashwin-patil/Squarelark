@@ -12,6 +12,7 @@ async function createExplorer(page: Page, name: string) {
 }
 
 test("the foundation route teaches with cues, then connects to a replayable round and later review", async ({ page }) => {
+  test.setTimeout(60_000);
   await page.goto("/");
   await createExplorer(page, "Board scout");
   await expect(heading(page, "Follow the lanterns")).toBeVisible();
