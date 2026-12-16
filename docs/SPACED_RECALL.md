@@ -20,9 +20,11 @@ The caller can offer the first item, pause or ignore the list. Do not make a chi
 | Older completion without a diagnostic | Revisit next session; retain completion, but do not manufacture independent recall or transfer. Undated v1 keepsakes cannot start a schedule. |
 | Legal intermediate `progress` or unclassified old practice | No schedule, miss, spacing credit or level change. An attempted board is no longer unseen. |
 
-**Daily is a group, not a visit.** Pass the page's `visit`, never the Daily ID. [The player](../src/app/page.tsx) records the adventure ID instead of the visit for Daily, and only the latest adventure is saved. For that group (or a possible older Daily row predating it), a different ID alone cannot show a return. Wait for a later local day, even after a same-day reload. A miss can still return after two other activities. Ordinary visits can return the same day.
+**Daily is a group, not a visit.** Pass the page's `visit`, never the Daily ID. [The player](../src/app/page.tsx) records the adventure ID instead of the visit for Daily, and only the latest adventure is saved. For that group or a possible replaced adventure, a different ID alone cannot show a return. Wait for a later local day, even after a same-day reload. A miss can still return after two other activities.
 
-The queue and the next recorded solve use the same return rule. Without a saved adventure, even boards in the Daily pool use ordinary visit IDs: reopening can qualify a different board that day, while midnight alone does not count. When either recorded attempt matches the saved adventure, or predates it and belongs to the Daily pool without a journey position, use a later local day or the two-activity gap. This conservative fallback for possibly replaced adventures can undercount genuine same-day returns, but avoids granting credit just for switching modes.
+The queue and the next recorded solve use the same return rule. Ordinary visits can return the same day: reopening can qualify a different board, while midnight alone does not count. Merely opening Daily later does not turn individual Worlds attempts into Daily rows.
+
+Only a finished adventure can be replaced. With a saved adventure, treat an older session ID as ambiguous only if **all** its rows predate the current adventure, are in the Daily pool without journey positions, and show exactly four or five completions. Each practice attempt must lead to the same stop under that ID until solved. A Worlds visit with an identical history cannot be distinguished in v5. The conservative day fallback can undercount such returns but avoids granting credit just for switching modes.
 
 An immediate correction before the gap starts the gap again, not the interval ladder. Reopening the **same** board on the same date after a miss does not remove the two-activity safeguard.
 
@@ -56,5 +58,5 @@ The [controlled-clock cases](../tests/app/recall.test.ts) use [calendar fixtures
 |---|---|
 | AC-01 | `spaced recall`: full ladder, early and same-day replay, miss recovery, spacing, sparse fallback, all-concept rotation, offset/year changes, leap day and long absence. Help is also exercised under AC-02. |
 | AC-02 | `concept evidence`: linked transfer vs repeated recall, guidance, copying, selection fallbacks, legal progress, explicit diagnostics and old practice. |
-| AC-03 | `local replay`: two profiles with saved journeys, adventures and rounds, IndexedDB reload and backup replacement, hidden targets and unchanged selectors. |
+| AC-03 | `local replay`: two profiles with saved journeys, adventures and rounds, IndexedDB reload and backup replacement, completed four- and five-stop Daily replacement, hidden targets and unchanged selectors. AC-01 also compares Worlds evidence before and after opening Daily. |
 | AC-04 | **Needs human curriculum review.** Try a missed single-example activity, a helped trace, a changed board and a return after a long gap. Check that the interval assumptions, evidence thresholds, explanations and optional stopping point feel appropriate. Record reviewer, revision, decision and exceptions on the PR. Automated checks do not establish this. |

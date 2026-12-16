@@ -44,19 +44,30 @@ function level({ completed, independent, delayed, transfer }: Evidence): "Discov
   return completed ? "Learning" : "Discovered";
 }
 
-function dailyGroup(event: LearningEvent, adventure: Learner["adventure"]) {
-  if (!adventure) return false;
-  // Daily stores the adventure ID instead of the visit ID. Only the latest adventure is retained.
-  return event.sessionId === adventure.id ||
-    (event.localDate < adventure.localDate && event.journeyPosition === undefined && dailyIds.has(event.activityId));
+function dailyGroups({ adventure, history }: Learner) {
+  const groups = new Set<string>();
+  if (!adventure) return groups;
+  groups.add(adventure.id);
+  // Only a finished 4- or 5-stop outing can have been replaced. Within its ID, a
+  // practice row must be followed by another attempt at the same stop.
+  for (const [id, rows] of Map.groupBy(history, event => event.sessionId)) {
+    if (id === adventure.id || rows.length < 4) continue;
+    const stops = rows.filter(row => row.outcome === "completed");
+    if (stops.length !== 4 && stops.length !== 5) continue;
+    if (rows.every((row, i) => row.localDate < adventure.localDate && row.journeyPosition === undefined &&
+        dailyIds.has(row.activityId) && (row.outcome === "completed" || row.activityId === rows[i + 1]?.activityId))) {
+      groups.add(id);
+    }
+  }
+  return groups;
 }
 
-function due(track: Track, next: Clock | LearningEvent, adventure: Learner["adventure"]) {
+function due(track: Track, next: Clock | LearningEvent, groups: ReadonlySet<string>) {
   const { schedule, last, intervening } = track;
   const today = "today" in next ? next.today : next.localDate;
   if (schedule.kind === "interval") return today >= schedule.dueDate;
   if (schedule.kind === "retry" && intervening.size >= 2) return true;
-  if (dailyGroup(last, adventure) || ("localDate" in next && dailyGroup(next, adventure))) {
+  if (groups.has(last.sessionId) || groups.has(next.sessionId)) {
     return today > last.localDate;
   }
   return last.sessionId !== next.sessionId;
@@ -71,7 +82,7 @@ function interval(event: LearningEvent, days: number): Schedule {
 
 function nextSchedule(
   event: LearningEvent, exercise: Exercise, prior: Track | undefined, evidence: Evidence,
-  attempts: Attempts, adventure: Learner["adventure"],
+  attempts: Attempts, groups: ReadonlySet<string>,
 ): Schedule {
   const { id: eventId, diagnostic, assistance, localDate } = event;
   const board = key(event);
@@ -89,7 +100,7 @@ function nextSchedule(
   // A quick correction is a completion, not a fresh independent retrieval.
   if (prior?.schedule.kind === "retry") {
     const sameAnswer = prior.intervening.size < 2 && prior.last.localDate === localDate && key(prior.last) === board;
-    if (sameAnswer || !due(prior, event, adventure)) return prior.schedule;
+    if (sameAnswer || !due(prior, event, groups)) return prior.schedule;
   }
   const previousHelp = attempts.helped.get(board);
   if (previousHelp?.localDate === localDate) {
@@ -148,6 +159,7 @@ function explain({ schedule, intervening, last }: Track, clock: Clock) {
 /** Project one validated explorer's journal without changing any saved state or route. */
 export function recallFor(profile: Learner, clock: Clock) {
   clockSchema.parse(clock);
+  const groups = dailyGroups(profile);
   const tracks = new Map<string, Track>();
   const seen = new Map<string, number>();
   const attempts: Attempts = { independent: new Map(), helped: new Map(), completedDays: new Set() };
@@ -167,7 +179,7 @@ export function recallFor(profile: Learner, clock: Clock) {
     }
     const prior = tracks.get(conceptId);
     const evidence = prior?.evidence ?? { discovered: event.id, delayed: [] };
-    const schedule = nextSchedule(event, exercise, prior, evidence, attempts, profile.adventure);
+    const schedule = nextSchedule(event, exercise, prior, evidence, attempts, groups);
     tracks.set(conceptId, { last: event, position, schedule, evidence, intervening: new Set() });
   }
 
@@ -176,7 +188,7 @@ export function recallFor(profile: Learner, clock: Clock) {
   const concepts = ordered.map(([conceptId, { evidence, schedule }]) => ({
     conceptId, level: level(evidence), evidence, schedule,
   }));
-  const queue = ordered.flatMap(([conceptId, track]) => due(track, clock, profile.adventure) ? [{
+  const queue = ordered.flatMap(([conceptId, track]) => due(track, clock, groups) ? [{
     conceptId, reason: track.schedule, explanation: explain(track, clock), ...nextExercise(conceptId, track.last, seen, profile),
   }] : []);
   return { concepts, queue };

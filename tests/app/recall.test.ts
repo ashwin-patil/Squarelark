@@ -121,9 +121,12 @@ describe("AC-01: spaced recall", () => {
     expect(state.profiles[0].adventure).toBeNull();
     const [offer] = recall(state, reopened).queue;
     expect(offer.activityId).toBe("rook-02");
-    expect(recall(play(state, offer.activityId, reopened), reopened)).toMatchObject({
+    const solved = play(state, offer.activityId, reopened);
+    expect(recall(solved, reopened)).toMatchObject({
       concepts: [{ level: "Growing", schedule: { kind: "interval", days: 1 } }], queue: [],
     });
+    const firstDaily = ensureAdventure(solved, solved.activeId!, returning.today);
+    expect(recall(firstDaily, returning)).toEqual(recall(solved, returning));
   });
 
   it("does not treat midnight during one Worlds visit as a retry gap without a Daily adventure", () => {
@@ -245,6 +248,23 @@ describe("AC-02: concept evidence", () => {
 });
 
 describe("AC-03: local replay", () => {
+  it.each([4, 5] as const)("preserves a resumed %i-stop Daily group when a new adventure replaces it", length => {
+    let state = explorer();
+    state.profiles[0].settings.sessionLength = length;
+    state = ensureAdventure(state, state.activeId!, start);
+    const { id, missionIds } = state.profiles[0].adventure!;
+    const daily = { adventureId: id, sessionId: id };
+    state = play(state, missionIds[0], visit, { ...daily, outcome: "wrong-answer" });
+    for (const activity of missionIds) state = play(state, activity, returning, daily);
+    const next = { today: "2028-03-01", sessionId: "next" };
+    const before = recall(state, next);
+    expect(before.concepts[0]).toMatchObject({ level: "Growing", schedule: { kind: "interval" } });
+    const replaced = ensureAdventure(state, state.activeId!, next.today);
+    expect(replaced.profiles[0].adventure!.id).not.toBe(id);
+    expect(recall(replaced, next)).toEqual(before);
+    expect(recall(importBackup(exportBackup(replaced), 1), next)).toEqual(before);
+  });
+
   it("rebuilds isolated queues after IndexedDB reload and backup without changing any route", async () => {
     const state = play(migrate(saves.v4), trace);
     const before = structuredClone(state);
