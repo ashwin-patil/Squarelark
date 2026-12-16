@@ -153,7 +153,12 @@ test("AC-01: an independently earned mastery badge appears with the completed bo
   await openPractice(page, "Explore worlds");
   await page.getByRole("group", { name: "Worlds" }).getByRole("button", { name: /Straight & Diagonal Kingdom/ }).click();
   await page.getByRole("button", { name: /^Around the garden wall / }).click();
-  for (const name of ["a1", "d1", "d1", "d4"]) await square(page, name).press("Enter");
+  await square(page, "a1").press("Enter");
+  await square(page, "d1").press("Enter");
+  await expect(page.getByText("Moves: 1 of 3 · 1 goal left", { exact: true })).toBeVisible();
+  await square(page, "d1").press("Enter");
+  await expect(page.getByText("Rook selected on d1. Choose a destination.", { exact: true })).toBeVisible();
+  await square(page, "d4").press("Enter");
   await expect(result(page)).toContainText("Your rook reached d4.");
   await expect(awards(page)).toContainText(/Rook traveler/i);
 });
