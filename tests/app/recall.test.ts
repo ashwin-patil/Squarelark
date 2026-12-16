@@ -115,6 +115,26 @@ describe("AC-01: spaced recall", () => {
     expect(recall(replaced, returning).concepts[0].level).toBe("Learning");
   });
 
+  it("credits the different Worlds board offered on a same-day return without a Daily adventure", () => {
+    const state = play(explorer(), "rook-01", visit, { outcome: "illegal-move" });
+    const reopened = { ...visit, sessionId: "reopened" };
+    expect(state.profiles[0].adventure).toBeNull();
+    const [offer] = recall(state, reopened).queue;
+    expect(offer.activityId).toBe("rook-02");
+    expect(recall(play(state, offer.activityId, reopened), reopened)).toMatchObject({
+      concepts: [{ level: "Growing", schedule: { kind: "interval", days: 1 } }], queue: [],
+    });
+  });
+
+  it("does not treat midnight during one Worlds visit as a retry gap without a Daily adventure", () => {
+    const state = play(explorer(), "rook-01", visit, { outcome: "illegal-move" });
+    const midnight = { ...visit, today: returning.today };
+    expect(recall(state, midnight).queue).toEqual([]);
+    expect(recall(play(state, "rook-02", midnight), midnight)).toMatchObject({
+      concepts: [{ level: "Learning", schedule: { kind: "retry" } }], queue: [],
+    });
+  });
+
   it("uses the recorded local date across an offset and year change, not the UTC instant", () => {
     const state = play(explorer(), "piece-01");
     Object.assign(state.profiles[0].history[0], {

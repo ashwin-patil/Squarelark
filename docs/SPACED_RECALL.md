@@ -22,7 +22,9 @@ The caller can offer the first item, pause or ignore the list. Do not make a chi
 
 **Daily is a group, not a visit.** Pass the page's `visit`, never the Daily ID. [The player](../src/app/page.tsx) records the adventure ID instead of the visit for Daily, and only the latest adventure is saved. For that group (or a possible older Daily row predating it), a different ID alone cannot show a return. Wait for a later local day, even after a same-day reload. A miss can still return after two other activities. Ordinary visits can return the same day.
 
-An immediate correction before the gap starts the gap again, not the interval ladder. Reopening the same board on the same date after a miss does not remove the two-activity safeguard. When comparing two saved attempts, either could belong to a replaced Daily if it is in the Daily pool without a journey position. In that case use a later local day or the two-activity gap, not a change of IDs. This can undercount genuine same-day returns on those boards, but avoids granting credit just for switching modes.
+The queue and the next recorded solve use the same return rule. Without a saved adventure, even boards in the Daily pool use ordinary visit IDs: reopening can qualify a different board that day, while midnight alone does not count. When either recorded attempt matches the saved adventure, or predates it and belongs to the Daily pool without a journey position, use a later local day or the two-activity gap. This conservative fallback for possibly replaced adventures can undercount genuine same-day returns, but avoids granting credit just for switching modes.
+
+An immediate correction before the gap starts the gap again, not the interval ladder. Reopening the **same** board on the same date after a miss does not remove the two-activity safeguard.
 
 A same-day replay of a helped answer cannot earn independence, even across sessions. A fresh independent solve after help or a miss restarts at one day. Earlier achievements remain visible.
 

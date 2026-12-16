@@ -44,25 +44,22 @@ function level({ completed, independent, delayed, transfer }: Evidence): "Discov
   return completed ? "Learning" : "Discovered";
 }
 
-function couldBeDaily(event: LearningEvent) {
-  return event.journeyPosition === undefined && dailyIds.has(event.activityId);
-}
-
-function due(track: Track, clock: Clock, adventure: Learner["adventure"]) {
-  const { schedule, last, intervening } = track;
-  if (schedule.kind === "interval") return clock.today >= schedule.dueDate;
-  if (schedule.kind === "retry" && intervening.size >= 2) return true;
+function dailyGroup(event: LearningEvent, adventure: Learner["adventure"]) {
+  if (!adventure) return false;
   // Daily stores the adventure ID instead of the visit ID. Only the latest adventure is retained.
-  if (adventure && (last.sessionId === adventure.id || (last.localDate < adventure.localDate && couldBeDaily(last)))) {
-    return clock.today > last.localDate;
-  }
-  return last.sessionId !== clock.sessionId;
+  return event.sessionId === adventure.id ||
+    (event.localDate < adventure.localDate && event.journeyPosition === undefined && dailyIds.has(event.activityId));
 }
 
-function quickCorrection(last: LearningEvent, event: LearningEvent) {
-  // A change of mode can change the stored ID within a visit, even for a since-replaced Daily.
-  if (couldBeDaily(last) || couldBeDaily(event)) return event.localDate <= last.localDate;
-  return last.sessionId === event.sessionId || (last.localDate === event.localDate && key(last) === key(event));
+function due(track: Track, next: Clock | LearningEvent, adventure: Learner["adventure"]) {
+  const { schedule, last, intervening } = track;
+  const today = "today" in next ? next.today : next.localDate;
+  if (schedule.kind === "interval") return today >= schedule.dueDate;
+  if (schedule.kind === "retry" && intervening.size >= 2) return true;
+  if (dailyGroup(last, adventure) || ("localDate" in next && dailyGroup(next, adventure))) {
+    return today > last.localDate;
+  }
+  return last.sessionId !== next.sessionId;
 }
 
 function interval(event: LearningEvent, days: number): Schedule {
@@ -74,7 +71,7 @@ function interval(event: LearningEvent, days: number): Schedule {
 
 function nextSchedule(
   event: LearningEvent, exercise: Exercise, prior: Track | undefined, evidence: Evidence,
-  attempts: Attempts,
+  attempts: Attempts, adventure: Learner["adventure"],
 ): Schedule {
   const { id: eventId, diagnostic, assistance, localDate } = event;
   const board = key(event);
@@ -90,8 +87,9 @@ function nextSchedule(
   if (diagnostic !== "solved") return { kind: "retry", eventId };
 
   // A quick correction is a completion, not a fresh independent retrieval.
-  if (prior?.schedule.kind === "retry" && prior.intervening.size < 2 && quickCorrection(prior.last, event)) {
-    return prior.schedule;
+  if (prior?.schedule.kind === "retry") {
+    const sameAnswer = prior.intervening.size < 2 && prior.last.localDate === localDate && key(prior.last) === board;
+    if (sameAnswer || !due(prior, event, adventure)) return prior.schedule;
   }
   const previousHelp = attempts.helped.get(board);
   if (previousHelp?.localDate === localDate) {
@@ -169,7 +167,7 @@ export function recallFor(profile: Learner, clock: Clock) {
     }
     const prior = tracks.get(conceptId);
     const evidence = prior?.evidence ?? { discovered: event.id, delayed: [] };
-    const schedule = nextSchedule(event, exercise, prior, evidence, attempts);
+    const schedule = nextSchedule(event, exercise, prior, evidence, attempts, profile.adventure);
     tracks.set(conceptId, { last: event, position, schedule, evidence, intervening: new Set() });
   }
 
