@@ -38,17 +38,39 @@ describe("SQ-12 AC-02: practice checkpoint contract", () => {
     expect(resetProfile(saved, id).profiles[0].practice).toBeUndefined();
   });
 
-  it("rejects replaced or advanced turns, even when the board is identical", () => {
+  it("rejects replaced or advanced turns for both attempts and help", () => {
     const initial = setup(), id = initial.activeId!;
     const started = beginPractice(initial, id, boards);
     const practice = { id: started.profiles[0].practice!.id, cursor: 0 };
     const action = { id: "old-attempt", activityId: boards[0], assistance: "independent", outcome: "completed", sessionId: visit.sessionId, now, practice } as const;
+    const helped = retainHelp(started, id, boards[0], "hinted", practice);
+    expect(helped.profiles[0].pendingHelp[boards[0]]).toBe("hinted");
     const replaced = beginPractice(started, id, boards);
     expect(() => recordEvent(replaced, id, action)).toThrow(/practice set has changed/i);
     const solved = recordEvent(started, id, action);
     expect(() => recordEvent(solved, id, { ...action, id: "late-action" })).toThrow(/practice set has changed/i);
+    for (const state of [replaced, solved]) {
+      const before = structuredClone(state);
+      expect(() => retainHelp(state, id, boards[0], "hinted", practice)).toThrow(/practice set has changed/i);
+      expect(state).toEqual(before);
+    }
     const miss = recordEvent(started, id, { ...action, outcome: "bad-trace" });
     expect(miss.profiles[0].practice).toEqual(started.profiles[0].practice);
+  });
+
+  it("rejects starting a set, attempts and help while the explorer is paused", () => {
+    const initial = setup(), id = initial.activeId!;
+    const state = beginPractice(initial, id, boards);
+    const practice = { id: state.profiles[0].practice!.id, cursor: 0 };
+    state.profiles[0].settings.paused = true;
+    const before = structuredClone(state);
+    expect(() => beginPractice(state, id, boards)).toThrow(/paused/i);
+    expect(() => retainHelp(state, id, boards[0], "hinted", practice)).toThrow(/paused/i);
+    expect(() => recordEvent(state, id, {
+      id: "paused-attempt", activityId: boards[0], outcome: "completed", assistance: "independent",
+      sessionId: visit.sessionId, now, practice,
+    })).toThrow(/paused/i);
+    expect(state).toEqual(before);
   });
 
   it("validates optional checkpoints and rejects duplicates, Vision boards and unsupported cursor evidence", () => {
