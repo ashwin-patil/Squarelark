@@ -96,6 +96,7 @@ export default function NotationPlayer({ mission: m, backLabel, initialHelp, onH
   async function submit(action: NonNullable<typeof pending>) {
     if (busy.current) return;
     busy.current = true;
+    setMessage(null);
     try {
       if (await onRecord(action.event)) { setPending(null); action.accept(); }
       else setPending(action);

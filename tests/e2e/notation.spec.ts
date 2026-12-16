@@ -281,9 +281,20 @@ test("cancelling a drag and quickly reopening a lesson does not carry board feed
   await play(page, notationExamples[0]);
 });
 
-test("the child lesson announces a failed save and retries before showing success", async ({ page }) => {
+test("the child lesson replaces wrong-answer feedback with an explicit save retry", async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 820 });
   await create(page);
-  await button(page, "Continue: A pawn called e4").click();
+  await page.getByLabel("Learning stage").selectOption("records");
+  await card(page, "Black's first move").click();
+  await square(page, "e7").tap();
+  await square(page, "e5").tap();
+  const wrong = button(page, "White, move 1");
+  const correct = button(page, "Black, move 1");
+  await wrong.click();
+  const answerFeedback = page.getByText(/Have another look at the record/);
+  const companionRetry = page.locator(".meadow-scene").getByText("Try again", { exact: true });
+  await expect(answerFeedback).toContainText("Try again.");
+  await expect(companionRetry).toBeVisible();
   await page.evaluate(() => {
     const transaction = IDBDatabase.prototype.transaction;
     IDBDatabase.prototype.transaction = function (...args: Parameters<typeof transaction>) {
@@ -294,16 +305,19 @@ test("the child lesson announces a failed save and retries before showing succes
       return transaction.apply(this, args);
     };
   });
-  await square(page, "e2").tap();
-  await square(page, "e4").tap();
+  await correct.click();
   const alert = page.getByRole("alert").filter({ hasText: "Your last action has not been saved." });
   await expect(alert).toBeVisible();
-  await expect(square(page, "e2")).toHaveAccessibleName(/white pawn/);
+  await expect(answerFeedback).toHaveCount(0);
+  await expect(companionRetry).toHaveCount(0);
+  await expect(wrong).toBeDisabled();
+  await expect(correct).toBeDisabled();
+  await expect(square(page, "e5")).toHaveAccessibleName(/black pawn/);
   await expect(page.getByRole("heading", { name: "Notation explored!" })).toHaveCount(0);
   const retry = button(page, "Retry saving this action");
   await expect(retry).toBeEnabled();
   await retry.click();
   await expect(alert).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Notation explored!" })).toBeFocused();
-  await expect(square(page, "e4")).toHaveAccessibleName(/white pawn/);
+  await expect(square(page, "e5")).toHaveAccessibleName(/black pawn/);
 });
