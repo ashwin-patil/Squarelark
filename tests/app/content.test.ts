@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { activities, canJump, isDark, squares, validateActivities } from "../../src/game";
-import { catalog, dailyCatalog, isGuided, missionById, missionSkills, validateCatalog, type Mission } from "../../src/engine";
-import { originalDaily, originalWorlds, recognition } from "../fixtures/curriculum";
+import { buildCurriculum, curriculum, curriculumPlan, type Concept } from "../../src/curriculumMap";
+import { catalog, dailyCatalog, isGuided, missionById, missionSkills, pieceTeachingOrder, registeredMissions, validateCatalog, worldDefinitions, type Mission } from "../../src/engine";
+import { originalDaily, originalWorlds, recognition, rounds } from "../fixtures/curriculum";
+
+const extra: Mission = {
+  id: "extra-jump", kind: "knight", title: "Corner jump", introduction: "Jump once.",
+  instruction: "Capture the pawn.", hint: "Two up and one left.", from: "h1",
+  pieces: [{ square: "h1", color: "white", type: "knight" }, { square: "g3", color: "black", type: "pawn" }],
+  targets: ["g3"], capture: true, maxMoves: 1,
+};
 
 function checkWorlds(input: Mission[]) {
   const byId = new Map(validateCatalog(input).map(mission => [mission.id, mission]));
@@ -22,17 +30,121 @@ describe("published activity identities", () => {
   });
 
   it("allows a new solvable board but not a same-size substitution, duplicate or impossible addition", () => {
-    const extra: Mission = {
-      id: "extra-jump", kind: "knight", title: "Corner jump", introduction: "Jump once.",
-      instruction: "Capture the pawn.", hint: "Two up and one left.", from: "h1",
-      pieces: [{ square: "h1", color: "white", type: "knight" }, { square: "g3", color: "black", type: "pawn" }],
-      targets: ["g3"], capture: true, maxMoves: 1,
-    };
     checkWorlds([...catalog, extra]);
     expect(() => checkWorlds([...catalog.filter(m => m.id !== "knight-08"), extra])).toThrow("Missing activity: knight-08");
     expect(() => checkWorlds([extra, extra, ...catalog])).toThrow("Duplicate activity: extra-jump");
     const unreachable = { ...extra, from: "h8", pieces: [{ ...extra.pieces[0], square: "h8" }, extra.pieces[1]] };
     expect(() => checkWorlds([unreachable, ...catalog])).toThrow("Unsolvable activity: extra-jump");
+  });
+
+  const ref = (activityId: string) => ({ activityId, contentVersion: 1 } as const);
+
+  describe("curriculum inventory (SQ-03 AC-01)", () => {
+    it("maps each registered identity once, keeping saved skills and authored guidance separate from concepts", () => {
+      const mapped = curriculum.recommendedOrder.flatMap(curriculum.forConcept);
+      expect(mapped.map(m => m.activityId).sort()).toEqual(registeredMissions.map(m => m.id).sort());
+      for (const { id, guided, skill } of originalWorlds) {
+        const mission = missionById(id);
+        const world = worldDefinitions.find(w => w.kinds.some(kind => kind === mission.kind));
+        const entry = curriculum.lookup(ref(id));
+        expect(entry, id).toMatchObject({ ...ref(id), worldId: world?.id, mode: "world" });
+        expect(entry.variant.kind === "guided", id).toBe(guided);
+        expect(missionSkills(mission), id).toEqual([skill]);
+      }
+      expect(curriculum.lookup(ref("square-03")).conceptId).toBe("board.files");
+      expect(curriculum.lookup(ref("piece-01")).conceptId).toBe("recognition.knight");
+      expect(curriculum.lookup(ref("notation-en-passant-02"))).toMatchObject({ side: "black", conceptId: "notation.en-passant" });
+    });
+
+    it("distinguishes round and parent targets even at the same square; free board has no activity", () => {
+      for (const [mode, prefix, targets] of [["round", "vision", rounds.flat()], ["parent", "parent-vision", squares]] as const) {
+        for (const square of targets) {
+          const id = `${prefix}-${square}`;
+          expect(curriculum.lookup(ref(id))).toMatchObject({ mode, conceptId: "vision.coordinates", side: "none", stage: "recall" });
+          expect(missionSkills(missionById(id))).toEqual(["board"]);
+        }
+      }
+      expect(curriculum.freeBoard).toEqual({ mode: "free", scored: false });
+      expect(() => curriculum.lookup(ref("free-board"))).toThrow("Unavailable activity");
+      expect(() => curriculum.lookup({ activityId: "piece-01", contentVersion: 2 })).toThrow("Unavailable activity");
+    });
+  });
+
+  describe("curriculum authoring (SQ-03 AC-02)", () => {
+    const pack: Concept = {
+      id: "movement.corner-jump", prerequisites: ["movement.knight"],
+      exercises: [{ ...ref(extra.id), stage: "apply", difficulty: "standard", variant: { kind: "example" } }],
+    };
+    const available = [...registeredMissions, extra];
+
+    it("accepts a solvable extension even if registered first, without changing previous identities", () => {
+      const extended = buildCurriculum([pack, ...curriculumPlan], validateCatalog(available));
+      expect(extended.lookup(ref(extra.id))).toMatchObject({ conceptId: pack.id, worldId: "movement" });
+      expect(extended.recommendedOrder.indexOf(pack.id)).toBeGreaterThan(extended.recommendedOrder.indexOf("movement.knight"));
+      for (const m of registeredMissions) expect(extended.lookup(ref(m.id))).toEqual(curriculum.lookup(ref(m.id)));
+    });
+
+    it("rejects missing prerequisites, indirect cycles, duplicate concepts and incomplete registration", () => {
+      const all = [...curriculumPlan, pack];
+      expect(() => buildCurriculum(all)).toThrow("Unavailable activity: extra-jump");
+      expect(() => buildCurriculum(curriculumPlan, available)).toThrow("Unmapped activity: extra-jump");
+      expect(() => buildCurriculum(all, [...available, extra])).toThrow("Duplicate registered activity");
+      expect(() => buildCurriculum([...all, pack], available)).toThrow("Duplicate concept");
+      expect(() => buildCurriculum([...all, { ...pack, id: "other.jump" }], available)).toThrow("Duplicate mapping");
+      expect(() => buildCurriculum([...curriculumPlan, { ...pack, prerequisites: ["unknown.topic"] }], available))
+        .toThrow("Missing prerequisite: unknown.topic");
+      const cyclic = all.map(node => node.id === "recognition.knight" ? { ...node, prerequisites: [pack.id] } : node);
+      expect(() => buildCurriculum(cyclic, available)).toThrow("Prerequisite cycle");
+    });
+
+    it("rejects invented guidance and unavailable, guided, cross-concept or same-board transfer sources", () => {
+      const plan = structuredClone(curriculumPlan);
+      const items = plan.flatMap(c => c.exercises);
+      const trace = items.find(e => e.activityId === "move-knight-04")!;
+      trace.variant = { kind: "guided" };
+      expect(() => buildCurriculum(plan)).toThrow("Guidance mismatch");
+      for (const id of ["missing-trace", "move-knight-01", "move-bishop-02", "move-knight-03", "move-knight-04"]) {
+        trace.variant = { kind: "transfer", id: "new-trace", from: ref(id) };
+        expect(() => buildCurriculum(plan)).toThrow(/Unavailable activity|Invalid transfer/);
+      }
+      trace.variant = { kind: "transfer", id: "new-trace", from: ref("move-knight-02") };
+      const repeated = registeredMissions.map(m => m.id === trace.activityId ? { ...missionById("move-knight-02"), id: m.id } : m);
+      expect(() => buildCurriculum(plan, repeated)).toThrow("Repeated transfer board");
+      trace.variant.id = "bishop-varied-trace";
+      expect(() => buildCurriculum(plan)).toThrow("Duplicate transfer");
+    });
+  });
+
+  describe("curriculum queries (SQ-03 AC-03)", () => {
+    it("distinguishes a guided trace, an independent prompt and a different starting board for each piece", () => {
+      for (const piece of pieceTeachingOrder) {
+        const traces = curriculum.forConcept(`movement.${piece}`).filter(e => e.format === "trace");
+        const guided = traces.find(e => e.variant.kind === "guided")!;
+        const example = traces.find(e => e.variant.kind === "example")!;
+        const transfer = traces.find(e => e.variant.kind === "transfer")!;
+        expect(guided).toMatchObject({ stage: "introduce", side: "white", difficulty: "introductory" });
+        expect(example.stage).toBe("practice");
+        expect(transfer).toMatchObject({ stage: "apply", variant: { from: ref(example.activityId) } });
+        const starts = [guided, example, transfer].map(e => missionById(e.activityId)).map(m => m.kind === "movement" && m.from);
+        expect(new Set(starts).size).toBe(3);
+      }
+    });
+
+    it("orders prerequisites before dependents without gating replay of later concepts", () => {
+      const { recommendedOrder: order } = buildCurriculum(curriculumPlan.toReversed());
+      for (const node of curriculumPlan) {
+        for (const id of node.prerequisites) expect(order.indexOf(id)).toBeLessThan(order.indexOf(node.id));
+        if (node.id.startsWith("notation.")) expect(order.indexOf("movement.pawn")).toBeLessThan(order.indexOf(node.id));
+        if (node.id.startsWith("tactic.") && node.id !== "tactic.king-safety") {
+          expect(order.indexOf("tactic.king-safety")).toBeLessThan(order.indexOf(node.id));
+        }
+      }
+      expect(curriculum.lookup(ref("tactic-pin-03")).conceptId).toBe("tactic.pin");
+      expect(curriculum.forConcept("notation.castling")).toEqual(expect.arrayContaining([
+        expect.objectContaining({ activityId: "notation-castling-01", side: "white" }),
+        expect.objectContaining({ activityId: "notation-castling-04", side: "black" }),
+      ]));
+    });
   });
 });
 
