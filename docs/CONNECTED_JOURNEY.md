@@ -13,7 +13,7 @@ These are recommendations, not ranks. All published activities remain available.
 
 The numbered preview on the profile picker describes a new explorer's trail. Choosing a returning explorer resumes their saved route, position and outing count. Finishing a journey stop saves the following place with the learning event; playing the same activity from a world or another mode does not move that cursor. The grown-up outing length offers a stopping point, not a lock. A Vision round remains one route stop and retains its own round evidence. Read the Move keeps its notation rules and records. An unfinished board is not restored: requested help and saved progress remain, but the activity starts fresh.
 
-Today shows only **Continue adventure** (or **Continue anyway** at the outing limit) when the practice recommendation matches the current journey stop. Completing that piece or move in Explore worlds leaves the journey stop in place but lets **Side practice** suggest another activity. In a journey Vision round, markers 1–3 name the next marker; only marker 4 moves the route to the next stop. Standalone and parent-called Vision do not advance the journey.
+Today shows only **Continue adventure** (or **Continue anyway** at the outing limit) when the practice recommendation matches the current journey stop. A different recommendation is labeled **Side practice**; replaying from Explore worlds remains available. In a journey Vision round, markers 1–3 name the next marker; only marker 4 moves the route to the next stop. Standalone and parent-called Vision do not advance the journey.
 
 ## Restoring an explorer (SQ-07)
 

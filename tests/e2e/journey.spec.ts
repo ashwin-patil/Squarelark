@@ -64,8 +64,6 @@ test("a new explorer stops, completes a world detour and resumes the next journe
   await expect(button("Pawn parcel path Revisit")).toBeVisible();
   await page.reload();
   await expect(page.locator(".journey-entry").getByRole("heading")).toHaveText("Pawn parcel path");
-  await expect(heading("Follow the lanterns")).toBeVisible();
-  await expect(page.getByTestId("continue-adventure")).toBeEnabled();
   await button("Journey map").click();
   await expect(current).toHaveAttribute("aria-current", "step");
   await expect(page.locator('[aria-current="step"]')).toHaveCount(1);

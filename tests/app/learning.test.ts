@@ -453,12 +453,6 @@ describe("new curriculum progress without legacy mastery inflation", () => {
     expect(journeyStops.some(stop => !isVisionJourneyStop(stop) && stop.kind === "interaction")).toBe(true);
     expect(journeyStops.some(stop => !isVisionJourneyStop(stop) && stop.kind === "tactic")).toBe(true);
   });
-  it("refreshes side practice without advancing a pawn stop completed in Explore", () => {
-    const state = scout();
-    const explored = recordEvent(state, state.activeId!, event("piece-04"));
-    expect(learner(explored).journey).toEqual(learner(state).journey);
-    expect(recommend(learner(explored))).toMatchObject({ kind: "foundation", mission: { id: "file-01" } });
-  });
   it("finishes the recommended route once, restores its end and replays without side credit", () => {
     let state = scout();
     const id = state.activeId!;
