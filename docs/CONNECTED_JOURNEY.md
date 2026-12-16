@@ -15,6 +15,18 @@ The numbered preview on the profile picker describes a new explorer's trail. Cho
 
 Today shows only **Continue adventure** (or **Continue anyway** at the outing limit) when the practice recommendation matches the current journey stop. A different recommendation is labeled **Side practice**; replaying from Explore worlds remains available. In a journey Vision round, markers 1–3 name the next marker; only marker 4 moves the route to the next stop. Standalone and parent-called Vision do not advance the journey.
 
+## Reading the illustrated map (SQ-08)
+
+**Journey map** opens at the saved stop with the play action and **Done for now** above five nearby stops. The buddy marks the current spot (or the finish); flowers and lanterns mark the stops behind it, and bridges mark changes of world. Each stop has a number, title and written status. Choose **All stops** for the full numbered route and **Back to my stop** to return and focus the current stop. The finished route offers **Back to the finish**, replay and open exploration. Picking an earlier or later stop is a side activity, not a way to move the saved place.
+
+**Art credits:** Squarelark’s original [inline SVG scenery and landmarks](../src/components/journey-map/JourneyArt.tsx) reuse the field guide’s local buddy portraits. The illustrations are decorative, use no external assets, and render offline with the app. **World landmarks** includes only published worlds (or the six classic trails on a restored classic run). When publishing a new playable world, add its landmark in the same change.
+
+| [SQ-08](https://github.com/ashwin-patil/Squarelark/issues/30) | Evidence |
+|---|---|
+| AC-01 | [Map browser tests](../tests/e2e/journey-map.spec.ts): the current stop and play fit at four phone and tablet sizes, near the beginning, middle and end, including after reload. |
+| AC-02 | [Map browser tests](../tests/e2e/journey-map.spec.ts) and [journey flow tests](../tests/e2e/journey.spec.ts): status and focus order, bridge, reduced motion, offline touch, replay, pause, profile isolation, and deliberate progression. |
+| AC-03 | **Needs human review.** Compare before/after captures, then try the phone and tablet maps, a world crossing, a stop and return, and reduced motion. Record whether the paths and landmarks are clear and whether the buddy, rest action and next stop are easy to find. |
+
 ## Restoring an explorer (SQ-07)
 
 State v6 stores the last classic run number (`journey.classicThroughRun`) for each migrated explorer. [Route lookup](../src/journey.ts) uses the event's run for validation and the current run for Today, the map, completion and next actions. Never use a current list index to decode a previous run.
@@ -40,7 +52,7 @@ For the SQ-01 compatibility checks, known exceptions and integration owners, see
 | Criterion | Implementation | Automated evidence | Human evidence still required |
 |---|---|---|---|
 | AC-01 | `src/learning.ts`, `src/journey.ts`, `src/app/page.tsx` | `tests/app/learning.test.ts` (migration, profile isolation, detours, reloadable state); `tests/e2e/journey.spec.ts` | Confirm return/resume wording with learners and grown-ups. |
-| AC-02 | `src/components/ExplorerPages.tsx`, `src/app/globals.css` | `tests/app/learning.test.ts` (route order/world coverage); `tests/e2e/journey.spec.ts` (map selection, responsive width) | Review map clarity/continuity on phone and tablet; capture observations/screenshots. |
+| AC-02 | `src/components/journey-map/` via `src/components/ExplorerPages.tsx` | `tests/app/learning.test.ts` (route order/world coverage); `tests/e2e/journey-map.spec.ts`, `tests/e2e/journey.spec.ts` (map selection, focus and responsive layout) | Review map clarity/continuity on phone and tablet; capture observations/screenshots. |
 | AC-03 | `src/components/MissionPlayer.tsx`, `src/components/NotationPlayer.tsx`, `src/components/board/Board.tsx`, `src/components/board/useBoardGesture.ts`, `src/components/board/BoardOverlay.tsx`, `src/components/board/geometry.ts`, `src/app/page.tsx` | `tests/app/board-geometry.test.ts`; `tests/e2e/journey.spec.ts` (named cross-world next, keyboard/touch alternatives, swipe, scroll/control interference); `tests/e2e/board-input.spec.ts` (board-led phone/tablet layout, tap-to-replay, all-piece trace and drag visual mistake cues, drag-and-drop move/capture/promotion parity, sequential pawn reply, reduced motion); existing `tests/e2e/movement.spec.ts` and `tests/e2e/notation.spec.ts` | Test gesture discoverability, drag/trace comfort, and visual clarity on physical touch devices. |
 | AC-04 | `src/journey.ts`, `src/components/ExplorerPages.tsx` | `tests/app/learning.test.ts` (finite route and world sequence); `tests/e2e/journey.spec.ts` (transition and deliberate completion) | Review curriculum ordering and transition wording. |
 | AC-05 | `src/learning.ts`, `src/components/MissionPlayer.tsx`, `src/components/NotationPlayer.tsx`, `src/components/GrownUps.tsx` | `tests/app/learning.test.ts` (outing length and no implicit advancement); `tests/e2e/journey.spec.ts` (Done for now / Continue anyway) | Review celebrations and stopping opportunities for supportive, non-coercive tone. |

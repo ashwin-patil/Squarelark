@@ -1,0 +1,213 @@
+.map {
+  color: var(--ink);
+}
+
+.now {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: .16rem;
+  padding: .2rem .25rem .55rem;
+}
+
+.now h1 {
+  color: var(--teal);
+  font: 750 .8rem/1.3 system-ui, sans-serif;
+}
+
+.placeLabel, .world {
+  color: var(--muted);
+  font-size: .79rem;
+  line-height: 1.25;
+}
+
+.placeLabel { font-weight: 720; }
+.now h2 { font-size: clamp(1.42rem, 3.6vw, 2.45rem); }
+
+.actions, .tools {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: .3rem .6rem;
+}
+
+.actions { margin-top: .25rem; }
+.actions button, .tools button {
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  padding-inline: .62rem;
+  font-size: .84rem;
+}
+
+.scenery {
+  position: relative;
+  isolation: isolate;
+  background: #e8ecc8;
+  border: 1px solid #aebd8d;
+  border-radius: 1rem;
+}
+
+.scenery > svg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.nearby, .ordered {
+  display: grid;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.nearby {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(2, 1fr);
+  align-items: center;
+}
+
+.nearby li {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  padding: .24rem .12rem;
+}
+
+.stop {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: .6rem;
+  background: transparent;
+  text-align: center;
+}
+
+.landmark {
+  position: relative;
+  display: block;
+  width: clamp(2.65rem, 8vw, 5rem);
+}
+
+.landmark > svg { width: 100%; }
+.bloom, .buddy { position: absolute; pointer-events: none; }
+.bloom { width: 50%; left: -32%; bottom: .1rem; }
+.buddy {
+  width: 66%;
+  right: -40%;
+  bottom: .18rem;
+  border: 2px solid #fff9db;
+  border-radius: 50%;
+  background: #fff9db;
+  box-shadow: 0 2px 3px #385c44aa;
+  animation: arrive 360ms ease-out both;
+}
+.buddy svg { width: 100%; }
+
+@keyframes arrive {
+  from { transform: translate(-.5rem, -.4rem); }
+  to { transform: translate(0, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .buddy { animation: none; }
+}
+
+.sign {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: .12rem .25rem;
+  align-items: center;
+  min-width: 0;
+  padding: .22rem .28rem;
+  border: 1px solid #8e9b71;
+  border-radius: .55rem;
+  background: #fff8df;
+  box-shadow: 0 2px #62533630;
+  color: #233d33;
+  text-align: left;
+}
+
+.number {
+  display: flex;
+  align-items: center;
+  gap: .08rem;
+  font-size: .67rem;
+  font-weight: 780;
+  color: #286353;
+}
+
+.sign strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: 700 clamp(.73rem, 1.55vw, 1.02rem)/1.07 var(--serif);
+}
+
+.sign small {
+  grid-column: 1 / -1;
+  font-size: .68rem;
+  line-height: 1.16;
+}
+
+.stop[aria-current="step"] .sign {
+  border-color: #204e3f;
+  background: #204e3f;
+  color: #fff9dd;
+  box-shadow: 0 0 0 2px #ffd370;
+}
+.stop[aria-current="step"] .number { color: #ffd370; }
+.stop:focus-visible { background: #fff9df; }
+
+.tools { margin-block: .4rem; }
+.tools h3 { font-size: 1.2rem; }
+.routeTools {
+  position: sticky;
+  top: .25rem;
+  z-index: 1;
+  padding: .3rem;
+  background: var(--page);
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+}
+.ordered {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: .45rem;
+}
+.ordered .stop { width: 100%; height: 100%; scroll-margin-top: 6rem; }
+.ordered .sign { width: 100%; min-height: 100%; padding: .55rem; }
+.ordered strong { font-size: .95rem; }
+.ordered small { font-size: .77rem; }
+
+.note, .crossing, .guide {
+  margin-top: .45rem;
+  color: var(--muted);
+  font-size: .8rem;
+}
+.crossing { display: flex; align-items: center; gap: .3rem; }
+.guide summary {
+  width: fit-content;
+  padding-block: .75rem;
+  min-height: 44px;
+  cursor: pointer;
+  color: var(--forest);
+  font-weight: 700;
+}
+.guide ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  list-style: none;
+  gap: .3rem;
+  padding: 0;
+}
+.guide li { display: flex; align-items: center; gap: .25rem; }
+.guide svg { width: 2.1rem; }
