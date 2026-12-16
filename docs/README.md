@@ -17,6 +17,7 @@
 | I want to… | Open |
 |---|---|
 | See the components and how data moves | [Visual architecture](ARCHITECTURE.md) |
+| Reuse accessible prompts, actions and feedback | [Child lesson UI guide](CHILD_LESSON_UI.md) |
 | Understand design tradeoffs | [Technical decisions](DECISIONS.md) |
 | Run or verify the application | [Local setup and commands](../README.md#-run-locally) |
 | Map features to acceptance criteria | [Implementation plan and AC mapping](IMPLEMENTATION_PLAN.md) |
