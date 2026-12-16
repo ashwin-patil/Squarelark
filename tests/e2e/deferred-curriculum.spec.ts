@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openJournal, openPractice } from "../fixtures/navigation";
 import { readProgress } from "../fixtures/progress";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
@@ -9,7 +10,7 @@ async function create(page: Page) {
   await page.getByRole("textbox").fill("Tactics scout");
   await page.getByTestId("create-profile").click();
   await expect(heading(page, "Your next stop")).toBeVisible();
-  await button(page, "Explore worlds").click();
+  await openPractice(page, "Explore worlds");
 }
 async function complete(page: Page, title: string, from: string, to: string, retryTo?: string) {
   await page.locator(".mission-link").filter({ hasText: title }).click();
@@ -61,7 +62,7 @@ test("interaction and tactic worlds provide three original games per concept and
   await square(page, "d1").tap();
   await expect(heading(page, "Nicely explored!")).toBeVisible();
   await button(page, "Continue").click();
-  await button(page, "Practice journal").click();
+  await openJournal(page);
   const { history } = (await page.evaluate(readProgress)).profiles[0];
   expect(history.filter(e => e.outcome === "practice").map(e => e.diagnostic)).toEqual([
     "unsolved", "unsolved", "unsolved", "unsolved", "illegal-move",
@@ -72,7 +73,7 @@ test("interaction and tactic worlds provide three original games per concept and
 
 test("parent-selected Vision targets stay hidden until placement; free-board exploration is unscored", async ({ page }) => {
   await create(page);
-  await button(page, "Vision practice").click();
+  await openPractice(page, "Vision practice");
   await page.getByLabel("Target coordinate").selectOption("a4");
   await button(page, "Hand over the board").click();
   await expect(heading(page, "Grown-up's coordinate")).toBeVisible();
@@ -95,7 +96,7 @@ test("parent-selected Vision targets stay hidden until placement; free-board exp
   await freeBoard.getByRole("button", { name: /^a4,/ }).tap();
   await expect(freeBoard.getByText("Marker on a4.")).toBeVisible();
   await freeBoard.getByRole("button", { name: "Clear marker" }).click();
-  await button(page, "Practice journal").click();
+  await openJournal(page);
   const entries = page.locator(".history-list li");
   await expect(entries).toHaveCount(2);
   await expect(entries.first()).toContainText("Grown-up's coordinate");

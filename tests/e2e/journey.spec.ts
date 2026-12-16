@@ -4,6 +4,7 @@ import { beginVision, createProfile, emptyState, migrate, recordEvent, type Reco
 import { classicStart, readProgress, saves, seedProgress } from "../fixtures/progress";
 import { catalog, visionRoundIds, towerTrails, towerFor } from "../../src/engine";
 import { notationMove, notationQuestion } from "../../src/notation";
+import { openPractice } from "../fixtures/navigation";
 
 function event(activityId: string, sessionId: string, more: Partial<RecordInput> = {}): RecordInput {
   return {
@@ -56,14 +57,14 @@ test("a new explorer stops, completes a world detour and resumes the next journe
   await expect(current).toHaveAttribute("aria-current", "step");
   await expect(page.locator('[aria-current="step"]')).toHaveCount(1);
 
-  await page.getByRole("navigation", { name: "Field guide sections" }).getByRole("button", { name: "Explore worlds" }).click();
+  await openPractice(page, "Explore worlds");
   await page.getByRole("button", { name: /^Pawn parcel path / }).click();
   for (const square of ["d2", "d3", "d4"]) await page.getByTestId(`square-${square}`).press("Enter");
   await button("Check path").press("Enter");
   await button("Continue").click();
   await expect(button("Pawn parcel path Revisit")).toBeVisible();
   await page.reload();
-  await expect(page.locator(".journey-entry").getByRole("heading")).toHaveText("Pawn parcel path");
+  await expect(page.locator(".journey-entry").getByRole("heading", { name: "Pawn parcel path" })).toBeVisible();
   await button("Journey map").click();
   await expect(current).toHaveAttribute("aria-current", "step");
   await expect(page.locator('[aria-current="step"]')).toHaveCount(1);
@@ -190,7 +191,7 @@ test("the castle adds one distinct tower per world and preserves pennant and bad
     }
     await page.evaluate(seedProgress, state);
     await page.reload();
-    await page.getByRole("button", { name: "Treasure room", exact: true }).click();
+    await page.getByRole("button", { name: "Treasure", exact: true }).click();
     const castle = page.getByRole("img", { name: `Your castle with ${count} trail ${count === 1 ? "tower" : "towers"}, ${count >= 3 ? "1 lit badge windows and a golden pennant" : "0 lit badge windows"}`, exact: true });
     await expect(castle).toBeVisible();
     const towers = castle.locator("g[transform]");

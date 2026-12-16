@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { catalog, worldFor } from "../../src/engine";
 import { classicStart, seedProgress } from "../fixtures/progress";
+import { openJournal, openPractice } from "../fixtures/navigation";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const heading = (page: Page, name: string) => page.getByRole("heading", { name, exact: true });
@@ -17,7 +18,7 @@ test("all ten playable worlds expose their full activities without empty future 
   await page.goto("/");
   await createExplorer(page, "Board scout");
   await expect(heading(page, "Meet the pawn")).toBeVisible();
-  await button(page, "Explore worlds").click();
+  await openPractice(page, "Explore worlds");
   const worlds = page.getByRole("group", { name: "Worlds" }).getByRole("button");
   await expect(worlds).toHaveCount(10);
   const challenges: Record<string, [string, string[]][]> = {
@@ -85,6 +86,7 @@ test("the classic foundation route teaches with cues, then connects to a replaya
   for (const [i, stop] of stops.entries()) {
     if (i === 1) await page.reload();
     const journey = i % 2 === 0;
+    await button(page, journey ? "Adventure" : "Practice").click();
     await (journey ? page.getByTestId("continue-journey") : recommended(page)).click();
     await expect(heading(page, stop.title)).toBeVisible();
     const first = square(page, stop.squares[0]);
@@ -100,25 +102,27 @@ test("the classic foundation route teaches with cues, then connects to a replaya
     if (i !== 6) await button(page, "Check selection").click();
     await expect(heading(page, "Nicely explored!")).toBeVisible();
     await button(page, journey ? "Done for now" : "Continue").click();
-    if (journey) await button(page, "Today").click();
   }
-  await expect(page.getByTestId("continue-journey")).toHaveText("Continue adventure");
+  await button(page, "Adventure").click();
+  await expect(page.getByTestId("continue-journey")).toHaveText("Continue");
   await expect(recommended(page)).toHaveCount(0);
-  await button(page, "Vision practice").click();
+  await openPractice(page, "Vision practice");
   await button(page, "Start round").click();
   for (const s of ["a4", "b4", "h8", "f2"]) {
     await square(page, s).tap();
     await button(page, s === "f2" ? "Finish round" : "Next marker").click();
   }
   await button(page, "Done for now").click();
+  await button(page, "Practice").click();
   await expect(heading(page, "Meet the pawn")).toBeVisible();
   await recommended(page).click();
   await button(page, "Pawn").tap();
   await button(page, "Continue").click();
   await page.reload();
+  await button(page, "Practice").click();
   await expect(recommended(page)).toHaveText("Revisit the board");
   await expect(heading(page, "Follow a file")).toBeVisible();
-  await button(page, "Practice journal").click();
+  await openJournal(page);
   await expect(page.locator(".history-list li")).toHaveCount(14);
   const complete = page.locator(".history-list li").filter({ hasText: "Completed" });
   await expect(complete).toHaveCount(13);
@@ -132,7 +136,7 @@ test("vision keeps canonical placements, assistance, orientation and round progr
   });
   await page.goto("/");
   await createExplorer(page, "Marker scout");
-  await button(page, "Vision practice").click();
+  await openPractice(page, "Vision practice");
   await button(page, "Start round").tap();
   const board = (view: string) => page.getByRole("group", { name: `Chessboard, ${view}-facing` }).getByRole("button");
   await expect(board("White").first()).toHaveAttribute("data-testid", "square-a8");
@@ -158,7 +162,7 @@ test("vision keeps canonical placements, assistance, orientation and round progr
   await button(page, "Leave round").tap();
   await expect(page.getByText("1 of 4 markers placed.")).toBeVisible();
   await page.reload();
-  await button(page, "Vision practice").tap();
+  await openPractice(page, "Vision practice", "tap");
   await expect(button(page, "Black-facing")).toHaveAttribute("aria-pressed", "true");
   await button(page, "Resume round").tap();
   await expect(heading(page, "Find b4")).toBeVisible();
@@ -177,8 +181,8 @@ test("vision keeps canonical placements, assistance, orientation and round progr
   await expect(heading(page, "Find h1")).toBeVisible();
   await button(page, "Leave round").tap();
   await expect(button(page, "Done for now")).toHaveCount(0);
-  await button(page, "Back to Today").tap();
-  await button(page, "Practice journal").tap();
+  await button(page, "Back to Adventure").tap();
+  await openJournal(page, "tap");
   const journal = page.locator(".history-list li").filter({ hasText: "Completed" });
   await expect(journal).toHaveCount(4);
   await expect(journal.filter({ hasText: "a4" })).toContainText("With a hint");
@@ -187,12 +191,12 @@ test("vision keeps canonical placements, assistance, orientation and round progr
   await expect(journal.filter({ hasText: "h8" })).toContainText("With a demonstration");
   await button(page, "Switch profile: Marker scout").tap();
   await createExplorer(page, "Second scout");
-  await button(page, "Vision practice").tap();
+  await openPractice(page, "Vision practice", "tap");
   await expect(button(page, "Start round")).toBeVisible();
   await expect(button(page, "White-facing")).toHaveAttribute("aria-pressed", "true");
   await button(page, "Switch profile: Second scout").tap();
   await button(page, "Marker scout").tap();
-  await button(page, "Vision practice").tap();
+  await openPractice(page, "Vision practice", "tap");
   await button(page, "Resume round").tap();
   await expect(heading(page, "Find h1")).toBeVisible();
 });
@@ -202,7 +206,7 @@ for (const side of ["White", "Black"]) {
     test.setTimeout(60_000);
     await page.goto("/");
     await createExplorer(page, "Label scout");
-    await button(page, "Vision practice").click();
+    await openPractice(page, "Vision practice");
     const toggle = () => page.getByRole("button", { name: /^File and rank labels:/ }).first();
     await expect(toggle()).toHaveAttribute("aria-pressed", "true");
     await button(page, `${side}-facing`).click();
@@ -230,7 +234,7 @@ for (const side of ["White", "Black"]) {
     await expect(heading(page, "Find b4")).toBeVisible();
     await button(page, "Leave round").click();
     await page.reload();
-    await button(page, "Vision practice").click();
+    await openPractice(page, "Vision practice");
     await expect(toggle()).toHaveAttribute("aria-pressed", "false");
     await expect(page.getByText("1 of 4 markers placed.")).toBeVisible();
     await expect(button(page, `${side}-facing`)).toHaveAttribute("aria-pressed", "true");
@@ -260,11 +264,11 @@ for (const side of ["White", "Black"]) {
 
     await button(page, "Switch profile: Label scout").click();
     await createExplorer(page, "Other labels");
-    await button(page, "Vision practice").click();
+    await openPractice(page, "Vision practice");
     await expect(toggle()).toHaveAttribute("aria-pressed", "true");
     await button(page, "Switch profile: Other labels").click();
     await button(page, "Label scout").click();
-    await button(page, "Vision practice").click();
+    await openPractice(page, "Vision practice");
     await expect(toggle()).toHaveAttribute("aria-pressed", "false");
   });
 }
@@ -276,7 +280,7 @@ for (const [width, height] of [[768, 1024], [1024, 768], [820, 1180], [1180, 820
     await expect(page.getByTestId("create-profile")).toBeVisible();
     await page.evaluate(seedProgress, classicStart);
     await page.reload();
-  await button(page, "Explore worlds").tap();
+  await openPractice(page, "Explore worlds", "tap");
   const worldCards = page.getByRole("group", { name: "Worlds" }).getByRole("button");
   await expect(worldCards).toHaveCount(10);
   for (const card of await worldCards.all()) {
@@ -287,7 +291,7 @@ for (const [width, height] of [[768, 1024], [1024, 768], [820, 1180], [1180, 820
     expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(height);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-  await button(page, "Today").tap();
+  await button(page, "Adventure").tap();
     const initialViewport = async (name: string, controls: Locator[]) => {
       const board = page.getByRole("group", { name: /^Chessboard/ });
       await expect(board).toBeVisible();
@@ -312,7 +316,7 @@ for (const [width, height] of [[768, 1024], [1024, 768], [820, 1180], [1180, 820
     for (const s of ["c2", "c3", "c4"]) await square(page, s).tap();
     await button(page, "Check selection").tap();
     await button(page, "Done for now").tap();
-    await button(page, "Vision practice").tap();
+    await openPractice(page, "Vision practice", "tap");
     await button(page, "Black-facing").tap();
     await button(page, "Start round").tap();
     await initialViewport("vision", [button(page, "Leave round"), button(page, "Black-facing"), button(page, "File and rank labels: on"), button(page, "Get a hint"), button(page, "Listen")]);

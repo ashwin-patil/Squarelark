@@ -11,10 +11,10 @@
 | Your next step | Try this |
 |---|---|
 | **Choose your buddy** | Pick an owl, fox or frog. Your explorer keeps your own adventures and rewards. |
-| **Start small** | Open **Today** to meet a pawn or continue your adventure. Pick any other world or Vision practice anytime. |
+| **Start small** | In **Adventure**, tap **Play** or **Continue**. The **Journey map** shows where you are. Find other worlds and Vision under **Practice**. |
 | **Notice, then try** | Read or listen to the instruction. Tap a square, or use arrow keys and Enter. |
 | **Ask for help** | Use a hint or demonstration. Help is part of learning, not a mistake. |
-| **Look back** | Visit your journal or treasure room. Try a familiar activity again when you want. |
+| **Look back** | Open **Treasure** to see your keepsakes or visit the **Practice journal**. Try a familiar activity again when you want. |
 | **Take a break** | Finish a stop or leave and return. Earned practice milestones do not disappear. |
 
 ## 👪 Parent view: "How do I help?"
@@ -28,6 +28,8 @@
 | **On a shared device** | Switch explorers deliberately. Download a private backup before clearing browser data. | Assuming profiles or the arithmetic settings challenge are privacy locks. |
 
 The app records its own hints/demonstrations, **not all help given by another person**. If you supplied an answer, interpret an "independent" app record with that context.
+
+For [SQ-06 AC-03](https://github.com/ashwin-patil/Squarelark/issues/25), observe whether an emerging reader finds the first activity within one minute and notices a stopping point without prompting. Record elapsed time, where help was needed, and the stopping cue they noticed without identifying the child. **Pending human observation**; browser automation does not measure this.
 
 ## 🌱 Which skills are practiced, and how?
 

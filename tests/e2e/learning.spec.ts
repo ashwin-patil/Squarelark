@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openJournal, openPractice } from "../fixtures/navigation";
 import { readFile } from "node:fs/promises";
 import { createProfile, emptyState, replayJourney, type LearningState } from "../../src/learning";
 import { classicStart, readProgress, seedProgress } from "../fixtures/progress";
@@ -23,7 +24,7 @@ async function grownups(p: Page) {
   await button(p, "Open grown-up settings").click();
 }
 async function world(p: Page, name: string) {
-  await button(p, "Explore worlds").click();
+  await openPractice(p, "Explore worlds");
   await p.getByRole("group", { name: "Worlds" }).getByRole("button", { name: new RegExp(name) }).click();
 }
 async function solvePiece(p: Page) {
@@ -38,7 +39,7 @@ test("daily outing resumes, finishes, and links mastery to independent journal e
   await newExplorer(page, "Robin");
   await grownups(page);
   await page.getByLabel("Daily adventure and journey length").selectOption("5");
-  await button(page, "Daily adventure").click();
+  await openPractice(page, "Daily adventure");
   await expect(page.getByText(/^0 of 5 stops explored/)).toBeVisible();
   await button(page, "Start daily adventure").click();
   await solvePiece(page);
@@ -46,21 +47,21 @@ test("daily outing resumes, finishes, and links mastery to independent journal e
   await expect(page.getByText(/^1 of 5 stops explored/)).toBeVisible();
   const next = await page.locator("section.paper h2").innerText();
   await page.reload();
-  await button(page, "Daily adventure").click();
+  await openPractice(page, "Daily adventure");
   await button(page, "Resume daily adventure").click();
   await expect(heading(page, next)).toBeVisible();
   for (let stop = 1; stop < 5; stop++) { await solvePiece(page); await button(page, "Continue").click(); }
   await expect(heading(page, "Adventure complete!")).toBeVisible();
-  await button(page, "Treasure room").click();
+  await button(page, "Treasure").click();
   await expect(page.getByText("Still exploring", { exact: true })).toHaveCount(10);
-  await button(page, "Daily adventure").click();
+  await openPractice(page, "Daily adventure");
   await expect(heading(page, "Adventure complete!")).toBeVisible();
   await button(page, "Explore for fun").click();
   await world(page, "Jumping Island");
   await page.getByRole("button", { name: /^Meet the knight / }).click();
   await solvePiece(page);
   await button(page, "Back to worlds").click();
-  await button(page, "Treasure room").click();
+  await button(page, "Treasure").click();
   await button(page, "See evidence for Piece spotter").click();
   await expect(heading(page, "Piece spotter evidence")).toBeVisible();
   await expect(page.getByText("Independent · Session 1", { exact: true })).toHaveCount(5);
@@ -123,7 +124,7 @@ test("world missions use selection, blockers, forks and pawn turns without revea
   await expect(heading(page, "Nicely explored!")).toBeVisible();
   await button(page, "Back to worlds").click();
   await page.screenshot({ path: testInfo.outputPath("world-atlas.png"), fullPage: true });
-  await button(page, "Practice journal").click();
+  await openJournal(page);
   const entry = page.locator(".history-list li").filter({ hasText: "Watch the tower" }).filter({ hasText: "Completed" });
   await expect(entry).toContainText("With a demonstration");
 });
@@ -132,7 +133,7 @@ test("grown-up changes protect unrelated explorers and require confirmation befo
   await newExplorer(page, "Acorn");
   await startTrail(page);
   await button(page, "Knight").click();
-  await button(page, "Back to Today").click();
+  await button(page, "Back to Adventure").click();
   await button(page, "Switch profile: Acorn").click();
   await page.getByRole("textbox").fill("Wren"); await page.getByTestId("create-profile").click();
   await grownups(page);
@@ -143,8 +144,8 @@ test("grown-up changes protect unrelated explorers and require confirmation befo
   await page.getByRole("checkbox", { name: "Rook Treasure Hunt" }).check();
   await button(page, "Save familiar topics").click();
   await button(page, "Pause play").click();
-  await button(page, "Today").click(); await expect(page.getByTestId("continue-journey")).toBeDisabled();
-  await button(page, "Treasure room").click();
+  await button(page, "Adventure").click(); await expect(page.getByTestId("continue-journey")).toBeDisabled();
+  await button(page, "Treasure").click();
   await expect(page.getByText("Still exploring", { exact: true })).toHaveCount(10);
   await grownups(page);
   await button(page, "Resume play").click();
@@ -178,12 +179,12 @@ test("help alone does not count as practice and survives leaving and refreshing 
   await button(page, "Get a hint").click();
   await expect(button(page, "Show me")).toBeVisible();
   await page.reload();
-  await button(page, "Practice journal").click();
+  await openJournal(page);
   await expect(page.getByText("0 practice days", { exact: true })).toBeVisible();
-  await button(page, "Today").click(); await startTrail(page);
+  await button(page, "Adventure").click(); await startTrail(page);
   await expect(button(page, "Show me")).toBeVisible();
   await button(page, "Knight").click();
-  await button(page, "Back to Today").click(); await button(page, "Practice journal").click();
+  await button(page, "Back to Adventure").click(); await openJournal(page);
   await expect(page.locator(".history-list li").filter({ hasText: "Completed" })).toContainText("With a hint");
 });
 
@@ -201,7 +202,7 @@ test("a stale mission remains retryable without overwriting another tab's change
   await button(page, "Retry saving this action").click();
   await expect(heading(page, "Nicely explored!")).toBeVisible();
   await expect(button(page, "Switch profile: Blue jay")).toBeVisible();
-  await button(page, "Back to Today").click(); await button(page, "Practice journal").click();
+  await button(page, "Back to Adventure").click(); await openJournal(page);
   await expect(page.locator(".history-list li").filter({ hasText: "Completed" })).toHaveCount(1);
 });
 
@@ -254,7 +255,7 @@ for (const route of ["classic", "replayed", "new", "hinted"]) {
     await expect(page.getByText(/Change not saved\. Another tab/)).toBeVisible();
     await expect(button(page, "Retry saving this action")).toBeVisible();
     await button(page, "Read latest saved progress").click();
-    await expect(page.locator(".journey-entry").getByRole("heading")).toHaveText("Meet the pawn");
+    await expect(page.locator(".journey-entry").getByRole("heading", { level: 2 })).toHaveText("Meet the pawn");
     await expect(button(page, "Retry saving this action")).toHaveCount(0);
     expect((await page.evaluate(readProgress)).profiles[0]).toMatchObject({ history: [], journey: { cursor: 0, run: 0 } });
     await page.getByTestId("continue-journey").click();
@@ -275,7 +276,7 @@ test("backup from a stale tab includes another tab's saved progress and new expl
   await startTrail(other);
   await button(other, "Knight").click();
   await expect(heading(other, "Nicely explored!")).toBeVisible();
-  await button(other, "Back to Today").click();
+  await button(other, "Back to Adventure").click();
   await button(other, "Switch profile: Zoë 🦉").click();
   await other.getByRole("textbox").fill("Wren");
   await other.getByTestId("create-profile").click();
@@ -297,7 +298,7 @@ test("oversized backups report an error without downloading or replacing explore
   await startTrail(page);
   await button(page, "Knight").click();
   await expect(heading(page, "Nicely explored!")).toBeVisible();
-  await button(page, "Back to Today").click();
+  await button(page, "Back to Adventure").click();
   await grownups(page);
   await page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -343,7 +344,7 @@ test("unavailable storage is explicit and temporary play can be rescued without 
   await startTrail(page);
   await button(page, "Knight").click();
   await expect(heading(page, "Nicely explored!")).toBeVisible();
-  await button(page, "Back to Today").click();
+  await button(page, "Back to Adventure").click();
   await grownups(page);
   await button(page, "Download backup").click();
   await expect(page.getByRole("alert").filter({ hasText: "backup could not be prepared" })).toBeVisible();

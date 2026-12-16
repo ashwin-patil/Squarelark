@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Open the journey map at the saved stop with a winding illustrated trail, world landmarks and bridges, a buddy marking the current place, and flowers and lanterns for progress. Browse the full numbered route and return directly to the saved stop without changing progress.
+- Put buddy choice and optional nickname first, then make Play or Continue the main Adventure action. Keep the map and grown-up settings easy to reach, group side activities under Practice, and put the journal under Treasure without changing saved routes or activity rules.
+
 - Start the recommended journey and its new-explorer preview with finding and moving a pawn. Group playable destinations by readiness and keep notation optional. Atlas headings reflect the challenges available in each world. Preserve saved routes, diagnostics and six-tower credit; replay starts the new sequence. Reading updated progress after a reset in another tab discards the old journey answer and hint, even at the very first pawn stop.
 - Give Read the Move reusable lesson prompts, progress and companion cues, clear retry and completion feedback, and a single large next action. Keep the same text and board outcome with sound off or reduced motion.
 - Give the multi-stop foundation journey browser test enough time to complete on the tablet WebKit runner without changing its assertions.
