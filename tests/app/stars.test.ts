@@ -252,6 +252,32 @@ describe("AC-02: saved rewards", () => {
     stars.awards.push({ ...stars.awards.at(-1)!, reason: "independent" });
     expect(() => importBackup(JSON.stringify({ format: "squarelark-backup", version: 1, state }), 0)).toThrow(/help|assistance/i);
   });
+
+  it("carries outstanding classified v6 help across the award boundary until the v7 solve", async () => {
+    const { stars, ...profile } = explorer().profiles[0];
+    expect(stars.awards).toEqual([]);
+    const raw = { version: 6, activeId: profile.id, revision: 7, profiles: [{
+      ...profile, introduced: ["knight"], pendingHelp: { "knight-01": "hinted" },
+      history: [{ id: "v6-miss", activityId: "knight-01", title: "Jump", skills: ["knight"], contentVersion: 1,
+        mode: "digital", sessionId: "older", assistance: "hinted", outcome: "practice", diagnostic: "illegal-move",
+        timestamp: "2028-02-28T12:00:00.000Z", timezoneOffset: 0, localDate: start }],
+    }] };
+    await seedProgress(raw);
+    const state = await loadLearning();
+    expect(totals(state).lifetime).toBe(0);
+    const saved = await saveEvent(state, profile.id, solve("helped"));
+    expect(saved.newAwards.map(a => a.reason)).toEqual(["completion"]);
+    const valid = importBackup(exportBackup(saved.state), saved.state.revision);
+    expect(valid.profiles[0].pendingHelp).toEqual({});
+    const replay = await saveEvent(valid, profile.id, solve("replay"));
+    expect(replay.newAwards.map(a => a.reason)).toEqual(["independent"]);
+    expect(totals(await loadLearning()).lifetime).toBe(10);
+    const { history, completed, stars: ledger } = valid.profiles[0];
+    history[1].assistance = "independent";
+    completed["knight-01"] = "independent";
+    ledger.awards.push({ ...ledger.awards[0], reason: "independent" });
+    expect(() => importBackup(JSON.stringify({ format: "squarelark-backup", version: 1, state: valid }), 0)).toThrow(/help/i);
+  });
 });
 
 it("AC-03: participation rank neither awards mastery nor changes readiness", () => {
