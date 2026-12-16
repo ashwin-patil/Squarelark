@@ -88,6 +88,8 @@ AC-19 evidence: `tests/app/learning.test.ts` (stage defaults/migration/backup/pr
 
 ## Authoring and provenance
 
+Use the [curriculum author guide](CURRICULUM_MAP.md) to map an approved pack to stable concepts, prerequisites and exercise variants. These recommendations do not change the playable route or saved evidence.
+
 Vision's `showCoordinates` preference hides only visual file/rank edge labels, including label highlights, on app-chosen, parent-target and free boards. App prompts, accessible square names, keyboard navigation, orientation, markers and current round state are unchanged. The preference is stored per explorer; older version-3 saves/backups without the field default to `true`, and new exports retain the choice. This additive visual preference does not reinterpret existing learning evidence or bump activity content versions. AC-18 evidence: `tests/app/learning.test.ts` covers save/load, old-state defaults, backup and profile isolation; `tests/e2e/foundations.spec.ts` exercises both orientations and all three Vision modes, target/keyboard preservation and the four tablet sizes.
 
 Add schema-valid authored records. Vision prompts use stable IDs from the authored target sets, not randomly generated content. Run `npm run validate:content`, which executes the original trail tests and the full catalog/engine suite. Validate target existence, overlaps, correct actor, exact foundation sets, IDs, limits, and objective solvability. The [regression baseline](REGRESSION_BASELINE.md) requires every original ID, skill and guidance setting, not an exact total. An approved addition must pass validation without displacing an existing exercise or silently joining Daily. Run `npm test` for the independent notation moves and saved-evidence checks too.
