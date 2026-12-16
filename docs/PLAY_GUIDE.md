@@ -8,19 +8,21 @@
 
 | Screen / control | Do this |
 |---|---|
-| **Explorer picker** | Choose an explorer or create one with an optional nickname and an owl, fox or frog buddy. Use the header switcher to change explorers. |
-| **Today** | Use **Continue adventure** to resume the recommended route, or open its map. The separate practice suggestion and **The Knight Trail** remain available. |
+| **Explorer picker** | Pick an owl, fox or frog, add a nickname if you like, and choose your buddy. Select an existing explorer or use the header switcher to change explorers. |
+| **Adventure** | Tap **Play** to start the route or **Continue** to pick up at the saved stop. **Journey map** shows your place, and **The Knight Trail** is an optional detour. |
 | **Journey map** | New journeys start with a pawn. Classic journeys keep their saved sequence until replay. Completed, current and upcoming stops are labeled; choose another stop to explore without changing the saved place. Replay or explore when you reach the end. |
 | **Vision practice** | Place a marker on each of four app-chosen squares. Choose White-facing or Black-facing before or during a round. A grown-up can choose a hidden target and say it aloud before handing over. Open **Explore the board** for unscored free play. |
-| **Daily adventure** | Optional mixed outing with its own saved route. It is not the recommended next stop on Today. |
+| **Practice** | Find Explore worlds, Vision practice, Read the Move, Daily adventure and any separate side-practice suggestion. These detours do not move your Adventure stop. |
+| **Daily adventure** | Optional mixed outing under Practice with its own saved route. It is separate from Adventure and does not change modes automatically. |
 | **Read the Move** | Choose a learning stage: Basic moves, Captures and check, Complete notation, or Game-record reading. Start with basics or jump to any stage; use Continue for the first unfinished example. Select the piece and its destination, then answer a record question where offered. |
 | **Explore worlds** | Find pawn games and Board Explorer in Chess Playground, rooks and bishops in Straight & Diagonal Kingdom, knights on Jumping Island, and the queen and king in Royal Village. Vision Valley includes optional notation. See [all destinations](CONNECTED_JOURNEY.md). No rank is required. |
 | **Movement ribbons** | Follow the arrows or tap a guided square to replay its golden path, then try paths without arrows. Draw from the piece through each square, tap the squares in order, or use arrow keys and Enter; press **Check path**. If a traced path does not match the piece's rule, the board highlights the off-rule path and rule cue so you can try again. For star-choice games, mark every reachable offered star and check. |
 | **On the board** | Drag a piece to a destination square, tap the piece and its destination, or use arrow keys to focus and Enter to choose. An illegal move shows a brief on-board visual cue and returns the piece to its square; after three misses, **Get a hint** gently pulses to offer help. Follow each mission's objective. |
 | **Help** | Use hints, demonstrations or Listen where available. Text remains available without speech. |
-| **Grown-ups** | Open the small arithmetic challenge for settings and recovery. It prevents accidental taps, not unauthorized access. |
+| **Treasure** | See your castle and keepsakes or open the **Practice journal** to review activities. |
+| **Grown-ups** | Use the header button, including from the explorer picker. The small arithmetic challenge for settings and recovery prevents accidental taps, not unauthorized access. |
 
-Reload opens **Today**. The recommended journey place, unfinished Knight Trail, Daily adventure stop and Vision round are saved per explorer. The unfinished activity board itself is not restored: transient moves/selections start fresh, while requested help and recorded progress remain. Journey stops advance only when completed through the journey; exploring another activity does not move its place. Turning the Vision board changes where a square appears, not its name: `a4` stays `a4`. For a parent prompt, choose the coordinate before handing over, then say it aloud; the learner-facing board keeps the answer hidden until placement. Free-board markers are temporary and do not enter the journal. Listen is optional.
+Reload opens **Adventure** for the selected explorer. The recommended journey place, unfinished Knight Trail, Daily adventure stop and Vision round are saved per explorer. The unfinished activity board itself is not restored: transient moves/selections start fresh, while requested help and recorded progress remain. Journey stops advance only when completed through the journey; exploring another activity does not move its place. Turning the Vision board changes where a square appears, not its name: `a4` stays `a4`. For a parent prompt, choose the coordinate before handing over, then say it aloud; the learner-facing board keeps the answer hidden until placement. Free-board markers are temporary and do not enter the journal. Listen is optional.
 
 After a journey stop, choose the named **Next** action or swipe left on the celebration to continue. Neither action is automatic; **Done for now** is always available. The selected outing length offers a natural pause, with an explicit option to keep going. An unfinished board is never claimed to resume.
 
@@ -29,6 +31,8 @@ In the piece's world, use **Continue Pawn/Rook/Knight/Bishop/Queen/King** to ret
 Use **File and rank labels: on/off** in Vision to hide or restore the small letters and numbers on the board edges. Labels start on and the choice is saved for each explorer across rounds, grown-up prompts and the free board. Turning them off does not hide an app-chosen target prompt, change square names for assistive technology or alter progress. You can turn the labels back on during practice.
 
 The grown-up **Daily adventure and journey length** setting controls when the route offers a stopping point (four or five stops); it never blocks an intentional continuation. The route has a clear ending with replay or open-world exploration.
+
+Planned destinations only appear when playable: Practice Playground sets ([SQ-12](https://github.com/ashwin-patil/Squarelark/issues/31)) belong under **Practice**; Daily Puzzles ([SQ-13](https://github.com/ashwin-patil/Squarelark/issues/29)) get a distinct **Puzzles** entry without moving Daily adventure; the expanded trophy shelf ([SQ-15](https://github.com/ashwin-patil/Squarelark/issues/34)) belongs under **Treasure**; Mini Chess League ([SQ-26](https://github.com/ashwin-patil/Squarelark/issues/44)) will introduce its own **Play** destination for bounded games, not replace Adventure's start/resume action.
 
 ## Read the Move at your pace
 
