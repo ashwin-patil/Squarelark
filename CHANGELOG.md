@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Scope the foundation browser test to the recommended card when the journey and recommendation share a title.
 - Add a per-explorer connected 39-stop journey with a responsive winding map, cross-world named next actions, deliberate swipe continuation, outing-length stopping choices, replay/exploration end state and v1-v3 progress migration; side activities preserve the journey cursor.
 - Document the journey acceptance evidence map, migration/resume boundary and the human visual, gesture and accessibility reviews still required before merge.
 - Add a step-by-step local human-review checklist with isolated preview setup, adult reproduction checks, all eleven finding/backlog links, voluntary child and return observations, physical-device limitations, and acceptance/triage/sign-off templates; no application behavior changed.

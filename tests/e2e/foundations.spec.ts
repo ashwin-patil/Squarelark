@@ -13,7 +13,7 @@ async function createExplorer(page: Page, name: string) {
 test("the foundation route teaches with cues, then connects to a replayable round and later review", async ({ page }) => {
   await page.goto("/");
   await createExplorer(page, "Board scout");
-  await expect(heading(page, "Follow the lanterns")).toBeVisible();
+  await expect(page.locator("section").filter({ has: recommended(page) }).getByRole("heading", { name: "Follow the lanterns", exact: true })).toBeVisible();
   await button(page, "Explore worlds").click();
   const worlds = page.getByRole("group", { name: "Worlds" }).getByRole("button");
   await expect(worlds).toHaveCount(6);
