@@ -90,6 +90,12 @@ export function Worlds({ profile, world, onWorld, onStart, onVision, onNotation 
   if (!selectedWorld) throw new Error(`Unknown world: ${world}`);
   const missions = selectedWorld.activities;
   const groups = [...new Set(missions.map(m => m.kind))];
+  function atlasHeading(kind: Kind) {
+    if (kind === "tactic" && !missions.some(m => m.kind === kind && m.topic === "king-safety")) return "Tactics";
+    if (kind !== "interaction") return kindNames[kind];
+    const topics = challengeTopics.interaction.filter(topic => missions.some(m => m.kind === kind && m.topic === topic.id));
+    return topics.length === 1 ? `${topics[0].name} games` : topics.map(topic => topic.name).join(" · ");
+  }
   function links(missions: Mission[]) {
     return <div className="mission-grid">{missions.map(m => <button className="mission-link" disabled={profile.settings.paused} key={m.id} onClick={() => onStart(m)}>
       <strong>{m.title}</strong><span>{profile.completed[m.id] ? <><Icon name="replay" size={14} /> Revisit</> : <><Icon name="arrow" size={14} /> Explore</>}</span>
@@ -108,7 +114,7 @@ export function Worlds({ profile, world, onWorld, onStart, onVision, onNotation 
         <div className="atlas-section"><h3>Read the Move</h3><p className="lede">Optional: try reading a move or a game record. All four stages are open.</p>
           <button className="secondary" onClick={onNotation}>Open Read the Move <Icon name="arrow" size={16} /></button></div>
       </>}
-      {groups.filter(kind => kind !== "movement" && kind !== "notation").map(kind => <div key={kind} className="atlas-section"><h3>{kindNames[kind]}</h3>
+      {groups.filter(kind => kind !== "movement" && kind !== "notation").map(kind => <div key={kind} className="atlas-section"><h3>{atlasHeading(kind)}</h3>
         {kind === "coordinate" ? foundationTopics.map(topic => <section key={topic.title} className="board-topic"><h4>{topic.title}</h4>
           {links(topic.activities.map(missionById))}</section>)
         : kind === "piece" ? pieceTopics.filter(topic => missions.includes(topic.activities[0])).map(({ piece, activities }) => {

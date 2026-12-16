@@ -20,6 +20,13 @@ test("all ten playable worlds expose their full activities without empty future 
   await button(page, "Explore worlds").click();
   const worlds = page.getByRole("group", { name: "Worlds" }).getByRole("button");
   await expect(worlds).toHaveCount(10);
+  const challenges: Record<string, [string, string[]][]> = {
+    "Treasure Traders": [["Attack games", ["Attack"]]],
+    "Guardian Forest": [["Defend · Trade", ["Defend", "Trade"]]],
+    "King Rescue": [["Tactics and king safety", ["Check", "Keep your king safe"]]],
+    "Pattern Academy": [["Tactics", ["Pin", "Skewer"]]],
+    "Tactics Mountain": [["Gambit games", ["Gambit"]], ["Tactics", ["Battery", "Discovered attack", "Checkmate", "Stalemate"]]],
+  };
   for (const world of ["Chess Playground", "Straight & Diagonal Kingdom", "Jumping Island", "Royal Village", "Vision Valley",
     "Treasure Traders", "Guardian Forest", "King Rescue", "Pattern Academy", "Tactics Mountain"]) {
     await page.getByRole("button", { name: new RegExp(world) }).click();
@@ -27,6 +34,10 @@ test("all ten playable worlds expose their full activities without empty future 
     const missions = activities.locator(".mission-link");
     const cards = catalog.filter(m => m.kind !== "notation" && worldFor(m) === world);
     await expect(missions).toHaveCount(cards.length);
+    for (const [name, topics] of challenges[world] ?? []) {
+      const group = activities.locator(".atlas-section").filter({ has: page.getByRole("heading", { level: 3, name, exact: true }) });
+      await expect(group.getByRole("heading", { level: 4 })).toHaveText(topics);
+    }
     if (world === "Vision Valley") {
       await expect(button(page, "Open Vision practice")).toBeEnabled();
       await expect(button(page, "Open Read the Move")).toBeEnabled();
