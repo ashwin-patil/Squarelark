@@ -54,7 +54,9 @@ function dailyGroups({ adventure, history }: Learner) {
     if (id === adventure.id || rows.length < 4) continue;
     const stops = rows.filter(row => row.outcome === "completed");
     if (stops.length !== 4 && stops.length !== 5) continue;
-    if (rows.every((row, i) => row.localDate < adventure.localDate && row.journeyPosition === undefined &&
+    // A resumed outing can finish on the replacement date, but must have started earlier.
+    if (!rows.some(row => row.localDate < adventure.localDate)) continue;
+    if (rows.every((row, i) => row.localDate <= adventure.localDate && row.journeyPosition === undefined &&
         dailyIds.has(row.activityId) && (row.outcome === "completed" || row.activityId === rows[i + 1]?.activityId))) {
       groups.add(id);
     }

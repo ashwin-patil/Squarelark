@@ -248,7 +248,20 @@ describe("AC-02: concept evidence", () => {
 });
 
 describe("AC-03: local replay", () => {
-  it.each([4, 5] as const)("preserves a resumed %i-stop Daily group when a new adventure replaces it", length => {
+  it("does not turn a same-day four-stop Worlds visit into a replaced Daily", () => {
+    let state = explorer();
+    for (const id of ["piece-01", "piece-02", "piece-03", "piece-04"]) {
+      state = play(state, id, visit, { assistance: "hinted" });
+    }
+    const reopened = { ...visit, sessionId: "reopened" };
+    const before = recall(state, reopened);
+    expect(before.queue).toHaveLength(4);
+    expect(recall(ensureAdventure(state, state.activeId!, start), reopened)).toEqual(before);
+  });
+
+  it.each([
+    [4, returning.today], [5, returning.today], [4, "2028-03-01"], [5, "2028-03-01"],
+  ] as const)("preserves a resumed %i-stop Daily group on replacement on %s", (length, today) => {
     let state = explorer();
     state.profiles[0].settings.sessionLength = length;
     state = ensureAdventure(state, state.activeId!, start);
@@ -256,9 +269,10 @@ describe("AC-03: local replay", () => {
     const daily = { adventureId: id, sessionId: id };
     state = play(state, missionIds[0], visit, { ...daily, outcome: "wrong-answer" });
     for (const activity of missionIds) state = play(state, activity, returning, daily);
-    const next = { today: "2028-03-01", sessionId: "next" };
+    const next = { today, sessionId: "next" };
     const before = recall(state, next);
     expect(before.concepts[0]).toMatchObject({ level: "Growing", schedule: { kind: "interval" } });
+    expect(recall(importBackup(exportBackup(state), 1), next)).toEqual(before);
     const replaced = ensureAdventure(state, state.activeId!, next.today);
     expect(replaced.profiles[0].adventure!.id).not.toBe(id);
     expect(recall(replaced, next)).toEqual(before);

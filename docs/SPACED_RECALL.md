@@ -24,7 +24,7 @@ The caller can offer the first item, pause or ignore the list. Do not make a chi
 
 The queue and the next recorded solve use the same return rule. Ordinary visits can return the same day: reopening can qualify a different board, while midnight alone does not count. Merely opening Daily later does not turn individual Worlds attempts into Daily rows.
 
-Only a finished adventure can be replaced. With a saved adventure, treat an older session ID as ambiguous only if **all** its rows predate the current adventure, are in the Daily pool without journey positions, and show exactly four or five completions. Each practice attempt must lead to the same stop under that ID until solved. A Worlds visit with an identical history cannot be distinguished in v5. The conservative day fallback can undercount such returns but avoids granting credit just for switching modes.
+Only a finished adventure can be replaced. A possible older group needs at least one row before the current adventure's start date and none later than that date. A resumed outing can finish on the replacement day; an entirely same-day Worlds visit does not qualify. All rows must be in the Daily pool without journey positions and show exactly four or five completions. Each practice attempt must lead to the same stop under that ID until solved. A Worlds visit with an identical history cannot be distinguished in v5. The conservative day fallback can undercount such returns but avoids granting credit just for switching modes.
 
 An immediate correction before the gap starts the gap again, not the interval ladder. Reopening the **same** board on the same date after a miss does not remove the two-activity safeguard.
 
