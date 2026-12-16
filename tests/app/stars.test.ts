@@ -77,21 +77,25 @@ describe("AC-01: Lark Star identities", () => {
       { starEvidence: { recallOf: "turn-1" } })).toThrow(/recall/i);
   });
 
-  it.each(["solved", "bad-trace", undefined])("retains same-day help from a v6 %s row without paying it", diagnostic => {
+  it.each([
+    ["completed", "solved"], ["practice", "bad-trace"], ["completed", undefined], ["practice", undefined],
+  ] as const)("checks same-day v6 help without paying it: %s, diagnostic %s", (outcome, diagnostic) => {
     const { stars, ...profile } = explorer().profiles[0];
     const state = migrate({ version: 6, activeId: profile.id, revision: 1, profiles: [{
       ...profile, history: [{ id: "old", activityId: "move-bishop-04", sessionId: "old-visit", contentVersion: 1,
         mode: "digital", title: "Trace", skills: ["movement-bishop"], timestamp: `${start}T12:00:00.000Z`,
-        timezoneOffset: 0, localDate: start, assistance: "demonstrated", diagnostic,
-        outcome: diagnostic === "bad-trace" ? "practice" : "completed" }],
+        timezoneOffset: 0, localDate: start, assistance: "demonstrated", diagnostic, outcome }],
       pendingHelp: diagnostic === "bad-trace" ? { "move-bishop-04": "demonstrated" } : {},
     }] });
     expect(state.profiles[0].stars.awards).toEqual(stars.awards);
+    // Clear outstanding help on another date so only the legacy row can disqualify today's claim.
     const completed = diagnostic === "bad-trace" ? play(state, "move-bishop-04", { ...visit, today: "2028-02-27" }) : state;
     const missed = play(completed, "move-bishop-02", visit, { id: "miss", outcome: "bad-trace" });
     const spaced = play(play(missed, "knight-01"), "knight-02");
     const claim = { starEvidence: { recallOf: "miss" } };
-    expect(() => play(spaced, "move-bishop-04", visit, claim)).toThrow(/recall/i);
+    const today = () => play(spaced, "move-bishop-04", visit, claim);
+    if (outcome === "practice" && !diagnostic) expect(totals(today()).awards.at(-1)?.reason).toBe("recall");
+    else expect(today).toThrow(/recall/i);
     expect(totals(play(spaced, "move-bishop-04", returning, claim)).awards.at(-1)?.reason).toBe("recall");
   });
 
@@ -185,8 +189,9 @@ describe("AC-02: saved rewards", () => {
     } finally { put.mockRestore(); }
     vi.spyOn(now, "getDate").mockReturnValue(29);
     vi.spyOn(now, "getTimezoneOffset").mockReturnValue(offset - 120);
-    const saved = await saveEvent(state, id, input);
+    const saved = await saveEvent(state, id, { ...input });
     expect(saved.newAwards.map(a => a.localDate)).toEqual([start, start]);
+    expect((await saveEvent(saved.state, id, input)).newAwards).toEqual([]);
     expect((await loadLearning()).profiles[0].history).toMatchObject([
       { id: "first", timestamp: now.toISOString(), timezoneOffset: offset, localDate: start },
     ]);
@@ -207,7 +212,10 @@ describe("AC-02: saved rewards", () => {
     for (const position of [1, 2, 3] as const) history[position - 1].starEvidence = { dailySet: { day: start, position } };
     const next = stars.awards.findIndex(a => a.eventId === history[3].id);
     stars.awards.splice(next, 0, { reason: "daily-set", subject: start, eventId: history[2].id });
-    expect(() => importBackup(JSON.stringify({ format: "squarelark-backup", version: 1, state: saved }), 0)).toThrow(/daily/i);
+    const restore = () => importBackup(JSON.stringify({ format: "squarelark-backup", version: 1, state: saved }), 0);
+    expect(restore).toThrow(/daily/i);
+    for (const event of history.slice(0, 3)) delete event.dailyAdventure;
+    expect(restore).toThrow(/daily/i);
   });
 
   it("returns only committed deltas, survives abort/retry and rejects stale tabs", async () => {

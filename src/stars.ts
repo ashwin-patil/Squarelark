@@ -56,13 +56,21 @@ function checkRecall(history: LearningEvent[], index: number, missId: string, he
 // The same deterministic projection creates the ledger and verifies it on import.
 export function earnedStars(profile: Learner): Award[] {
   const { start } = profile.stars;
-  if (start > profile.history.length || profile.history.slice(0, start).some(e => e.starEvidence)) {
+  const legacy = profile.history.slice(0, start);
+  if (start > profile.history.length || legacy.some(e => e.starEvidence || e.dailyAdventure)) {
     throw new Error("Invalid Lark Star history boundary.");
   }
   const history = profile.history.slice(start);
+  const adventures = new Set(history.filter(e => e.dailyAdventure).map(e => e.sessionId));
+  if (profile.adventure) adventures.add(profile.adventure.id);
   const awards: Award[] = [];
   const seen = new Set<string>();
   const helped = new Set<string>();
+  for (const event of legacy) {
+    if (event.assistance !== "independent" && (event.diagnostic || event.outcome === "completed")) {
+      helped.add(`${event.activityId}@${event.contentVersion}:${event.localDate}`);
+    }
+  }
   const daily = new Map<string, Set<string>>();
   for (const [index, event] of history.entries()) {
     if (!event.diagnostic) throw new Error("Missing Lark Star attempt diagnostic.");
@@ -76,7 +84,7 @@ export function earnedStars(profile: Learner): Award[] {
       const { day, position } = dailySet;
       const solved = daily.get(day) ?? new Set<string>();
       if (event.diagnostic !== "solved" || exercise.mode !== "world" || event.journeyPosition !== undefined ||
-          event.sessionId === profile.adventure?.id ||
+          adventures.has(event.sessionId) ||
           (position === 1 && day !== event.localDate) || position !== solved.size + 1 || solved.has(board)) {
         throw new Error("Invalid daily set evidence.");
       }

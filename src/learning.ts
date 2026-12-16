@@ -23,7 +23,9 @@ const previousEventSchema = z.strictObject({
 const diagnostic = z.enum(["wrong-answer", "bad-trace", "illegal-move", "progress", "unsolved", "solved"]);
 type PracticeDiagnostic = Exclude<z.infer<typeof diagnostic>, "solved">;
 const previousV5EventSchema = previousEventSchema.extend({ diagnostic: diagnostic.optional() });
-const eventSchema = previousV5EventSchema.extend({ starEvidence: starEvidenceSchema.optional() });
+const eventSchema = previousV5EventSchema.extend({
+  starEvidence: starEvidenceSchema.optional(), dailyAdventure: z.literal(true).optional(),
+});
 const badgeSchema = z.strictObject({ id: z.string(), evidence: z.array(z.string()).min(3), awardedAt: z.string().datetime() });
 const adventureSchema = z.strictObject({
   id: z.string().min(1), localDate: dateKey, missionIds: z.array(z.string()).min(4).max(5),
@@ -360,8 +362,21 @@ export type RecordInput = {
   now?: Date; adventureId?: string; visionRoundId?: string; visionMode?: "round" | "parent"; journeyPosition?: number;
   starEvidence?: LearningEvent["starEvidence"];
 };
+// A Date retains its instant, not the timezone in which the attempt was made.
+// Players keep the original Date across retries, even when rebuilding the input.
+type AttemptTime = Pick<LearningEvent, "timestamp" | "localDate" | "timezoneOffset">;
+const attemptTimes = new WeakMap<Date | RecordInput, { id: string; time: AttemptTime }>();
+function attemptTime(input: RecordInput): AttemptTime {
+  const key = input.now ?? input;
+  const captured = attemptTimes.get(key);
+  if (captured?.id === input.id) return captured.time;
+  const now = input.now ?? new Date();
+  const time = { timestamp: now.toISOString(), localDate: localDate(now), timezoneOffset: now.getTimezoneOffset() };
+  attemptTimes.set(key, { id: input.id, time });
+  return time;
+}
 export function recordEvent(state: LearningState, profileId: string, input: RecordInput): LearningState {
-  const mission = missionById(input.activityId), now = input.now ?? new Date();
+  const mission = missionById(input.activityId);
   return updateProfile(state, profileId, p => {
     if (p.history.some(e => e.id === input.id)) return p;
     if (p.settings.paused) throw new Error("This explorer is paused in grown-up settings.");
@@ -392,11 +407,12 @@ export function recordEvent(state: LearningState, profileId: string, input: Reco
     if (input.outcome === "completed") delete pendingHelp[mission.id];
     else pendingHelp[mission.id] = effectiveHelp;
     const event: LearningEvent = { id: input.id, activityId: mission.id, contentVersion: 1, title: mission.title,
-      skills: missionSkills(mission), timestamp: now.toISOString(), localDate: localDate(now), timezoneOffset: now.getTimezoneOffset(),
+      skills: missionSkills(mission), ...attemptTime(input),
       sessionId: input.sessionId, assistance: effectiveHelp, mode: "digital",
       outcome: input.outcome === "completed" ? "completed" : "practice",
       diagnostic: input.outcome === "completed" ? "solved" : input.outcome,
       ...(input.starEvidence ? { starEvidence: starEvidenceSchema.parse(input.starEvidence) } : {}),
+      ...(input.adventureId ? { dailyAdventure: true } : {}),
       ...(input.outcome === "completed" && input.journeyPosition !== undefined
         ? { journeyPosition: input.journeyPosition, journeyRun: p.journey.run } : {}),
       ...(input.visionRoundId ? { vision: { roundId: input.visionRoundId, orientation: p.vision.orientation, mode: "round" as const } }

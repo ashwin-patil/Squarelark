@@ -29,12 +29,14 @@ const { daily, lifetime, rank, awards } = starsFor(profile, localDate());
 
 `saveEvent` accepts the existing `RecordInput`. It saves the attempt, help, cursors, badge evidence and ledger in **one** revision-checked transaction. Only its resolved `newAwards: StarAward[]` is a celebration signal. Each row has `reason`, `subject`, `eventId`, `points` and `localDate`. Resolve the event within that profile. No second save. On rejection show the storage error, do not announce or accept the result, and retain the same ID, time and evidence for retry. On conflict reload and check the explorer and activity are still current before retrying. Redelivering a saved ID returns no new awards.
 
+Retain the original `now` Date object for an attempt (or the same input object when `now` is omitted). The first submission captures the instant, local day and offset together for in-memory retries, even if the device changes timezone. Use a fresh Date for each new attempt.
+
 `recordEvent` still prepares state for callers using `saveLearning`; neither a proposed state nor temporary play is a successful write. Do not announce rewards from a history diff, reload or restore. The following optional `input.starEvidence` fields are hooks for later producers, **not** automatic claims from ordinary play:
 
 - `recallOf: missEventId` on a solved independent return. Name the latest relevant attempt in the same concept: an independent `wrong-answer`, `bad-trace`, `illegal-move` or `unsolved` since upgrade. Ignore `progress` and parent targets. Require two distinct solves outside the concept since that miss, or a different session on a later local date. No visible piece matching, parent target or same-board help on the return date. This narrower bonus does not change the [recall queue](SPACED_RECALL.md). A suggestion alone is not proof.
 - `dailySet: { day, position }` on each of three distinct world solves, in order `1`, `2`, `3`. `day` is the first solve's captured `YYYY-MM-DD`; keep it across pauses, midnight and timezone changes. The third solve earns the bonus on its actual completion date. Do not tag ordinary replays, journey stops, Vision or the existing four/five-stop Daily adventure. Later puzzle selection and resume state belong to the producer.
 
-Both fields may accompany a matching solve. Omit the entire object if neither applies. Invalid evidence rejects the change; never supply an amount, rank or arbitrary reward ID.
+Both fields may accompany a matching solve. Omit the entire object if neither applies. Invalid evidence rejects the change; never supply an amount, rank or arbitrary reward ID. V7 marks Daily adventure attempts with `dailyAdventure: true` so their session stays ineligible for puzzle-set credit after the adventure is replaced.
 
 ## Storage and migration
 
@@ -42,7 +44,7 @@ Learning state v7 adds `stars: { start, awards }` to every profile. V1-v6 migrat
 
 The [ledger](../src/stars.ts) stores the first `eventId` per `(reason, subject)` in journal order. Subjects are `activityId@contentVersion`, concept ID, set day, world ID or badge ID as appropriate. Dates come from each event's recorded local date and offset, not the viewer's clock. Moving the clock changes the queried day, never the lifetime sum. Totals, points and rank are not imported counters. Loading, saving and restoring replay the rules and reject mismatches, duplicates, missing entries and broken links. This checks consistency, not authenticity of a locally editable file. Changes to point values, identities or qualifying curriculum mappings require explicit versioning so prior awards remain valid.
 
-Post-upgrade attempts cannot drop recorded help on a board until its completion, even across sessions or detours. A classified pre-upgrade attempt can carry outstanding help forward without earning stars. Unclassified legacy practice alone cannot establish help. A later replay can start independently. New badges must include the first qualifying sequence of independent evidence in order; omitting a badge and its stars together or moving both to a later replay is invalid. Historical badge links retain their earlier validation rules.
+Post-upgrade attempts cannot drop recorded help on a board until its completion, even across sessions or detours. A classified pre-upgrade attempt can carry outstanding help forward without earning stars. Unclassified legacy practice alone cannot establish help. A later replay can start independently, but help recorded on classified attempts or completions before upgrade still rules out a same-board recall bonus that day. New badges must include the first qualifying sequence of independent evidence in order; omitting a badge and its stars together or moving both to a later replay is invalid. Historical badge links retain their earlier validation rules.
 
 ## Acceptance evidence
 
