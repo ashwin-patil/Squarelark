@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Show what changed after a lesson move with illustrated captures, lit markers and traced paths. Give short rule-specific retries and show new keepsakes only after they are saved; silent and reduced-motion play keep the same result and stopping choices.
 - Give piece discovery and movement practice six original chess companions that show the rule, encourage a retry, and celebrate success without covering the board. Reuse optional local speech with a stop control and keep the instructions visible during silent, reduced-motion and offline play.
 - Put buddy choice and optional nickname first, then make Play or Continue the main Adventure action. Keep the map and grown-up settings easy to reach, group side activities under Practice, and put the journal under Treasure without changing saved routes or activity rules.
 

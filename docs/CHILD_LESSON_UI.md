@@ -28,6 +28,18 @@
 
 Playwright uses emulated touch-enabled Chromium and WebKit viewports. It does not establish physical-device behavior, screen-reader announcement quality or suitability for emerging readers.
 
+## SQ-10 move feedback
+
+The [move result](../src/components/MoveFeedback.tsx) shows what happened: the piece a child found, the end of a path or move, a capture, or the squares they marked. The local picture is decorative; the text stays visible, and **Listen** reads the result or a retry cue on request. With reduced motion the same picture appears without animation. A success does not depend on audio, animation, or points.
+
+The players show the result only after the current attempt is accepted. A failed write keeps the same action available to retry. New trophy, pennant and mastery badge labels compare the same explorer immediately before and after the accepted save; repeats, other explorers, and temporary play cannot announce a new keepsake. The result does not advance the lesson. Use the named **Next** or deliberate swipe in the success area, or choose **Done for now**.
+
+| [SQ-10](https://github.com/ashwin-patil/Squarelark/issues/32) | Evidence and review |
+|---|---|
+| AC-01 | [Feedback scenarios](../tests/e2e/move-feedback.spec.ts) cover recognition, board moves and captures, Vision and notation, including help, restart, failed writes, replay, stale-tab recovery, temporary play and badge credit. [Focused unit cases](../tests/app/move-feedback.test.ts) exercise move descriptions and award differences. |
+| AC-02 | The same browser scenarios cover a double activation, cancelled drawing, scroll versus swipe, a world boundary, an outing break, immediate exit from a result, and keyboard, silent and reduced-motion play. Existing [movement scenarios](../tests/e2e/movement.spec.ts) cover companion interruption and [journey scenarios](../tests/e2e/journey.spec.ts) cover deliberate continuation. |
+| AC-03 | Pending human review. On a phone and tablet, use the `piece-rule-retry`, `knight-result-and-new-keepsake`, and `notation-result` screenshots from the tested revision as a reference. Observe whether a child can see what changed, hear or read why, retry without shame and stop without losing credit. Record the devices and input or assistive technology actually observed. Emulation is not a substitute for that review. |
+
 ## SQ-09 chess companions
 
 [ChessCompanion](../src/components/ChessCompanion.tsx) accepts a piece and a `normal`, `encouragement`, or `celebration` reaction. Use it beside a lesson's feedback, not in place of its live region or chess pieces. The illustration is decorative, the character and rule remain visible, and the reaction is shown in words as well as in the face. The art is static and never covers the board. The component does not decide whether a move is legal, whether a result was saved, or what to play next.
