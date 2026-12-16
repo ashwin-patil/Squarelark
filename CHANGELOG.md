@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add a step-by-step local human-review checklist with isolated preview setup, adult reproduction checks, all eleven finding/backlog links, voluntary child and return observations, physical-device limitations, and acceptance/triage/sign-off templates; no application behavior changed.
+
+- Evaluate the shipped Squarelark experience with a 50-mission curriculum audit, four-size touch-browser scenario matrix, curated screenshots, twelve learning-through-games proposals, and a dependency-linked redesign backlog; compare Practice/Adventure alternatives without implementing new modes or changing application behavior. Include an ethical parent observation guide and explicitly separate automated/source evidence from unverified child outcomes.
+
 - Keep notation controls ahead of expanded move history on tablet screens and allow the multi-activity curriculum browser test enough time to finish.
 - Add Read the Move: 44 original board-based notation examples in four unlocked, selectable stages, starting with basics. Save stage/continuation and assistance per explorer; teach complete SAN, legal special moves and game-record numbers/results/annotations using a pinned local chess.js rules library, without changing existing simplified games or Daily/mastery rules.
 - Add a default-on, per-explorer file/rank label toggle to Vision rounds, grown-up prompts and free-board exploration. Hiding visual edge labels preserves target prompts, canonical squares, keyboard access and progress; older backups keep labels on.

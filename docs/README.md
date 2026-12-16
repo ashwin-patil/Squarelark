@@ -20,6 +20,7 @@
 | Understand design tradeoffs | [Technical decisions](DECISIONS.md) |
 | Run or verify the application | [Local setup and commands](../README.md#-run-locally) |
 | Map features to acceptance criteria | [Implementation plan and AC mapping](IMPLEMENTATION_PLAN.md) |
+| Review the child-centric MVP audit and Practice/Adventure recommendation | [Evaluation and evidence](evaluation/01_MVP_EVALUATION.md) · [Prioritized backlog](evaluation/07_IMPLEMENTATION_BACKLOG.md) · [Parent observation guide](evaluation/08_PARENT_OBSERVATION_GUIDE.md) |
 | See what changed | [Changelog](../CHANGELOG.md) |
 
 ## Review and contribute
@@ -30,6 +31,7 @@ Changes remain issue-scoped and human-supervised. Follow [AGENTS.md](../AGENTS.m
 
 | Task | Reference |
 |---|---|
+| Complete human review against the local MVP | [Step-by-step checklist, findings and result templates](evaluation/09_HUMAN_REVIEW_CHECKLIST.md) |
 | Configure verification and repository policy | [Setup and configuration](setup-and-configuration.md) |
 | Follow the delivery process | [Lifecycle](lifecycle.md) · [Acceptance audit](acceptance-audit.md) |
 | Assign cloud work | [Cloud assignment and models](cloud-assignment-and-models.md) |

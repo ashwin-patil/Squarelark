@@ -1,0 +1,558 @@
+{
+  "applicationRevision": "70dd2bacd7e3a2dcca2a2d34286d9260a7b25e90",
+  "captureNote": "Application unchanged; new evaluation tooling was uncommitted at capture. This is historical product evidence, not final-PR verification.",
+  "command": "npx playwright test --config tests\\evaluation\\playwright.config.ts",
+  "results": {
+    "expected": 9,
+    "unexpected": 0,
+    "flaky": 0,
+    "skipped": 7
+  },
+  "browsers": "Playwright Chromium and WebKit, touch enabled; not physical devices",
+  "observations": {
+    "chromium-1024x768": {
+      "revision": "70dd2bacd7e3a2dcca2a2d34286d9260a7b25e90",
+      "project": "chromium-1024x768",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "browserVersion": "160.0.8195.19",
+      "entry": {
+        "x": 51.609375,
+        "y": 688.53125,
+        "width": 169.9375,
+        "height": 46.390625
+      },
+      "scriptedFirstSuccessMs": 933,
+      "boardCell": {
+        "x": 651.234375,
+        "y": 592.5,
+        "width": 59.25,
+        "height": 59.25
+      },
+      "hintAtInitialScroll": {
+        "x": 447.5625,
+        "y": 906.734375,
+        "width": 130.8125,
+        "height": 46.390625
+      },
+      "historyAfterIllegalMoves": 4,
+      "availableVoiceNames": [
+        {
+          "local": true,
+          "language": "en-US"
+        },
+        {
+          "local": true,
+          "language": "en-US"
+        },
+        {
+          "local": true,
+          "language": "en-US"
+        }
+      ],
+      "scenarios": [
+        "S01",
+        "S02",
+        "S05",
+        "S06",
+        "S09",
+        "S03",
+        "S07",
+        "S04",
+        "S08",
+        "S10",
+        "S11",
+        "S12"
+      ],
+      "note": "Adult-operated automation, not a child study. Missing voice explicitly simulated."
+    },
+    "chromium-1180x820": {
+      "revision": "70dd2bacd7e3a2dcca2a2d34286d9260a7b25e90",
+      "project": "chromium-1180x820",
+      "viewport": {
+        "width": 1180,
+        "height": 820
+      },
+      "browserVersion": "160.0.8195.19",
+      "entry": {
+        "x": 93.390625,
+        "y": 696.453125,
+        "width": 169.9375,
+        "height": 46.390625
+      },
+      "scriptedFirstSuccessMs": 815,
+      "boardCell": {
+        "x": 745.03125,
+        "y": 604.109375,
+        "width": 59.25,
+        "height": 59.25
+      },
+      "hintAtInitialScroll": {
+        "x": 518.78125,
+        "y": 918.34375,
+        "width": 130.8125,
+        "height": 46.390625
+      },
+      "historyAfterIllegalMoves": 4,
+      "availableVoiceNames": [
+        {
+          "local": true,
+          "language": "en-US"
+        },
+        {
+          "local": true,
+          "language": "en-US"
+        },
+        {
+          "local": true,
+          "language": "en-US"
+        }
+      ],
+      "scenarios": [
+        "S01",
+        "S02",
+        "S05",
+        "S06",
+        "S09",
+        "S03",
+        "S07",
+        "S04",
+        "S08",
+        "S10",
+        "S11",
+        "S12"
+      ],
+      "note": "Adult-operated automation, not a child study. Missing voice explicitly simulated."
+    },
+    "chromium-768x1024": {
+      "revision": "70dd2bacd7e3a2dcca2a2d34286d9260a7b25e90",
+      "project": "chromium-768x1024",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "browserVersion": "160.0.8195.19",
+      "entry": {
+        "x": 36.953125,
+        "y": 680.859375,
+        "width": 169.9375,
+        "height": 46.390625
+      },
+      "scriptedFirstSuccessMs": 886,
+      "boardCell": {
+        "x": 497.03125,
+        "y": 516.265625,
+        "width": 46.359375,
+        "height": 46.359375
+      },
+      "hintAtInitialScroll": {
+        "x": 354.96875,
+        "y": 778.9375,
+        "width": 130.8125,
+        "height": 46.390625
+      },
+      "historyAfterIllegalMoves": 4,
+      "availableVoiceNames": [
+        {
+          "local": true,
+          "language": "en-US"
+        },
+        {
+          "local": true,
+          "language": "en-US"
+        },
+        {
+          "local": true,
+          "language": "en-US"
+        }
+      ],
+      "scenarios": [
+        "S01",
+        "S02",
+        "S05",
+        "S06",
+        "S09",
+        "S03",
+        "S07",
+        "S04",
+        "S08",
+        "S10",
+        "S11",
+        "S12"
+      ],
+      "note": "Adult-operated automation, not a child study. Missing voice explicitly simulated."
+    },
+    "chromium-820x1180": {
+      "revision": "70dd2bacd7e3a2dcca2a2d34286d9260a7b25e90",
+      "project": "chromium-820x1180",
+      "viewport": {
+        "width": 820,
+        "height": 1180
+      },
+      "browserVersion": "160.0.8195.19",
+      "entry": {
+        "x": 46.3125,
+        "y": 678.40625,
+        "width": 169.9375,
+        "height": 46.390625
+      },
+      "scriptedFirstSuccessMs": 857,
+      "boardCell": {
+        "x": 517.3125,
+        "y": 538.25,
+        "width": 50.84375,
+        "height": 50.84375
+      },
+      "hintAtInitialScroll": {
+        "x": 361.828125,
+        "y": 818.859375,
+        "width": 130.8125,
+        "height": 46.390625
+      },
+      "historyAfterIllegalMoves": 4,
+      "availableVoiceNames": [
+        {
+          "local": true,
+          "language": "en-US"
+        },
+        {
+          "local": true,
+          "language": "en-US"
+        },
+        {
+          "local": true,
+          "language": "en-US"
+        }
+      ],
+      "scenarios": [
+        "S01",
+        "S02",
+        "S05",
+        "S06",
+        "S09",
+        "S03",
+        "S07",
+        "S04",
+        "S08",
+        "S10",
+        "S11",
+        "S12"
+      ],
+      "note": "Adult-operated automation, not a child study. Missing voice explicitly simulated."
+    },
+    "webkit-1024x768": {
+      "revision": "70dd2bacd7e3a2dcca2a2d34286d9260a7b25e90",
+      "project": "webkit-1024x768",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "browserVersion": "27.2",
+      "entry": {
+        "x": 51.609375,
+        "y": 688.53125,
+        "width": 169.9375,
+        "height": 46.390625
+      },
+      "scriptedFirstSuccessMs": 970,
+      "boardCell": {
+        "x": 651.234375,
+        "y": 202.484375,
+        "width": 59.25,
+        "height": 59.25
+      },
+      "hintAtInitialScroll": {
+        "x": 447.5625,
+        "y": 906.71875,
+        "width": 130.8125,
+        "height": 46.390625
+      },
+      "historyAfterIllegalMoves": 4,
+      "availableVoiceNames": [],
+      "scenarios": [
+        "S01",
+        "S02",
+        "S05",
+        "S06",
+        "S09",
+        "S03",
+        "S07",
+        "S04",
+        "S08",
+        "S10",
+        "S11",
+        "S12"
+      ],
+      "note": "Adult-operated automation, not a child study. Missing voice explicitly simulated."
+    },
+    "webkit-1180x820": {
+      "revision": "70dd2bacd7e3a2dcca2a2d34286d9260a7b25e90",
+      "project": "webkit-1180x820",
+      "viewport": {
+        "width": 1180,
+        "height": 820
+      },
+      "browserVersion": "27.2",
+      "entry": {
+        "x": 93.390625,
+        "y": 696.4375,
+        "width": 169.9375,
+        "height": 46.390625
+      },
+      "scriptedFirstSuccessMs": 1120,
+      "boardCell": {
+        "x": 745.046875,
+        "y": 253.09375,
+        "width": 59.25,
+        "height": 59.25
+      },
+      "hintAtInitialScroll": {
+        "x": 518.78125,
+        "y": 918.328125,
+        "width": 130.8125,
+        "height": 46.390625
+      },
+      "historyAfterIllegalMoves": 4,
+      "availableVoiceNames": [],
+      "scenarios": [
+        "S01",
+        "S02",
+        "S05",
+        "S06",
+        "S09",
+        "S03",
+        "S07",
+        "S04",
+        "S08",
+        "S10",
+        "S11",
+        "S12"
+      ],
+      "note": "Adult-operated automation, not a child study. Missing voice explicitly simulated."
+    },
+    "webkit-768x1024": {
+      "revision": "70dd2bacd7e3a2dcca2a2d34286d9260a7b25e90",
+      "project": "webkit-768x1024",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "browserVersion": "27.2",
+      "entry": {
+        "x": 36.953125,
+        "y": 680.84375,
+        "width": 169.9375,
+        "height": 46.390625
+      },
+      "scriptedFirstSuccessMs": 919,
+      "boardCell": {
+        "x": 497.03125,
+        "y": 516.234375,
+        "width": 46.359375,
+        "height": 46.359375
+      },
+      "hintAtInitialScroll": {
+        "x": 354.96875,
+        "y": 778.90625,
+        "width": 130.8125,
+        "height": 46.390625
+      },
+      "historyAfterIllegalMoves": 4,
+      "availableVoiceNames": [],
+      "scenarios": [
+        "S01",
+        "S02",
+        "S05",
+        "S06",
+        "S09",
+        "S03",
+        "S07",
+        "S04",
+        "S08",
+        "S10",
+        "S11",
+        "S12"
+      ],
+      "note": "Adult-operated automation, not a child study. Missing voice explicitly simulated."
+    },
+    "webkit-820x1180": {
+      "revision": "70dd2bacd7e3a2dcca2a2d34286d9260a7b25e90",
+      "project": "webkit-820x1180",
+      "viewport": {
+        "width": 820,
+        "height": 1180
+      },
+      "browserVersion": "27.2",
+      "entry": {
+        "x": 46.3125,
+        "y": 678.390625,
+        "width": 169.9375,
+        "height": 46.390625
+      },
+      "scriptedFirstSuccessMs": 965,
+      "boardCell": {
+        "x": 517.328125,
+        "y": 538.234375,
+        "width": 50.828125,
+        "height": 50.828125
+      },
+      "hintAtInitialScroll": {
+        "x": 361.828125,
+        "y": 818.84375,
+        "width": 130.8125,
+        "height": 46.390625
+      },
+      "historyAfterIllegalMoves": 4,
+      "availableVoiceNames": [],
+      "scenarios": [
+        "S01",
+        "S02",
+        "S05",
+        "S06",
+        "S09",
+        "S03",
+        "S07",
+        "S04",
+        "S08",
+        "S10",
+        "S11",
+        "S12"
+      ],
+      "note": "Adult-operated automation, not a child study. Missing voice explicitly simulated."
+    }
+  },
+  "screenshots": [
+    {
+      "file": "entry-768x1024.png",
+      "project": "webkit-768x1024",
+      "sha256": "128ebf7a3afc20ec2217c899f437f36cd0227f514bb216323972dbeeede8ba36"
+    },
+    {
+      "file": "knight-1024x768.png",
+      "project": "webkit-1024x768",
+      "sha256": "43eedbb3b6ee598671f609043f78e0a141696750b74686085f5d7fba382e9799"
+    },
+    {
+      "file": "pawn-1180x820.png",
+      "project": "webkit-1180x820",
+      "sha256": "86dfc6d80105ffeaa8e03251a9809619fd1787a91939e92fe641995f67566b1d"
+    },
+    {
+      "file": "today-820x1180.png",
+      "project": "webkit-820x1180",
+      "sha256": "eb9eac1f8df629d3c2a0528ae3fc38720b02496d1c0a7a7dbb4d67cced70af15"
+    },
+    {
+      "file": "piece-820x1180.png",
+      "project": "webkit-820x1180",
+      "sha256": "78d951dba8a7219f3f7d11cda8f874ba0c03d59bf3eb8fdb8e8de40253d18ff8"
+    },
+    {
+      "file": "coordinate-820x1180.png",
+      "project": "webkit-820x1180",
+      "sha256": "a80064f27aa87263d8bdfac9650b551d2558e805c3012ec9e3abac15010800ed"
+    },
+    {
+      "file": "repeated-mistakes-820x1180.png",
+      "project": "webkit-820x1180",
+      "sha256": "36790b41472c0747c2d6c3958a115336ad3ed66c846383589d2aeffd959f818d"
+    },
+    {
+      "file": "demonstration-820x1180.png",
+      "project": "webkit-820x1180",
+      "sha256": "29fcb1e603890afc46d57fb9a78939da2bb7f5541d98df5c39f96dc46d6b5554"
+    },
+    {
+      "file": "first-trophy-820x1180.png",
+      "project": "webkit-820x1180",
+      "sha256": "11f5eba742abf84a1da03f70dca7ba118f86a689b9798971d52f5426f20045fb"
+    },
+    {
+      "file": "daily-complete-820x1180.png",
+      "project": "webkit-820x1180",
+      "sha256": "4b03df155364b58bb3ee767decc8ce7c38a3386519c6b38198cf33efbf02a1fd"
+    },
+    {
+      "file": "mastery-completion-820x1180.png",
+      "project": "webkit-820x1180",
+      "sha256": "5c26eb1b5d58b97a55c3eed95c220b590d13909822d12e14cb52927c60800853"
+    },
+    {
+      "file": "castle-820x1180.png",
+      "project": "webkit-820x1180",
+      "sha256": "f2f9164c9f459ee5769689084a32902ef366c8807615b949145a32d51f2bfd8b"
+    },
+    {
+      "file": "mastery-evidence-820x1180.png",
+      "project": "webkit-820x1180",
+      "sha256": "95dfa847cd3893c87ac212086670731b0131ee59aeff2051be86d23e10bb476b"
+    },
+    {
+      "file": "route-restarted-820x1180.png",
+      "project": "webkit-820x1180",
+      "sha256": "2198b31dca7c3426da9ba2b358a07cc77ed9bf2d0ff5d550d5331716a5348f92"
+    },
+    {
+      "file": "return-after-break-820x1180.png",
+      "project": "webkit-820x1180",
+      "sha256": "54f8fd6f722277ca1c1e31692053b6ec8d5694938c07e50497c9bc135bdf9c24"
+    },
+    {
+      "file": "worlds-820x1180.png",
+      "project": "webkit-820x1180",
+      "sha256": "dc534b463bd56ab7063314a93949e8298ed862b43cf351b8bf89b535c003ff0f"
+    },
+    {
+      "file": "no-voice-820x1180.png",
+      "project": "webkit-820x1180",
+      "sha256": "149b742f632dbb160e443129e664fa534db3672d2f2dc978fa23fd43ca1b3694"
+    },
+    {
+      "file": "grownups-820x1180.png",
+      "project": "webkit-820x1180",
+      "sha256": "52de77c3c866500ca61b1339ee3c820a4277244829629590f7708453194f8875"
+    },
+    {
+      "file": "journal-820x1180.png",
+      "project": "webkit-820x1180",
+      "sha256": "ad5619ebb7e4b74909d7ab009266a44b6331eeb9dca4339101bae7a118f4fd3e"
+    },
+    {
+      "file": "mechanic-rook-820x1180.png",
+      "project": "webkit-820x1180",
+      "sha256": "2198b31dca7c3426da9ba2b358a07cc77ed9bf2d0ff5d550d5331716a5348f92"
+    },
+    {
+      "file": "mechanic-bishop-820x1180.png",
+      "project": "webkit-820x1180",
+      "sha256": "0457bc94a7de3e0aef5259ec62b5cf3fb0fd7b313dc86508999a7cca01293080"
+    },
+    {
+      "file": "mechanic-danger-820x1180.png",
+      "project": "webkit-820x1180",
+      "sha256": "171929b79384905ab13a2396778973bbcb506d7b3b9af4b45ae3a3cac06df3f8"
+    },
+    {
+      "file": "mechanic-fork-820x1180.png",
+      "project": "webkit-820x1180",
+      "sha256": "4035eab3a6f2a94a2ec15ed63b86ffa67c1cffffecb1e764b5640f4868f441cd"
+    }
+  ],
+  "applicationSourceSha256": {
+    "content/first-adventure.json": "e8d69f59646e9805314e71dc27b2a3253e818e053496d3073f3247ae11e1088d",
+    "content/worlds.json": "980370382f1d5a80d7e2752d6a633fda80124a93ba298694f67c3f37901e80db",
+    "src/app/globals.css": "6b487b2bb10cd5bd095cee607bafe48058d2977ba829ddaa86b32a755792f2c0",
+    "src/app/layout.tsx": "a560654c4e9a5e66752d4b53f5bf3fd7f7072e224ae0302f7933ff9fb92c727e",
+    "src/app/page.tsx": "def764a3ff78433637f0d63937fa69e65f25271c3727a565c457da05d5aaa973",
+    "src/components/ExplorerPages.tsx": "427d048df98e80fdd6eb2673c5d7b81a8026eca9855a015271d865ec1d4c0b8e",
+    "src/components/FieldGuide.tsx": "9328a1bda61ad1b64572bd7e58edfcf907c3c90dac90851d6e1e572f945c511e",
+    "src/components/GrownUps.tsx": "1d8400d02f7b8c538d58695ab4abf01ac102a221f208aac20252544b847d6096",
+    "src/components/MissionPlayer.tsx": "a4ecab2556ddb7b742549b971e2b9af37a13d55676762e601a12ed47bf0925a8",
+    "src/engine.ts": "0b2023e7605c34084e7577cf63e9587c72b2b06e497f9c2782f156536847313a",
+    "src/game.ts": "c5387769072c2c8aa1a73f31b5092e3917c854a4fd9b1c83044889ca8b8c37d9",
+    "src/learning.ts": "130c2742d720da71a70d675b91b4d1b0efc1dd4c342c8182863d9299b9be93ba",
+    "src/pwa.tsx": "ff478219abaa4f36fa2be29cc38faaada05302642c8853ca46062cd3955bbb39"
+  }
+}
