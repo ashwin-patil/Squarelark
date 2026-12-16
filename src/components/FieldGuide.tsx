@@ -289,24 +289,41 @@ export function CoordinateLabelsToggle({ shown, onChange, disabled }: {
     onClick={() => onChange(!shown)}>File and rank labels: {shown ? "on" : "off"}</button>;
 }
 
-export function Listen({ text }: { text: string }) {
+export function Listen({ text, interruptKey }: { text: string; interruptKey?: number }) {
   const [notice, setNotice] = useState("");
+  const [active, setActive] = useState<{ speech: SpeechSynthesisUtterance; text: string; interruptKey: number } | null>(null);
+  const playing = active !== null && active.text === text && active.interruptKey === interruptKey;
   useEffect(() => {
     return () => { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); };
-  }, [text]);
+  }, [text, interruptKey]);
   function speak() {
     if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
       setNotice("Audio isn’t available here. You can read the words on this page."); return;
     }
     try {
       window.speechSynthesis.cancel();
+      if (playing) {
+        setActive(null);
+        return;
+      }
       const voice = window.speechSynthesis.getVoices().find(v => v.localService && v.lang.startsWith("en"));
       if (!voice) { setNotice("No local English voice is available. You can read the words on this page."); return; }
       const speech = new SpeechSynthesisUtterance(text);
       speech.voice = voice; speech.lang = voice.lang; speech.rate = .9;
-      speech.onerror = event => { if (event.error !== "interrupted" && event.error !== "canceled") setNotice("Audio couldn’t play. You can read the words on this page."); };
+      const finish = () => setActive(current => current?.speech === speech ? null : current);
+      if (interruptKey !== undefined) {
+        setActive({ speech, text, interruptKey });
+        speech.onend = finish;
+      }
+      speech.onerror = event => {
+        if (interruptKey !== undefined) finish();
+        if (event.error !== "interrupted" && event.error !== "canceled") setNotice("Audio couldn’t play. You can read the words on this page.");
+      };
       setNotice(""); window.speechSynthesis.speak(speech);
-    } catch { setNotice("Audio couldn’t play. You can read the words on this page."); }
+    } catch {
+      if (interruptKey !== undefined) setActive(null);
+      setNotice("Audio couldn’t play. You can read the words on this page.");
+    }
   }
-  return <div className="listen"><button type="button" className="text-action" onClick={speak}><Icon name="sound" size={17} /> Listen</button>{notice && <span role="status">{notice}</span>}</div>;
+  return <div className="listen"><button type="button" className="text-action" onClick={speak}><Icon name="sound" size={17} /> {playing ? "Stop audio" : "Listen"}</button>{notice && <span role="status">{notice}</span>}</div>;
 }
