@@ -13,6 +13,17 @@ const totals = (state: LearningState, day = start) => starsFor(state.profiles[0]
 const solve = (id: string, activityId = "knight-01", time = `${start}T12:00:00`): RecordInput => ({
   id, activityId, sessionId: "visit", outcome: "completed", assistance: "independent", now: new Date(time),
 });
+const returnBoard = "move-bishop-04";
+const recovery = { starEvidence: { recallOf: "miss" } };
+function requestHelp(state: LearningState, mode: "hinted" | "demonstrated" = "hinted") {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${start}T23:30:00`) });
+  try { return retainHelp(state, state.activeId!, returnBoard, mode); }
+  finally { vi.useRealTimers(); }
+}
+function spacedMiss(state: LearningState) {
+  const miss = play(state, "move-bishop-02", visit, { id: "miss", outcome: "bad-trace" });
+  return play(play(miss, "knight-01"), "knight-02");
+}
 
 describe("AC-01: Lark Star identities", () => {
   it("pays a helped completion and later independent solution once, not practice or replays", () => {
@@ -175,6 +186,76 @@ describe("AC-02: saved rewards", () => {
     restored.profiles[0].pendingHelp["move-bishop-02"] = "hinted";
     await expect(saveLearning(restored)).rejects.toThrow(/recall/i);
     expect(totals(await loadLearning()).lifetime).toBe(20);
+  });
+
+  it.each(["hinted", "demonstrated"] as const)("remembers a %s request before midnight after finishing and reversing the clock", async mode => {
+    const saved = await saveLearning(requestHelp(explorer(), mode));
+    expect(saved.profiles[0]).toMatchObject({ history: [], badges: [], milestones: [], stars: { awards: [] } });
+    const finished = await saveLearning(play(await loadLearning(), returnBoard, returning));
+    expect(finished.profiles[0].pendingHelp).toEqual({});
+    expect(totals(finished).lifetime).toBe(5);
+    const spaced = spacedMiss(importBackup(exportBackup(finished), finished.revision));
+    const later = { sessionId: "later", today: "2028-03-01" };
+    expect(totals(play(spaced, returnBoard, later, recovery)).awards.at(-1)?.reason).toBe("recall");
+    const ordinary = play(spaced, returnBoard);
+    expect(totals(ordinary).lifetime).toBe(30);
+    expect(() => play(spaced, returnBoard, visit, recovery)).toThrow(/recall/i);
+  });
+
+  it("rejects a forged recall after a dated hint even with a matching award in the backup", () => {
+    const state = play(spacedMiss(play(requestHelp(explorer()), returnBoard, returning)), returnBoard);
+    const profile = state.profiles[0];
+    const last = profile.history.at(-1)!;
+    last.starEvidence = recovery.starEvidence;
+    profile.stars.awards.push({ reason: "recall", subject: "movement.bishop", eventId: last.id });
+    expect(() => importBackup(JSON.stringify({ format: "squarelark-backup", version: 1, state }), 0)).toThrow(/recall/i);
+  });
+
+  it("rejects a trailing demonstration downgraded before any attempt is made", () => {
+    const requested = requestHelp(explorer(), "demonstrated");
+    requested.profiles[0].pendingHelp[returnBoard] = "hinted";
+    expect(() => exportBackup(requested)).toThrow(/pending help/i);
+  });
+
+  it("keeps undated pending help without guessing a request day on older saves", () => {
+    const { stars, ...old } = explorer().profiles[0];
+    old.pendingHelp[returnBoard] = "hinted";
+    const saved = { activeId: old.id, revision: 1 };
+    for (const state of [
+      migrate({ ...saved, version: 6, profiles: [old] }),
+      migrate({ ...saved, version: 7, profiles: [{ ...old, stars }] }),
+    ]) {
+      const finished = play(state, returnBoard, returning);
+      expect(finished.profiles[0].history[0].assistance).toBe("hinted");
+      const eligible = play(spacedMiss(finished), returnBoard, visit, recovery);
+      expect(totals(importBackup(exportBackup(eligible), 1)).awards.at(-1)?.reason).toBe("recall");
+    }
+  });
+
+  it("does not revoke an earlier same-day recall when later help is saved or completed", async () => {
+    const earned = play(spacedMiss(explorer()), returnBoard, visit, recovery);
+    expect(totals(earned).awards.at(-1)?.reason).toBe("recall");
+    const hinted = await saveLearning(requestHelp(earned));
+    const completed = play(importBackup(exportBackup(hinted), hinted.revision), returnBoard, returning);
+    await saveLearning(completed);
+    expect(totals(await loadLearning())).toEqual(totals(earned));
+  });
+
+  it("does not leak failed, other-explorer or reset help into recall eligibility", async () => {
+    const state = await saveLearning(explorer());
+    const put = vi.spyOn(IDBObjectStore.prototype, "put").mockImplementationOnce(() => {
+      throw new DOMException("Storage full", "QuotaExceededError");
+    });
+    try { await expect(saveLearning(requestHelp(state))).rejects.toMatchObject({ name: "QuotaExceededError" }); }
+    finally { put.mockRestore(); }
+    const unchanged = await loadLearning();
+    expect(unchanged).toEqual(state);
+    const helped = await saveLearning(requestHelp(unchanged));
+    for (const fresh of [unchanged, createProfile(helped, "Other", "fox"), resetProfile(helped, helped.activeId!)]) {
+      const earned = play(spacedMiss(fresh), returnBoard, visit, recovery);
+      const active = earned.profiles.find(p => p.id === earned.activeId)!;
+      expect(starsFor(active, start).awards.at(-1)?.reason).toBe("recall");
+    }
   });
 
   it.each(["none", "event", "explorer"])("keeps the first puzzle's day and offset across timezone changes (interleaved: %s)", async interleaved => {
