@@ -17,7 +17,8 @@
 | App shell | Active explorer, screen navigation, save guard and visible persistence errors. | [`src/app/page.tsx`](../src/app/page.tsx) |
 | Field guide | Entry experience, avatars, reusable artwork/icons, Today and local speech. | [`FieldGuide.tsx`](../src/components/FieldGuide.tsx) |
 | Recommended journey | Curated route through six open worlds, responsive winding map, route selection and an explicit end state. | [`journey.ts`](../src/journey.ts), [`ExplorerPages.tsx`](../src/components/ExplorerPages.tsx) |
-| Mission player | Board input, activity feedback, hints/demonstrations and attempt delivery. | [`MissionPlayer.tsx`](../src/components/MissionPlayer.tsx) |
+| Shared board | Accessible 8×8 board, pure board-space math, unified pointer tracing and drag-and-drop gestures, SVG ribbon/arrow/error overlays, and piece motion. | [`board/Board.tsx`](../src/components/board/Board.tsx), [`board/useBoardGesture.ts`](../src/components/board/useBoardGesture.ts), [`board/BoardOverlay.tsx`](../src/components/board/BoardOverlay.tsx), [`board/geometry.ts`](../src/components/board/geometry.ts) |
+| Mission player | Board-led lesson stage, activity feedback, all-piece trace and move mistake cues, hints/demonstrations and attempt delivery. | [`MissionPlayer.tsx`](../src/components/MissionPlayer.tsx) |
 | Notation learning | Four-stage lobby, finite board/record tasks, promotion choices and explanations, reusing the shared board and save boundary. | [`NotationPlayer.tsx`](../src/components/NotationPlayer.tsx), [`notation.ts`](../src/notation.ts) |
 | Explorer pages | Daily outings, six open worlds, app-chosen/parent Vision, unscored free board, treasure room and journal. | [`ExplorerPages.tsx`](../src/components/ExplorerPages.tsx) |
 | Grown-up area | Profile settings, pause, backup/restore and confirmed reset/deletion. | [`GrownUps.tsx`](../src/components/GrownUps.tsx) |
@@ -61,7 +62,7 @@ No forced `skipWaiting` update or mid-lesson reload. Asset-cache version, learni
 |---|---|
 | Activity content or objectives | `npm run validate:content`; [content rules and provenance](CONTENT_AND_RULES.md). |
 | Progress, help, adventures or awards | [`tests/app/learning.test.ts`](../tests/app/learning.test.ts), [`tests/app/progress.test.ts`](../tests/app/progress.test.ts); [technical decisions](DECISIONS.md). |
-| Screens or interaction | [`tests/e2e/first-adventure.spec.ts`](../tests/e2e/first-adventure.spec.ts), [`tests/e2e/learning.spec.ts`](../tests/e2e/learning.spec.ts), [`tests/e2e/movement.spec.ts`](../tests/e2e/movement.spec.ts); human review where automated checks cannot establish usability. |
+| Screens or interaction | [`tests/app/board-geometry.test.ts`](../tests/app/board-geometry.test.ts), [`tests/e2e/board-input.spec.ts`](../tests/e2e/board-input.spec.ts), [`tests/e2e/first-adventure.spec.ts`](../tests/e2e/first-adventure.spec.ts), [`tests/e2e/learning.spec.ts`](../tests/e2e/learning.spec.ts), [`tests/e2e/movement.spec.ts`](../tests/e2e/movement.spec.ts); human review where automated checks cannot establish usability. |
 | Offline caching or preview delivery | [`tests/e2e/offline.spec.ts`](../tests/e2e/offline.spec.ts), [`tests/test_preview_server.py`](../tests/test_preview_server.py); [device/hosting notes](PWA_AND_DEVICE_REVIEW.md). |
 | Any implementation | `python scripts/verify.py`; preserve issue scope, acceptance IDs and revision-bound evidence. |
 

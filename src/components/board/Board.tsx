@@ -1,0 +1,237 @@
+import { useCallback, useRef, useState, type KeyboardEvent } from "react";
+import { type Action, type Mission, type Position } from "../../engine";
+import { boardSquares, isDark, squares, type Orientation } from "../../game";
+import { Icon, PieceArt, titleCase } from "../FieldGuide";
+import { findGuidePathForSquare } from "./geometry";
+import {
+  BoardOverlay,
+  type IllegalMoveVisual,
+  type MoveAnimation,
+  type ReplayGuide,
+  type TraceErrorVisual,
+} from "./BoardOverlay";
+import { useBoardGesture, type DraggingCallbacks, type DrawingCallbacks } from "./useBoardGesture";
+
+export type { IllegalMoveVisual, MoveAnimation, ReplayGuide, TraceErrorVisual } from "./BoardOverlay";
+export type { DraggingCallbacks, DrawingCallbacks } from "./useBoardGesture";
+
+export function Board({
+  mission,
+  position,
+  selected,
+  marked,
+  demo,
+  done,
+  onSquare,
+  orientation,
+  marker,
+  clue,
+  showCoordinates = true,
+  selectionPuzzle,
+  drawing,
+  dragging,
+  patterns = [],
+  answerPaths = [],
+  traceError,
+  illegalMove,
+  moveAnimation,
+  onMoveAnimationDone,
+  replayGuide,
+  onReplayGuide,
+  onReplayDone,
+  onInteract,
+}: {
+  mission: Mission;
+  position: Position;
+  selected: string[];
+  marked: string[];
+  demo?: Action;
+  done: boolean;
+  onSquare: (square: string) => void;
+  orientation?: Orientation;
+  marker?: string;
+  clue?: string;
+  showCoordinates?: boolean;
+  selectionPuzzle: boolean;
+  drawing?: DrawingCallbacks;
+  dragging?: DraggingCallbacks;
+  patterns?: string[][];
+  answerPaths?: string[][];
+  traceError?: TraceErrorVisual | null;
+  illegalMove?: IllegalMoveVisual | null;
+  moveAnimation?: MoveAnimation | null;
+  onMoveAnimationDone?: (id: number) => void;
+  replayGuide?: ReplayGuide | null;
+  onReplayGuide?: (path: string[]) => void;
+  onReplayDone?: (id: number) => void;
+  onInteract?: () => void;
+}) {
+  const effectiveOrientation: Orientation = orientation ?? "white";
+  const order = boardSquares(effectiveOrientation);
+  const [focusSquare, setFocusSquare] = useState(
+    orientation ? "" : position.actor || (mission.kind === "coordinate" ? mission.region[0] : squares[0]),
+  );
+  const boardRef = useRef<HTMLDivElement | null>(null);
+  const nodes = useRef(new Map<string, HTMLButtonElement>());
+  const liveTipPathRef = useRef<SVGPathElement | null>(null);
+  const liveTipDotRef = useRef<SVGCircleElement | null>(null);
+  const dragGhostRef = useRef<HTMLDivElement | null>(null);
+
+  const focusSquareNode = useCallback((sq: string) => {
+    nodes.current.get(sq)?.focus({ preventScroll: true });
+  }, []);
+
+  const { activeDrag, handlers, consumeSuppressedClick } = useBoardGesture({
+    boardRef,
+    orientation: effectiveOrientation,
+    actorSquare: position.actor,
+    done,
+    drawing,
+    dragging,
+    onInteract,
+    focusSquareNode,
+    liveTipPathRef,
+    liveTipDotRef,
+    dragGhostRef,
+  });
+
+  function moveFocus(e: KeyboardEvent<HTMLButtonElement>, square: string) {
+    onInteract?.();
+    const i = order.indexOf(square);
+    const row = Math.floor(i / 8);
+    const col = i % 8;
+    const next: Record<string, number> = {
+      ArrowLeft: row * 8 + Math.max(col - 1, 0),
+      ArrowRight: row * 8 + Math.min(col + 1, 7),
+      ArrowUp: Math.max(row - 1, 0) * 8 + col,
+      ArrowDown: Math.min(row + 1, 7) * 8 + col,
+      Home: row * 8,
+      End: row * 8 + 7,
+    };
+    if (Object.hasOwn(next, e.key)) {
+      e.preventDefault();
+      nodes.current.get(order[next[e.key]])?.focus();
+    }
+  }
+
+  function handleSquareClick(square: string, detail: number, outside: boolean) {
+    if (detail && consumeSuppressedClick()) return;
+    if (done || outside) return;
+    if (drawing && selected.length === 0 && onReplayGuide) {
+      const guide = findGuidePathForSquare(square, position.actor, answerPaths, patterns);
+      if (guide) {
+        onReplayGuide(guide);
+        return;
+      }
+    }
+    onInteract?.();
+    onSquare(square);
+  }
+
+  const dots: string[] = [];
+  if ((mission.kind === "knight" || mission.kind === "fork") && demo && "from" in demo) {
+    const i = squares.indexOf(demo.from);
+    const j = squares.indexOf(demo.to);
+    const dx = (j % 8) - (i % 8);
+    const dy = Math.floor(j / 8) - Math.floor(i / 8);
+    const delta = Math.abs(dx) === 2 ? Math.sign(dx) : Math.sign(dy) * 8;
+    dots.push(squares[i + delta], squares[i + 2 * delta]);
+  }
+
+  return <div className="board-wrap">
+    <div className="board-frame">
+      <div
+        ref={boardRef}
+        className={`board${drawing ? " trace-board" : ""}${dragging ? " draggable-board" : ""}${activeDrag ? " is-dragging" : ""}`}
+        role="group"
+        aria-label={orientation ? `Chessboard, ${titleCase(orientation)}-facing` : "Chessboard"}
+        aria-describedby="board-help"
+        {...handlers}
+      >
+        {order.map((s, i) => {
+          const piece = position.pieces.find(p => p.square === s);
+          const outside = mission.kind === "coordinate" && !mission.region.includes(s);
+          const target = marked.includes(s);
+          const chosen = selected.includes(s);
+          const fileClue = showCoordinates && i >= 56 && clue?.[0] === s[0];
+          const rankClue = showCoordinates && i % 8 === 0 && clue?.[1] === s[1];
+          const isDragOrigin = activeDrag?.from === s;
+          const isDragHover = Boolean(activeDrag && activeDrag.hoverSquare === s && activeDrag.from !== s);
+          const isHoverCapture = isDragHover && Boolean(piece || target || position.remaining.includes(s));
+          const isAnimatingLanding = Boolean(moveAnimation && moveAnimation.to === s);
+          const isErrorTarget = Boolean(
+            (traceError && traceError.badSquare === s) || (illegalMove && illegalMove.to === s),
+          );
+          const label = [
+            s,
+            isDark(s) ? "dark square" : "light square",
+            piece && `${piece.color} ${piece.type}`,
+            outside && "outside the patch",
+            target && "highlighted goal",
+            chosen && "selected",
+            fileClue && "highlighted file label",
+            rankClue && "highlighted rank label",
+            marker === s && "marker placed",
+            drawing && chosen && `ribbon step ${selected.indexOf(s)}`,
+          ].filter(Boolean).join(", ");
+
+          return <button
+            type="button"
+            key={s}
+            ref={node => { if (node) nodes.current.set(s, node); else nodes.current.delete(s); }}
+            data-testid={`square-${s}`}
+            data-square={s}
+            aria-label={label}
+            aria-disabled={done || outside || undefined}
+            aria-pressed={selectionPuzzle && !outside ? chosen : undefined}
+            tabIndex={(focusSquare || order[0]) === s ? 0 : -1}
+            className={[
+              "square",
+              isDark(s) ? "dark" : "light",
+              chosen && "selected",
+              target && "target",
+              piece?.color === "black" && "black-piece",
+              outside && "outside",
+              isDragOrigin && "drag-origin",
+              isDragHover && (isHoverCapture ? "drag-hover-capture" : "drag-hover-empty"),
+              isErrorTarget && "error-square",
+            ].filter(Boolean).join(" ")}
+            onFocus={() => setFocusSquare(s)}
+            onKeyDown={e => moveFocus(e, s)}
+            onClick={e => handleSquareClick(s, e.detail, outside)}
+          >
+            {showCoordinates && i % 8 === 0 && <span className={`rank${rankClue ? " axis-clue" : ""}`} aria-hidden="true">{s[1]}</span>}
+            {showCoordinates && i >= 56 && <span className={`file${fileClue ? " axis-clue" : ""}`} aria-hidden="true">{s[0]}</span>}
+            {marker === s
+              ? <span className="placed-marker"><Icon name="check" size={21} /></span>
+              : piece
+                ? <span className={`piece-slot${isDragOrigin ? " ghosted" : ""}${isAnimatingLanding ? " landing-hidden" : ""}`}><PieceArt piece={piece.type} /></span>
+                : target
+                  ? <span className="square-star"><Icon name="spark" size={24} /></span>
+                  : null}
+            {dots.includes(s) && <span className="demo-dot" />}
+            {chosen && selectionPuzzle && <span className="square-check"><Icon name="check" size={12} /></span>}
+            {drawing && chosen && selected.indexOf(s) > 0 && <span className="trace-step" aria-hidden="true">{selected.indexOf(s)}</span>}
+          </button>;
+        })}
+
+        <BoardOverlay
+          orientation={effectiveOrientation}
+          patterns={patterns}
+          answerPaths={answerPaths}
+          drawnPath={drawing ? selected : []}
+          traceError={traceError}
+          illegalMove={illegalMove}
+          moveAnimation={moveAnimation}
+          onMoveAnimationDone={onMoveAnimationDone}
+          replayGuide={replayGuide}
+          onReplayDone={onReplayDone}
+          activeDrag={activeDrag}
+          liveTipPathRef={liveTipPathRef}
+          liveTipDotRef={liveTipDotRef}
+          dragGhostRef={dragGhostRef}
+        />
+      </div>
+    </div>
+  </div>;
+}
