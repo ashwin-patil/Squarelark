@@ -27,6 +27,7 @@ type Evidence = {
 type Track = {
   evidence: Evidence;
   schedule: Schedule;
+  assistedReturn?: { schedule: Schedule; last: LearningEvent };
   last: LearningEvent;
   position: number;
   intervening: Set<string>;
@@ -50,15 +51,21 @@ function dailyGroups({ adventure, history }: Learner) {
   const groups = new Set<string>();
   if (!adventure) return groups;
   groups.add(adventure.id);
+  const sessions = new Map<string, LearningEvent[]>();
+  for (const event of history) {
+    const rows = sessions.get(event.sessionId);
+    if (rows) rows.push(event);
+    else sessions.set(event.sessionId, [event]);
+  }
   // Only a finished 4- or 5-stop outing can have been replaced. Within its ID, a
   // practice row must be followed by another attempt at the same stop.
-  for (const [id, rows] of Map.groupBy(history, event => event.sessionId)) {
+  for (const [id, rows] of sessions) {
     if (id === adventure.id || rows.length < 4) continue;
     const stops = rows.filter(row => row.outcome === "completed");
     if (stops.length !== 4 && stops.length !== 5) continue;
-    // A resumed outing can finish on the replacement date, but must have started earlier.
-    if (!rows.some(row => row.localDate < adventure.localDate)) continue;
-    if (rows.every((row, i) => row.localDate <= adventure.localDate && row.journeyPosition === undefined &&
+    // Replacement requires a different start date, not necessarily a later one.
+    if (!rows.some(row => row.localDate !== adventure.localDate)) continue;
+    if (rows.every((row, i) => row.journeyPosition === undefined &&
         dailyIds.has(row.activityId) && (row.outcome === "completed" || row.activityId === rows[i + 1]?.activityId))) {
       groups.add(id);
     }
@@ -66,15 +73,18 @@ function dailyGroups({ adventure, history }: Learner) {
   return groups;
 }
 
-function due(track: Track, next: Clock | LearningEvent, groups: ReadonlySet<string>) {
-  const { schedule, last, intervening } = track;
+function hasReturned(last: LearningEvent, next: Clock | LearningEvent, groups: ReadonlySet<string>) {
   const today = "today" in next ? next.today : next.localDate;
-  if (schedule.kind === "interval") return today >= schedule.dueDate;
-  if (schedule.kind === "retry" && intervening.size >= 2) return true;
   if (groups.has(last.sessionId) || groups.has(next.sessionId)) {
     return today > last.localDate;
   }
   return last.sessionId !== next.sessionId || today >= addDays(last.localDate, 2);
+}
+
+function due({ schedule, intervening, last }: Track, next: Clock | LearningEvent, groups: ReadonlySet<string>) {
+  if (schedule.kind === "interval") return ("today" in next ? next.today : next.localDate) >= schedule.dueDate;
+  if (schedule.kind === "retry" && intervening.size >= 2) return true;
+  return hasReturned(last, next, groups);
 }
 
 function addDays(localDate: string, days: number) {
@@ -159,7 +169,7 @@ function explain({ schedule, intervening, last }: Track, clock: Clock) {
       : clock.today > last.localDate ? "Another day is a chance to try again." : "A new visit is a chance to try again.";
     case "assisted": return curriculum.lookup(last).format === "piece"
       ? "The piece and its name are visible. Practise matching them again."
-      : "Last time there was help. Try it at your own pace.";
+      : "You had help earlier. Try it at your own pace.";
     case "legacy": return "Revisit an earlier activity to see what you remember.";
     case "interval": return "You solved this independently. See what you remember.";
   }
@@ -197,7 +207,12 @@ export function recallFor(profile: Learner, clock: Clock) {
       schedule.kind === "assisted" && schedule.eventId === event.id &&
       event.diagnostic === "solved" && !retryDays.has(boardDay(event));
     const intervening = supportedInterlude ? prior.intervening : new Set<string>();
-    tracks.set(conceptId, { last: event, position, schedule, evidence, retryDays, intervening });
+    // Another board can earn an interval before the promised next-visit review.
+    const help = prior?.schedule.kind === "assisted"
+      ? { schedule: prior.schedule, last: prior.last } : prior?.assistedReturn;
+    const assistedReturn = schedule.kind === "interval" && help && !hasReturned(help.last, event, groups)
+      ? help : undefined;
+    tracks.set(conceptId, { last: event, position, schedule, evidence, retryDays, intervening, assistedReturn });
   }
 
   // Oldest last turn first, even when a more recently practised concept keeps missing.
@@ -205,8 +220,13 @@ export function recallFor(profile: Learner, clock: Clock) {
   const concepts = ordered.map(([conceptId, { evidence, schedule }]) => ({
     conceptId, level: level(evidence), evidence, schedule,
   }));
-  const queue = ordered.flatMap(([conceptId, track]) => due(track, clock, groups) ? [{
-    conceptId, reason: track.schedule, explanation: explain(track, clock), ...nextExercise(conceptId, track.last, seen, profile),
-  }] : []);
+  const queue = ordered.flatMap(([conceptId, track]) => {
+    const help = track.assistedReturn;
+    const review = help && hasReturned(help.last, clock, groups) ? { ...track, ...help } : track;
+    if (!due(review, clock, groups)) return [];
+    return [{
+      conceptId, reason: review.schedule, explanation: explain(review, clock), ...nextExercise(conceptId, track.last, seen, profile),
+    }];
+  });
   return { concepts, queue };
 }

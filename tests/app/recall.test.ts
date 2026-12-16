@@ -112,10 +112,13 @@ describe("AC-01: spaced recall", () => {
     for (const id of missionIds) {
       finished = play(finished, id, visit, { sessionId: "daily", adventureId: "daily" });
     }
-    const replaced = ensureAdventure(finished, finished.activeId!, returning.today);
-    expect(replaced.profiles[0].adventure!.id).not.toBe("daily");
-    expect(recall(replaced, returning)).toEqual(recall(finished, returning));
-    expect(recall(replaced, returning).concepts[0].level).toBe("Learning");
+    for (const today of [returning.today, "2028-02-27"]) {
+      const clock = { ...returning, today };
+      const replaced = ensureAdventure(finished, finished.activeId!, today);
+      expect(replaced.profiles[0].adventure!.id).not.toBe("daily");
+      expect(recall(replaced, clock)).toEqual(recall(finished, clock));
+      expect(recall(importBackup(exportBackup(replaced), 1), clock).concepts[0].level).toBe("Learning");
+    }
   });
 
   it("credits the different Worlds board offered on a same-day return without a Daily adventure", () => {
@@ -130,6 +133,33 @@ describe("AC-01: spaced recall", () => {
     });
     const firstDaily = ensureAdventure(solved, solved.activeId!, returning.today);
     expect(recall(firstDaily, returning)).toEqual(recall(solved, returning));
+  });
+
+  it("keeps the next-visit review after independent work on another board in the same visit", () => {
+    const helped = play(explorer(), trace, visit, { assistance: "hinted" });
+    const solved = play(helped, transfer);
+    const reopened = { ...visit, sessionId: "reopened" };
+    expect(recall(solved)).toMatchObject({
+      queue: [], concepts: [{ level: "Growing", evidence: { independent: "turn-1" } }],
+    });
+    const { queue } = recall(solved, reopened);
+    expect(queue).toMatchObject([{ reason: { kind: "assisted", eventId: "turn-0" } }]);
+    expect(recall(solved, returning).queue).toMatchObject([{ reason: { kind: "assisted", eventId: "turn-0" } }]);
+    const reviewed = play(solved, queue[0].activityId, reopened);
+    expect(recall(reviewed, reopened)).toMatchObject({
+      queue: [], concepts: [{ level: "Growing", evidence: { delayed: [] } }],
+    });
+    expect(recall(reviewed, returning).queue).toMatchObject([{ reason: { kind: "interval", days: 1 } }]);
+    expect(recall(play(solved, transfer, returning), returning).concepts[0].level).toBe("Remembered");
+  });
+
+  it("does not credit a missed rook board after a quick sibling solve and same-day reopen", () => {
+    const missed = play(explorer(), "rook-01", visit, { outcome: "illegal-move" });
+    const reopened = { ...visit, sessionId: "reopened" };
+    const replayed = play(play(missed, "rook-02"), "rook-01", reopened);
+    expect(recall(replayed, reopened).concepts[0]).toMatchObject({
+      level: "Learning", schedule: { kind: "retry", eventId: "turn-0" },
+    });
   });
 
   it("does not treat midnight during one Worlds visit as a retry gap without a Daily adventure", () => {
@@ -320,6 +350,18 @@ describe("AC-02: concept evidence", () => {
 });
 
 describe("AC-03: local replay", () => {
+  it("projects saved adventures on runtimes without Map.groupBy", () => {
+    const solved = play(explorer(), trace);
+    const state = ensureAdventure(solved, solved.activeId!, start);
+    const groupBy = Object.getOwnPropertyDescriptor(Map, "groupBy");
+    try {
+      Reflect.deleteProperty(Map, "groupBy");
+      expect(recall(state, returning).queue).toMatchObject([{ activityId: transfer }]);
+    } finally {
+      if (groupBy) Object.defineProperty(Map, "groupBy", groupBy);
+    }
+  });
+
   it("does not turn a same-day four-stop Worlds visit into a replaced Daily", () => {
     let state = explorer();
     for (const id of ["piece-01", "piece-02", "piece-03", "piece-04"]) {
