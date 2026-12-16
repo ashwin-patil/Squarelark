@@ -27,3 +27,15 @@
 | AC-03 | Pending human review. Compare the normal and reduced-motion versions of the same lesson, with the screen at 320 or 390 px and on portrait/landscape tablets. Review prompt/retry reading load, contrast, the one clear action after success and consistent text across modes; review the paired `child-lesson-success-*.png` and `child-lesson-retry-*.png` attachments in the PR's Verify run alongside live interactions. Record which devices, input and assistive technologies were actually observed and any obstacles. |
 
 Playwright uses emulated touch-enabled Chromium and WebKit viewports. It does not establish physical-device behavior, screen-reader announcement quality or suitability for emerging readers.
+
+## SQ-09 chess companions
+
+[ChessCompanion](../src/components/ChessCompanion.tsx) accepts a piece and a `normal`, `encouragement`, or `celebration` reaction. Use it beside a lesson's feedback, not in place of its live region or chess pieces. The illustration is decorative, the character and rule remain visible, and the reaction is shown in words as well as in the face. The art is static and never covers the board. The component does not decide whether a move is legal, whether a result was saved, or what to play next.
+
+Rolly (rook), Benny (bishop), Nibbles (knight), Pip (pawn), Queenie (queen), and King Wobble were drawn for Squarelark in original, inline SVG with [local styles](../src/components/ChessCompanion.module.css). They reuse chess silhouettes, not third-party character designs, illustrations, fonts, or sounds. The board keeps its existing piece art. The local English **Listen** option reads the instructions and rule only on request; **Stop audio**, board input, replay, and leaving the lesson cancel it. A browser without suitable local speech still presents the same text. No sounds are played on retry or success.
+
+| [SQ-09](https://github.com/ashwin-patil/Squarelark/issues/26) | Evidence and review |
+|---|---|
+| AC-01 | [Companion and path fixtures](../tests/app/companions.test.ts) cover the full cast, three reactions and rejected turns, jumps and pawn routes. [Movement browser scenarios](../tests/e2e/movement.spec.ts) exercise recognition and guided, independent and destination activities for each piece. The ribbon shows one move, not a series of knight moves; the king lesson is explicitly an empty-board pattern, not a king-safety exercise. Independent chess/art review is pending. |
+| AC-02 | The movement browser scenarios check opt-in local speech and focus with a speech stub, then a production-cache offline retry and success with unavailable speech and reduced motion. Review `companion-retry.png` and `companion-success.png` in the revision's Verify browser evidence. Actual device voices and assistive-technology behavior are not established by these checks. |
+| AC-03 | Pending human review using the same evidence and a live lesson: confirm the figures are distinguishable, the joke helps recall the rule, the retry does not shame, and guidance does not obscure the targets. Review on a phone and tablet, including with a caregiver and emerging reader when appropriate. |

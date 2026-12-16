@@ -52,7 +52,10 @@ for (const lesson of lessons) {
     await create(page);
     await parade(page, lesson.piece);
     await button(page, `Start ${lesson.piece}`).click();
+    const companion = page.getByTestId("chess-companion");
+    await expect(companion).toHaveAttribute("data-reaction", "normal");
     await button(page, lesson.piece).tap();
+    await expect(companion).toHaveAttribute("data-reaction", "celebration");
     await button(page, "Continue").click();
     for (const [index, path] of lesson.paths.entries()) {
       if (index === 1) {
@@ -60,6 +63,7 @@ for (const lesson of lessons) {
         await parade(page, lesson.piece);
       }
       await button(page, `Continue ${lesson.piece}`).click();
+      await expect(companion).toHaveAttribute("data-reaction", "normal");
       await expect(page.getByTestId("pattern-arrow")).toHaveCount(index === 0 ? lesson.arrows : 0);
       if (lesson.piece === "King") await expect(page.getByText("Empty-board pattern only. King safety comes later.")).toBeVisible();
       if (index === 2) {
@@ -68,10 +72,12 @@ for (const lesson of lessons) {
         await tapPath(page, path.slice(0, 1));
         await button(page, "Check selection").click();
         await expect(page.getByText(/Have another look/)).toBeVisible();
+        await expect(companion).toHaveAttribute("data-reaction", "encouragement");
         await tapPath(page, path.slice(1));
       } else await tapPath(page, path);
       await button(page, index === 2 ? "Check selection" : "Check path").click();
       await expect(heading(page, "Nicely explored!")).toBeVisible();
+      await expect(companion).toHaveAttribute("data-reaction", "celebration");
       await button(page, "Continue").click();
     }
     const topic = page.locator(".piece-topic").filter({ has: heading(page, lesson.piece) });
@@ -146,6 +152,101 @@ test("knight drawings validate the L, cancel safely, accept keyboard input and r
   await open(page, "Knight's tall ribbon");
   await expect(page.getByTestId("answer-arrow")).toHaveCount(0);
   await expect(button(page, "Get a hint")).toBeVisible();
+});
+
+test("companion speech is opt-in and stops without stealing replay or board focus", async ({ page }) => {
+  await page.addInitScript(() => {
+    const calls: string[] = [];
+    Object.defineProperties(window, {
+      companionSpeechCalls: { value: calls },
+      SpeechSynthesisUtterance: { value: class { constructor(public text: string) {} } },
+      speechSynthesis: { value: {
+        getVoices: () => [{ lang: "en-US", localService: true }],
+        speak: (utterance: SpeechSynthesisUtterance) => calls.push(utterance.text),
+        cancel: () => calls.push("cancel"),
+      } },
+    });
+  });
+  const speechCalls = () => page.evaluate(() => {
+    const calls = "companionSpeechCalls" in window ? window.companionSpeechCalls : undefined;
+    if (!Array.isArray(calls) || !calls.every(call => typeof call === "string")) throw new Error("Missing speech spy.");
+    return calls;
+  });
+  await create(page);
+  await parade(page);
+  await open(page, "Knight ribbon trail");
+  expect((await speechCalls()).filter(call => call !== "cancel")).toEqual([]);
+  await button(page, "Listen").press("Enter");
+  await expect(button(page, "Stop audio")).toBeFocused();
+  expect((await speechCalls()).at(-1)).toContain("one L-shaped jump");
+  await button(page, "Stop audio").press("Enter");
+  await expect(button(page, "Listen")).toBeFocused();
+  expect((await speechCalls()).at(-1)).toBe("cancel");
+
+  await button(page, "Listen").press("Enter");
+  const replay = button(page, "Replay guide");
+  await replay.press("Enter");
+  await expect(page.getByTestId("replay-guide")).toBeVisible();
+  await expect(replay).toBeFocused();
+  await expect(button(page, "Listen")).toBeVisible();
+  expect((await speechCalls()).at(-1)).toBe("cancel");
+  await square(page, "d4").press("Enter");
+  await expect(square(page, "d4")).toBeFocused();
+  await expect(page.getByTestId("replay-guide")).toHaveCount(0);
+  await expect(page.getByText("Ribbon: d4", { exact: true })).toBeVisible();
+
+  await replay.press("Enter");
+  await button(page, "Listen").press("Enter");
+  await button(page, "Back to worlds").press("Enter");
+  expect((await speechCalls()).at(-1)).toBe("cancel");
+  await open(page, "Knight ribbon trail");
+  await expect(page.getByTestId("replay-guide")).toHaveCount(0);
+  await expect(page.getByTestId("chess-companion")).toHaveAttribute("data-reaction", "normal");
+  await expect(button(page, "Listen")).toBeVisible();
+});
+
+test("offline companion gives retry and success with reduced motion and unavailable audio", async ({ page, context }, testInfo) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(window, "SpeechSynthesisUtterance");
+    if ("speechSynthesis" in window) Object.defineProperty(window.speechSynthesis, "getVoices", { value: () => [] });
+  });
+  await create(page);
+  await expect(page.getByTestId("offline-status")).toContainText("Ready for offline", { timeout: 30_000 });
+  await page.evaluate(() => new Promise<void>(resolve => {
+    if (navigator.serviceWorker.controller) resolve();
+    else navigator.serviceWorker.addEventListener("controllerchange", () => resolve(), { once: true });
+  }));
+  await context.setOffline(true);
+  await page.reload();
+  await parade(page);
+  await open(page, "Knight ribbon trail");
+  const companion = page.getByTestId("chess-companion");
+  await expect(companion).toContainText("Nibbles the knight");
+  await expect(companion).toHaveAttribute("data-reaction", "normal");
+  await button(page, "Listen").tap();
+  await expect(page.getByText(/Audio isn’t available|No local English voice/)).toBeVisible();
+  await button(page, "Replay guide").tap();
+  await expect(page.getByText(/Follow the gold path from d4 to e4 to f4 to f5/)).toBeVisible();
+  await tapPath(page, ["d4", "e5"]);
+  await expect(page.getByTestId("replay-guide")).toHaveCount(0);
+  await button(page, "Check path").tap();
+  await expect(companion).toHaveAttribute("data-reaction", "encouragement");
+  await expect(companion).toContainText("Try again");
+  await expect(companion).toContainText("not extra moves");
+  await expect(button(page, "Continue")).toHaveCount(0);
+  const retry = testInfo.outputPath("companion-retry.png");
+  await page.screenshot({ path: retry, fullPage: true, animations: "disabled" });
+  await testInfo.attach("Offline retry (reduced motion)", { path: retry, contentType: "image/png" });
+  await button(page, "Clear path").tap();
+  await tapPath(page, ["d4", "e4", "f4", "f5"]);
+  await button(page, "Check path").tap();
+  await expect(heading(page, "Nicely explored!")).toBeFocused();
+  await expect(companion).toHaveAttribute("data-reaction", "celebration");
+  await expect(companion).toContainText("You did it");
+  const success = testInfo.outputPath("companion-success.png");
+  await page.screenshot({ path: success, fullPage: true, animations: "disabled" });
+  await testInfo.attach("Offline success (reduced motion)", { path: success, contentType: "image/png" });
 });
 
 for (const [width, height] of [[768, 1024], [1024, 768], [820, 1180], [1180, 820]]) {

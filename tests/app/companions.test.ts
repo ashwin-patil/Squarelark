@@ -1,0 +1,41 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, it } from "vitest";
+import { ChessCompanion } from "../../src/components/ChessCompanion";
+import { correctMovementTrace, movementActivities, movementDemonstration, movementPaths } from "../../src/engine";
+
+const cast = [
+  { piece: "rook", name: "Rolly", rule: /straight.*cannot turn or jump/, legal: ["d4", "d5", "d6", "d7"], illegal: ["d4", "d5", "e5"] },
+  { piece: "bishop", name: "Benny", rule: /diagonal.*cannot jump/, legal: ["d4", "e5", "f6", "g7"], illegal: ["d4", "e5", "f5"] },
+  { piece: "knight", name: "Nibbles", rule: /one L-shaped jump.*not extra moves/, legal: ["d4", "e4", "f4", "f5"], illegal: ["d4", "d5", "e5"] },
+  { piece: "pawn", name: "Pip", rule: /empty square straight ahead.*captures one square diagonally forward/, legal: ["d2", "d3", "d4"], illegal: ["d2", "e3"] },
+  { piece: "queen", name: "Queenie", rule: /straight or diagonally.*cannot turn or jump/, legal: ["d4", "e5", "f6", "g7", "h8"], illegal: ["d4", "d5", "e5"] },
+  { piece: "king", name: "King Wobble", rule: /one square.*never into check/, legal: ["d4", "e5"], illegal: ["d4", "d5", "d6"] },
+] as const;
+
+it.each(cast)("$name has three distinct reactions with the same truthful rule cue", ({ piece, name, rule }) => {
+  const views = (["normal", "encouragement", "celebration"] as const).map(reaction => {
+    const markup = renderToStaticMarkup(createElement(ChessCompanion, { piece, reaction }));
+    expect(markup).toContain(name);
+    expect(markup).toContain(`data-reaction="${reaction}"`);
+    expect(markup).toMatch(rule);
+    expect(markup).toMatch(/<svg[^>]*aria-hidden="true"/);
+    expect(markup).not.toMatch(/<button|tabindex|<audio|<image/);
+    return markup.match(/<svg.*<\/svg>/)?.[0];
+  });
+  expect(new Set(views).size).toBe(3);
+});
+
+it.each(cast)("$name uses the existing guided board without teaching an illegal route", ({ piece, legal, illegal }) => {
+  const guide = movementActivities(piece).find(m => m.guided);
+  if (!guide) throw new Error(`Missing guide for ${piece}`);
+  expect(correctMovementTrace(guide, [...legal])).toBe(true);
+  expect(movementPaths(guide, guide.choices[0])[0]).toEqual(legal);
+  const fixture = { ...guide, from: illegal[0], choices: [illegal[illegal.length - 1]] };
+  expect(correctMovementTrace(fixture, [...illegal])).toBe(false);
+  expect(movementDemonstration(fixture)).not.toContainEqual(illegal);
+  for (const path of movementDemonstration(guide)) {
+    expect(path[0]).toBe(guide.from);
+    expect(movementPaths(guide, path[path.length - 1])).toContainEqual(path);
+  }
+});
