@@ -255,7 +255,7 @@ for (const route of ["classic", "replayed", "new", "hinted"]) {
     await expect(page.getByText(/Change not saved\. Another tab/)).toBeVisible();
     await expect(button(page, "Retry saving this action")).toBeVisible();
     await button(page, "Read latest saved progress").click();
-    await expect(page.locator(".journey-entry").getByRole("heading")).toHaveText("Meet the pawn");
+    await expect(page.locator(".journey-entry").getByRole("heading", { level: 2 })).toHaveText("Meet the pawn");
     await expect(button(page, "Retry saving this action")).toHaveCount(0);
     expect((await page.evaluate(readProgress)).profiles[0]).toMatchObject({ history: [], journey: { cursor: 0, run: 0 } });
     await page.getByTestId("continue-journey").click();
