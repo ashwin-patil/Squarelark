@@ -277,11 +277,11 @@ for (const [width, height] of [[768, 1024], [1024, 768], [820, 1180], [1180, 820
       await page.screenshot({ path, animations: "disabled" });
       await testInfo.attach(name, { path, contentType: "image/png" });
     };
-    await recommended(page).tap();
+    await page.getByTestId("continue-journey").tap();
     await initialViewport("foundation", [button(page, "Check selection"), button(page, "Get a hint"), button(page, "Listen")]);
     for (const s of ["c2", "c3", "c4"]) await square(page, s).tap();
     await button(page, "Check selection").tap();
-    await button(page, "Continue").tap();
+    await button(page, "Done for now").tap();
     await button(page, "Vision practice").tap();
     await button(page, "Black-facing").tap();
     await button(page, "Start round").tap();
