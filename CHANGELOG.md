@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Start the recommended journey and its new-explorer preview with finding and moving a pawn. Group playable destinations by readiness and keep notation optional. Atlas headings reflect the challenges available in each world. Preserve saved routes, diagnostics and six-tower credit; replay starts the new sequence. Reading updated progress after a reset in another tab discards the old journey answer and hint, even at the very first pawn stop.
+- Give Read the Move reusable lesson prompts, progress and companion cues, clear retry and completion feedback, and a single large next action. Keep the same text and board outcome with sound off or reduced motion.
 - Give the multi-stop foundation journey browser test enough time to complete on the tablet WebKit runner without changing its assertions.
 - Give Today one progression action when practice matches the journey, show the next Vision marker until the round is finished, and draw a distinct tower for each of the six explored worlds.
 - Protect the Squarelark baseline with per-ID curriculum and badge checks, synthetic v1-v4 explorer saves, failed-write and replay cases, and a journey detour/reload browser test. Document shared-file ownership and known navigation and castle defects separately; no application behavior changed.

@@ -9,7 +9,8 @@ import type { Learner } from "../learning";
 import { type AttemptEvent, type JourneyCelebration, type PlayerCallbacks } from "./MissionPlayer";
 import { Board, type IllegalMoveVisual, type MoveAnimation } from "./board/Board";
 import { pieceRuleCues, type BoardPoint } from "./board/geometry";
-import { Icon, Listen, MeadowScene } from "./FieldGuide";
+import { Icon, Listen } from "./FieldGuide";
+import { LessonAction, LessonCompanion, LessonFeedback, LessonProgress, LessonPrompt, LessonSaveRetry, LessonSuccess, type LessonMessage } from "./ChildLesson";
 import { PageTitle } from "./ExplorerPages";
 
 type NotationMission = Extract<Mission, { kind: "notation" }>;
@@ -53,7 +54,7 @@ export default function NotationPlayer({ mission: m, backLabel, initialHelp, onH
   const [promotions, setPromotions] = useState<Move[]>([]);
   const [moved, setMoved] = useState(false), [done, setDone] = useState(false);
   const [help, setHelp] = useState(initialHelp === "demonstrated" ? 2 : initialHelp === "hinted" ? 1 : 0);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState<LessonMessage | null>(null);
   const [pending, setPending] = useState<{ event: AttemptEvent; accept: () => void } | null>(null);
   const [illegalMove, setIllegalMove] = useState<IllegalMoveVisual | null>(null);
   const [moveAnimation, setMoveAnimation] = useState<MoveAnimation | null>(null);
@@ -95,6 +96,7 @@ export default function NotationPlayer({ mission: m, backLabel, initialHelp, onH
   async function submit(action: NonNullable<typeof pending>) {
     if (busy.current) return;
     busy.current = true;
+    setMessage(null);
     try {
       if (await onRecord(action.event)) { setPending(null); action.accept(); }
       else setPending(action);
@@ -139,7 +141,7 @@ export default function NotationPlayer({ mission: m, backLabel, initialHelp, onH
         setIllegalMove(null);
         setInvalidStreak(0);
         const next = notationGame(m); next.move(move);
-        setGame(next); setSelected([]); setMoved(true); setDone(!question); setMessage("");
+        setGame(next); setSelected([]); setMoved(true); setDone(!question); setMessage(null);
         if (movingPiece) {
           setMoveAnimation({
             id: ++fxId.current,
@@ -162,7 +164,7 @@ export default function NotationPlayer({ mission: m, backLabel, initialHelp, onH
             move ? `${move.san} is legal — look for ${m.san}` : undefined,
           );
         }
-        setMessage(move ? `That legal move is ${move.san}, not ${m.san}. The board is ready to try again.` : "That move is not legal here. Try another square or ask for help.");
+        setMessage({ retry: true, text: move ? `That legal move is ${move.san}, not ${m.san}.` : "That move is not legal here. Try another square or ask for help." });
       }
     });
   }
@@ -174,7 +176,7 @@ export default function NotationPlayer({ mission: m, backLabel, initialHelp, onH
     if (options.some(move => move.promotion)) {
       setSelected([from]);
       setPromotions(options);
-      setMessage("Choose the promotion named in the notation.");
+      setMessage({ text: "Choose the promotion named in the notation." });
     } else {
       attempt(options[0], { from, to, input, dropPoint });
     }
@@ -184,8 +186,8 @@ export default function NotationPlayer({ mission: m, backLabel, initialHelp, onH
     if (busy.current || pending || moved || done) return;
     setIllegalMove(null);
     const piece = position.pieces.find(piece => piece.square === square);
-    if (piece?.color === position.turn) { setSelected([square]); setPromotions([]); setMessage(`${piece.type} on ${square} selected. Choose its destination.`); return; }
-    if (!selected.length) { setMessage(`Select a ${position.turn} piece first.`); return; }
+    if (piece?.color === position.turn) { setSelected([square]); setPromotions([]); setMessage({ text: `${piece.type} on ${square} selected. Choose its destination.` }); return; }
+    if (!selected.length) { setMessage({ text: `Select a ${position.turn} piece first.` }); return; }
     attemptFromTo(selected[0], square, "tap");
   }
   async function askHelp() {
@@ -208,7 +210,7 @@ export default function NotationPlayer({ mission: m, backLabel, initialHelp, onH
     setSelected([]);
     setPromotions([]);
     setMoved(false);
-    setMessage("A fresh board. Your requested help stays with this practice.");
+    setMessage({ text: "A fresh board. Your requested help stays with this practice." });
   }
 
   const canDragSquare = useCallback((sq: string) => {
@@ -223,6 +225,7 @@ export default function NotationPlayer({ mission: m, backLabel, initialHelp, onH
       setIllegalMove(null);
       setPromotions([]);
       setSelected([sq]);
+      setMessage(null);
     },
     onDrop: (from: string, to: string, dropPoint: BoardPoint) => {
       attemptFromTo(from, to, "drag", dropPoint);
@@ -236,7 +239,7 @@ export default function NotationPlayer({ mission: m, backLabel, initialHelp, onH
     <div className="lesson-bar">
       <button className="back-action" onClick={onBack}><Icon name="back" size={16} /> {backLabel ?? "Back to Read the Move"}</button>
       <div className="lesson-bar-title">
-        <span className="eyebrow">{notationStageNames[topic.stage]} · {topic.name} · Example {index + 1} of {examples.length}</span>
+        <span className="eyebrow">{notationStageNames[topic.stage]} · {topic.name} · <LessonProgress current={index + 1} total={examples.length} /></span>
         <h1 id="page-title" tabIndex={-1}>{m.title}</h1>
       </div>
       <Listen text={`${topic.lesson} ${m.instruction}`} />
@@ -260,14 +263,10 @@ export default function NotationPlayer({ mission: m, backLabel, initialHelp, onH
         />
       </div>
       <aside className="coach-panel paper">
-        <MeadowScene badge={notationPrompt(m)} mood={done ? "celebrate" : illegalMove ? "error" : "calm"} />
-        <div className="notation-header">
-          <div>
-            <h2>{moved ? "Move played" : `Play ${m.san}`}</h2>
-            <p className="instruction">{position.turn === "white" ? "White" : "Black"} {moved ? "is next." : "to move. Drag or tap the piece, then its destination."}</p>
-          </div>
-          <p className="notation-prompt" aria-label="Notation to read">{notationPrompt(m)}</p>
-        </div>
+        <LessonCompanion mood={done ? "celebrate" : message?.retry ? "error" : "calm"} />
+        <LessonPrompt title={moved ? "Move played" : `Play ${m.san}`} notation={notationPrompt(m)}>
+          {position.turn === "white" ? "White" : "Black"} {moved ? "is next." : "to move. Choose the piece, then its destination."}
+        </LessonPrompt>
         {promotions.length > 0 && <div className="actions-row" role="group" aria-label="Choose promotion">
           {promotions.map(move => <button className="secondary" key={move.promotion} onClick={() => attempt(move, { from: move.from, to: move.to, input: "tap" })}>
             {move.promotion && promotionNames[move.promotion]}</button>)}
@@ -276,39 +275,36 @@ export default function NotationPlayer({ mission: m, backLabel, initialHelp, onH
           {showHelpButton && <button className={`secondary${nudgeHelp ? " help-nudge" : ""}`} onClick={() => void askHelp()}><Icon name="spark" size={17} /> {help === 0 ? "Get a hint" : "Show me"}</button>}
           <button className="text-action" onClick={restart}><Icon name="replay" size={16} /> Restart board</button>
         </div>}
-        <div className="feedback" aria-live="polite">
-          {message && <p className={illegalMove ? "feedback-error" : undefined}>{message}</p>}
+        <LessonFeedback message={message}>
           {!done && (revealed || help === 1) && <p className="hint-message">{revealed
             ? `Try together: ${solution.from} to ${solution.to}${solution.promotion ? `, promote to ${promotionNames[solution.promotion]}` : ""}.${question ? ` Then choose: ${question.answer}.` : ""}`
             : `Look at the ${solution.piece === "p" ? "pawn's file" : "piece letter"}, then find the destination at the end of the move. ${m.hint}`}</p>}
-        </div>
+        </LessonFeedback>
         {moved && question && !done && <div className="record-question"><h3 ref={questionHeading} tabIndex={-1}>{question.prompt}</h3>
           <div className="actions-row">{question.choices.map(answer => <button className="secondary" disabled={!!pending} key={answer} onClick={() => record(answer === question.answer ? "completed" : "wrong-answer", () => {
-            if (answer === question.answer) { setDone(true); setMessage(""); }
-            else setMessage("Have another look at the record. The played move stays on the board.");
+            if (answer === question.answer) { setDone(true); setMessage(null); }
+            else setMessage({ retry: true, text: "Have another look at the record. The played move stays on the board." });
           })}>{answer}</button>)}</div></div>}
-        {pending && <div className="retry-note" role="alert"><p>Your last action has not been saved. The board is waiting.</p>
-          <button className="secondary" onClick={() => void submit(pending)}>Retry saving this action</button></div>}
+        {pending && <LessonSaveRetry onRetry={() => void submit(pending)} />}
         {done && <div className="notation-explanation"><h2>Read its parts</h2><ul>{notationExplanation(m).map(part => <li key={part}>{part}</li>)}</ul></div>}
-        {done && <div className="success" data-journey={journey ? "true" : undefined} onPointerDown={startSwipe} onPointerUp={finishSwipe} onPointerCancel={() => { swipeStart.current = null; }}>
-          <h3 ref={success} tabIndex={-1}>Notation explored!</h3>
+        {done && <LessonSuccess title="Notation explored!" headingRef={success} data-journey={journey ? "true" : undefined} onPointerDown={startSwipe} onPointerUp={finishSwipe} onPointerCancel={() => { swipeStart.current = null; }}>
           <p>Stay, stop, or choose what comes next.</p>
           {journey ? journey.complete
             ? <><p className="journey-crossing">You’ve completed the recommended adventure.</p>
-              <div className="actions-row"><button className="primary" onClick={onReplayJourney}>Replay adventure</button>
+              <div className="actions-row"><LessonAction onClick={onReplayJourney}>Replay adventure</LessonAction>
                 <button className="secondary" onClick={onExplore}>Explore worlds <Icon name="arrow" size={16} /></button></div></>
             : <><p className="journey-crossing">{journey.nextWorld && journey.nextWorld !== "Foundation garden"
               ? `The path now winds into ${journey.nextWorld}.` : `Next on your journey: ${journey.nextTitle}.`}</p>
               {journey.nextWorld && journey.nextWorld !== "Foundation garden" && <p>Next activity: {journey.nextTitle}.</p>}
               {journey.lengthReached && <p>Your {journey.outingLength}-stop outing is complete. You can stop here or deliberately continue.</p>}
-              <div className="actions-row"><button className="primary" onClick={onNext}>{journey.lengthReached ? "Keep going" : `Next: ${journey.nextTitle}`} <Icon name="arrow" size={16} /></button>
+              <div className="actions-row"><LessonAction onClick={onNext}>{journey.lengthReached ? "Keep going" : `Next: ${journey.nextTitle}`} <Icon name="arrow" size={16} /></LessonAction>
                 <button className="text-action" onClick={onDoneForNow}>Done for now</button></div>
               <p className="play-note">You can also swipe left here to go next. The Next button works with keyboard and touch.</p></>
             : <div className="actions-row">
-              <button className="primary" onClick={onNext}>{index < examples.length - 1 ? "Next example" : "Finish section"}</button>
+              <LessonAction onClick={onNext}>{index < examples.length - 1 ? "Next example" : "Finish section"}</LessonAction>
               <button className="text-action" onClick={onBack}>Done for now</button>
             </div>}
-        </div>}
+        </LessonSuccess>}
         {m.setup.length > 0 && <details className="rule-book" open={m.topic === "en-passant"}><summary>Moves already played</summary><p>{m.setup.join(" · ")}</p>
           {m.topic === "en-passant" && <p>Last move: {m.setup.at(-1)}. The capture is available only on this turn.</p>}</details>}
         {m.context && <details className="rule-book"><summary>Position story</summary><p>{m.context}</p></details>}
