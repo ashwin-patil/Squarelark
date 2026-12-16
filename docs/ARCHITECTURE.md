@@ -40,7 +40,27 @@ The static host is a delivery dependency, not a learning-record API. Shared-brow
 | A stale revision cannot overwrite newer progress. | Another tab's committed work is protected; this is conflict detection, not live collaboration. |
 | Stable activity IDs, skill mappings and content versions persist. | Content edits must not reinterpret old evidence. |
 
-Vision records canonical target IDs, facing and round-versus-parent mode. Parent targets use stable per-square IDs but generic learner-facing titles and prompts; they do not advance app-chosen round cursors. Orientation changes board order, labels and keyboard travel, not the coordinate passed to the rule engine. Free-board state is ephemeral and emits no progress. The learning schema is v4. Migration preserves v1-v3 records and initializes a per-explorer journey position after existing completed route stops; it does not invent learning evidence. Journey detours do not move the cursor, and replay uses a new run identifier so earlier route evidence cannot advance a replay. Optional event-mode defaults preserve older round history and backups. Only the journey place and outing count resume; in-progress board selections/moves do not.
+Vision records canonical target IDs, facing and round-versus-parent mode. Parent targets use stable per-square IDs but generic learner-facing titles and prompts; they do not advance app-chosen round cursors. Orientation changes board order, labels and keyboard travel, not the coordinate passed to the rule engine. Free-board state is ephemeral and emits no progress. Journey detours do not move the cursor, and replay uses a new run identifier so earlier route evidence cannot advance a replay. Only the journey place and outing count resume; in-progress board selections/moves do not.
+
+### Attempt contract for recall and rewards (SQ-04)
+
+Learning state v5 adds one optional `diagnostic` code to a history row. New submissions have one row, not a practice/completion pair. Use the enclosing explorer and event `id` for deduplication, `activityId` + `contentVersion` (currently 1) for content identity, and the recorded `skills` for evidence. Do not infer a new skill from a title, route position or later curriculum. A session can contain several real replays. Retries reuse the original ID and time.
+
+| `diagnostic` | `outcome` | Recorded action |
+|---|---|---|
+| `wrong-answer` | `practice` | Submitted choice, set or placement, legal move answering a different notation prompt, or incorrect record answer. |
+| `bad-trace` | `practice` | Checked ribbon did not match a valid path. |
+| `illegal-move` | `practice` | A committed destination failed the applicable move rules. |
+| `progress` | `practice` | Legal intermediate action, including a correct notation move awaiting its record answer. Not a mistake or a solve. |
+| `unsolved` | `practice` | Legal play ended without achieving the objective, including a draw. Not a rule error. |
+| `solved` | `completed` | One completed example. Count the completion once, never add the diagnostic as another win. |
+| absent | either | Unknown diagnostic. Preserve old completions and assistance; never infer an error from old practice, even beside a completion. |
+
+Help alone updates `pendingHelp`, not history or practice days. The strongest help persists through retries, restarts and reloads until completion. `assistance` is independent of the diagnostic: `hinted` and `demonstrated` are not independent evidence, and guided solutions always count as demonstrated on new attempts. Selection edits, promotion prompts, cancellations, off-board gestures and restarts submit nothing. No pointer tracks, rejected squares, answer strings, device IDs or telemetry are added. Explicit local backup includes the codes; shared-browser profiles are not private from one another.
+
+Both IndexedDB and the [backup importer](CONTENT_AND_RULES.md#backup-safety) validate each explorer's journey even without Daily: only ordered completions can advance a run, and only the fourth marker of a complete ordered Vision round can finish that stop. A save failure leaves committed history, help, cursor and awards together at the prior revision; the player accepts the pending action only after a successful retry. Temporary play is explicitly in memory and separate from committed saves.
+
+**Evidence for [#21](https://github.com/ashwin-patil/Squarelark/issues/21):** AC-01 [learning](../tests/app/learning.test.ts), [trace cancellation](../tests/e2e/movement.spec.ts) and [notation](../tests/e2e/notation.spec.ts); AC-02 [wire fixtures](../tests/fixtures/progress.ts) and the saved-explorer and diagnostic suites in learning; AC-03 [failed writes, retry and temporary completion](../tests/e2e/diagnostics.spec.ts), [stale tabs and pause](../tests/e2e/learning.spec.ts), [offline reload](../tests/e2e/offline.spec.ts) and no-Daily validation in learning. AC-04 needs human review of the retained fields, backup contents and rollback instructions; automated checks cannot establish approval.
 
 Movement activities add a discriminated `movement` content kind and distinct `movement-<piece>` practice skills, not new badge evidence. The player validates full square sequences against empty-board geometry and renders SVG movement arrows over the shared keyboard-accessible board. Pointer samples are interpolated in board coordinates; taps and keyboard choices feed the same path check. Existing v3 history/completion/help fields persist the new activities without a storage-shape change; old IDs and skill mappings are untouched. The explicit `dailyKinds`/`dailyCatalog` keep new practice out of the legacy Daily discovery schedule.
 
