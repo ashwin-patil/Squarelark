@@ -247,13 +247,33 @@ describe("AC-02: concept evidence", () => {
     const one = play(miss, "piece-01");
     const retry = (state: LearningState) => recall(play(play(state, "piece-02"), trace)).concepts.at(-1)!;
     const guide = play(one, "move-knight-01");
+    const hinted = play(one, transfer, visit, { assistance: "hinted" });
+    for (const supported of [guide, hinted]) {
+      expect(recall(supported).queue).toEqual([]);
+      expect(recall(play(supported, "piece-02")).queue).toMatchObject([{
+        conceptId: "movement.knight", reason: { kind: "retry", eventId: "turn-0" },
+      }]);
+    }
     expect(retry(guide)).toMatchObject({
       level: "Growing", evidence: { independent: "turn-4" }, schedule: { kind: "interval", days: 1 },
     });
-    expect(retry(play(one, transfer, visit, { assistance: "hinted" })).evidence.independent).toBe("turn-4");
+    expect(retry(hinted).evidence.independent).toBe("turn-4");
     expect(retry(play(one, trace, visit, { assistance: "hinted" })).evidence.independent).toBeUndefined();
     expect(retry(play(guide, trace, visit, { outcome: "bad-trace" })).evidence.independent).toBeUndefined();
     expect(retry(play(guide, transfer)).evidence.independent).toBeUndefined();
+  });
+
+  it("restarts the gap when the missed board gets help on a different day", () => {
+    const miss = play(explorer(), trace, visit, { outcome: "bad-trace" });
+    const one = play(miss, "piece-01");
+    const helped = play(one, trace, returning, { assistance: "hinted" });
+    const after = play(helped, "piece-02", returning);
+    expect(recall(after, returning).queue.some(item => item.conceptId === "movement.knight")).toBe(false);
+    const early = play(after, transfer, returning);
+    expect(recall(early, returning).concepts.at(-1)!.evidence.independent).toBeUndefined();
+    const spaced = play(after, "piece-03", returning);
+    expect(recall(spaced, returning).queue.some(item => item.conceptId === "movement.knight")).toBe(true);
+    expect(recall(play(spaced, transfer, returning), returning).concepts.at(-1)!.evidence.independent).toBe("turn-5");
   });
 
   it("retains help and completed targets on a local date revisited after a timezone change", () => {
