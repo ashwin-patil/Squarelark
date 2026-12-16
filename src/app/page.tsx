@@ -1,25 +1,27 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { activities } from "../game";
-import { missionById, worldFor, type Mission } from "../engine";
+import { activities, type Orientation } from "../game";
+import { isParentVision, missionById, notationCatalog, parentVisionMission, visionRoundIds, visionRoundSize, worldFor, type Mission } from "../engine";
+import type { NotationStage } from "../notation";
 import {
-  createProfile, emptyState, ensureAdventure, loadLearning, localDate, recordEvent, retainHelp, saveLearning,
-  type Learner, type LearningState,
+  beginVision, createProfile, emptyState, ensureAdventure, loadLearning, localDate, recordEvent, retainHelp, saveLearning, setNotationStage, setVisionCoordinates, setVisionOrientation,
+  type Assistance, type Learner, type LearningState,
 } from "../learning";
 import { Avatar, Hero, Icon, ProfilePicker, Today, displayName, firstKnight } from "../components/FieldGuide";
-import { Castle, Daily, Journal, Worlds } from "../components/ExplorerPages";
+import { Castle, Daily, Journal, Vision, Worlds } from "../components/ExplorerPages";
 import GrownUps from "../components/GrownUps";
 import MissionPlayer, { type AttemptEvent } from "../components/MissionPlayer";
+import NotationPlayer, { NotationLobby } from "../components/NotationPlayer";
 
-type Screen = "profiles" | "today" | "daily" | "worlds" | "castle" | "journal" | "grownups" | "lesson";
-type Source = "today" | "worlds" | "daily";
+type Screen = "profiles" | "today" | "daily" | "worlds" | "vision" | "notation" | "castle" | "journal" | "grownups" | "lesson";
+type Source = "today" | "worlds" | "daily" | "trail" | "vision" | "parentVision" | "notation";
 type Outing = {
   key: string; profileId: string; mission: Mission; source: Source; sessionId: string;
-  adventureId?: string; title: string; firstTrophy: boolean; introduced: boolean;
+  adventureId?: string; visionRoundId?: string; visionCursor?: number; title: string; firstTrophy: boolean; introduced: boolean;
 };
-const labels = { today: "Today", daily: "Daily adventure", worlds: "Explore worlds", castle: "Treasure room", journal: "Practice journal", grownups: "Grown-ups" } as const;
-const tabIcons = { today: "flag", daily: "trail", worlds: "leaf", castle: "castle", journal: "book", grownups: "device" } as const;
+const labels = { today: "Today", worlds: "Explore worlds", vision: "Vision practice", notation: "Read the Move", daily: "Daily adventure", castle: "Treasure room", journal: "Practice journal", grownups: "Grown-ups" } as const;
+const tabIcons = { today: "flag", daily: "trail", worlds: "leaf", vision: "spark", notation: "book", castle: "castle", journal: "book", grownups: "device" } as const;
 const destinations = Object.keys(labels) as (keyof typeof labels)[];
 const activeLearner = (s: LearningState | null) => s?.profiles.find(p => p.id === s.activeId);
 
@@ -27,11 +29,11 @@ export default function Home() {
   const [state, setState] = useState<LearningState | null>(null);
   const current = useRef<LearningState | null>(null);
   const [screen, setScreen] = useState<Screen>("profiles");
-  const [world, setWorld] = useState(worldFor("piece"));
+  const [world, setWorld] = useState<string>(worldFor("coordinate"));
   const [evidence, setEvidence] = useState<string | null>(null);
   const [outing, setOuting] = useState<Outing | null>(null);
   const ongoing = useRef<Outing | null>(null);
-  const sessions = useRef(new Map<string, string>());
+  const [visit, setVisit] = useState<string>();
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
   const savedFocus = useRef<HTMLElement | null>(null);
@@ -49,7 +51,7 @@ export default function Home() {
         restored = emptyState(); setTemporary(true);
       }
       if (!mounted) return;
-      current.current = restored; setState(restored); setScreen(activeLearner(restored) ? "today" : "profiles");
+      current.current = restored; setVisit(crypto.randomUUID()); setState(restored); setScreen(activeLearner(restored) ? "today" : "profiles");
     }
     void open(); return () => { mounted = false; };
   }, []);
@@ -88,8 +90,9 @@ export default function Home() {
       current.current = saved; setState(saved); setStorageError(""); setTemporary(false);
       const a = ongoing.current;
       if (!learner || previousId !== learner.id || (a && (a.profileId !== learner.id || learner.settings.paused ||
-        a.adventureId && (learner.adventure?.id !== a.adventureId || learner.adventure?.missionIds[learner.adventure.cursor] !== a.mission.id)))) {
-        show(learner ? "today" : "profiles");
+        a.adventureId && (learner.adventure?.id !== a.adventureId || learner.adventure?.missionIds[learner.adventure.cursor] !== a.mission.id) ||
+        a.visionRoundId && (learner.vision.round?.id !== a.visionRoundId || learner.vision.round?.cursor !== a.visionCursor)))) {
+        show(learner ? (previousId === learner.id && (a?.source === "vision" || a?.source === "parentVision") ? "vision" : "today") : "profiles");
       } else if (screen !== "lesson") setRefreshKey(n => n + 1);
     } catch { setStorageError("Could not read the latest saved progress. Close other Squarelark tabs and try again. Your pending change has not been applied."); }
     finally { busy.current = false; setSaving(false); }
@@ -113,34 +116,76 @@ export default function Home() {
     show(next);
   }
   function start(m: Mission, source: Source, p: Learner | undefined = activeLearner(current.current)) {
-    if (!p || p.settings.paused || busy.current) return;
+    if (!p || !visit || p.settings.paused || busy.current) return;
     const a = source === "daily" ? p.adventure : null;
     if (source === "daily" && (!a || a.missionIds[a.cursor] !== m.id)) return;
-    if (!sessions.current.has(p.id)) sessions.current.set(p.id, crypto.randomUUID());
+    const round = source === "vision" ? p.vision.round : null;
+    if (source === "vision" && (!round || visionRoundIds(round.index)[round.cursor] !== m.id)) return;
+    if (source === "parentVision" && !isParentVision(m.id)) return;
     const next = {
-      key: crypto.randomUUID(), profileId: p.id, mission: m, source, sessionId: a?.id ?? sessions.current.get(p.id)!,
-      adventureId: a?.id, firstTrophy: m.id === firstKnight?.id && !p.completed[m.id],
-      introduced: p.introduced.includes(m.kind) && !(a && a.cursor === 0 && a.introducedKind === m.kind),
-      title: a ? `Daily adventure · Stop ${a.cursor + 1} of ${a.missionIds.length}` : source === "today"
+      key: crypto.randomUUID(), profileId: p.id, mission: m, source, sessionId: a?.id ?? visit,
+      adventureId: a?.id, visionRoundId: round?.id, visionCursor: round?.cursor, firstTrophy: m.id === firstKnight?.id && !p.completed[m.id],
+      introduced: round ? round.cursor > 0 : p.introduced.includes(m.kind) && !(a && a.cursor === 0 && a.introducedKind === m.kind),
+      title: round ? `Vision practice · Marker ${round.cursor + 1} of ${visionRoundSize}`
+        : source === "parentVision" ? "Parent-called Vision target"
+        : a ? `Daily adventure · Stop ${a.cursor + 1} of ${a.missionIds.length}` : source === "trail"
         ? `The Knight Trail · Stop ${activities.findIndex(item => item.id === m.id) + 1} of ${activities.length}` : worldFor(m.kind),
     };
     ongoing.current = next; setOuting(next); show("lesson");
   }
+  async function startVision() {
+    const p = activeLearner(current.current);
+    if (!p || p.settings.paused || busy.current) return;
+    if ((!p.vision.round || p.vision.round.cursor === visionRoundSize) && !await persist(s => beginVision(s, p.id))) return;
+    resumeVision(activeLearner(current.current));
+  }
+  function resumeVision(p: Learner | undefined) {
+    const round = p?.vision.round;
+    const next = round && visionRoundIds(round.index)[round.cursor];
+    if (next) start(missionById(next), "vision", p);
+    else show("vision");
+  }
+  async function orient(orientation: Orientation) {
+    const p = activeLearner(current.current);
+    if (p && !p.settings.paused) await persist(s => setVisionOrientation(s, p.id, orientation));
+  }
+  async function coordinates(shown: boolean) {
+    const p = activeLearner(current.current);
+    if (p && !p.settings.paused) await persist(s => setVisionCoordinates(s, p.id, shown));
+  }
+  async function notationStage(stage: NotationStage) {
+    const p = activeLearner(current.current);
+    if (p && !p.settings.paused) await persist(s => setNotationStage(s, p.id, stage));
+  }
+  function help(a: Outing, mode: Assistance) {
+    if (ongoing.current?.key !== a.key || current.current?.activeId !== a.profileId) return Promise.resolve(false);
+    return persist(s => retainHelp(s, a.profileId, a.mission.id, mode));
+  }
   async function record(a: Outing, events: AttemptEvent[]) {
     if (ongoing.current?.key !== a.key || current.current?.activeId !== a.profileId) return false;
     return persist(s => events.reduce((s, event) => recordEvent(s, a.profileId, {
-      ...event, activityId: a.mission.id, sessionId: a.sessionId, adventureId: a.adventureId,
+      ...event, activityId: a.mission.id, sessionId: a.sessionId, adventureId: a.adventureId, visionRoundId: a.visionRoundId,
+      visionMode: a.source === "parentVision" ? "parent" : a.source === "vision" ? "round" : undefined,
     }), s));
   }
   function continueOuting(a: Outing) {
     const p = activeLearner(current.current);
     if (!p || p.id !== a.profileId || ongoing.current?.key !== a.key) return;
-    if (a.source === "today") { const m = activities.find(item => !p.completed[item.id]); if (m) { start(missionById(m.id), "today", p); return; } }
+    if (a.source === "trail") { const m = activities.find(item => !p.completed[item.id]); if (m) { start(missionById(m.id), "trail", p); return; } }
+    if (a.source === "vision") { resumeVision(p); return; }
+    if (a.source === "parentVision") { show("vision"); return; }
+    if (a.source === "notation" && a.mission.kind === "notation") {
+      const topic = a.mission.topic, section = notationCatalog.filter(m => m.topic === topic);
+      const next = section[section.findIndex(m => m.id === a.mission.id) + 1];
+      if (next) start(next, "notation", p);
+      else show("notation");
+      return;
+    }
     if (a.source === "daily" && p.adventure?.id === a.adventureId) {
       const id = p.adventure?.missionIds[p.adventure.cursor];
       if (id) { start(missionById(id), "daily", p); return; }
     }
-    show(a.source);
+    show(a.source === "trail" ? "today" : a.source);
   }
   const lesson = active && screen === "lesson" && outing?.profileId === active.id ? outing : null;
   return <><a className="skip" href="#main">Skip to adventure</a>
@@ -158,20 +203,30 @@ export default function Home() {
             {destinations.map(s => <button key={s} onClick={() => void openTab(s)} aria-current={screen === s ? "page" : undefined}><Icon name={tabIcons[s]} size={16} />{labels[s]}</button>)}
           </nav>}
           {active?.settings.paused && screen !== "profiles" && <p className="storage-warning" role="status">Play is paused for {active.name}. Your journal and castle are still here. A grown-up can resume play in settings.</p>}
-          {lesson && active ? <MissionPlayer key={lesson.key} mission={lesson.mission} trail={lesson.title} introduced={lesson.introduced} firstTrophy={lesson.firstTrophy}
-            initialHelp={active.pendingHelp[lesson.mission.id]} onHelp={mode => {
-              if (ongoing.current?.key !== lesson.key || current.current?.activeId !== lesson.profileId) return Promise.resolve(false);
-              return persist(s => retainHelp(s, lesson.profileId, lesson.mission.id, mode));
-            }}
-            back={lesson.source === "today" ? "Back to Today" : lesson.source === "daily" ? "Back to daily adventure" : "Back to worlds"}
-            onBack={() => show(lesson.source)} onRecord={events => record(lesson, events)} onNext={() => continueOuting(lesson)} />
+          {lesson && active ? lesson.mission.kind === "notation" ? <NotationPlayer key={lesson.key} mission={lesson.mission}
+            initialHelp={active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
+            onBack={() => show("notation")} onRecord={events => record(lesson, events)} onNext={() => continueOuting(lesson)} />
+            : <MissionPlayer key={lesson.key} mission={lesson.mission} trail={lesson.title} introduced={lesson.introduced} firstTrophy={lesson.firstTrophy}
+            initialHelp={active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
+            back={lesson.source === "vision" ? "Leave round" : lesson.source === "parentVision" ? "Back to Vision practice" : lesson.source === "daily" ? "Back to daily adventure" : lesson.source === "worlds" ? "Back to worlds" : "Back to Today"}
+            vision={lesson.source === "parentVision" || lesson.visionCursor !== undefined ? {
+              orientation: active.vision.orientation, onOrient: side => void orient(side),
+              showCoordinates: active.vision.showCoordinates, onCoordinates: shown => void coordinates(shown),
+              last: lesson.source === "parentVision" || lesson.visionCursor === visionRoundSize - 1,
+              mode: lesson.source === "parentVision" ? "parent" : "round",
+            } : undefined}
+            onBack={() => show(lesson.source === "trail" ? "today" : lesson.source === "parentVision" ? "vision" : lesson.source)} onRecord={events => record(lesson, events)} onNext={() => continueOuting(lesson)} />
             : screen === "grownups" ? <><GrownUps key={`${active?.id}-${refreshKey}`} state={state} temporary={temporary} profile={active} onStore={persist} onProfiles={() => show("profiles")}
-              onJournal={() => void openTab("journal")} onCastle={() => show("castle")} onReplaced={() => { sessions.current.clear(); show("profiles"); }} />
+              onJournal={() => void openTab("journal")} onCastle={() => show("castle")} onReplaced={() => { setVisit(crypto.randomUUID()); show("profiles"); }} />
               {!active && <button className="back-action section-gap" onClick={() => show("profiles")}>Back to explorers</button>}</>
-            : !active || screen === "profiles" ? <><Hero today={false} decorated={false} /><ProfilePicker state={state} onChoose={choose} onCreate={create} />
+            : !active || screen === "profiles" ? <><Hero /><ProfilePicker state={state} onChoose={choose} onCreate={create} />
               <button className="text-action section-gap" onClick={() => show("grownups")}><Icon name="device" size={16} /> Grown-ups: settings and restore</button></>
-            : screen === "today" ? <><Hero today decorated={!!(firstKnight && active.completed[firstKnight.id])} /><Today profile={active} onStart={a => start(missionById(a.id), "today")} /></>
-            : screen === "worlds" ? <Worlds profile={active} world={world} onWorld={setWorld} onStart={m => start(m, "worlds")} />
+            : screen === "today" ? <Today profile={active} sessionId={visit} onStart={m => start(m, "today")}
+              onVision={() => show("vision")} onTrail={a => start(missionById(a.id), "trail")} />
+            : screen === "worlds" ? <Worlds profile={active} world={world} onWorld={setWorld} onStart={m => start(m, "worlds")} onVision={() => show("vision")} onNotation={() => show("notation")} />
+            : screen === "notation" ? <NotationLobby profile={active} onStage={stage => void notationStage(stage)} onStart={m => start(m, "notation")} />
+            : screen === "vision" ? <Vision profile={active} onStart={() => void startVision()} onParentTarget={target => start(parentVisionMission(target), "parentVision")}
+              onOrient={side => void orient(side)} onCoordinates={shown => void coordinates(shown)} onToday={() => show("today")} />
             : screen === "daily" ? <Daily profile={active} onWorlds={() => show("worlds")} onStart={() => {
               const a = active.adventure; if (a && a.cursor < a.missionIds.length) start(missionById(a.missionIds[a.cursor]), "daily");
             }} />

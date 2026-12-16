@@ -1,7 +1,12 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
+
+async function startTrail(page: Page) {
+  await page.locator("summary").filter({ hasText: "The Knight Trail" }).click();
+  await page.getByTestId("continue-knight-trail").click();
+}
 
 test("production cache reloads and completes a saved explorer's mission offline", async ({ page, context }) => {
   await page.goto("/");
@@ -15,14 +20,14 @@ test("production cache reloads and completes a saved explorer's mission offline"
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByRole("button", { name: "Switch profile: Offline explorer" })).toBeVisible();
-  await page.getByTestId("continue-adventure").click();
+  await startTrail(page);
   await page.getByRole("button", { name: "Knight", exact: true }).click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByTestId("square-d4").click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page.getByRole("heading", { name: "The hungry knight", exact: true })).toBeVisible();
   await page.reload();
-  await page.getByTestId("continue-adventure").click();
+  await startTrail(page);
   await expect(page.getByRole("heading", { name: "The hungry knight", exact: true })).toBeVisible();
 });
 
@@ -50,7 +55,7 @@ test("new production assets wait for old windows to close and preserve IndexedDB
     await page.getByRole("textbox").fill("Survives update");
     await page.getByTestId("create-profile").click();
     await expect(page.getByTestId("offline-status")).toContainText("Ready for offline", { timeout: 30_000 });
-    await page.getByTestId("continue-adventure").click();
+    await startTrail(page);
     await page.getByRole("button", { name: "Knight", exact: true }).click();
     await page.getByRole("button", { name: "Continue", exact: true }).click();
     generation = 2;
@@ -63,7 +68,7 @@ test("new production assets wait for old windows to close and preserve IndexedDB
     const reopened = await context.newPage();
     await reopened.goto(origin);
     await expect(reopened.getByRole("button", { name: "Switch profile: Survives update" })).toBeVisible();
-    await reopened.getByTestId("continue-adventure").click();
+    await startTrail(reopened);
     await expect(reopened.getByRole("heading", { name: "Find a square", exact: true })).toBeVisible();
     await expect.poll(() => reopened.evaluate(() => caches.keys())).toEqual([expect.stringMatching(/generation-2$/)]);
   } finally {

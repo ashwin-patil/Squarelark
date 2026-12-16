@@ -4,6 +4,10 @@ import catalog from "../content/first-adventure.json";
 const files = "abcdefgh";
 const ranks = "87654321";
 export const squares = [...ranks].flatMap((rank) => [...files].map((file) => file + rank));
+export const orientations = ["white", "black"] as const;
+export type Orientation = (typeof orientations)[number];
+const flippedSquares = squares.toReversed();
+export const boardSquares = (orientation: Orientation) => orientation === "white" ? squares : flippedSquares;
 
 export function isDark(square: string) {
   return (files.indexOf(square[0]) + Number(square[1])) % 2 === 1;

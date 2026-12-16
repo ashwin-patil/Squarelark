@@ -1,0 +1,146 @@
+[
+  {
+    "id": "move-pawn-01", "kind": "movement", "piece": "pawn", "from": "d2", "objective": "trace", "choices": ["d4"], "guided": true,
+    "title": "Pawn parcel path", "introduction": "A little parcel is waiting up the path.",
+    "instruction": "Follow the arrow from d2 through d3 to the star on d4.",
+    "hint": "From its starting rank, a pawn can take two empty steps forward."
+  },
+  {
+    "id": "move-pawn-02", "kind": "movement", "piece": "pawn", "from": "c4", "objective": "trace", "choices": ["c5"], "guided": false,
+    "title": "One step to the picnic", "introduction": "The picnic is one small step away.",
+    "instruction": "Draw a pawn path from c4 to the star on c5.",
+    "hint": "Away from its starting rank, a white pawn moves one square toward rank 8."
+  },
+  {
+    "id": "move-pawn-03", "kind": "movement", "piece": "pawn", "from": "f2", "objective": "destinations", "choices": ["f3", "f4", "g3", "f1"], "guided": false,
+    "title": "Pawn stepping stones", "introduction": "Some stars are on the pawn's forward path.",
+    "instruction": "Mark every star this pawn can reach in one move. Then check.",
+    "hint": "Both forward steps are empty. There is nothing to capture diagonally."
+  },
+  {
+    "id": "move-pawn-04", "kind": "movement", "piece": "pawn", "from": "b7", "objective": "trace", "choices": ["b8"], "guided": false,
+    "title": "A star at the far bank", "introduction": "One more step reaches the last rank, where a pawn promotes.",
+    "instruction": "Draw the pawn's last step from b7 to b8. This game stops at the star.",
+    "hint": "Keep going forward in the same file."
+  },
+  {
+    "id": "move-rook-01", "kind": "movement", "piece": "rook", "from": "d4", "objective": "trace", "choices": ["d7"], "guided": true,
+    "title": "Rook lantern line", "introduction": "Light a straight trail to the lantern.",
+    "instruction": "Follow the arrow from d4 through each square to d7.",
+    "hint": "A rook stays in one file or one rank during a move."
+  },
+  {
+    "id": "move-rook-02", "kind": "movement", "piece": "rook", "from": "f6", "objective": "trace", "choices": ["b6"], "guided": false,
+    "title": "Across the orchard", "introduction": "The rook's basket waits across the orchard.",
+    "instruction": "Draw one straight rook path from f6 to b6.",
+    "hint": "Stay on rank 6. A rook does not turn during one move."
+  },
+  {
+    "id": "move-rook-03", "kind": "movement", "piece": "rook", "from": "c3", "objective": "destinations", "choices": ["c7", "g3", "e5", "b4"], "guided": false,
+    "title": "Rook beacon search", "introduction": "Which beacons can the rook light in one straight move?",
+    "instruction": "Mark every star the rook can reach in one move. Then check.",
+    "hint": "Look along the rook's file and rank, not diagonally."
+  },
+  {
+    "id": "move-rook-04", "kind": "movement", "piece": "rook", "from": "g7", "objective": "trace", "choices": ["g2"], "guided": false,
+    "title": "Back down the tower path", "introduction": "A rook can travel down the board as well as up.",
+    "instruction": "Draw a rook path from g7 to g2, visiting each square along the way.",
+    "hint": "Follow file g toward the smaller rank numbers."
+  },
+  {
+    "id": "move-knight-01", "kind": "movement", "piece": "knight", "from": "d4", "objective": "trace", "choices": ["f5"], "guided": true,
+    "title": "Knight ribbon trail", "introduction": "Eight L-shaped ribbons show the knight's jumps from the center.",
+    "instruction": "Trace an L from d4 to f5. One side is two squares long; the other is one.",
+    "hint": "Try d4, e4, f4, then f5. The middle squares show the shape, not extra chess moves."
+  },
+  {
+    "id": "move-knight-02", "kind": "movement", "piece": "knight", "from": "e5", "objective": "trace", "choices": ["c4"], "guided": false,
+    "title": "Knight's westward picnic", "introduction": "The knight wants to hop to a picnic in a new direction.",
+    "instruction": "Draw an L-shaped ribbon from e5 to c4.",
+    "hint": "The L needs a two-square side and a one-square side, even when it points left."
+  },
+  {
+    "id": "move-knight-03", "kind": "movement", "piece": "knight", "from": "d4", "objective": "destinations", "choices": ["b5", "f3", "e5", "d6"], "guided": false,
+    "title": "Knight landing stars", "introduction": "Not every nearby star is a knight landing.",
+    "instruction": "Mark every star the knight can reach in one jump. Then check.",
+    "hint": "A diagonal step and a straight two-square step are not L-shaped jumps."
+  },
+  {
+    "id": "move-knight-04", "kind": "movement", "piece": "knight", "from": "b2", "objective": "trace", "choices": ["c4"], "guided": false,
+    "title": "Knight's tall ribbon", "introduction": "Turn the L so its long side goes up the board.",
+    "instruction": "Draw an L from b2 to c4.",
+    "hint": "Try a two-square side along the file, then a one-square side across."
+  },
+  {
+    "id": "move-bishop-01", "kind": "movement", "piece": "bishop", "from": "d4", "objective": "trace", "choices": ["g7"], "guided": true,
+    "title": "Bishop crystal trail", "introduction": "Follow a diagonal string of crystals.",
+    "instruction": "Trace from d4 through e5 and f6 to g7.",
+    "hint": "Every step changes both the file and rank by one."
+  },
+  {
+    "id": "move-bishop-02", "kind": "movement", "piece": "bishop", "from": "f6", "objective": "trace", "choices": ["b2"], "guided": false,
+    "title": "Down the crystal slope", "introduction": "A diagonal can lead down the board, too.",
+    "instruction": "Draw the bishop's diagonal from f6 to b2.",
+    "hint": "Move one file left and one rank down at each step."
+  },
+  {
+    "id": "move-bishop-03", "kind": "movement", "piece": "bishop", "from": "d4", "objective": "destinations", "choices": ["b6", "g1", "d7", "h4"], "guided": false,
+    "title": "Bishop crystal search", "introduction": "Only diagonal stars belong to this crystal trail.",
+    "instruction": "Mark every star the bishop can reach in one move. Then check.",
+    "hint": "Look in all four diagonal directions. Straight rank and file moves belong to other pieces."
+  },
+  {
+    "id": "move-bishop-04", "kind": "movement", "piece": "bishop", "from": "b6", "objective": "trace", "choices": ["f2"], "guided": false,
+    "title": "A different diagonal", "introduction": "This crystal trail slopes the other way.",
+    "instruction": "Draw a bishop path from b6 to f2.",
+    "hint": "Go right and down together, staying on the same square color."
+  },
+  {
+    "id": "move-queen-01", "kind": "movement", "piece": "queen", "from": "d4", "objective": "trace", "choices": ["h8"], "guided": true,
+    "title": "Queen's star roads", "introduction": "The queen has straight roads and diagonal roads.",
+    "instruction": "Follow the diagonal road from d4 to h8.",
+    "hint": "The queen can use a bishop's diagonal pattern or a rook's straight pattern."
+  },
+  {
+    "id": "move-queen-02", "kind": "movement", "piece": "queen", "from": "g2", "objective": "trace", "choices": ["b2"], "guided": false,
+    "title": "Queen's garden crossing", "introduction": "This star is along a straight road.",
+    "instruction": "Draw one queen move from g2 to b2.",
+    "hint": "Use the rook-like part of the queen's movement. Stay on the same rank."
+  },
+  {
+    "id": "move-queen-03", "kind": "movement", "piece": "queen", "from": "e4", "objective": "destinations", "choices": ["e8", "b7", "f6", "c3"], "guided": false,
+    "title": "Queen's road choices", "introduction": "Find the stars on straight or diagonal roads.",
+    "instruction": "Mark every star the queen can reach in one move. Then check.",
+    "hint": "The queen does not make knight jumps or turn a corner during one move."
+  },
+  {
+    "id": "move-queen-04", "kind": "movement", "piece": "queen", "from": "c7", "objective": "trace", "choices": ["c2"], "guided": false,
+    "title": "Queen's homeward road", "introduction": "The queen can travel back down a file.",
+    "instruction": "Draw the queen's straight road from c7 to c2.",
+    "hint": "Keep the letter c while the rank numbers get smaller."
+  },
+  {
+    "id": "move-king-01", "kind": "movement", "piece": "king", "from": "d4", "objective": "trace", "choices": ["e5"], "guided": true,
+    "title": "King's little garden", "introduction": "In this empty garden, the king explores its neighboring squares.",
+    "instruction": "Follow the one-square arrow from d4 to e5.",
+    "hint": "The king can step once in any direction. This empty-board game does not teach check or king safety."
+  },
+  {
+    "id": "move-king-02", "kind": "movement", "piece": "king", "from": "f5", "objective": "trace", "choices": ["e5"], "guided": false,
+    "title": "King's neighboring bench", "introduction": "The bench is just next door on an otherwise empty board.",
+    "instruction": "Draw the king's one-square step from f5 to e5.",
+    "hint": "One neighboring square is enough. Kings do not slide across the board."
+  },
+  {
+    "id": "move-king-03", "kind": "movement", "piece": "king", "from": "c3", "objective": "destinations", "choices": ["c4", "b2", "c5", "e3"], "guided": false,
+    "title": "King's nearby stars", "introduction": "Only neighboring stars are one king step away on this empty board.",
+    "instruction": "Mark every star the king can reach in one step. Then check.",
+    "hint": "A neighbor may be straight or diagonal, but never two squares away."
+  },
+  {
+    "id": "move-king-04", "kind": "movement", "piece": "king", "from": "g2", "objective": "trace", "choices": ["g1"], "guided": false,
+    "title": "King's garden gate", "introduction": "The empty garden's gate is one step below the king.",
+    "instruction": "Draw the king's step from g2 to g1.",
+    "hint": "A king can step backward as well as forward. King safety comes in later lessons."
+  }
+]
