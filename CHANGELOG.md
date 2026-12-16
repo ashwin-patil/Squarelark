@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Protect the Squarelark baseline with per-ID curriculum and badge checks, synthetic v1-v4 explorer saves, failed-write and replay cases, and a journey detour/reload browser test. Document shared-file ownership and known navigation and castle defects separately; no application behavior changed.
 - Extract the shared accessible board into `src/components/board/` (`Board`, `BoardOverlay`, `useBoardGesture`, `geometry`) with a meadow-inspired visual palette, framed board-led lesson layout fitting phone (`360×800`) and tablet (`1024×768`) viewports at scroll 0, and tightened piece art proportions.
 - Add unified pointer tracing and drag-and-drop movement with tap and keyboard parity across missions and Read the Move (including promotion drag), tap-to-replay golden guide ribbons, piece hop/glide/capture and sequential pawn-reply motion, a three-miss hint nudge, and `prefers-reduced-motion` support.
 - Add all-piece interactive trace and illegal-move visual feedback on the board (dashed error path, `×` marker, and per-piece rule cue) when a learner traces or moves outside a piece's rule, while keeping scoring, assistance provenance, progression, explicit Check/Next behavior, and offline IndexedDB storage unchanged.

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { actions, attacks, catalog, challengeTopics, correctMovementTrace, dailyCatalog, exactTargets, initialPosition, isInCheck, legalMoves, missionById, movementActivities, movementDemonstration, movementPaths, opponent, parentVisionCatalog, pieceTeachingOrder, play, safeMoves, solution, step, targetSquares, validateCatalog, visionCatalog, visionRoundIds, worldDefinitions, worldFor, type Mission, type Piece } from "../../src/engine";
+import { actions, attacks, catalog, challengeTopics, correctMovementTrace, dailyCatalog, exactTargets, initialPosition, isInCheck, legalMoves, missionById, missionSkills, movementActivities, movementDemonstration, movementPaths, opponent, parentVisionCatalog, pieceTeachingOrder, play, safeMoves, solution, step, targetSquares, validateCatalog, visionCatalog, visionRoundIds, worldDefinitions, worldFor, type Mission, type Piece } from "../../src/engine";
 import { foundationTopics } from "../../src/curriculum";
 import { boardSquares } from "../../src/game";
+import { rounds } from "../fixtures/curriculum";
 
 describe("the published curriculum", () => {
   it("organizes every existing activity into the open Foundation, piece, interaction and tactics worlds", () => {
@@ -27,11 +28,9 @@ describe("the published curriculum", () => {
   });
 
   it("validates the world activities and every bounded route against its actual objective", () => {
-    expect(validateCatalog(catalog)).toHaveLength(164);
+    expect(validateCatalog(catalog)).toEqual(catalog);
     expect(dailyCatalog).toHaveLength(50);
     expect(dailyCatalog.some(m => m.kind === "movement")).toBe(false);
-    expect(Object.fromEntries(["piece", "coordinate", "knight", "rook", "bishop", "danger", "fork", "pawn", "interaction", "tactic"].map(k => [k, catalog.filter(m => m.kind === k).length])))
-      .toEqual({ piece: 6, coordinate: 16, knight: 8, rook: 6, bishop: 6, danger: 6, fork: 6, pawn: 6, interaction: 12, tactic: 24 });
     for (const m of catalog.filter(m => "pieces" in m && m.kind !== "danger")) {
       const route = solution(m);
       expect(route, m.id).not.toBeNull();
@@ -63,13 +62,23 @@ describe("the published curriculum", () => {
     }
   });
   it("places canonical targets in both views, with distinct four-target rounds", () => {
-    expect(validateCatalog([...catalog, ...visionCatalog, ...parentVisionCatalog])).toHaveLength(240);
+    const combined = [...catalog, ...visionCatalog, ...parentVisionCatalog];
+    expect(validateCatalog(combined)).toEqual(combined);
     const locations = [0, 7, 24, 33, 56, 63];
     expect(locations.map(i => boardSquares("white")[i])).toEqual(["a8", "h8", "a5", "b4", "a1", "h1"]);
     expect(locations.map(i => boardSquares("black")[i])).toEqual(["h1", "a1", "h4", "g5", "h8", "a8"]);
-    const rounds = [0, 1, 2].map(visionRoundIds);
-    expect(rounds.map(ids => ids.length)).toEqual([4, 4, 4]);
-    expect(new Set(rounds.flat()).size).toBe(12);
+    const roundIds = rounds.map(targets => targets.map(square => `vision-${square}`));
+    expect([0, 1, 2].map(visionRoundIds)).toEqual(roundIds);
+    expect(visionCatalog.map(m => m.id)).toEqual(roundIds.flat());
+    expect(parentVisionCatalog).toHaveLength(64);
+    for (const [prefix, targets] of [["vision", rounds.flat()], ["parent-vision", boardSquares("white")]] as const) {
+      for (const square of targets) {
+        const mission = missionById(`${prefix}-${square}`);
+        expect(mission).toMatchObject({ kind: "coordinate", guided: false });
+        expect(missionSkills(mission)).toEqual(["board"]);
+        expect(targetSquares(mission), mission.id).toEqual([square]);
+      }
+    }
     const a4 = missionById("vision-a4");
     for (const side of ["white", "black"] as const) {
       const order = boardSquares(side);

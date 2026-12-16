@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { journeyStops, isVisionJourneyStop } from "../../src/journey";
-import { beginVision, createProfile, emptyState, recordEvent, type LearningState, type RecordInput } from "../../src/learning";
+import { beginVision, createProfile, emptyState, recordEvent, type RecordInput } from "../../src/learning";
+import { seedProgress } from "../fixtures/progress";
 import { visionRoundIds } from "../../src/engine";
 import { notationMove, notationQuestion } from "../../src/notation";
 
@@ -27,23 +28,37 @@ async function seedJourney(page: Page, cursor: number) {
       }
     } else state = recordEvent(state, profileId, event(stop.id, `journey-${index}`, { journeyPosition: index }));
   }
-  await page.evaluate(async (saved: LearningState) => {
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open("squarelark", 1);
-      request.onupgradeneeded = () => request.result.createObjectStore("progress");
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    try {
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction("progress", "readwrite");
-        tx.objectStore("progress").put(saved, "local");
-        tx.oncomplete = () => resolve();
-        tx.onabort = () => reject(tx.error);
-      });
-    } finally { db.close(); }
-  }, state);
+  await page.evaluate(seedProgress, state);
 }
+
+test("a new explorer stops, completes a world detour and resumes the next journey lesson after reload", async ({ page }) => {
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const heading = (name: string) => page.getByRole("heading", { name, exact: true });
+  await page.goto("/");
+  await page.getByRole("textbox").fill("Fern");
+  await page.getByTestId("create-profile").click();
+  await page.getByTestId("continue-journey").tap();
+  await expect(heading("Follow the lanterns")).toBeVisible();
+  for (const square of ["c2", "c3", "c4"]) await page.getByTestId(`square-${square}`).tap();
+  await button("Check selection").tap();
+  await expect(button("Next: The lantern row")).toBeVisible();
+  await button("Done for now").tap();
+  const current = button("The lantern row, Current stop, recommended next");
+  await expect(current).toHaveAttribute("aria-current", "step");
+
+  await page.getByRole("navigation", { name: "Field guide sections" }).getByRole("button", { name: "Explore worlds" }).click();
+  await page.getByRole("button", { name: /^The lantern row / }).click();
+  for (const square of ["c6", "d6", "e6"]) await page.getByTestId(`square-${square}`).press("Enter");
+  await button("Check selection").press("Enter");
+  await button("Continue").click();
+  await expect(button("The lantern row Revisit")).toBeVisible();
+  await page.reload();
+  await button("Journey map").click();
+  await expect(current).toHaveAttribute("aria-current", "step");
+  await current.press("Enter");
+  await expect(heading("The lantern row")).toBeVisible();
+  await expect(button("Back to journey")).toBeVisible();
+});
 
 test("the saved journey map crosses from Read the Move into Piece Parade only after deliberate input", async ({ page }) => {
   await page.goto("/");

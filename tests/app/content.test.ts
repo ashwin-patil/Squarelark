@@ -1,5 +1,40 @@
 import { describe, expect, it } from "vitest";
 import { activities, canJump, isDark, squares, validateActivities } from "../../src/game";
+import { catalog, dailyCatalog, isGuided, missionById, missionSkills, validateCatalog, type Mission } from "../../src/engine";
+import { originalDaily, originalWorlds, recognition } from "../fixtures/curriculum";
+
+function checkWorlds(input: Mission[]) {
+  const byId = new Map(validateCatalog(input).map(mission => [mission.id, mission]));
+  for (const { id, skill, guided } of originalWorlds) {
+    const mission = byId.get(id);
+    if (!mission) throw new Error(`Missing activity: ${id}`);
+    expect(missionSkills(mission), id).toEqual([skill]);
+    expect(isGuided(mission), id).toBe(guided);
+  }
+}
+
+describe("published activity identities", () => {
+  it("preserves each world ID, skill, guidance and recognition answer, keeping Daily separate", () => {
+    checkWorlds(catalog);
+    for (const m of catalog) expect(missionById(m.id)).toEqual(m);
+    expect(dailyCatalog.map(m => m.id).sort()).toEqual(originalDaily.map(m => m.id).sort());
+    recognition.forEach((answer, i) => expect(missionById(`piece-0${i + 1}`)).toMatchObject({ kind: "piece", answer }));
+  });
+
+  it("allows a new solvable board but not a same-size substitution, duplicate or impossible addition", () => {
+    const extra: Mission = {
+      id: "extra-jump", kind: "knight", title: "Corner jump", introduction: "Jump once.",
+      instruction: "Capture the pawn.", hint: "Two up and one left.", from: "h1",
+      pieces: [{ square: "h1", color: "white", type: "knight" }, { square: "g3", color: "black", type: "pawn" }],
+      targets: ["g3"], capture: true, maxMoves: 1,
+    };
+    checkWorlds([...catalog, extra]);
+    expect(() => checkWorlds([...catalog.filter(m => m.id !== "knight-08"), extra])).toThrow("Missing activity: knight-08");
+    expect(() => checkWorlds([extra, extra, ...catalog])).toThrow("Duplicate activity: extra-jump");
+    const unreachable = { ...extra, from: "h8", pieces: [{ ...extra.pieces[0], square: "h8" }, extra.pieces[1]] };
+    expect(() => checkWorlds([unreachable, ...catalog])).toThrow("Unsolvable activity: extra-jump");
+  });
+});
 
 describe("first adventure content", () => {
   it("introduces recognition and coordinates before at least six valid knight activities", () => {

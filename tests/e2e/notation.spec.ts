@@ -69,7 +69,7 @@ for (const stage of notationStages) {
 test("notation starts simple, preserves stage and help per explorer, and accepts keyboard input", async ({ page }) => {
   await create(page);
   await expect(page.getByLabel("Learning stage")).toHaveValue("basics");
-  await expect(page.locator(".mission-link")).toHaveCount(8);
+  await expect(page.locator(".mission-link")).toHaveCount(notationExamples.filter(task => notationTopic(task).stage === "basics").length);
   await expect(card(page, "White castles kingside")).toHaveCount(0);
   await page.getByRole("button", { name: "Continue: A pawn called e4", exact: true }).click();
   await expect(page.getByLabel("Notation to read")).toHaveText("e4");
