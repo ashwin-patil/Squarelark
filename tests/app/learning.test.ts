@@ -4,7 +4,7 @@ import { beginVision, continueJourney, createProfile, deleteProfile, emptyState,
 import { catalog, dailyCatalog, dailyKinds, kinds, missionById, movementActivities, pieceTeachingOrder, skills, visionRoundIds, worldDefinitions } from "../../src/engine";
 import { foundationTopics, pieceTopics, recommend } from "../../src/curriculum";
 import { classicPositionFor, classicStops, isVisionJourneyStop, journeyStops, journeyWorld, stopsFor } from "../../src/journey";
-import { classicStart, dailyHistory, saves, seedProgress, v4Route } from "../fixtures/progress";
+import { classicStart, dailyHistory, pendingRookBadge, saves, seedProgress, v4Route } from "../fixtures/progress";
 
 const scout = () => createProfile(emptyState(), "Scout", "owl");
 const event = (activityId: string, sessionId = "session-one", more: Partial<RecordInput> = {}): RecordInput => ({
@@ -553,6 +553,26 @@ describe("new curriculum progress without legacy mastery inflation", () => {
 });
 
 describe("saved explorer compatibility", () => {
+  it("restores a pre-stars pending badge and saves its award on the next completion", async () => {
+    await seedProgress(pendingRookBadge);
+    const loaded = await loadLearning();
+    expect(learner(loaded).badges).toEqual([]);
+    expect(learner(loaded).history).toEqual(pendingRookBadge.profiles[0].history);
+    const backup = JSON.stringify({ format: "squarelark-backup", version: 1, state: pendingRookBadge });
+    expect(importBackup(backup, loaded.revision)).toEqual(loaded);
+
+    const promotion = event("notation-promotion-03", "promotion");
+    const completed = recordEvent(loaded, loaded.activeId!, promotion);
+    await saveLearning(completed);
+    const saved = await loadLearning();
+    expect(learner(saved).badges).toEqual([{
+      id: "rook",
+      evidence: pendingRookBadge.profiles[0].history.map(event => event.id),
+      awardedAt: promotion.now!.toISOString(),
+    }]);
+    expect(learner(saved).history.at(-1)?.activityId).toBe("notation-promotion-03");
+  });
+
   it.each(Object.entries(saves))("loads %s from IndexedDB and a backup, preserving both explorers through a rewrite", async (_, raw) => {
     await seedProgress(raw);
     const loaded = await loadLearning();

@@ -129,6 +129,18 @@ const v5 = {
 };
 export const saves = { v1, v2, v3, v4, replayed, legacyPair, v5 };
 
+const pendingRookHistory = ["rook-01", "rook-02", "rook-03"].map((id, i) =>
+  completion(id, i < 2 ? "first" : "return", "rook"));
+export const pendingRookBadge = {
+  version: 6, revision: 0, activeId: fern.id, profiles: [{
+    ...defaults, ...fern, history: pendingRookHistory,
+    completed: Object.fromEntries(pendingRookHistory.map(event => [event.activityId, "independent"])),
+    introduced: ["rook"], notationStage: "complete",
+    vision: { orientation: "white", showCoordinates: true, round: null },
+    journey: { start: 0, cursor: 0, outingProgress: 0, run: 0 },
+  }],
+};
+
 export function dailyHistory(withPair: boolean) {
   const history = originalDaily.filter(m => m.id !== "rook-05").map(m =>
     completion(m.id, "first", m.skill, m.guided ? "demonstrated" : "independent"));

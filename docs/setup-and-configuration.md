@@ -6,6 +6,39 @@ Edit the versioned `project.config.json` using `schemas/project-config.schema.js
 
 `project_commands` are argument arrays executed by `scripts/verify.py` using `subprocess` with `shell=False`, a repository-root working directory, a timeout, and sensitive token/secret/password/credential/key/auth/connection environment variables removed. Shell `-c`/`-command` text is rejected. The verification workflow grants only `contents: read` and does not pass secrets. A consuming project should add tests in `tests/` and configure the commands it actually uses. An empty list reports **scaffold-only** validation. The read-only PR policy and Copilot setup workflow never execute these commands.
 
+## Verification feedback and browser parallelism
+
+`python scripts/verify.py` remains the full local check: governance contracts/tests, ESLint, TypeScript, Vitest, static build, and the complete Chromium/WebKit browser suite. Child output now streams directly to the terminal, command boundaries include elapsed seconds, and a failed command, timeout or launch error stops later commands. Fix the prerequisite failure and rerun; an interrupted run is not evidence that the unexecuted checks passed.
+
+CI preserves full coverage on every eligible PR and default-branch push, including documentation-only changes. There are no changed-path test exclusions:
+
+1. **Fast checks and build** runs `python scripts/verify.py --stage checks`: governance plus the first four configured application commands. It needs no browser installation and publishes the successful `out/` build, including hidden files.
+2. Four **Browser shard N/4** jobs download that same build, install locked dependencies and both browsers, and run `python scripts/verify.py --stage browser --shard N/4`. Playwright's `fullyParallel` distributes individual tests, rather than entire potentially uneven spec files. Each shard keeps two workers; the existing phone Chromium and tablet WebKit projects, assertions, timeouts, traces and test inventory are unchanged. CI uses the line reporter so failures appear as tests finish. Shard failure does not cancel the other shards, so their results and evidence remain available.
+3. The required **Verify** check always evaluates after both job groups on eligible events and accepts only `success` from each. Failure, cancellation or a skipped prerequisite cannot produce a successful gate. Its name is unchanged; no branch-protection changes are required or made. Superseded workflow runs still cancel through concurrency.
+
+Node setup caches npm downloads by the lockfile; every job still uses `npm ci`. Browser evidence artifacts are named `squarelark-browser-evidence-1` through `-4`. The one-day `squarelark-static-build` artifact is shared only within the workflow run. No privileged workflow or PR Policy trust boundary changes.
+
+For local staged diagnosis, run `python scripts/verify.py --stage checks` before the browser command. A browser-only run needs the matching `out/` build; it does not rebuild or prove lint/unit/build success. Stage selection partitions the configured commands and fails closed unless there is exactly one final `["node", "node_modules/@playwright/test/cli.js", "test"]` command. Update the partition and its regressions when changing that boundary. `--shard` accepts only `index/total` with `1 <= index <= total` and requires `--stage browser`; it never reduces the default full local run.
+
+When another worktree owns the default browser-server port 3140, set `SQUARELARK_TEST_PORT` to a free port (1-65535) for the verifier process instead of stopping or reusing its server. The default CI port is unchanged.
+
+### CI optimization acceptance evidence
+
+Origin: [implementation issue #64](https://github.com/ashwin-patil/Squarelark/issues/64). The observed [baseline run](https://github.com/ashwin-patil/Squarelark/actions/runs/49979679250) spent 59 seconds installing application/browser dependencies and reported 288 browser tests in 11.4 minutes on two workers. Its overall duration was about 13 minutes; buffered subprocess output obscured progress. This is measured baseline evidence, not a guarantee of the optimized duration. Sharding uses more concurrent runners and aggregate setup time; runner queues and uneven long tests still affect wall time.
+
+| Criterion | Implementation | Verification / durable evidence |
+| --- | --- | --- |
+| AC-01: live output, duration, stop on failure | `scripts/verify.py` | `tests/test_verify.py`: live real-subprocess synchronization, nonzero exit, timeout/start errors and stop-before-next-command cases |
+| AC-02: complete parallel coverage, shared build | `.github/workflows/verify.yml`, `playwright.config.ts` | Stage partition tests in `tests/test_verify.py`, workflow matrix/build tests in `tests/test_policy.py`; full verifier and shard-inventory results recorded on #64 |
+| AC-03: fail-closed required gate | `.github/workflows/verify.yml` | `tests/test_policy.py`: gate dependencies, always-evaluate condition and success-only shell checks; actual hosted job/cancellation behavior requires a hosted run |
+| AC-04: full default command, least privilege and evidence | Workflow and verifier | Governance tests check permissions, SHA-pinned actions, credential-free checkouts, full default stage and per-shard artifacts |
+| AC-05: documentation and limitations | This section, `CHANGELOG.md` | Exact local commands/revision/results recorded on #64; human review and approval remain required |
+| AC-06: capture-promotion timeout | `tests/fixtures/progress.ts`, `tests/e2e/notation-feedback.spec.ts` | Fixed historical v6 save and storage/import/award regression in `tests/app/learning.test.ts`; both reported 30-second failures reproduced before the fix, then rerun in both browsers without increasing timeouts |
+
+Hosted sharding, artifact transfer and speedup cannot be established by local tests. Inspect the first hosted run before claiming a new wall-clock duration.
+
+## Path mappings and trusted-base policy
+
 The `paths` mappings classify documentation, tests, changelog, learnings, governance, and optionally application surfaces. `paths.application` is optional in schema version 1 so existing scaffold-only configurations remain valid. When present it must be a non-empty array of safe, unique patterns, just like the required categories. Omitting it grants no implicit application mappings; unknown categories and unmapped changed paths still fail closed.
 
 The default application mapping explicitly covers `src/**`, `content/**`, `public/**`, `package.json`, `package-lock.json`, `eslint.config.mjs`, `next.config.ts`, `playwright.config.ts`, `postcss.config.mjs`, `tsconfig.json`, and `vitest.config.mts`. Keep application code/assets and dependency/tool configuration separate from governance. Existing `scripts/**` governance coverage also covers build/icon/service-worker scripts. Add exact root filenames or directory-prefix patterns for new surfaces, not a blanket root catch-all. These mappings do not install application dependencies or configure application commands.
