@@ -422,7 +422,9 @@ export function ensureDailyPuzzles(state: LearningState, id: string, today = loc
     if (profile.settings.paused) throw new Error("This explorer is paused in grown-up settings.");
     const saved = profile.puzzles ?? {};
     const set = dailyPuzzleSetFor(profile, saved, today, sessionId);
-    return saved[set.localDate] === set ? profile : { ...profile, puzzles: { ...saved, [set.localDate]: set } };
+    return saved[set.localDate] === set ? profile : {
+      ...profile, puzzles: { ...saved, [set.localDate]: { ...set, openedAfter: profile.history.length } },
+    };
   });
 }
 export function beginPractice(state: LearningState, id: string, activityIds: string[]) {

@@ -269,6 +269,32 @@ describe("AC-02: saved rewards", () => {
       expect(totals(resumed).lifetime).toBe(10);
     });
 
+    it("transfers already outstanding help when a set opens at the same history boundary", () => {
+      const initial = play(explorer(), "place-01", visit, { assistance: "hinted" });
+      const helped = retainHelp(initial, initial.activeId!, "place-01", "demonstrated");
+      const opened = ensureDailyPuzzles(helped, helped.activeId!, start);
+      const explored = play(opened, "place-01");
+      const backup = JSON.parse(exportBackup(explored));
+      expect(play(importBackup(JSON.stringify(backup), 0), "place-01", returning,
+        { puzzle: { day: start, position: 0 } }).profiles[0].history.at(-1)?.assistance).toBe("demonstrated");
+      backup.state.profiles[0].puzzles[start].pendingHelp = "hinted";
+      expect(() => importBackup(JSON.stringify(backup), 0)).toThrow(/puzzle.*help/i);
+    });
+
+    it("validates the opening boundary and accepts an older set without one", () => {
+      const initial = play(explorer(), "place-01", visit, { assistance: "hinted" });
+      const opened = ensureDailyPuzzles(initial, initial.activeId!, start);
+      const solved = play(opened, "place-01", visit, { puzzle: { day: start, position: 0 } });
+      const backup = JSON.parse(exportBackup(solved));
+      const set = backup.state.profiles[0].puzzles[start];
+      set.openedAfter = backup.state.profiles[0].history.length;
+      expect(() => importBackup(JSON.stringify(backup), 0)).toThrow(/puzzle/i);
+      set.openedAfter++;
+      expect(() => importBackup(JSON.stringify(backup), 0)).toThrow(/puzzle/i);
+      delete set.openedAfter;
+      expect(importBackup(JSON.stringify(backup), 0).profiles[0].puzzles![start].cursor).toBe(1);
+    });
+
     it.each(["hinted", "demonstrated"] as const)("validates %s activity help transferred when Explore clears it", mode => {
       const state = secondBoard();
       const helped = retainHelp(state, state.activeId!, "place-01", mode);

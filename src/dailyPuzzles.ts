@@ -19,6 +19,7 @@ const dailyPuzzleSetSchema = z.strictObject({
   id: z.string().min(1), localDate: daySchema, steps: z.tuple([puzzleStepSchema, puzzleStepSchema, puzzleStepSchema]),
   cursor: z.union([puzzlePosition, z.literal(3)]), solvedEventIds: z.array(z.string().min(1)).max(3),
   pendingHelp: z.enum(["hinted", "demonstrated"]).optional(),
+  openedAfter: z.number().int().nonnegative().optional(),
 });
 export const dailyPuzzlesSchema = z.record(daySchema, dailyPuzzleSetSchema);
 export type DailyPuzzleSet = z.infer<typeof dailyPuzzleSetSchema>;
@@ -137,6 +138,7 @@ export function validateDailyPuzzles(profile: Learner, clearedBySolve: ReadonlyM
   const sets = profile.puzzles ?? {};
   const cursors = new Map<string, number>();
   const closed = new Set<string>();
+  const openings = new Map<number, string>();
   let activeDay: string | undefined;
   for (const [day, set] of Object.entries(sets)) {
     if (set.id !== puzzleId(profile.id, day) || set.localDate !== day || set.cursor !== set.solvedEventIds.length ||
@@ -148,6 +150,12 @@ export function validateDailyPuzzles(profile: Learner, clearedBySolve: ReadonlyM
           !eligible(exercise, true) || (step.purpose === "warm-up" ? i !== 0 :
             step.purpose === "detective" ? i !== 1 : i !== 2 || exercise.variant.kind !== "transfer");
       })) throw new Error("Invalid Daily Puzzles set.");
+    if (set.openedAfter !== undefined) {
+      if (set.openedAfter > profile.history.length || openings.has(set.openedAfter)) {
+        throw new Error("Invalid Daily Puzzles opening.");
+      }
+      openings.set(set.openedAfter, day);
+    }
   }
   if (Object.values(sets).filter(set => set.cursor < 3).length > 1) throw new Error("Multiple unfinished Daily Puzzles sets.");
   // Only a solve of the pinned step clears its help, not a solve of that board elsewhere.
@@ -156,11 +164,17 @@ export function validateDailyPuzzles(profile: Learner, clearedBySolve: ReadonlyM
   let pinned: Assistance = "independent";
   let requiresPinnedHelp = false;
   for (let index = 0; index <= profile.history.length; index++) {
+    const opened = openings.get(index);
+    if (opened !== undefined) {
+      if (activeDay !== undefined || closed.has(opened) || cursors.has(opened)) throw new Error("Invalid Daily Puzzles opening.");
+      activeDay = opened;
+    }
     while (helpRequests[request]?.after === index) {
       const help = helpRequests[request++];
       if (!help.puzzle) continue;
       const { day, position } = help.puzzle;
       if (sets[day]?.steps[position].activityId !== help.activityId || (cursors.get(day) ?? 0) !== position ||
+          (sets[day].openedAfter !== undefined && sets[day].openedAfter > index) ||
           (activeDay !== undefined && activeDay !== day)) throw new Error("Invalid Daily Puzzles help request.");
       activeDay = day;
       requiresPinnedHelp = true;
@@ -182,6 +196,7 @@ export function validateDailyPuzzles(profile: Learner, clearedBySolve: ReadonlyM
     const set = sets[day], cursor = cursors.get(day) ?? 0;
     const step = set?.steps[position];
     if (!step || closed.has(day) || (activeDay !== undefined && activeDay !== day) || position !== cursor ||
+      (set.openedAfter !== undefined && set.openedAfter > index) ||
       step.activityId !== event.activityId || step.contentVersion !== event.contentVersion ||
       event.vision || event.journeyPosition !== undefined || event.journeyRun !== undefined ||
       !event.diagnostic) throw new Error("Invalid Daily Puzzles attempt.");
