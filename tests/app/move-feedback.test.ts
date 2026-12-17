@@ -1,3 +1,4 @@
+import { Chess } from "chess.js";
 import { describe, expect, it } from "vitest";
 import { acceptedAwards, describeMove, describeNotation, recognitionRetry } from "../../src/moveFeedback";
 
@@ -33,5 +34,12 @@ describe("feedback copy", () => {
   it("shows both pieces moving when the notation castles", () => {
     expect(describeNotation({ san: "O-O-O", to: "c1" }))
       .toEqual({ art: "lantern", text: "O-O-O: Your king reached c1 and the rook moved beside it." });
+  });
+
+  it.each([
+    { fen: "7k/P7/8/8/8/8/8/7K w - - 0 40", san: "a8=Q+", art: "lantern", cue: /a8.*became a queen/i },
+    { fen: "1r5k/P7/8/8/8/8/8/7K w - - 0 40", san: "axb8=N", art: "basket", cue: /captured.*b8.*became a knight/i },
+  ])("names the new piece after $san", ({ fen, san, art, cue }) => {
+    expect(describeNotation(new Chess(fen).move(san))).toEqual({ art, text: expect.stringMatching(cue) });
   });
 });

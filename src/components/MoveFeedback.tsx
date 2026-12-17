@@ -3,7 +3,26 @@ import type { LessonAwards, MoveResult } from "../moveFeedback";
 import { Icon, PieceArt } from "./FieldGuide";
 import styles from "./MoveFeedback.module.css";
 
-export function MoveFeedback({ result, awards }: { result: MoveResult; awards: LessonAwards | null }) {
+export function lessonAwardLabels(awards: LessonAwards | null) {
+  return [
+    ...(awards?.knightKeepsake ? [{ id: "knight-keepsake", icon: "trophy" as const, label: "First knight trophy and golden castle pennant" }] : []),
+    ...(awards?.badgeIds.map(id => ({ id: `badge-${id}`, icon: "flag" as const, label: `New badge: ${skillName(id)}` })) ?? []),
+  ];
+}
+
+type AwardLabels = ReturnType<typeof lessonAwardLabels>;
+const resultDescriptionId = "move-result-description";
+const awardDescriptionId = (id: string) => `move-result-${id}`;
+
+export function moveResultDescription(awards: AwardLabels) {
+  return [resultDescriptionId, ...awards.map(({ id }) => awardDescriptionId(id))].join(" ");
+}
+
+export function narrateMoveResult(result: MoveResult, awards: AwardLabels) {
+  return [result.text, ...awards.map(({ label }) => `${label}.`)].join(" ");
+}
+
+export function MoveFeedback({ result, awards }: { result: MoveResult; awards: AwardLabels }) {
   const { art, text } = result;
   return <>
     <div className={styles.result} data-testid="move-result">
@@ -25,11 +44,10 @@ export function MoveFeedback({ result, awards }: { result: MoveResult; awards: L
             <path d="M32 29v11m-5-5h10M15 29l-4-3m38 3 4-3M15 41l-4 3m38-3 4 3" stroke="#9e5524" strokeWidth="2" strokeLinecap="round" />
           </>}
         </svg>}
-      <p id="move-result-description">{text}</p>
+      <p id={resultDescriptionId}>{text}</p>
     </div>
-    {awards && (awards.knightKeepsake || awards.badgeIds.length > 0) && <ul className={styles.awards} data-testid="new-lesson-awards" aria-label="New keepsakes">
-      {awards.knightKeepsake && <li><Icon name="trophy" size={18} /> First knight trophy and golden castle pennant</li>}
-      {awards.badgeIds.map(id => <li key={id}><Icon name="flag" size={18} /> New badge: {skillName(id)}</li>)}
+    {awards.length > 0 && <ul className={styles.awards} data-testid="new-lesson-awards" aria-label="New keepsakes">
+      {awards.map(({ id, icon, label }) => <li key={id} id={awardDescriptionId(id)}><Icon name={icon} size={18} /> {label}</li>)}
     </ul>}
   </>;
 }

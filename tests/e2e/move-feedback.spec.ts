@@ -15,6 +15,24 @@ async function create(page: Page) {
   await page.getByTestId("create-profile").click();
 }
 
+async function installSpeechSpy(page: Page) {
+  await page.addInitScript(() => {
+    Object.defineProperties(window, {
+      lastMoveFeedbackSpeech: { value: "", writable: true },
+      SpeechSynthesisUtterance: { value: class { constructor(public text: string) {} } },
+      speechSynthesis: { value: {
+        getVoices: () => [{ lang: "en-US", localService: true }],
+        speak: (utterance: SpeechSynthesisUtterance) => Reflect.set(window, "lastMoveFeedbackSpeech", utterance.text),
+        cancel: () => undefined,
+      } },
+    });
+  });
+}
+
+async function lastSpeech(page: Page) {
+  return page.evaluate(() => Reflect.get(window, "lastMoveFeedbackSpeech") as string);
+}
+
 async function openTrail(page: Page) {
   await page.locator("summary").filter({ hasText: "The Knight Trail" }).click();
   await page.getByTestId("continue-knight-trail").click();
@@ -77,7 +95,44 @@ test("AC-01/03: piece retry shows the clue and a double tap solves only once", a
   await expect(page.locator(".journey-entry").getByRole("heading", { name: "Pawn parcel path" })).toBeVisible();
 });
 
+test("AC-01: initial Listen includes the visible piece discovery clue", async ({ page }) => {
+  await installSpeechSpy(page);
+  await create(page);
+  await page.getByTestId("continue-journey").tap();
+  const before = await page.evaluate(readProgress);
+  await button(page, "Listen").press("Enter");
+  expect(await lastSpeech(page)).toMatch(/round head/i);
+  expect(await page.evaluate(readProgress)).toEqual(before);
+});
+
+test("AC-01: initial Listen explains a file is a column", async ({ page }) => {
+  await installSpeechSpy(page);
+  await page.goto("/");
+  await expect(page.getByTestId("create-profile")).toBeVisible();
+  await seedJourney(page, 0, true);
+  await page.getByTestId("continue-journey").tap();
+  await expect(page.getByRole("heading", { name: "Follow the lanterns" })).toBeVisible();
+  await button(page, "Listen").press("Enter");
+  expect(await lastSpeech(page)).toMatch(/a file is a column/i);
+});
+
+test("AC-01: the king safety lesson explains why the king cannot land on an attacked square", async ({ page }, info) => {
+  await create(page);
+  await openPractice(page, "Explore worlds");
+  await page.getByRole("button", { name: /King Rescue/ }).click();
+  await page.locator(".mission-link").filter({ hasText: "Give the king room" }).click();
+  await square(page, "e1").tap();
+  await square(page, "f1").tap();
+  await expect(page.locator(".feedback-error")).toContainText(/king.*attacked/i);
+  await expect(page.getByTestId("board-error-cue")).toContainText(/king.*attacked/i);
+  await expect(result(page)).toHaveCount(0);
+  await evidence(page, info, "king-safety-retry");
+  await expect(page.getByTestId("board-error-cue")).toHaveCount(0);
+  await expect(page.locator(".feedback")).toContainText(/king.*attacked/i);
+});
+
 test("AC-01/03: a knight capture lights up only after saving, and replay never re-awards the keepsake", async ({ page }, info) => {
+  await installSpeechSpy(page);
   await create(page);
   const trail = () => page.locator("summary").filter({ hasText: "The Knight Trail" }).click();
   await reachHungryKnight(page);
@@ -97,7 +152,11 @@ test("AC-01/03: a knight capture lights up only after saving, and replay never r
   await expect(awards(page)).toHaveCount(0);
   await button(page, "Retry saving this action").press("Enter");
   await expect(result(page)).toContainText("Your knight hopped to e6 and caught the pawn.");
-  await expect(awards(page)).toContainText(/trophy.*pennant/i);
+  const keepsake = "First knight trophy and golden castle pennant";
+  await expect(awards(page)).toContainText(keepsake);
+  await expect(success(page).getByRole("heading", { name: "Your first knight trophy!" })).toHaveAccessibleDescription(`Your knight hopped to e6 and caught the pawn. ${keepsake}`);
+  await button(page, "Listen").press("Enter");
+  expect(await lastSpeech(page)).toBe(`Your knight hopped to e6 and caught the pawn. ${keepsake}.`);
   await evidence(page, info, "knight-result-and-new-keepsake");
   await button(page, "Back to Adventure").click();
   await trail();
@@ -106,6 +165,9 @@ test("AC-01/03: a knight capture lights up only after saving, and replay never r
   await square(page, "e6").tap();
   await expect(result(page)).toContainText("e6");
   await expect(awards(page)).toHaveCount(0);
+  await button(page, "Listen").press("Enter");
+  expect(await lastSpeech(page)).not.toMatch(/trophy|pennant|badge/i);
+  await expect(success(page).getByRole("heading")).toHaveAccessibleDescription("Your knight hopped to e6 and caught the pawn.");
 });
 
 test("AC-01: an accepted retry does not announce a keepsake earned in another tab", async ({ page, context }) => {
@@ -144,6 +206,7 @@ test("AC-01: temporary play shows the move but never announces a durable keepsak
 });
 
 test("AC-01: an independently earned mastery badge appears with the completed board result", async ({ page }) => {
+  await installSpeechSpy(page);
   await page.goto("/");
   await expect(page.getByTestId("create-profile")).toBeVisible();
   let state = createProfile(emptyState(), "Scout", "owl");
@@ -161,6 +224,9 @@ test("AC-01: an independently earned mastery badge appears with the completed bo
   await square(page, "d4").press("Enter");
   await expect(result(page)).toContainText("Your rook reached d4.");
   await expect(awards(page)).toContainText(/Rook traveler/i);
+  await expect(success(page).getByRole("heading", { name: "Nicely explored!" })).toHaveAccessibleDescription(/rook reached d4.*Rook traveler/i);
+  await button(page, "Listen").press("Enter");
+  expect(await lastSpeech(page)).toMatch(/rook reached d4.*Rook traveler/i);
 });
 
 async function touch(target: ReturnType<Page["locator"]>, dx: number, dy: number, cancel = false) {
@@ -171,7 +237,7 @@ async function touch(target: ReturnType<Page["locator"]>, dx: number, dy: number
   });
 }
 
-test("AC-01/02: Vision waits through wrong squares, scroll and cancel, then advances one marker on swipe", async ({ page }) => {
+test("AC-01: Vision waits for the accepted a4 write, then advances one marker on swipe", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("create-profile")).toBeVisible();
   await seedJourney(page, 4, true);
@@ -180,8 +246,23 @@ test("AC-01/02: Vision waits through wrong squares, scroll and cancel, then adva
   await square(page, "b4").tap();
   await expect(page.getByText(/That was b4.*file.*rank/)).toBeVisible();
   await expect(result(page)).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Marker placed on a4!" })).toHaveCount(0);
+  const before = await page.evaluate(readProgress);
+  await rejectNextWrite(page);
   await square(page, "a4").tap();
+  await expect(button(page, "Retry saving this action")).toBeVisible();
+  await expect(result(page)).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Marker placed on a4!" })).toHaveCount(0);
+  await expect(square(page, "a4")).not.toHaveAccessibleName(/marker placed/i);
+  await expect(button(page, "Next: Marker 2 of 4")).toHaveCount(0);
+  expect(await page.evaluate(readProgress)).toEqual(before);
+  await button(page, "Retry saving this action").press("Enter");
   await expect(result(page)).toContainText(/lantern.*a4/i);
+  await expect(page.getByRole("heading", { name: "Marker placed on a4!" })).toBeVisible();
+  await expect(square(page, "a4")).toHaveAccessibleName(/marker placed/i);
+  const after = await page.evaluate(readProgress);
+  expect(after.profiles[0].vision.round?.cursor).toBe(1);
+  expect(after.profiles[0].history.slice(before.profiles[0].history.length).map(event => event.outcome)).toEqual(["completed"]);
   await expect(awards(page)).toHaveCount(0);
   await touch(result(page), -85, 100);
   await touch(result(page), -150, 0, true);
@@ -191,13 +272,27 @@ test("AC-01/02: Vision waits through wrong squares, scroll and cancel, then adva
   await expect(result(page)).toHaveCount(0);
 });
 
-test("AC-02: tracing cannot swipe away the last stop before an outing break", async ({ page }) => {
+test("AC-02: cancel a started trace, then deliberately solve before an outing break", async ({ page }, info) => {
   await page.goto("/");
   await expect(page.getByTestId("create-profile")).toBeVisible();
   await seedJourney(page, 3);
   await page.getByTestId("continue-journey").tap();
-  await touch(square(page, "b7"), -150, 0, true);
+  await page.getByRole("group", { name: "Chessboard" }).scrollIntoViewIfNeeded();
+  const start = await square(page, "b7").boundingBox();
+  const end = await square(page, "b8").boundingBox();
+  if (!start || !end) throw new Error("Both trace squares must be on the board.");
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2, { steps: 4 });
+  await expect(page.getByTestId("drawn-path")).toHaveAttribute("d", /^M.+L/);
+  await expect(button(page, "Check path")).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(page.getByText("Drawing cancelled. Start again at the piece, or tap the squares.")).toBeVisible();
+  await expect(page.getByTestId("drawn-path")).toHaveCount(0);
+  await expect(button(page, "Check path")).toBeDisabled();
   await expect(result(page)).toHaveCount(0);
+  await evidence(page, info, "cancelled-drawing");
   await expect(page.getByRole("heading", { name: "A star at the far bank" })).toBeVisible();
   for (const name of ["b7", "b8"]) await square(page, name).press("Enter");
   await button(page, "Check path").press("Enter");

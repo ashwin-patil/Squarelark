@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import {
-  actions, challengeTopics, correctMovementTrace, exactTargets, initialPosition, isGuided, lessons, movementDemonstration, movementPaths, movementRules, opponent, pieceNames, solution, step, targetSquares,
+  actions, challengeTopics, correctMovementTrace, exactTargets, initialPosition, isGuided, legalMoves, lessons, movementDemonstration, movementPaths, movementRules, opponent, pieceNames, safeMoves, solution, step, targetSquares,
   type Action, type Mission, type Piece,
 } from "../engine";
 import { type Orientation } from "../game";
@@ -8,7 +8,7 @@ import type { Assistance, RecordInput } from "../learning";
 import { describeMove, recognitionRetry, type LessonAwards, type MoveResult } from "../moveFeedback";
 import { ChessCompanion, companionCue } from "./ChessCompanion";
 import { CoordinateLabelsToggle, Icon, Listen, MeadowScene, OrientationPicker, PieceArt, pieceClues, titleCase } from "./FieldGuide";
-import { MoveFeedback } from "./MoveFeedback";
+import { lessonAwardLabels, moveResultDescription, MoveFeedback, narrateMoveResult } from "./MoveFeedback";
 import {
   Board,
   type IllegalMoveVisual,
@@ -313,9 +313,13 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
 
   function showIllegalFeedback(from: string, to: string, input: "tap" | "drag" | "keyboard") {
     const piece = position.pieces.find(p => p.square === from);
+    const attackedKingSquare = piece?.type === "king" && (m.kind === "interaction" || m.kind === "tactic")
+      && legalMoves(piece, position.pieces).includes(to) && !safeMoves(piece, position.pieces).includes(to)
+      && !position.pieces.some(p => p.square === to && p.type === "king");
+    const cue = attackedKingSquare ? `Your king can't move to ${to}. That square is attacked` : piece && pieceRuleCues[piece.type];
     setSelected([from]);
     setInvalidStreak(n => n + 1);
-    setMessage(`That move doesn’t quite fit. ${piece ? `${pieceRuleCues[piece.type]}. ` : ""}Try another square.`);
+    setMessage(`That move doesn’t quite fit. ${cue ? `${cue}. ` : ""}Try another square.`);
     if (piece) {
       if (errorTimer.current !== null) window.clearTimeout(errorTimer.current);
       setIllegalMove({
@@ -323,7 +327,7 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
         from,
         to,
         piece,
-        ruleCue: pieceRuleCues[piece.type],
+        ruleCue: cue ?? pieceRuleCues[piece.type],
         input,
       });
       errorTimer.current = window.setTimeout(() => {
@@ -438,8 +442,10 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
 
   const showHelpButton = open && help < 2 && !(m.kind === "movement" && m.guided);
   const nudgeHelp = showHelpButton && invalidStreak >= 3;
-  const listenText = result?.text || (!pending && (companionRetry || traceError || illegalMove || invalidStreak > 0) && message) || [m.instruction, companionPiece && companionCue(companionPiece),
-    tracing && companionPiece === "knight" && "The ribbon shows one jump, not extra moves.",
+  const awardLabels = lessonAwardLabels(awards);
+  const listenText = (result && narrateMoveResult(result, awardLabels)) || (!pending && (companionRetry || traceError || illegalMove || invalidStreak > 0) && message) ||
+    [showIntroduction && introduction, m.instruction, companionPiece && companionCue(companionPiece),
+    m.kind === "movement" && tracing && m.piece === "knight" && !m.guided && "The ribbon shows one jump, not extra moves.",
     help === 2 ? demonstration : help === 1 ? m.hint : ""].filter(Boolean).join(" ");
   const controls = !pending && !done && <div className="actions-row lesson-controls">
     {showHelpButton && <button className={`secondary${nudgeHelp ? " help-nudge" : ""}`} onClick={() => void askForHelp()}>
@@ -454,8 +460,8 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
 
   const celebration = done && <div className="success" data-journey={journey ? "true" : undefined} onPointerDown={startSwipe} onPointerUp={finishSwipe} onPointerCancel={() => { swipeStart.current = null; }}>
     <p className="eyebrow"><Icon name={awards?.knightKeepsake ? "trophy" : "check"} size={16} /> {journey?.insideStop ? "Marker complete" : "Stop complete"}</p>
-    <h3 ref={success} tabIndex={-1} aria-describedby={result ? "move-result-description" : undefined}>{vision ? `Marker placed on ${targets[0]}!` : awards?.knightKeepsake ? "Your first knight trophy!" : "Nicely explored!"}</h3>
-    {result && <MoveFeedback result={result} awards={awards} />}
+    <h3 ref={success} tabIndex={-1} aria-describedby={result ? moveResultDescription(awardLabels) : undefined}>{vision ? `Marker placed on ${targets[0]}!` : awards?.knightKeepsake ? "Your first knight trophy!" : "Nicely explored!"}</h3>
+    {result && <MoveFeedback result={result} awards={awardLabels} />}
     {vision && <p>Leave whenever you’re ready. Your markers count as practice.</p>}
     {journey ? journey.complete
       ? <><p className="journey-crossing">You’ve completed the recommended adventure.</p>

@@ -188,7 +188,7 @@ test("companion speech is opt-in and stops without stealing replay or board focu
   await button(page, "Listen").press("Enter");
   await expect(button(page, "Stop audio")).toBeFocused();
   expect((await speechCalls(page)).at(-1)).toContain("one L-shaped jump");
-  expect((await speechCalls(page)).at(-1)).toContain("not extra moves");
+  expect((await speechCalls(page)).at(-1)?.match(/not extra moves/g)).toHaveLength(1);
   await button(page, "Stop audio").press("Enter");
   await expect(button(page, "Listen")).toBeFocused();
   expect((await speechCalls(page)).at(-1)).toBe("cancel");
@@ -213,6 +213,12 @@ test("companion speech is opt-in and stops without stealing replay or board focu
   await expect(page.getByTestId("replay-guide")).toHaveCount(0);
   await expect(page.getByTestId("chess-companion")).toHaveAttribute("data-reaction", "normal");
   await expect(button(page, "Listen")).toBeVisible();
+
+  await button(page, "Back to worlds").press("Enter");
+  await open(page, "Knight's westward picnic");
+  await button(page, "Listen").press("Enter");
+  expect((await speechCalls(page)).at(-1)).toContain("hop to a picnic");
+  expect((await speechCalls(page)).at(-1)?.match(/not extra moves/g)).toHaveLength(1);
 });
 
 for (const stage of ["discovery", "destinations"] as const) {
