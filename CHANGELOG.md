@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Discard another tab's pending Daily Puzzles work after a confirmed backup replacement, even when the restored puzzle is identical. Previewing a backup leaves saved explorers unchanged.
+- Add three [Daily Puzzles](docs/DAILY_PUZZLES.md) under Practice: familiar boards, recent revisits, and learned rules on new boards when the explorer's history supports them, without letting a warm-up crowd out a due revisit when another familiar board is available. Show each board's progress, keep unfinished sets and saved hints across local days, offer today's set after rollover, discard stale answers after a profile reset, and allow unscored replay without moving the Daily adventure, Journey, or Vision.
 - Add untimed Practice Playground sets from recent difficulty, due recall or a favorite world, piece or skill. Save an explorer's checkpoint and truthful attempt evidence together without moving Adventure, Daily or Vision. Backups with Practice progress need a Practice-aware build.
 - Show what changed after a lesson move with illustrated captures, lit markers and traced paths. Give rule-specific retries, including the starting piece when notation is ambiguous, and read the current hint or demonstration on request. Show new keepsakes only after they are saved; silent and reduced-motion play keep the same result and stopping choices.
 - Open the journey map at the saved stop with a winding illustrated trail, world landmarks and bridges, a buddy marking the current place, and flowers and lanterns for progress. Browse the full numbered route and return directly to the saved stop without changing progress.

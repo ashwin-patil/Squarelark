@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { beginVision, continueJourney, createProfile, deleteProfile, emptyState, ensureAdventure, exportBackup, finishJourneyOuting, importBackup, introduce, loadLearning, migrate, practice, recordEvent, renameProfile, replayJourney, resetProfile, retainHelp, saveLearning, setNotationStage, setVisionCoordinates, setVisionOrientation, validateState, weekKey, type LearningState, type RecordInput } from "../../src/learning";
+import { beginVision, continueJourney, createProfile, deleteProfile, emptyState, ensureAdventure, ensureDailyPuzzles, exportBackup, finishJourneyOuting, importBackup, introduce, loadLearning, migrate, practice, recordEvent, renameProfile, replayJourney, resetProfile, retainHelp, saveLearning, setNotationStage, setVisionCoordinates, setVisionOrientation, validateState, weekKey, type LearningState, type RecordInput } from "../../src/learning";
 import { catalog, dailyCatalog, dailyKinds, kinds, missionById, movementActivities, pieceTeachingOrder, skills, visionRoundIds, worldDefinitions } from "../../src/engine";
 import { foundationTopics, pieceTopics, recommend } from "../../src/curriculum";
 import { classicPositionFor, classicStops, isVisionJourneyStop, journeyStops, journeyWorld, stopsFor } from "../../src/journey";
@@ -731,6 +731,43 @@ describe("saved explorer compatibility", () => {
 });
 
 describe("storage, migration and backups", () => {
+  it("SQ-13 AC-02: discards pre-restore puzzle actions even when the backup pins the same board", async () => {
+    const state = scout();
+    const id = state.activeId!;
+    const day = "2028-02-28";
+    const seeded = createProfile(resetProfile(state, id), "Fern", "fox");
+    const before = await saveLearning(ensureDailyPuzzles({ ...seeded, activeId: id }, id, day));
+    const backup = exportBackup(before);
+    const profile = learner(before);
+    const puzzle = { day, position: 0 } as const;
+    const activityId = profile.puzzles![day].steps[0].activityId;
+    const pending = event(activityId, "old-tab", { puzzle, puzzleResetId: profile.journey.resetId });
+    const later = await saveLearning(recordEvent(before, id, { ...pending, id: "another-answer" }));
+    const preview = importBackup(backup, later.revision);
+    expect(preview).toEqual({ ...before, revision: later.revision });
+    expect(await loadLearning()).toEqual(later);
+
+    await saveLearning(preview, { replaceProfiles: true });
+    const latest = await loadLearning();
+    expect(() => recordEvent(latest, id, pending)).toThrow("This set has changed");
+    expect(() => retainHelp(latest, id, activityId, "hinted", { ...puzzle, resetId: pending.puzzleResetId }))
+      .toThrow("This set has changed");
+    const markers = latest.profiles.map(p => p.journey.resetId);
+    expect(new Set(markers).size).toBe(2);
+    expect(latest).toEqual({
+      ...preview, revision: later.revision + 1,
+      profiles: preview.profiles.map((p, index) => {
+        expect(markers[index]).toBeDefined();
+        expect(markers[index]).not.toBe(p.journey.resetId);
+        return { ...p, journey: { ...p.journey, resetId: markers[index] } };
+      }),
+    });
+    const resumed = await saveLearning(recordEvent(latest, id, {
+      ...pending, id: "fresh-answer", puzzleResetId: learner(latest).journey.resetId,
+    }));
+    expect(learner(resumed).puzzles![day].solvedEventIds).toEqual(["fresh-answer"]);
+  });
+
   it("round-trips Unicode backups at the byte limit and rejects larger exports and imports without changing state", () => {
     let state = scout();
     state = renameProfile(state, state.activeId!, "Zoë 🦉", "owl");

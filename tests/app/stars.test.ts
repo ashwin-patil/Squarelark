@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { recommend } from "../../src/curriculum";
 import { recallFor } from "../../src/recall";
 import {
-  beginPractice, createProfile, ensureAdventure, exportBackup, importBackup, loadLearning, migrate, recordEvent, resetProfile, retainHelp,
+  beginPractice, createProfile, ensureAdventure, ensureDailyPuzzles, exportBackup, importBackup, loadLearning, migrate, recordEvent, resetProfile, retainHelp,
   rankFor, saveEvent, saveLearning, starsFor, type LearningState, type RecordInput,
 } from "../../src/learning";
 import { saves, seedProgress } from "../fixtures/progress";
@@ -170,6 +170,59 @@ describe("AC-02: saved rewards", () => {
     const saved = await saveEvent(state, "fern", solve("fresh"));
     expect(saved.newAwards.map(a => a.reason)).toEqual(["completion", "independent"]);
     expect(totals(await loadLearning()).lifetime).toBe(10);
+  });
+
+  it("pays each pinned puzzle day once on its final solve, even when two sets are solved tomorrow", async () => {
+    let state = explorer();
+    const id = state.activeId!;
+    for (const day of [start, returning.today]) {
+      state = await saveLearning(ensureDailyPuzzles(state, id, day));
+      const set = state.profiles[0].puzzles![day];
+      for (const position of [0, 1, 2] as const) {
+        const activityId = set.steps[position].activityId, puzzle = { day, position };
+        if (position === 1) state = await saveLearning(retainHelp(state, id, activityId, "hinted", puzzle));
+        const input = { ...solve(`${day}-${position}`, activityId, `${returning.today}T10:00:00`), puzzle };
+        const saved = await saveEvent(state, id, input);
+        state = saved.state;
+        expect(saved.newAwards.filter(a => a.reason === "daily-set")).toEqual(position === 2
+          ? [{ reason: "daily-set", subject: day, eventId: input.id, points: 15, localDate: returning.today }] : []);
+        expect(await saveEvent(state, id, input)).toEqual({ state, newAwards: [] });
+      }
+    }
+    const restored = importBackup(exportBackup(await loadLearning()), state.revision);
+    expect(totals(restored).daily).toBe(0);
+    expect(totals(restored).awards.filter(a => a.reason === "daily-set").map(a => a.subject)).toEqual([start, returning.today]);
+    restored.profiles[0].stars.awards.find(a => a.reason === "daily-set")!.subject = returning.today;
+    expect(() => importBackup(JSON.stringify({ format: "squarelark-backup", version: 1, state: restored }), 0)).toThrow(/award evidence/i);
+  });
+
+  it("does not acknowledge a different puzzle as a durable retry", async () => {
+    const state = explorer(), id = state.activeId!;
+    const saved = await saveLearning(ensureDailyPuzzles(state, id, start));
+    const input = { ...solve("one", "square-01"), puzzle: { day: start, position: 0 as const } };
+    const completed = await saveEvent(saved, id, input);
+    await expect(saveEvent(completed.state, id, { ...input, puzzle: { day: returning.today, position: 0 } }))
+      .rejects.toThrow(/already in use/i);
+    expect(await loadLearning()).toEqual(completed.state);
+  });
+
+  it("requires three post-upgrade puzzle solves, not just a migrated final step or a second set tag", () => {
+    const state = explorer(), id = state.activeId!;
+    const opened = ensureDailyPuzzles(state, id, start);
+    const first = { day: start, position: 0 } as const;
+    const tagged = { puzzle: first, starEvidence: { dailySet: { day: start, position: 1 as const } } };
+    const one = play(opened, "square-01", visit, { puzzle: first });
+    const { stars, ...legacy } = one.profiles[0];
+    expect(stars.awards).toHaveLength(1);
+    const upgraded = migrate({ ...one, version: 6, profiles: [legacy] });
+    const two = play(upgraded, "place-01", returning, { puzzle: { day: start, position: 1 } });
+    const three = play(two, "place-02", returning, { puzzle: { day: start, position: 2 } });
+    expect(totals(importBackup(exportBackup(three), 0)).lifetime).toBe(20);
+    expect(three.profiles[0].puzzles![start].cursor).toBe(3);
+    expect(() => play(opened, "square-01", visit, tagged)).toThrow(/daily/i);
+    const backup = JSON.parse(exportBackup(one));
+    backup.state.profiles[0].history[0].starEvidence = tagged.starEvidence;
+    expect(() => importBackup(JSON.stringify(backup), 0)).toThrow(/daily/i);
   });
 
   it("resumes a v6 Practice checkpoint without paying for the earlier solve", async () => {

@@ -11,7 +11,7 @@ type Props = {
   profile?: Learner;
   state: LearningState;
   temporary: boolean;
-  onStore: (change: (s: LearningState) => LearningState) => Promise<boolean>;
+  onStore: (change: (s: LearningState) => LearningState, options?: { replaceProfiles: boolean }) => Promise<boolean>;
   onProfiles: () => void;
   onJournal: () => void;
   onCastle: () => void;
@@ -83,7 +83,7 @@ export default function GrownUps({ profile: p, state, temporary, onStore, onProf
       if (action.kind === "restore") return action.backup;
       if (!p) throw new Error("Choose an explorer first.");
       return action.kind === "reset" ? resetProfile(current, p.id) : deleteProfile(current, p.id);
-    });
+    }, { replaceProfiles: action.kind === "restore" });
     if (!ok) return;
     setConfirm(null); setSkips([]);
     if (action.kind === "restore" || action.kind === "delete") { onReplaced(); return; }
