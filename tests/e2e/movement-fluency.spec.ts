@@ -74,6 +74,7 @@ test("SQ-17 AC-02: flip a crowded Black pawn board and revise a keyboard answer 
   await openBoard(page, /Chess Playground/, name);
   await expect(page.getByTestId("answer-arrow")).toHaveCount(0);
   await button(page, "Get a hint").tap();
+  await expect(page.getByText(/The pawn can stop on the empty square ahead/)).toBeVisible();
   await page.reload();
   await openBoard(page, /Chess Playground/, name);
   await expect(page.getByText(/The pawn can stop on the empty square ahead/)).toBeVisible();
