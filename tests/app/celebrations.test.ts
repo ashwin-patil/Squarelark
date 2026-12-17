@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { celebrationsFor } from "../../src/celebrations";
 import {
-  createProfile, exportBackup, importBackup, loadLearning, resetProfile, saveEvent, saveLearning,
+  createProfile, deleteProfile, exportBackup, importBackup, loadLearning, resetProfile, saveEvent, saveLearning, savePrizeViewed,
   type LearningState, type RecordInput,
 } from "../../src/learning";
 import { explorer, returning, start } from "../fixtures/recall";
@@ -13,7 +13,7 @@ const solve = (id: string, localTime = `${start}T12:00:00`, options: Partial<Rec
 });
 const active = (state: LearningState) => state.profiles.find(p => p.id === state.activeId)!;
 const save = async (state: LearningState, input: RecordInput) => (await saveEvent(state, active(state).id, input)).state;
-const rewards = (state: LearningState, viewed?: ReadonlySet<string>) => celebrationsFor(active(state), viewed);
+const rewards = (state: LearningState) => celebrationsFor(active(state));
 
 describe("SQ-15 AC-01: daily prizes and personal best", () => {
   beforeEach(async () => {
@@ -64,7 +64,9 @@ describe("SQ-15 AC-01: daily prizes and personal best", () => {
     const later = await save(saved, solve("next", `${returning.today}T09:00:00`));
     const next = rewards(later).dailyPrizes[1];
     expect(rewards(later)).toMatchObject({ dailyPrizes: [earned, next], unviewedPrizes: [earned, next] });
-    expect(rewards(await loadLearning(), new Set([earned.id]))).toEqual({
+    const viewed = await savePrizeViewed(later, active(later).id, earned.id, active(later).journey.resetId);
+    expect(await savePrizeViewed(viewed, active(viewed).id, earned.id, active(viewed).journey.resetId)).toEqual(viewed);
+    expect(rewards(await loadLearning())).toEqual({
       bestStreak: 2, dailyPrizes: [earned, next], unviewedPrizes: [next],
     });
   });
@@ -104,22 +106,72 @@ describe("SQ-15 AC-01: daily prizes and personal best", () => {
   it("keeps profiles separate and rebuilds earned prizes from a restored backup after reset", async () => {
     let state = await save(await saveLearning(explorer()), solve("same-attempt-id"));
     const first = active(state);
+    const firstRewards = celebrationsFor(first);
+    const firstPrize = firstRewards.dailyPrizes[0];
+    state = await savePrizeViewed(state, first.id, firstPrize.id, first.journey.resetId);
     state = await saveLearning(createProfile(state, "Fern", "frog"));
     state = await save(state, solve("same-attempt-id"));
     const second = active(state);
-    const firstRewards = celebrationsFor(first), secondRewards = celebrationsFor(second);
+    const secondRewards = celebrationsFor(second);
     expect(secondRewards.dailyPrizes[0].cosmeticId).toBe(firstRewards.dailyPrizes[0].cosmeticId);
-    expect(celebrationsFor(second, new Set([firstRewards.dailyPrizes[0].id]))).toEqual(secondRewards);
+    await expect(savePrizeViewed(state, second.id, firstPrize.id, second.journey.resetId)).rejects.toThrow(/earned/i);
 
     const backup = exportBackup(state);
+    state = await savePrizeViewed(state, second.id, secondRewards.dailyPrizes[0].id, second.journey.resetId);
     state = await saveLearning(resetProfile(state, first.id));
     expect(celebrationsFor(state.profiles.find(p => p.id === first.id)!)).toEqual({
       bestStreak: 0, dailyPrizes: [], unviewedPrizes: [],
     });
-    expect(rewards(state)).toEqual(secondRewards);
+    expect(rewards(state).unviewedPrizes).toEqual([]);
+    state = await saveLearning(deleteProfile(state, first.id));
+    expect(state.profiles.map(p => p.id)).toEqual([second.id]);
+    expect(rewards(state).unviewedPrizes).toEqual([]);
     await saveLearning(importBackup(backup, state.revision), { replaceProfiles: true });
     const restored = await loadLearning();
-    expect(celebrationsFor(restored.profiles.find(p => p.id === first.id)!)).toEqual(firstRewards);
+    expect(celebrationsFor(restored.profiles.find(p => p.id === first.id)!)).toEqual({
+      ...firstRewards, unviewedPrizes: [],
+    });
     expect(rewards(restored)).toEqual(secondRewards);
+  });
+
+  it("rejects forged or duplicate receipts in backups and accepts a v7 backup without receipts", async () => {
+    const state = await save(await saveLearning(explorer()), solve("first"));
+    const backup = exportBackup(state);
+    expect(rewards(importBackup(backup, state.revision))).toEqual(rewards(state));
+    const earned = rewards(state).dailyPrizes[0];
+    for (const ids of [["unknown"], [earned.id, earned.id]]) {
+      const envelope = JSON.parse(backup);
+      envelope.state.profiles[0].viewedPrizeIds = ids;
+      expect(() => importBackup(JSON.stringify(envelope), state.revision)).toThrow(/daily prize receipt/i);
+    }
+  });
+
+  it("keeps a failed acknowledgement pending, then allows a retry but rejects stale tabs", async () => {
+    const state = await save(await saveLearning(explorer()), solve("first"));
+    const p = active(state), prize = rewards(state).dailyPrizes[0];
+    const acknowledge = (current: LearningState) => savePrizeViewed(current, p.id, prize.id, p.journey.resetId);
+    const put = vi.spyOn(IDBObjectStore.prototype, "put").mockImplementationOnce(() => {
+      throw new DOMException("Storage full", "QuotaExceededError");
+    });
+    try { await expect(acknowledge(state)).rejects.toMatchObject({ name: "QuotaExceededError" }); }
+    finally { put.mockRestore(); }
+    expect(rewards(await loadLearning()).unviewedPrizes).toEqual([prize]);
+    const saved = await acknowledge(state);
+    await expect(acknowledge(state)).rejects.toThrow(/another tab/i);
+    expect(await acknowledge(saved)).toEqual(saved);
+  });
+
+  it.each(["reset", "restore"] as const)("rejects an old reveal after %s even with the latest revision and same prize ID", async operation => {
+    const input = solve("first");
+    const original = await save(await saveLearning(explorer()), input);
+    const profile = active(original), prize = rewards(original).dailyPrizes[0];
+    const replacement = operation === "reset"
+      ? await save(await saveLearning(resetProfile(original, profile.id)), input)
+      : await saveLearning(importBackup(exportBackup(original), original.revision), { replaceProfiles: true });
+    expect(rewards(replacement).unviewedPrizes.map(p => p.id)).toEqual([prize.id]);
+    await expect(savePrizeViewed(replacement, profile.id, prize.id, profile.journey.resetId)).rejects.toThrow(/changed/i);
+    expect(await loadLearning()).toEqual(replacement);
+    const saved = await savePrizeViewed(replacement, profile.id, prize.id, active(replacement).journey.resetId);
+    expect(rewards(saved).unviewedPrizes).toEqual([]);
   });
 });

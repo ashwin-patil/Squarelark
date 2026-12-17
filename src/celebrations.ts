@@ -11,7 +11,7 @@ type DailyPrize = {
   cosmeticId: typeof cosmetics[number];
 };
 
-export function celebrationsFor(profile: Learner, viewed?: ReadonlySet<string>) {
+export function celebrationsFor(profile: Learner) {
   const practiceDays = new Map<string, string | undefined>();
   for (const event of profile.history) {
     if (isParentVision(event.activityId)) continue;
@@ -34,5 +34,6 @@ export function celebrationsFor(profile: Learner, viewed?: ReadonlySet<string>) 
     const cosmeticIndex = ((day % cosmetics.length) + cosmetics.length) % cosmetics.length;
     dailyPrizes.push({ id: JSON.stringify([profile.id, localDate, eventId]), localDate, eventId, cosmeticId: cosmetics[cosmeticIndex] });
   }
-  return { bestStreak, dailyPrizes, unviewedPrizes: dailyPrizes.filter(prize => !viewed?.has(prize.id)) };
+  const viewed = new Set(profile.viewedPrizeIds);
+  return { bestStreak, dailyPrizes, unviewedPrizes: dailyPrizes.filter(prize => !viewed.has(prize.id)) };
 }

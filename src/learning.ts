@@ -6,6 +6,7 @@ import { classicPositionFor, classicStops, isVisionJourneyStop, stopsFor } from 
 import { dailyPuzzlesSchema, dailyPuzzleSetFor, puzzleProvenanceSchema, savedPuzzleSetFor, strongestHelp, validateDailyPuzzles, type DailyPuzzleSet, type PuzzleProvenance } from "./dailyPuzzles";
 import { isCurrentPracticeTurn, practiceCheckpoint, type PracticeTurn } from "./practice";
 import { awardDetails, earnedStars, emptyStars, starEvidenceSchema, starsSchema, validateStars } from "./stars";
+import { celebrationsFor } from "./celebrations";
 export { rankFor, starsFor, type StarAward } from "./stars";
 
 const assistance = z.enum(["independent", "hinted", "demonstrated"]);
@@ -77,7 +78,7 @@ const previousV6StateSchema = previousV5StateSchema.extend({
   version: z.literal(6), profiles: z.array(previousV6ProfileSchema),
 });
 const profileSchema = previousV6ProfileSchema.extend({
-  history: z.array(eventSchema), stars: starsSchema,
+  history: z.array(eventSchema), stars: starsSchema, viewedPrizeIds: z.array(z.string().min(1)).optional(),
 });
 const stateSchema = previousV6StateSchema.extend({
   version: z.literal(7), profiles: z.array(profileSchema),
@@ -298,6 +299,12 @@ export function validateState(input: unknown): LearningState {
       }
     }
     validateStars(p);
+    if (p.viewedPrizeIds?.length) {
+      const earned = new Set(celebrationsFor(p).dailyPrizes.map(prize => prize.id));
+      if (!unique(p.viewedPrizeIds) || p.viewedPrizeIds.some(id => !earned.has(id))) {
+        throw new Error("Invalid daily prize receipt.");
+      }
+    }
   }
   return state;
 }
@@ -332,7 +339,7 @@ export function deleteProfile(state: LearningState, id: string) {
 }
 export function resetProfile(state: LearningState, id: string) {
   return updateProfile(state, id, p => ({ ...p, completed: {}, pendingHelp: {}, history: [], introduced: [], badges: [], milestones: [],
-    adventure: null, practice: undefined, puzzles: undefined, vision: { ...p.vision, round: null },
+    adventure: null, practice: undefined, puzzles: undefined, viewedPrizeIds: undefined, vision: { ...p.vision, round: null },
     journey: { ...emptyJourney(), resetId: crypto.randomUUID() }, stars: emptyStars() }));
 }
 export function setVisionOrientation(state: LearningState, id: string, orientation: Orientation) {
@@ -700,4 +707,19 @@ export async function saveEvent(state: LearningState, profileId: string, input: 
     return next;
   });
   return { state: saved, newAwards };
+}
+
+// Use the reset ID captured when the prize was shown, not the latest profile's reset ID.
+export async function savePrizeViewed(state: LearningState, profileId: string, prizeId: string, resetId: string | undefined) {
+  return commitLearning(state.revision, current => {
+    const profile = current.profiles.find(p => p.id === profileId);
+    if (!profile) throw new Error("Explorer no longer exists.");
+    if (profile.journey.resetId !== resetId) throw new Error("This explorer's progress has changed. Reopen Treasure.");
+    const viewed = profile.viewedPrizeIds ?? [];
+    if (viewed.includes(prizeId)) return current;
+    if (!celebrationsFor(profile).dailyPrizes.some(prize => prize.id === prizeId)) {
+      throw new Error("This daily prize has not been earned by this explorer.");
+    }
+    return updateProfile(current, profileId, p => ({ ...p, viewedPrizeIds: [...viewed, prizeId] }));
+  });
 }
