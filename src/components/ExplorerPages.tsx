@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { badgeCriteria, catalog, challengeTopics, missionById, skillName, skills, towerFor, towerTrails, visionRoundSize, worldDefinitions, type Kind, type Mission } from "../engine";
 import { foundationTopics, pieceTopics } from "../curriculum";
 import { boardSquares, isDark, squares, type Orientation } from "../game";
 import { localDate, milestoneRules, practice, type Learner, type LearningEvent } from "../learning";
+import type { DailyPuzzleSet } from "../dailyPuzzles";
 import { CoordinateLabelsToggle, firstKnight, Icon, OrientationPicker, PieceArt, titleCase } from "./FieldGuide";
 export { JourneyMap } from "./journey-map/JourneyMap";
 
@@ -141,6 +142,54 @@ export function Daily({ profile, onStart, onWorlds }: { profile: Learner; onStar
         <ol className="trail-overview">{a.missionIds.map((id, i) => <li key={`${id}-${i}`}><span>{i < a.cursor ? <Icon name="check" size={16} /> : i + 1}</span><div><strong>{missionById(id).title}</strong>
           <small>{i < a.cursor ? "Explored" : i === a.cursor ? "Up next" : "Ahead"}</small></div></li>)}</ol>
       </aside></div>}</>;
+}
+
+export function Puzzles({ set, paused, onStart, onToday, onBack }: {
+  set: DailyPuzzleSet | undefined; paused: boolean;
+  onStart: (replay: boolean) => void; onToday: () => void; onBack: () => void;
+}) {
+  const [today, setToday] = useState(localDate);
+  useEffect(() => {
+    const refresh = () => setToday(localDate());
+    const interval = window.setInterval(refresh, 1000);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, []);
+  const complete = set?.cursor === 3;
+  const labels = { starter: "Board practice", "warm-up": "Warm-up", detective: "Detective revisit", transfer: "Try it on a new board" };
+  return <><PageTitle eyebrow="Three little challenges" title="Daily Puzzles">
+    A quick board break, separate from Daily adventure. Leave anytime and pick up where you stopped.
+  </PageTitle>{set ? <div className="spread">
+    <section className="paper">
+      <h2>{complete ? "Puzzles complete!" : "Your puzzle set"}</h2>
+      <p className="progress-label">{set.cursor} of 3 solved · Set date <time dateTime={set.localDate}>{set.localDate}</time></p>
+      <p className="lede">{complete ? "Replay these boards for fun. Replays do not change your saved progress." :
+        set.localDate !== today ? "This is your saved set from another day. Finish it at your own pace." :
+        "Try one puzzle at a time. Hints are there if you want them."}</p>
+      <div className="actions-row">
+        <button className="primary" disabled={paused} onClick={() => onStart(complete)}>
+          {complete ? "Replay puzzles" : set.cursor ? "Resume puzzles" : "Start puzzles"} <Icon name="arrow" size={16} />
+        </button>
+        {complete && set.localDate !== today &&
+          <button className="secondary" disabled={paused} onClick={onToday}>Open today’s puzzle set</button>}
+      </div>
+    </section>
+    <aside className="field-note"><h2>Three boards</h2><ol className="trail-overview" role="list">
+      {set.steps.map(({ activityId, purpose }, i) => <li key={activityId} aria-current={i === set.cursor ? "step" : undefined}>
+        <span>{i < set.cursor ? <Icon name="check" size={16} /> : i + 1}</span>
+        <div><strong>{labels[purpose]}</strong><small>{missionById(activityId).title}</small>
+          <small>{i < set.cursor ? "Solved" : i === set.cursor ? "Up next" : "Ahead"}</small></div>
+      </li>)}
+    </ol></aside>
+  </div> : <div className="paper">{paused
+    ? <p>Resume play in grown-up settings to open this explorer’s puzzles.</p>
+    : <button className="primary" onClick={onToday}>Open today’s puzzle set</button>}</div>}
+  <button className="back-action section-gap" onClick={onBack}>Back to practice</button></>;
 }
 
 function CastleArt({ towers, pennant, lights }: { towers: number; pennant: boolean; lights: number }) {

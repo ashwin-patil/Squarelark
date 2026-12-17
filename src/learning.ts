@@ -3,6 +3,7 @@ import { dailyCatalog, dailyKinds, isGuided, isParentVision, isVision, kinds, mi
 import { orientations, type Orientation } from "./game";
 import { notationStages, notationTopic, type NotationStage } from "./notation";
 import { classicPositionFor, classicStops, isVisionJourneyStop, stopsFor } from "./journey";
+import { dailyPuzzlesSchema, dailyPuzzleSetFor, puzzleProvenanceSchema, savedPuzzleSetFor, validateDailyPuzzles, type DailyPuzzleSet, type PuzzleProvenance } from "./dailyPuzzles";
 import { isCurrentPracticeTurn, practiceCheckpoint, type PracticeTurn } from "./practice";
 
 const assistance = z.enum(["independent", "hinted", "demonstrated"]);
@@ -21,8 +22,10 @@ const previousEventSchema = z.strictObject({
 });
 const diagnostic = z.enum(["wrong-answer", "bad-trace", "illegal-move", "progress", "unsolved", "solved"]);
 type PracticeDiagnostic = Exclude<z.infer<typeof diagnostic>, "solved">;
-const eventSchema = previousEventSchema.extend({ diagnostic: diagnostic.optional() });
-const currentEventSchema = eventSchema.extend({ practiceSetId: z.uuid().optional() });
+const previousDiagnosticEventSchema = previousEventSchema.extend({ diagnostic: diagnostic.optional() });
+const currentEventSchema = previousDiagnosticEventSchema.extend({
+  puzzle: puzzleProvenanceSchema.optional(), practiceSetId: z.uuid().optional(),
+});
 const badgeSchema = z.strictObject({ id: z.string(), evidence: z.array(z.string()).min(3), awardedAt: z.string().datetime() });
 const adventureSchema = z.strictObject({
   id: z.string().min(1), localDate: dateKey, missionIds: z.array(z.string()).min(4).max(5),
@@ -52,13 +55,14 @@ const previousV4StateSchema = z.strictObject({
   version: z.literal(4), revision: z.number().int().nonnegative(), activeId: z.string().nullable(),
   profiles: z.array(previousV4ProfileSchema),
 });
-const previousV5ProfileSchema = previousV4ProfileSchema.extend({ history: z.array(eventSchema) });
+const previousV5ProfileSchema = previousV4ProfileSchema.extend({ history: z.array(previousDiagnosticEventSchema) });
 const previousV5StateSchema = previousV4StateSchema.extend({
   version: z.literal(5), profiles: z.array(previousV5ProfileSchema),
 });
 const profileSchema = previousV5ProfileSchema.extend({
   history: z.array(currentEventSchema),
   practice: practiceCheckpoint.optional(),
+  puzzles: dailyPuzzlesSchema.optional(),
   journey: journeySchema.extend({
     classicThroughRun: z.number().int().nonnegative().optional(),
     resetId: z.uuid().optional(),
@@ -181,6 +185,7 @@ export function validateState(input: unknown): LearningState {
     for (const e of p.history) {
       const mission = missionById(e.activityId);
       if (e.practiceSetId && (e.journeyPosition !== undefined || e.vision)) throw new Error("Mixed Practice evidence.");
+      if (e.puzzle && e.practiceSetId) throw new Error("An attempt cannot belong to both Daily Puzzles and Practice.");
       if (e.diagnostic && (e.diagnostic === "solved" ? e.outcome !== "completed" :
         e.outcome !== "practice" || !supportsPractice(mission, e.diagnostic))) throw new Error("Invalid attempt diagnostic.");
       if (isVision(e.activityId) !== !!e.vision) throw new Error("Missing or unexpected vision evidence.");
@@ -205,7 +210,7 @@ export function validateState(input: unknown): LearningState {
       if (p.adventure.cursor > p.adventure.missionIds.length) throw new Error("Invalid adventure cursor.");
       for (const id of p.adventure.missionIds) missionById(id);
       for (const id of p.adventure.missionIds.slice(0, p.adventure.cursor)) {
-        if (!p.history.some(e => e.sessionId === p.adventure!.id && e.activityId === id && e.outcome === "completed")) throw new Error("Adventure cursor has no completion evidence.");
+        if (!p.history.some(e => !e.puzzle && e.sessionId === p.adventure!.id && e.activityId === id && e.outcome === "completed")) throw new Error("Adventure cursor has no completion evidence.");
       }
     }
     if (p.practice) {
@@ -217,6 +222,7 @@ export function validateState(input: unknown): LearningState {
       }
     }
     validateJourney(p);
+    validateDailyPuzzles(p);
     const round = p.vision.round;
     if (round) {
       const finished = p.history.filter(e => e.vision?.roundId === round.id && e.outcome === "completed").map(e => e.activityId);
@@ -258,7 +264,8 @@ export function deleteProfile(state: LearningState, id: string) {
 }
 export function resetProfile(state: LearningState, id: string) {
   return updateProfile(state, id, p => ({ ...p, completed: {}, pendingHelp: {}, history: [], introduced: [], badges: [], milestones: [],
-    adventure: null, practice: undefined, vision: { ...p.vision, round: null }, journey: { ...emptyJourney(), resetId: crypto.randomUUID() } }));
+    adventure: null, practice: undefined, puzzles: undefined, vision: { ...p.vision, round: null },
+    journey: { ...emptyJourney(), resetId: crypto.randomUUID() } }));
 }
 export function setVisionOrientation(state: LearningState, id: string, orientation: Orientation) {
   return updateProfile(state, id, p => ({ ...p, vision: { ...p.vision, orientation } }));
@@ -278,14 +285,38 @@ export function beginVision(state: LearningState, id: string): LearningState {
   });
 }
 const helpRank: Assistance[] = ["independent", "hinted", "demonstrated"];
-export function retainHelp(state: LearningState, id: string, activityId: string, mode: Assistance, turn?: PracticeTurn) {
+const strongestHelp = (...modes: (Assistance | undefined)[]) =>
+  helpRank[Math.max(0, ...modes.map(mode => helpRank.indexOf(mode ?? "independent")))];
+
+export function puzzleHelp(profile: Learner, activityId: string, puzzle: PuzzleProvenance) {
+  const set = profile.puzzles?.[puzzle.day];
+  return strongestHelp(profile.pendingHelp[activityId],
+    set?.cursor === puzzle.position ? set.pendingHelp : undefined);
+}
+
+function currentPuzzle(profile: Learner, activityId: string, { day, position }: PuzzleProvenance, resetId?: string) {
+  const set = profile.puzzles?.[day];
+  if (resetId !== profile.journey.resetId || set?.cursor !== position || set.steps[position].activityId !== activityId) {
+    throw new Error("This set has changed. Return to Daily Puzzles.");
+  }
+  return set;
+}
+
+export function retainHelp(state: LearningState, id: string, activityId: string, mode: Assistance,
+  turn?: PracticeTurn | (PuzzleProvenance & { resetId?: string })) {
   missionById(activityId);
   return updateProfile(state, id, p => {
     if (p.settings.paused) throw new Error("This explorer is paused in grown-up settings.");
-    if (turn && !isCurrentPracticeTurn(p.practice, turn, activityId)) throw new Error("This Practice set has changed. Return to Practice.");
-    return { ...p, pendingHelp: { ...p.pendingHelp,
-      [activityId]: helpRank[Math.max(helpRank.indexOf(p.pendingHelp[activityId] ?? "independent"), helpRank.indexOf(mode))],
-    } };
+    if (turn && !("day" in turn) && !isCurrentPracticeTurn(p.practice, turn, activityId)) {
+      throw new Error("This Practice set has changed. Return to Practice.");
+    }
+    const puzzle = turn && "day" in turn ? turn : undefined;
+    const help = strongestHelp(p.pendingHelp[activityId], mode);
+    if (!puzzle) return { ...p, pendingHelp: { ...p.pendingHelp, [activityId]: help } };
+    const set = currentPuzzle(p, activityId, puzzle, puzzle.resetId);
+    const pinnedHelp = strongestHelp(help, set.pendingHelp);
+    return { ...p, pendingHelp: { ...p.pendingHelp, [activityId]: pinnedHelp },
+      puzzles: { ...p.puzzles, [puzzle.day]: { ...set, pendingHelp: pinnedHelp === "independent" ? undefined : pinnedHelp } } };
   });
 }
 export function introduce(state: LearningState, id: string, introduced: Kind[]) {
@@ -320,6 +351,14 @@ export function ensureAdventure(state: LearningState, id: string, today = localD
       adventure: { id: crypto.randomUUID(), localDate: today, missionIds, cursor: 0, introducedKind: nextKind } };
   });
 }
+export function ensureDailyPuzzles(state: LearningState, id: string, today = localDate(), sessionId?: string): LearningState {
+  return updateProfile(state, id, profile => {
+    if (profile.settings.paused) throw new Error("This explorer is paused in grown-up settings.");
+    const saved = profile.puzzles ?? {};
+    const set = dailyPuzzleSetFor(profile, saved, today, sessionId);
+    return saved[set.localDate] === set ? profile : { ...profile, puzzles: { ...saved, [set.localDate]: set } };
+  });
+}
 export function beginPractice(state: LearningState, id: string, activityIds: string[]) {
   return updateProfile(state, id, p => {
     if (p.settings.paused) throw new Error("This explorer is paused in grown-up settings.");
@@ -329,13 +368,23 @@ export function beginPractice(state: LearningState, id: string, activityIds: str
 export type RecordInput = {
   id: string; activityId: string; sessionId: string; assistance: Assistance; outcome: "completed" | PracticeDiagnostic;
   now?: Date; adventureId?: string; visionRoundId?: string; visionMode?: "round" | "parent"; journeyPosition?: number;
+  puzzle?: PuzzleProvenance;
+  puzzleResetId?: string;
   practice?: PracticeTurn;
 };
 export function recordEvent(state: LearningState, profileId: string, input: RecordInput): LearningState {
   const mission = missionById(input.activityId), now = input.now ?? new Date();
   return updateProfile(state, profileId, p => {
-    if (input.practice && p.practice?.id !== input.practice.id) throw new Error("This Practice set has changed. Return to Practice.");
-    if (p.history.some(e => e.id === input.id)) return p;
+    if (input.practice && (p.practice?.id !== input.practice.id || input.puzzle)) throw new Error("This Practice set has changed. Return to Practice.");
+    const prior = p.history.find(e => e.id === input.id);
+    if (prior) {
+      if ((prior.puzzle || input.puzzle) && (prior.puzzle?.day !== input.puzzle?.day ||
+        prior.puzzle?.position !== input.puzzle?.position || prior.activityId !== input.activityId ||
+        prior.sessionId !== input.sessionId || prior.diagnostic !== (input.outcome === "completed" ? "solved" : input.outcome))) {
+        throw new Error("This Daily Puzzles attempt ID is already in use.");
+      }
+      return p;
+    }
     if (p.settings.paused) throw new Error("This explorer is paused in grown-up settings.");
     if (input.practice && (!isCurrentPracticeTurn(p.practice, input.practice, mission.id) ||
       input.adventureId || input.journeyPosition !== undefined || input.visionRoundId || input.visionMode)) {
@@ -343,6 +392,31 @@ export function recordEvent(state: LearningState, profileId: string, input: Reco
     }
     if (input.outcome !== "completed" && !supportsPractice(mission, input.outcome)) throw new Error("Invalid attempt diagnostic.");
     if (input.adventureId && (p.adventure?.id !== input.adventureId || p.adventure.missionIds[p.adventure.cursor] !== mission.id)) throw new Error("This adventure has changed. Return to Today.");
+    const activityHelp = p.pendingHelp[mission.id];
+    const effectiveHelp = isGuided(mission) ? "demonstrated" : strongestHelp(input.assistance,
+      input.puzzle ? puzzleHelp(p, mission.id, input.puzzle) : activityHelp);
+    let updatedPuzzles = p.puzzles;
+    if (input.puzzle) {
+      const { day, position } = puzzleProvenanceSchema.parse(input.puzzle);
+      const set = currentPuzzle(p, mission.id, input.puzzle, input.puzzleResetId);
+      if (input.adventureId ||
+        input.journeyPosition !== undefined || input.visionRoundId || input.visionMode || input.sessionId === p.adventure?.id) {
+        throw new Error("This set has changed. Return to Daily Puzzles.");
+      }
+      if (input.outcome === "completed") {
+        const cursor: DailyPuzzleSet["cursor"] = position === 0 ? 1 : position === 1 ? 2 : 3;
+        updatedPuzzles = { ...p.puzzles, [day]: { ...set, pendingHelp: undefined, cursor, solvedEventIds: [...set.solvedEventIds, input.id] } };
+      } else if (effectiveHelp !== "independent") {
+        updatedPuzzles = { ...p.puzzles, [day]: { ...set, pendingHelp: effectiveHelp } };
+      }
+    } else if (input.outcome === "completed" && activityHelp && activityHelp !== "independent") {
+      // Older saves can have only activity-wide help, which this solve is about to clear.
+      const set = savedPuzzleSetFor(p.puzzles, localDate(now));
+      if (set && set.cursor !== 3 && set.steps[set.cursor].activityId === mission.id) {
+        const pendingHelp = strongestHelp(activityHelp, set.pendingHelp);
+        if (pendingHelp !== "independent") updatedPuzzles = { ...p.puzzles, [set.localDate]: { ...set, pendingHelp } };
+      }
+    }
     if (input.journeyPosition !== undefined) {
       const stop = stopsFor(p.journey)[input.journeyPosition];
       const journeyStopMatches = stop && (isVisionJourneyStop(stop)
@@ -361,8 +435,6 @@ export function recordEvent(state: LearningState, profileId: string, input: Reco
         input.visionRoundId && (!round || round.id !== input.visionRoundId || visionRoundIds(round.index)[round.cursor] !== mission.id)) {
       throw new Error("This vision round has changed. Return to Vision practice.");
     }
-    const effectiveHelp = isGuided(mission) ? "demonstrated" :
-      helpRank[Math.max(helpRank.indexOf(p.pendingHelp[mission.id] ?? "independent"), helpRank.indexOf(input.assistance))];
     const pendingHelp = { ...p.pendingHelp };
     if (input.outcome === "completed") delete pendingHelp[mission.id];
     else pendingHelp[mission.id] = effectiveHelp;
@@ -371,13 +443,14 @@ export function recordEvent(state: LearningState, profileId: string, input: Reco
       sessionId: input.sessionId, assistance: effectiveHelp, mode: "digital",
       outcome: input.outcome === "completed" ? "completed" : "practice",
       diagnostic: input.outcome === "completed" ? "solved" : input.outcome,
+      ...(input.puzzle ? { puzzle: input.puzzle } : {}),
       ...(input.practice ? { practiceSetId: input.practice.id } : {}),
       ...(input.outcome === "completed" && input.journeyPosition !== undefined
         ? { journeyPosition: input.journeyPosition, journeyRun: p.journey.run } : {}),
       ...(input.visionRoundId ? { vision: { roundId: input.visionRoundId, orientation: p.vision.orientation, mode: "round" as const } }
         : parentVision ? { vision: { orientation: p.vision.orientation, mode: "parent" as const } } : {}) };
-    const introducesKind = !isVision(mission.id) && (input.outcome !== "illegal-move" || mission.kind === "notation");
-    return awards({ ...p, pendingHelp, history: [...p.history, event],
+    const introducesKind = !input.puzzle && !isVision(mission.id) && (input.outcome !== "illegal-move" || mission.kind === "notation");
+    return awards({ ...p, pendingHelp, history: [...p.history, event], ...(updatedPuzzles ? { puzzles: updatedPuzzles } : {}),
       introduced: introducesKind ? [...new Set([...p.introduced, mission.kind])] : p.introduced,
       completed: input.outcome === "completed" && !Object.hasOwn(p.completed, mission.id) ? { ...p.completed, [mission.id]: effectiveHelp } : p.completed,
       ...(input.practice && input.outcome === "completed" && p.practice
@@ -454,8 +527,12 @@ export async function loadLearning(): Promise<LearningState> {
     });
   } finally { db.close(); }
 }
-export async function saveLearning(next: LearningState): Promise<LearningState> {
-  const validated = validateState(next), db = await openDatabase();
+export async function saveLearning(next: LearningState, { replaceProfiles = false, temporary = false } = {}): Promise<LearningState> {
+  const replacement = replaceProfiles ? { ...next, profiles: next.profiles.map(p => ({
+    ...p, journey: { ...p.journey, resetId: crypto.randomUUID() },
+  })) } : next;
+  if (temporary) return { ...replacement, revision: replacement.revision + 1 };
+  const validated = validateState(replacement), db = await openDatabase();
   try {
     return await new Promise((resolve, reject) => {
       const tx = db.transaction("progress", "readwrite"), store = tx.objectStore("progress");

@@ -1,0 +1,216 @@
+import { expect, test } from "@playwright/test";
+import { createProfile, emptyState, exportBackup, type LearningState } from "../../src/learning";
+import { openPractice } from "../fixtures/navigation";
+import { readProgress, seedProgress } from "../fixtures/progress";
+
+test("SQ-13 AC-02: puzzles save separately, resume offline, retry a failed write, and replay without credit", async ({ page, context }) => {
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const square = (name: string) => page.getByTestId(`square-${name}`);
+  const status = (count: number) => page.getByText(new RegExp(`^${count} of 3 solved`));
+  const openPuzzles = () => openPractice(page, "Daily Puzzles");
+  await page.goto("/");
+  await page.getByRole("textbox").fill("Juniper");
+  await page.getByTestId("create-profile").click();
+  await expect(page.getByTestId("offline-status")).toContainText("Ready for offline play", { timeout: 30_000 });
+  await page.evaluate(() => new Promise<void>(resolve => {
+    if (navigator.serviceWorker.controller) resolve();
+    else navigator.serviceWorker.addEventListener("controllerchange", () => resolve(), { once: true });
+  }));
+  const original = (await page.evaluate(readProgress)).profiles[0];
+  await openPuzzles();
+  await expect(status(0)).toBeVisible();
+  const boards = page.getByRole("complementary").filter({ has: page.getByRole("heading", { name: "Three boards" }) }).getByRole("listitem");
+  await expect(boards).toHaveText([/Board practice.*Up next/, /Board practice.*Ahead/, /Board practice.*Ahead/]);
+  await expect(boards.nth(0)).toHaveAttribute("aria-current", "step");
+  await button("Start puzzles").click();
+  await square("d4").click();
+  await button("Next puzzle").click();
+  await button("Get a hint").click();
+  await expect(page.getByText("A little hint:", { exact: true })).toBeVisible();
+  await button("Back to Daily Puzzles").click();
+  await expect(status(1)).toBeVisible();
+  await expect(boards).toHaveText([/Board practice.*Solved/, /Board practice.*Up next/, /Board practice.*Ahead/]);
+  await expect(boards.nth(1)).toHaveAttribute("aria-current", "step");
+
+  await button("Switch profile: Juniper").click();
+  await page.getByRole("textbox").fill("Fern");
+  await page.getByTestId("create-profile").click();
+  await openPuzzles();
+  await expect(status(0)).toBeVisible();
+  await button("Switch profile: Fern").click();
+  await button("Juniper").click();
+  await context.setOffline(true);
+  await page.reload();
+  await openPuzzles();
+  await expect(status(1)).toBeVisible();
+  await button("Resume puzzles").click();
+  await expect(page.getByText("A little hint:", { exact: true })).toBeVisible();
+  await square("b4").click();
+  await button("Check selection").click();
+  await button("Next puzzle").click();
+
+  const before = await page.evaluate(readProgress);
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value: LearningState) {
+      IDBObjectStore.prototype.put = put;
+      document.body.dataset.failedId = value.profiles[0].history.at(-1)!.id;
+      throw new DOMException("Storage full", "QuotaExceededError");
+    };
+  });
+  await square("g7").click();
+  await button("Check selection").click();
+  await expect(page.getByRole("alert").filter({ hasText: "Change not saved" })).toBeVisible();
+  expect(await page.evaluate(readProgress)).toEqual(before);
+  const failedId = await page.locator("body").getAttribute("data-failed-id");
+  await button("Retry saving this action").click();
+  await button("Finish puzzles").click();
+  await expect(status(3)).toBeVisible();
+  await expect(boards).toHaveText([/Board practice.*Solved/, /Board practice.*Solved/, /Board practice.*Solved/]);
+  await expect(page.locator('[aria-current="step"]')).toHaveCount(0);
+
+  const after = await page.evaluate(readProgress);
+  const [juniper, fern] = after.profiles;
+  expect(juniper).toMatchObject({ adventure: original.adventure, journey: original.journey, vision: original.vision });
+  expect(fern.history).toEqual([]);
+  expect(juniper.history).toHaveLength(3);
+  expect(juniper.history.map(e => [e.puzzle?.position, e.assistance])).toEqual([[0, "demonstrated"], [1, "hinted"], [2, "independent"]]);
+  expect(juniper.history[2].id).toBe(failedId);
+  expect(juniper.history[0].sessionId).not.toBe(juniper.history[1].sessionId);
+  expect(juniper.history[1].sessionId).toBe(juniper.history[2].sessionId);
+
+  await button("Replay puzzles").click();
+  await square("d4").click();
+  await button("Next puzzle").click();
+  await square("b4").click();
+  await button("Check selection").click();
+  await button("Next puzzle").click();
+  await square("g7").click();
+  await button("Check selection").click();
+  await button("Finish puzzles").click();
+  await expect(status(3)).toBeVisible();
+  expect(await page.evaluate(readProgress)).toEqual(after);
+});
+
+test("SQ-13 AC-02: the first knight puzzle trophy follows a saved solve and never replays", async ({ page }) => {
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const trophy = page.getByRole("heading", { name: "Your first knight trophy!" });
+  const square = (name: string) => page.getByTestId(`square-${name}`);
+  const state = createProfile(emptyState(), "Linnet", "owl");
+  const day = "2028-02-28";
+  const profile = state.profiles[0];
+  await page.goto("/");
+  await page.evaluate(seedProgress, { ...state, profiles: [{ ...profile, puzzles: { [day]: {
+    id: `puzzles:${day}:${profile.id}`, localDate: day, cursor: 0, solvedEventIds: [],
+    steps: [
+      { activityId: "square-01", contentVersion: 1, purpose: "starter" },
+      { activityId: "knight-01", contentVersion: 1, purpose: "detective" },
+      { activityId: "place-01", contentVersion: 1, purpose: "starter" },
+    ],
+  } } }] });
+  await page.reload();
+  await openPractice(page, "Daily Puzzles");
+  await button("Start puzzles").click();
+  await square("d4").click();
+  await button("Next puzzle").click();
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function () {
+      IDBObjectStore.prototype.put = put;
+      throw new DOMException("Storage full", "QuotaExceededError");
+    };
+  });
+  await square("d4").click();
+  await square("e6").click();
+  await expect(page.getByRole("alert").filter({ hasText: "Change not saved" })).toBeVisible();
+  await expect(trophy).toHaveCount(0);
+  expect((await page.evaluate(readProgress)).profiles[0].completed["knight-01"]).toBeUndefined();
+  await button("Retry saving this action").click();
+  await expect(trophy).toBeVisible();
+  await button("Next puzzle").click();
+  await square("b4").click();
+  await button("Check selection").click();
+  await button("Finish puzzles").click();
+  const completed = await page.evaluate(readProgress);
+  await button("Replay puzzles").click();
+  await square("d4").click();
+  await button("Next puzzle").click();
+  await square("d4").click();
+  await square("e6").click();
+  await expect(page.getByRole("heading", { name: "Nicely explored!" })).toBeVisible();
+  await expect(trophy).toHaveCount(0);
+  expect(await page.evaluate(readProgress)).toEqual(completed);
+});
+
+test("SQ-13 AC-02: the completed screen offers today's set after midnight without a reload", async ({ page }) => {
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const time = new Date(2028, 1, 28, 12);
+  await page.clock.install({ time });
+  await page.goto("/");
+  await page.getByRole("textbox").fill("Robin");
+  await page.getByTestId("create-profile").click();
+  await openPractice(page, "Daily Puzzles");
+  await button("Start puzzles").click();
+  for (const [square, next] of [["d4", "Next puzzle"], ["b4", "Next puzzle"], ["g7", "Finish puzzles"]]) {
+    await page.getByTestId(`square-${square}`).click();
+    if (square !== "d4") await button("Check selection").click();
+    await button(next).click();
+  }
+  await expect(button("Replay puzzles")).toBeVisible();
+  await expect(button("Open today’s puzzle set")).toHaveCount(0);
+  const before = await page.evaluate(readProgress);
+  await page.clock.fastForward(24 * 60 * 60 * 1000);
+  await expect(button("Open today’s puzzle set")).toBeVisible();
+  expect(await page.evaluate(readProgress)).toEqual(before);
+  await page.clock.setSystemTime(time);
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(button("Open today’s puzzle set")).toHaveCount(0);
+});
+
+for (const replacement of ["reset", "restore"] as const) test(`SQ-13 AC-02: reading latest discards a pending puzzle solve after another tab performs a ${replacement}`, async ({ page, context }) => {
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await page.goto("/");
+  await page.getByRole("textbox").fill("Kestrel");
+  await page.getByTestId("create-profile").click();
+  await openPractice(page, "Daily Puzzles");
+  await expect(button("Start puzzles")).toBeVisible();
+  const before = await page.evaluate(readProgress);
+  await button("Start puzzles").click();
+
+  const other = await context.newPage();
+  const otherButton = (name: string) => other.getByRole("button", { name, exact: true });
+  await other.goto("/");
+  await otherButton("Grown-ups").click();
+  await other.getByLabel("What is 3 plus 4?").fill("7");
+  await otherButton("Open grown-up settings").click();
+  if (replacement === "reset") {
+    await otherButton("Reset learning progress").click();
+    await otherButton("Confirm reset").click();
+  } else {
+    await other.getByLabel("Nickname", { exact: true }).fill("Later Kestrel");
+    await otherButton("Save explorer details").click();
+    await expect(other.getByRole("heading", { name: "Settings for Later Kestrel" })).toBeVisible();
+    await other.getByLabel("Select backup to restore").setInputFiles({
+      name: "earlier-explorers.json", mimeType: "application/json", buffer: Buffer.from(exportBackup(before)),
+    });
+    await otherButton("Confirm replace all").click();
+    await otherButton("Kestrel").click();
+  }
+  await openPractice(other, "Daily Puzzles");
+  await expect(otherButton("Start puzzles")).toBeVisible();
+  const recreated = await other.evaluate(readProgress);
+  expect(recreated.profiles[0].puzzles).toEqual(before.profiles[0].puzzles);
+
+  await page.getByTestId("square-d4").click();
+  await expect(button("Retry saving this action")).toBeVisible();
+  await button("Read latest saved progress").click();
+  await expect(page.getByRole("heading", { name: "Daily Puzzles", exact: true })).toBeVisible();
+  await expect(button("Retry saving this action")).toHaveCount(0);
+  expect(await page.evaluate(readProgress)).toEqual(recreated);
+  await button("Start puzzles").click();
+  await page.getByTestId("square-d4").click();
+  await expect(button("Next puzzle")).toBeVisible();
+  const { history } = (await page.evaluate(readProgress)).profiles[0];
+  expect(history).toHaveLength(1);
+  expect(history[0].puzzle?.position).toBe(0);
+});
