@@ -456,12 +456,15 @@ export function recordEvent(state: LearningState, profileId: string, input: Reco
   return applyEvent(state, profileId, input, attemptTime(profileId, input));
 }
 function isDuplicateAttempt(profile: Learner, input: RecordInput) {
-  if (input.practice && (profile.practice?.id !== input.practice.id || input.puzzle)) throw new Error("This Practice set has changed. Return to Practice.");
   const prior = profile.history.find(e => e.id === input.id);
   if (!prior) return false;
+  const sameAttempt = prior.activityId === input.activityId && prior.sessionId === input.sessionId &&
+    prior.diagnostic === (input.outcome === "completed" ? "solved" : input.outcome);
+  if ((prior.practiceSetId || input.practice) && (prior.practiceSetId !== input.practice?.id || !sameAttempt)) {
+    throw new Error("This Practice attempt ID is already in use.");
+  }
   if ((prior.puzzle || input.puzzle) && (prior.puzzle?.day !== input.puzzle?.day ||
-    prior.puzzle?.position !== input.puzzle?.position || prior.activityId !== input.activityId ||
-    prior.sessionId !== input.sessionId || prior.diagnostic !== (input.outcome === "completed" ? "solved" : input.outcome))) {
+    prior.puzzle?.position !== input.puzzle?.position || !sameAttempt)) {
     throw new Error("This Daily Puzzles attempt ID is already in use.");
   }
   return true;
@@ -472,7 +475,7 @@ function applyEvent(state: LearningState, profileId: string, input: RecordInput,
     if (isDuplicateAttempt(p, input)) return p;
     if (p.settings.paused) throw new Error("This explorer is paused in grown-up settings.");
     if (input.practice && (!isCurrentPracticeTurn(p.practice, input.practice, mission.id) ||
-      input.adventureId || input.journeyPosition !== undefined || input.visionRoundId || input.visionMode)) {
+      input.puzzle || input.adventureId || input.journeyPosition !== undefined || input.visionRoundId || input.visionMode)) {
       throw new Error("This Practice set has changed. Return to Practice.");
     }
     if (input.outcome !== "completed" && !supportsPractice(mission, input.outcome)) throw new Error("Invalid attempt diagnostic.");

@@ -576,8 +576,11 @@ describe("AC-02: saved rewards", () => {
     expect(await saveEvent(next, id, input)).toEqual({ state: next, newAwards: [] });
     expect(recordEvent(next, id, input)).toEqual(next);
     await expect(saveEvent(next, id, { ...input, id: "stale" })).rejects.toThrow(/practice set has changed/i);
-    for (const practice of [replacement, undefined]) {
-      await expect(saveEvent(next, id, { ...input, practice })).rejects.toThrow(/already in use/i);
+    for (const change of [
+      { practice: replacement }, { practice: undefined }, { activityId: "knight-02" },
+      { sessionId: "another-visit" }, { outcome: "illegal-move" as const },
+    ]) {
+      await expect(saveEvent(next, id, { ...input, ...change })).rejects.toThrow(/already in use/i);
     }
     expect(await loadLearning()).toEqual(next);
   });
