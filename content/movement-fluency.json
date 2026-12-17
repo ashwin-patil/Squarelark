@@ -1,0 +1,137 @@
+[
+  {
+    "id": "fluency-pawn-copy", "piece": "pawn", "side": "white", "stage": "copy", "from": "e2",
+    "title": "Two steps from home", "instruction": "Copy the white pawn's path from e2 to e4.", "hint": "From rank 2, both squares ahead must be empty.",
+    "pieces": [], "objective": { "kind": "trace", "to": "e4" }
+  },
+  {
+    "id": "fluency-pawn-capture", "piece": "pawn", "side": "black", "stage": "choose", "from": "e7",
+    "title": "A black pawn takes", "instruction": "Can the black pawn on e7 capture on d6?", "hint": "Black goes toward rank 1. To take, step one square diagonally toward that end.",
+    "pieces": [{ "square": "d6", "type": "rook", "color": "white" }],
+    "objective": { "kind": "legal", "to": "d6", "answer": "yes" }
+  },
+  {
+    "id": "fluency-pawn-crowd", "piece": "pawn", "side": "white", "stage": "transfer", "from": "d4",
+    "title": "A pawn in a crowd", "instruction": "Mark every square the white pawn on d4 can move to or capture on.", "hint": "You cannot take the piece straight ahead or a piece of your own color.",
+    "pieces": [{ "square": "c5", "type": "bishop", "color": "black" }, { "square": "d5", "type": "rook", "color": "black" }, { "square": "e5", "type": "knight", "color": "white" }],
+    "objective": { "kind": "paint" }
+  },
+  {
+    "id": "fluency-pawn-short-start", "piece": "pawn", "side": "black", "stage": "transfer", "from": "b7",
+    "title": "One step or a capture", "instruction": "Mark every move for the black pawn on b7.", "hint": "The pawn can stop on the empty square ahead even when a piece blocks the second step.",
+    "pieces": [{ "square": "b5", "type": "bishop", "color": "black" }, { "square": "a6", "type": "pawn", "color": "black" }, { "square": "c6", "type": "knight", "color": "white" }],
+    "objective": { "kind": "paint" }
+  },
+  {
+    "id": "fluency-rook-copy", "piece": "rook", "side": "black", "stage": "copy", "from": "f6",
+    "title": "Along the rank", "instruction": "Copy the black rook's path from f6 to b6.", "hint": "Stay on rank 6 all the way.",
+    "pieces": [], "objective": { "kind": "trace", "to": "b6" }
+  },
+  {
+    "id": "fluency-rook-footprints", "piece": "rook", "side": "white", "stage": "choose", "from": "a1",
+    "title": "Mystery Footprints: the straight track", "instruction": "One hidden piece can reach a4 in one move from a1, but cannot reach c3. Who is it?", "hint": "Think of the piece that travels far in a straight line but cannot go diagonally.",
+    "pieces": [], "objective": { "kind": "identify", "mode": "one", "reaches": ["a4"], "misses": ["c3"] }
+  },
+  {
+    "id": "fluency-rook-first-stop", "piece": "rook", "side": "white", "stage": "transfer", "from": "d4",
+    "title": "An enemy ends the line", "instruction": "Which piece does the rook on d4 meet first on its way toward d8?", "hint": "Scan one square at a time. Capturing the first enemy ends the move on its square.",
+    "pieces": [{ "square": "d6", "type": "pawn", "color": "black" }, { "square": "d7", "type": "bishop", "color": "white" }, { "square": "f4", "type": "knight", "color": "white" }],
+    "objective": { "kind": "blocker", "toward": "d8" }
+  },
+  {
+    "id": "fluency-rook-open-file", "piece": "rook", "side": "black", "stage": "transfer", "from": "c8",
+    "title": "Open the c-file", "instruction": "Move one friendly piece so the black rook on c8 can reach c3 next.", "hint": "Move the bishop that is in the way. More than one diagonal move can help.",
+    "pieces": [{ "square": "c6", "type": "bishop", "color": "black" }, { "square": "b5", "type": "pawn", "color": "black" }, { "square": "d7", "type": "knight", "color": "white" }],
+    "objective": { "kind": "open", "to": "c3" }
+  },
+  {
+    "id": "fluency-knight-copy", "piece": "knight", "side": "white", "stage": "copy", "from": "b1",
+    "title": "Draw one jump", "instruction": "Copy the L from b1 to c3. The knight lands only on c3.", "hint": "Draw two squares in one direction and one across, or one across and then two.",
+    "pieces": [], "objective": { "kind": "trace", "to": "c3" }
+  },
+  {
+    "id": "fluency-knight-over-neighbors", "piece": "knight", "side": "black", "stage": "choose", "from": "h8",
+    "title": "Jump out of the corner", "instruction": "Can the black knight on h8 land on f7?", "hint": "A knight can jump past the pieces close to it. Only the landing square matters.",
+    "pieces": [{ "square": "g8", "type": "bishop", "color": "black" }, { "square": "h7", "type": "pawn", "color": "black" }],
+    "objective": { "kind": "legal", "to": "f7", "answer": "yes" }
+  },
+  {
+    "id": "fluency-knight-landings", "piece": "knight", "side": "white", "stage": "transfer", "from": "a4",
+    "title": "Find the landings", "instruction": "Mark every landing square for the white knight on a4.", "hint": "The edge cuts off some jumps. Do not mark a square with a friendly piece.",
+    "pieces": [{ "square": "b6", "type": "rook", "color": "black" }, { "square": "b2", "type": "bishop", "color": "white" }, { "square": "c3", "type": "pawn", "color": "black" }, { "square": "a5", "type": "pawn", "color": "white" }],
+    "objective": { "kind": "paint" }
+  },
+  {
+    "id": "fluency-knight-two-jumps", "piece": "knight", "side": "black", "stage": "transfer", "from": "b8",
+    "title": "Two jumps to e5", "instruction": "Choose two landings for the black knight on b8 so its second jump ends on e5.", "hint": "Look back from e5. Which squares can the knight reach from both ends?",
+    "pieces": [{ "square": "a6", "type": "pawn", "color": "black" }, { "square": "c6", "type": "bishop", "color": "white" }, { "square": "c8", "type": "rook", "color": "black" }],
+    "objective": { "kind": "route", "to": "e5" }
+  },
+  {
+    "id": "fluency-bishop-copy", "piece": "bishop", "side": "black", "stage": "copy", "from": "g7",
+    "title": "Down a diagonal", "instruction": "Copy the black bishop's path from g7 to d4.", "hint": "Change file and rank together at every square.",
+    "pieces": [], "objective": { "kind": "trace", "to": "d4" }
+  },
+  {
+    "id": "fluency-bishop-own-piece", "piece": "bishop", "side": "white", "stage": "choose", "from": "c1",
+    "title": "A diagonal with a stop", "instruction": "Can the white bishop on c1 reach h6?", "hint": "Follow the diagonal and look for a friendly piece before the target.",
+    "pieces": [{ "square": "e3", "type": "pawn", "color": "white" }],
+    "objective": { "kind": "legal", "to": "h6", "answer": "no" }
+  },
+  {
+    "id": "fluency-bishop-first-diagonal", "piece": "bishop", "side": "black", "stage": "transfer", "from": "h7",
+    "title": "Read the diagonal", "instruction": "Which piece does the black bishop meet first on the diagonal from h7 toward b1?", "hint": "Start from the bishop, not the far end. Ignore pieces on the other diagonal.",
+    "pieces": [{ "square": "f5", "type": "rook", "color": "white" }, { "square": "e4", "type": "pawn", "color": "black" }, { "square": "g8", "type": "knight", "color": "white" }],
+    "objective": { "kind": "blocker", "toward": "b1" }
+  },
+  {
+    "id": "fluency-bishop-open-diagonal", "piece": "bishop", "side": "white", "stage": "transfer", "from": "f1",
+    "title": "Make room for the bishop", "instruction": "Move one friendly piece so the white bishop on f1 can reach b5 next.", "hint": "The pawn on e2 can leave the bishop's diagonal by moving straight ahead.",
+    "pieces": [{ "square": "e2", "type": "pawn", "color": "white" }, { "square": "f3", "type": "pawn", "color": "black" }, { "square": "h3", "type": "rook", "color": "black" }],
+    "objective": { "kind": "open", "to": "b5" }
+  },
+  {
+    "id": "fluency-queen-copy", "piece": "queen", "side": "white", "stage": "copy", "from": "b2",
+    "title": "The queen's diagonal", "instruction": "Copy the white queen's path from b2 to e5.", "hint": "A queen can go diagonally like a bishop.",
+    "pieces": [], "objective": { "kind": "trace", "to": "e5" }
+  },
+  {
+    "id": "fluency-queen-shared-footprints", "piece": "queen", "side": "black", "stage": "choose", "from": "d5",
+    "title": "Mystery Footprints: more than one answer", "instruction": "A hidden piece can reach d8 from d5 in one move. Choose every piece that could make this move.", "hint": "Two pieces can go far straight up a file. One of them can also go diagonally.",
+    "pieces": [], "objective": { "kind": "identify", "mode": "all", "reaches": ["d8"], "misses": [] }
+  },
+  {
+    "id": "fluency-queen-friend-first", "piece": "queen", "side": "black", "stage": "transfer", "from": "b6",
+    "title": "A friend ends the line", "instruction": "Which piece stops the black queen first along the rank from b6 toward h6?", "hint": "Even if an enemy is farther along, stop scanning when you find the first piece.",
+    "pieces": [{ "square": "d6", "type": "knight", "color": "black" }, { "square": "f6", "type": "rook", "color": "white" }, { "square": "c5", "type": "pawn", "color": "white" }],
+    "objective": { "kind": "blocker", "toward": "h6" }
+  },
+  {
+    "id": "fluency-queen-change-line", "piece": "queen", "side": "white", "stage": "transfer", "from": "d4",
+    "title": "Turn between moves", "instruction": "Move the white queen on d4 to f5 in two moves.", "hint": "You cannot turn during one slide. Find a square that lines up with both ends.",
+    "pieces": [{ "square": "e4", "type": "pawn", "color": "white" }, { "square": "d5", "type": "bishop", "color": "black" }, { "square": "e3", "type": "knight", "color": "white" }],
+    "objective": { "kind": "route", "to": "f5" }
+  },
+  {
+    "id": "fluency-king-copy", "piece": "king", "side": "black", "stage": "copy", "from": "b8",
+    "title": "The king's corner step", "instruction": "Copy the black king's single step from b8 to a7.", "hint": "A king can step to a neighbor, including diagonally.",
+    "pieces": [], "objective": { "kind": "trace", "to": "a7" }
+  },
+  {
+    "id": "fluency-king-too-far", "piece": "king", "side": "white", "stage": "choose", "from": "g1",
+    "title": "One step, not two", "instruction": "In this movement drill, can the white king on g1 step to g3 in one move?", "hint": "Count the steps from g1. The king moves only to a neighbor.",
+    "pieces": [], "objective": { "kind": "legal", "to": "g3", "answer": "no" }
+  },
+  {
+    "id": "fluency-king-corner-neighbors", "piece": "king", "side": "black", "stage": "transfer", "from": "h8",
+    "title": "A king in the corner", "instruction": "Mark where the black king on h8 can step or capture. This drill does not test check.", "hint": "Look only at neighboring squares, and skip the friendly piece.",
+    "pieces": [{ "square": "g8", "type": "rook", "color": "black" }, { "square": "h7", "type": "pawn", "color": "white" }, { "square": "g6", "type": "knight", "color": "white" }],
+    "objective": { "kind": "paint" }
+  },
+  {
+    "id": "fluency-king-two-steps", "piece": "king", "side": "white", "stage": "transfer", "from": "a1",
+    "title": "Two king steps", "instruction": "Move the white king from a1 to c2 in two steps. This drill does not test check.", "hint": "A neighbor on the b-file can put you one step from c2.",
+    "pieces": [{ "square": "a2", "type": "pawn", "color": "white" }, { "square": "b2", "type": "bishop", "color": "black" }, { "square": "c3", "type": "knight", "color": "black" }],
+    "objective": { "kind": "route", "to": "c2" }
+  }
+]
