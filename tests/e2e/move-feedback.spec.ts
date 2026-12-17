@@ -157,7 +157,6 @@ test("AC-01/03: a knight capture lights up only after saving, and replay never r
   await expect(success(page).getByRole("heading", { name: "Your first knight trophy!" })).toHaveAccessibleDescription(`Your knight hopped to e6 and caught the pawn. ${keepsake}`);
   await button(page, "Listen").press("Enter");
   expect(await lastSpeech(page)).toBe(`Your knight hopped to e6 and caught the pawn. ${keepsake}.`);
-  await button(page, "Stop audio").press("Enter");
   await evidence(page, info, "knight-result-and-new-keepsake");
   await button(page, "Back to Adventure").click();
   await trail();

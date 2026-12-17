@@ -12,10 +12,12 @@ async function openNotation(page: Page, stage: "basics" | "complete" | "records"
   if (seed) {
     await expect(page.getByTestId("create-profile")).toBeVisible();
     let state = createProfile(emptyState(), "Scout", "owl");
-    for (const activityId of ["notation-promotion-04", "notation-promotion-02"]) {
+    for (const activityId of ["rook-01", "rook-02", "rook-03"]) {
       state = recordEvent(state, state.activeId!, { id: crypto.randomUUID(), activityId, sessionId: activityId,
         now: new Date(), outcome: "completed", assistance: "independent" });
     }
+    // Saved evidence can predate the badge; the next accepted completion evaluates it.
+    state.profiles[0].badges = [];
     await page.evaluate(seedProgress, state);
     await page.reload();
   } else await page.getByTestId("create-profile").click();
@@ -115,16 +117,18 @@ test("AC-01: quiet promotion shows and reads the new piece without an unearned b
   await expect(page.getByTestId("new-lesson-awards")).toHaveCount(0);
 });
 
-test("AC-01: capture promotion describes the new piece and earned notation badge", async ({ page }, info) => {
+test("AC-01: capture promotion describes the new piece and a newly saved mastery badge", async ({ page }, info) => {
   await installSpeechSpy(page);
   await openNotation(page, "complete", "Promote to a bishop", true);
+  expect((await page.evaluate(readProgress)).profiles[0].badges).toEqual([]);
   await square(page, "g7").tap();
   await square(page, "h8").tap();
   await button(page, "Bishop").click();
   await expect(page.getByTestId("move-result")).toContainText(/captured.*h8.*became a bishop/i);
-  const description = /captured.*h8.*became a bishop.*New badge: Promotion notation/i;
+  const description = /captured.*h8.*became a bishop.*New badge: Rook traveler/i;
   await expect(page.getByRole("heading", { name: "Notation explored!" })).toHaveAccessibleDescription(description);
-  await expect(page.getByTestId("new-lesson-awards")).toHaveText("New badge: Promotion notation");
+  await expect(page.getByTestId("new-lesson-awards")).toHaveText("New badge: Rook traveler");
+  expect((await page.evaluate(readProgress)).profiles[0].badges.map(badge => badge.id)).toEqual(["rook"]);
   await button(page, "Listen").press("Enter");
   expect(await lastSpeech(page)).toMatch(description);
   await info.attach("capture-promotion-and-badge", { body: await page.screenshot({ fullPage: true, animations: "disabled" }), contentType: "image/png" });
