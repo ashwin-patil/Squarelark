@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { curriculum } from "./curriculumMap";
 import { missionById } from "./engine";
-import type { Learner } from "./learning";
+import type { Assistance, Learner } from "./learning";
 import { recallWithEvidence } from "./recall";
 
 type Exercise = ReturnType<typeof curriculum.lookup>;
@@ -19,6 +19,7 @@ const dailyPuzzleSetSchema = z.strictObject({
   id: z.string().min(1), localDate: daySchema, steps: z.tuple([puzzleStepSchema, puzzleStepSchema, puzzleStepSchema]),
   cursor: z.union([puzzlePosition, z.literal(3)]), solvedEventIds: z.array(z.string().min(1)).max(3),
   pendingHelp: z.enum(["hinted", "demonstrated"]).optional(),
+  openedAfter: z.number().int().nonnegative().optional(),
 });
 export const dailyPuzzlesSchema = z.record(daySchema, dailyPuzzleSetSchema);
 export type DailyPuzzleSet = z.infer<typeof dailyPuzzleSetSchema>;
@@ -129,10 +130,15 @@ export function savedPuzzleSetFor(saved: Learner["puzzles"], today: string) {
   return Object.values(saved ?? {}).find(set => set.cursor < 3) ?? saved?.[today];
 }
 
-export function validateDailyPuzzles(profile: Learner) {
+const helpRank: Assistance[] = ["independent", "hinted", "demonstrated"];
+export const strongestHelp = (...modes: (Assistance | undefined)[]) =>
+  helpRank[Math.max(0, ...modes.map(mode => helpRank.indexOf(mode ?? "independent")))];
+
+export function validateDailyPuzzles(profile: Learner, clearedBySolve: ReadonlyMap<string, Assistance>) {
   const sets = profile.puzzles ?? {};
   const cursors = new Map<string, number>();
   const closed = new Set<string>();
+  const openings = new Map<number, string>();
   let activeDay: string | undefined;
   for (const [day, set] of Object.entries(sets)) {
     if (set.id !== puzzleId(profile.id, day) || set.localDate !== day || set.cursor !== set.solvedEventIds.length ||
@@ -144,25 +150,74 @@ export function validateDailyPuzzles(profile: Learner) {
           !eligible(exercise, true) || (step.purpose === "warm-up" ? i !== 0 :
             step.purpose === "detective" ? i !== 1 : i !== 2 || exercise.variant.kind !== "transfer");
       })) throw new Error("Invalid Daily Puzzles set.");
+    if (set.openedAfter !== undefined) {
+      if (set.openedAfter > profile.history.length || openings.has(set.openedAfter)) {
+        throw new Error("Invalid Daily Puzzles opening.");
+      }
+      openings.set(set.openedAfter, day);
+    }
   }
   if (Object.values(sets).filter(set => set.cursor < 3).length > 1) throw new Error("Multiple unfinished Daily Puzzles sets.");
-  for (const event of profile.history) {
-    if (!event.puzzle) continue;
+  // Only a solve of the pinned step clears its help, not a solve of that board elsewhere.
+  const { helpRequests = [] } = profile.stars;
+  let request = 0;
+  let pinned: Assistance = "independent";
+  let requiresPinnedHelp = false;
+  for (let index = 0; index <= profile.history.length; index++) {
+    const opened = openings.get(index);
+    if (opened !== undefined) {
+      if (activeDay !== undefined || closed.has(opened) || cursors.has(opened)) throw new Error("Invalid Daily Puzzles opening.");
+      activeDay = opened;
+    }
+    while (helpRequests[request]?.after === index) {
+      const help = helpRequests[request++];
+      if (!help.puzzle) continue;
+      const { day, position } = help.puzzle;
+      if (sets[day]?.steps[position].activityId !== help.activityId || (cursors.get(day) ?? 0) !== position ||
+          (sets[day].openedAfter !== undefined && sets[day].openedAfter > index) ||
+          (activeDay !== undefined && activeDay !== day)) throw new Error("Invalid Daily Puzzles help request.");
+      activeDay = day;
+      requiresPinnedHelp = true;
+      pinned = strongestHelp(pinned, help.assistance);
+    }
+    if (index === profile.history.length) break;
+    const event = profile.history[index];
+    if (!event.puzzle) {
+      // Mirror applyEvent: transfer only outstanding help cleared by this solve, not its own assistance.
+      const cleared = clearedBySolve.get(event.id);
+      if (cleared && activeDay !== undefined &&
+          sets[activeDay].steps[cursors.get(activeDay) ?? 0].activityId === event.activityId) {
+        pinned = strongestHelp(pinned, cleared);
+        requiresPinnedHelp = true;
+      }
+      continue;
+    }
     const { day, position } = event.puzzle;
     const set = sets[day], cursor = cursors.get(day) ?? 0;
     const step = set?.steps[position];
     if (!step || closed.has(day) || (activeDay !== undefined && activeDay !== day) || position !== cursor ||
+      (set.openedAfter !== undefined && set.openedAfter > index) ||
       step.activityId !== event.activityId || step.contentVersion !== event.contentVersion ||
       event.vision || event.journeyPosition !== undefined || event.journeyRun !== undefined ||
       !event.diagnostic) throw new Error("Invalid Daily Puzzles attempt.");
     activeDay = day;
+    if (strongestHelp(pinned, event.assistance) !== event.assistance) throw new Error("Daily Puzzles attempt lost recorded help.");
+    pinned = event.assistance;
     if (event.outcome === "completed") {
       if (set.solvedEventIds[position] !== event.id || event.diagnostic !== "solved") throw new Error("Invalid Daily Puzzles solve.");
+      pinned = "independent";
+      requiresPinnedHelp = false;
       cursors.set(day, cursor + 1);
       if (cursor === 2) { closed.add(day); activeDay = undefined; }
     }
   }
   for (const [day, set] of Object.entries(sets)) {
     if (set.cursor !== (cursors.get(day) ?? 0)) throw new Error("Daily Puzzles cursor has no completion evidence.");
+    if (day === activeDay && set.cursor !== 3) {
+      // Older saves can rely on activity-wide help only until another solve clears it.
+      const legacy = requiresPinnedHelp ? undefined : profile.pendingHelp[set.steps[set.cursor].activityId];
+      const saved = set.pendingHelp ?? legacy ?? "independent";
+      if (strongestHelp(pinned, saved) !== saved) throw new Error("Missing Daily Puzzles pending help.");
+    }
   }
 }
