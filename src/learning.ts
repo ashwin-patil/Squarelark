@@ -454,7 +454,7 @@ function attemptTime(profileId: string, input: RecordInput): AttemptTime {
 export function recordEvent(state: LearningState, profileId: string, input: RecordInput): LearningState {
   return applyEvent(state, profileId, input, attemptTime(profileId, input));
 }
-function isDuplicateAttempt(profile: Learner, input: RecordInput) {
+function isDuplicateAttempt(profile: Learner, input: RecordInput, source: "recordEvent" | "saveEvent") {
   const prior = profile.history.find(e => e.id === input.id);
   if (!prior) return false;
   const sameAttempt = prior.activityId === input.activityId && prior.sessionId === input.sessionId &&
@@ -466,12 +466,21 @@ function isDuplicateAttempt(profile: Learner, input: RecordInput) {
     prior.puzzle?.position !== input.puzzle?.position || !sameAttempt)) {
     throw new Error("This Daily Puzzles attempt ID is already in use.");
   }
+  // Legacy replays ignore ordinary IDs, but a durable receipt must identify the submitted action.
+  if (source === "saveEvent") {
+    const evidence = input.starEvidence === undefined ? undefined : starEvidenceSchema.parse(input.starEvidence);
+    if (!sameAttempt || prior.starEvidence?.recallOf !== evidence?.recallOf ||
+        prior.starEvidence?.dailySet?.day !== evidence?.dailySet?.day ||
+        prior.starEvidence?.dailySet?.position !== evidence?.dailySet?.position) {
+      throw new Error("This attempt ID is already in use.");
+    }
+  }
   return true;
 }
 function applyEvent(state: LearningState, profileId: string, input: RecordInput, time: AttemptTime): LearningState {
   const mission = missionById(input.activityId);
   return updateProfile(state, profileId, p => {
-    if (isDuplicateAttempt(p, input)) return p;
+    if (isDuplicateAttempt(p, input, "recordEvent")) return p;
     if (p.settings.paused) throw new Error("This explorer is paused in grown-up settings.");
     if (input.practice && (!isCurrentPracticeTurn(p.practice, input.practice, mission.id) ||
       input.puzzle || input.adventureId || input.journeyPosition !== undefined || input.visionRoundId || input.visionMode)) {
@@ -670,7 +679,7 @@ export async function saveEvent(state: LearningState, profileId: string, input: 
     const index = current.profiles.findIndex(p => p.id === profileId);
     if (index < 0) throw new Error("Explorer no longer exists.");
     const profile = current.profiles[index];
-    if (isDuplicateAttempt(profile, attempt)) return current;
+    if (isDuplicateAttempt(profile, attempt, "saveEvent")) return current;
     if (claimed) throw new Error("This attempt was not saved. Reload before retrying.");
     const next = validateState(applyEvent(current, profileId, attempt, time));
     newAwards = awardDetails(next.profiles[index], profile.stars.awards.length);
