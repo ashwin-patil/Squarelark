@@ -1,10 +1,9 @@
 import { z } from "zod";
-import { legalMoves, movementPaths, pieceNames, type Piece } from "./engine";
+import { illustratedMove, legalMoves, pieceNames, pieceSchema, squareSchema as square, type Piece } from "./movementGeometry";
 
-const square = z.string().regex(/^[a-h][1-8]$/);
 const type = z.enum(pieceNames);
 const color = z.enum(["white", "black"]);
-const objective = z.discriminatedUnion("kind", [
+export const fluencyObjectiveSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("trace"), to: square }),
   z.strictObject({ kind: z.literal("legal"), to: square, answer: z.enum(["yes", "no"]) }),
   z.strictObject({ kind: z.literal("identify"), mode: z.enum(["one", "all"]), reaches: z.array(square).min(1), misses: z.array(square) }),
@@ -13,7 +12,7 @@ const objective = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("paint") }),
   z.strictObject({ kind: z.literal("route"), to: square }),
 ]);
-const drill = z.strictObject({
+export const fluencyDrillSchema = z.strictObject({
   id: z.string().regex(/^fluency-[a-z0-9-]+$/),
   title: z.string().trim().min(1),
   instruction: z.string().trim().min(1),
@@ -22,25 +21,17 @@ const drill = z.strictObject({
   side: color,
   from: square,
   stage: z.enum(["copy", "choose", "transfer"]),
-  pieces: z.array(z.strictObject({ square, type, color })),
-  objective,
+  pieces: z.array(pieceSchema),
+  objective: fluencyObjectiveSchema,
 });
-export type FluencyDrill = z.infer<typeof drill>;
+export type FluencyDrill = z.infer<typeof fluencyDrillSchema>;
 
-export function fluencyActor(m: FluencyDrill): Piece {
+export function fluencyActor(m: Pick<FluencyDrill, "piece" | "side" | "from">): Piece {
   return { type: m.piece, color: m.side, square: m.from };
 }
 
-function move(pieces: Piece[], actor: Piece, to: string) {
+export function relocateFluencyPiece(pieces: Piece[], actor: Piece, to: string) {
   return pieces.filter(p => p.square !== to).map(p => p.square === actor.square ? { ...actor, square: to } : p);
-}
-
-function trace(actor: Piece, to: string): string[][] {
-  if (actor.type !== "pawn") return movementPaths({ from: actor.square, piece: actor.type }, to);
-  const start = Number(actor.square[1]), end = Number(to[1]);
-  return Math.abs(start - end) === 2
-    ? [[actor.square, `${actor.square[0]}${(start + end) / 2}`, to]]
-    : [[actor.square, to]];
 }
 
 // These are movement drills: occupancy applies, but check, special moves and opponent replies do not.
@@ -52,7 +43,7 @@ export function fluencyAnswers(m: FluencyDrill): string[][] {
   switch (o.kind) {
     case "legal": return [[moves.includes(o.to) ? "yes" : "no"]];
     case "paint": return moves.length ? [moves] : [];
-    case "trace": return moves.includes(o.to) ? trace(actor, o.to) : [];
+    case "trace": return moves.includes(o.to) ? illustratedMove(actor, o.to) : [];
     case "identify": {
       const candidates = pieceNames.filter(type => {
         const candidate = { ...actor, type };
@@ -63,21 +54,21 @@ export function fluencyAnswers(m: FluencyDrill): string[][] {
     }
     case "blocker": {
       if (actor.type !== "bishop" && actor.type !== "rook" && actor.type !== "queen") return [];
-      const ray = trace(actor, o.toward)[0];
-      const first = ray?.slice(1).find(s => m.pieces.some(p => p.square === s));
+      if (!legalMoves(actor, [actor]).includes(o.toward)) return [];
+      const first = illustratedMove(actor, o.toward)[0].slice(1).find(s => m.pieces.some(p => p.square === s));
       return first ? [[first]] : [];
     }
     case "open":
       if (moves.includes(o.to) || (actor.type !== "bishop" && actor.type !== "rook" && actor.type !== "queen")) return [];
       return m.pieces.filter(p => p.color === m.side).flatMap(friend =>
         legalMoves(friend, board)
-          .filter(to => legalMoves(actor, move(board, friend, to)).includes(o.to))
+          .filter(to => legalMoves(actor, relocateFluencyPiece(board, friend, to)).includes(o.to))
           .map(to => [friend.square, to]));
     case "route":
       if (o.to === m.from || moves.includes(o.to)) return [];
       return moves
         .filter(to => actor.type !== "pawn" || to[1] !== (m.side === "white" ? "8" : "1"))
-        .filter(to => legalMoves({ ...actor, square: to }, move(board, actor, to)).includes(o.to))
+        .filter(to => legalMoves({ ...actor, square: to }, relocateFluencyPiece(board, actor, to)).includes(o.to))
         .map(to => [m.from, to, o.to]);
   }
 }
@@ -92,7 +83,7 @@ export function matchesFluencyAnswer(m: FluencyDrill, input: readonly string[]):
 }
 
 export function validateFluencyPack(input: unknown): FluencyDrill[] {
-  const missions = z.array(drill).parse(input);
+  const missions = z.array(fluencyDrillSchema).parse(input);
   const ids = new Set<string>(), positions = new Set<string>();
   for (const m of missions) {
     const o = m.objective;

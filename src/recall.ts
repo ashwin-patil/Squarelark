@@ -153,6 +153,9 @@ function nextVisionTarget({ round }: Learner["vision"]) {
 
 function nextExercise(conceptId: string, last: LearningEvent, seen: Map<string, number>, profile: Learner) {
   const previous = curriculum.lookup(last);
+  const exercises = curriculum.forConcept(conceptId);
+  const hasTriedFluency = exercises.some(item => item.format.startsWith("fluency-") &&
+    (seen.has(key(item)) || Object.hasOwn(profile.completed, item.activityId)));
   const selectionFor = (item: Exercise): typeof preference[number] => {
     const help = profile.pendingHelp[item.activityId];
     if (help && help !== "independent") return "pending-help";
@@ -160,8 +163,9 @@ function nextExercise(conceptId: string, last: LearningEvent, seen: Map<string, 
     if (seen.has(key(item)) || Object.hasOwn(profile.completed, item.activityId)) return "least-recent";
     return item.format === previous.format ? "unseen-equivalent" : "unseen-alternative";
   };
-  const candidates = curriculum.forConcept(conceptId)
+  const candidates = exercises
     .filter(item => item.variant.kind !== "guided" &&
+      (hasTriedFluency || !item.format.startsWith("fluency-")) &&
       (item.mode === "world" || item.mode === "round" && item.activityId === nextVisionTarget(profile.vision)))
     .map(item => ({ ...item, selection: selectionFor(item), seenAt: seen.get(key(item)) ?? -1 }))
     .sort((a, b) => preference.indexOf(a.selection) - preference.indexOf(b.selection) || a.seenAt - b.seenAt);

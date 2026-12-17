@@ -1,11 +1,12 @@
 # Squarelark content and mini-game rules
 
-The curriculum has **164 world activities**, 12 app-chosen Vision targets and 64 possible grown-up-selected Vision targets. The PDFs informed the learning sequence but none of their cards, text or artwork is republished. Existing activity IDs retain their original setups; `content/worlds.json`, `content/foundations.json`, `content/movement.json`, `content/deferred.json` and `content/notation.json` hold authored activities beyond the first trail. Activity content version is 1. Asset/cache and storage versions are independent.
+The curriculum has **188 world activities**, 12 app-chosen Vision targets and 64 possible grown-up-selected Vision targets. The PDFs informed the learning sequence but none of their cards, text or artwork is republished. Existing activity IDs retain their original setups; `content/worlds.json`, `content/foundations.json`, `content/movement.json`, `content/movement-fluency.json`, `content/deferred.json` and `content/notation.json` hold authored activities beyond the first trail. Activity content version is 1. Asset/cache and storage versions are independent.
 
 | Source mechanic | Digital kind | IDs / count | Success rule |
 |---|---|---|---|
 | G07 Meet the Pieces | `piece` | piece-01..06 / 6 | Correct piece identity; both colors represent the same identity. |
 | Original movement games | `movement` | move-pawn/rook/knight/bishop/queen/king-01..04 / 24 | Trace a complete movement pattern, or select exactly the reachable offered stars on an empty board. |
+| Movement fluency | `movement` | `fluency-*` / 24 | Copy a path, choose without arrows, then apply movement rules in two crowded positions per piece. |
 | G08 Board Explorer | `coordinate` | square-01..06, file-01..03, rank-01..03, shade-01..02, place-01..02 / 16 | Four distinct tasks each for files, ranks, light/dark and intersections. Select the exact set (or tap a single guided intersection). |
 | Vision practice | `coordinate` | `vision-<square>` / 12 | Tap the prompted canonical square to place a marker; no chess move geometry. Either orientation gives the same answer. |
 | Grown-up Vision prompt | `coordinate` | `parent-vision-<square>` / 64 | A grown-up selects and says a coordinate; the learner sees only a generic prompt, then places a marker. A successful placement reveals the square. |
@@ -58,6 +59,14 @@ Each piece has its original recognition activity followed by four new games: a g
 Drag from the piece, tap the squares in order, or use arrow keys and Enter, then **Check path**. A tap back to the previous square undoes one step; tapping the starting piece starts a fresh ribbon. **Clear path** and **Restart board** do not remove requested assistance. Cancelled or off-board drawings clear with feedback. Paths are transient; submitted attempts, help and completion are saved. The world subsection's **Start/Continue** action derives the first unfinished activity from that explorer's record after reload; every individual activity remains selectable.
 
 These are single-white-piece, empty-board movement patterns, not interaction/tactics games. Pawns practice forward movement and the initial two-step; the last-rank task stops at promotion without asking which piece to choose. Basic king movement teaches one neighboring square in any direction; the separate King Safety subsection teaches safe destinations in bounded positions.
+
+### Movement fluency (SQ-17)
+
+The [original pack](../content/movement-fluency.json) has four replayable cards in each piece's world: a guided copy, an independent choice and two crowded transfers. It adds no stops to either saved journey. The cards use both colors; flipping the board changes the view, not the side to move or square names. White pawns move toward rank 8 and Black pawns toward rank 1. They need a clear forward path and capture one diagonal step onto an enemy. Sliders cannot go past the first blocker; they may land on the first enemy, but not a friend. Only the knight's landing square matters, even when its illustrated L crosses an occupied square.
+
+**Mystery Footprints** asks for the only matching piece or for *all* matching pieces, depending on the prompt. **Can it move there?** uses the shown position, not whether the move would be safe in a full game. **First blocker** asks which occupied square comes first on the indicated line. **Open the door** moves one friendly piece so the named slider can reach the goal next; every qualifying move counts. **Paint** uses every reachable destination, including captures. **Two-move routes** accept any two actual landings that reach the goal, applying the first move and any capture before checking the second.
+
+No fluency drill tests check, castling, en passant, promotion choice or opponent replies. King Safety remains a separate, check-aware exercise. Guided copy is always demonstrated; hints and **Show me** retain their existing assistance rules. Results go to that piece's movement concept. Established recall choices stay unchanged until that concept's fluency boards are tried; the pack remains open for replay regardless.
 
 ## Deferred-feature amendment: challenge games and Vision modes
 

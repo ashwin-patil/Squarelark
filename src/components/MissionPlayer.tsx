@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import {
-  actions, challengeTopics, correctMovementTrace, exactTargets, initialPosition, isGuided, legalMoves, lessons, movementDemonstration, movementPaths, movementRules, opponent, pieceNames, safeMoves, solution, step, targetSquares,
+  actions, challengeTopics, correctMovementTrace, exactTargets, fluencyDrill, initialPosition, isFluency, isGuided, legalMoves, lessons, movementDemonstration, movementPaths, movementRules, opponent, pieceNames, safeMoves, solution, step, targetSquares,
   type Action, type Mission, type Piece,
 } from "../engine";
 import { type Orientation } from "../game";
 import type { Assistance, RecordInput } from "../learning";
+import { fluencyAnswers, matchesFluencyAnswer, relocateFluencyPiece } from "../movementFluency";
 import { describeMove, recognitionRetry, type LessonAwards, type MoveResult } from "../moveFeedback";
 import { ChessCompanion, companionCue } from "./ChessCompanion";
 import { CoordinateLabelsToggle, Icon, Listen, MeadowScene, OrientationPicker, PieceArt, pieceClues, titleCase } from "./FieldGuide";
@@ -65,10 +66,15 @@ function PieceChoices({ mission, demonstrated, locked, onPick }: {
 
 const headings = { piece: "Meet the piece", movement: "Learn the movement", coordinate: "Read the board", knight: "Make an L", rook: "Follow a straight path", bishop: "Find a diagonal", danger: "Look for attacks", fork: "Plan two threats", pawn: "Race to the far bank", interaction: "Play the interaction", tactic: "Explore a tactic" };
 const objectives = { piece: "Choose a piece", movement: "Follow a movement pattern", coordinate: "Explore the squares", knight: "Guide your knight", rook: "Guide your rook", bishop: "Guide your bishop", danger: "Mark the pieces in danger", fork: "Find a knight fork", pawn: "Guide your pawns", interaction: "Make the idea happen", tactic: "Make the idea happen" };
+const fluencyHeadings = {
+  trace: "Copy the path", legal: "Can it move there?", identify: "Who could move this way?", blocker: "Find the first blocker",
+  open: "Open the door", paint: "Paint the reachable squares", route: "Find a two-move route",
+};
 
 export default function MissionPlayer({ mission: m, trail, back, nextLabel, introduced, initialHelp, onHelp, onRecord, onNext, onBack, vision,
   journey, onDoneForNow, onReplayJourney, onExplore }: Props) {
   const [position, setPosition] = useState(() => initialPosition(m));
+  const [orientation, setOrientation] = useState<Orientation>("white");
   const [selected, setSelected] = useState<string[]>([]);
   const [help, setHelp] = useState<0 | 1 | 2>(initialHelp === "demonstrated" ? 2 : initialHelp === "hinted" ? 1 : 0);
   const [message, setMessage] = useState("");
@@ -98,23 +104,40 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
     }
   }, [m, position, help]);
   const demo = demonstrationPlan.step;
+  const fluency = useMemo(() => isFluency(m) ? fluencyDrill(m) : undefined, [m]);
+  const task = fluency?.objective;
+  const fluencySolutions = useMemo(() => fluency ? fluencyAnswers(fluency) : [], [fluency]);
+  const shownAnswer = fluencySolutions[0] ?? [];
+  const legacyMovement = m.kind === "movement" && !isFluency(m) ? m : undefined;
+  const movesForFluency = task?.kind === "open" || task?.kind === "route";
+  const choosesOffBoard = task?.kind === "legal" || task?.kind === "identify";
   const isBoardMission = m.kind !== "piece";
-  const isMoveMission = m.kind === "knight" || m.kind === "rook" || m.kind === "bishop" || m.kind === "fork" || m.kind === "pawn" || m.kind === "interaction" || m.kind === "tactic";
-  const tracing = m.kind === "movement" && m.objective === "trace";
-  const companionPiece = m.kind === "piece" ? m.answer : m.kind === "movement" ? m.piece : undefined;
+  const isMoveMission = movesForFluency || m.kind === "knight" || m.kind === "rook" || m.kind === "bishop" || m.kind === "fork" || m.kind === "pawn" || m.kind === "interaction" || m.kind === "tactic";
+  const tracing = task?.kind === "trace" || legacyMovement?.objective === "trace";
+  const companionPiece = m.kind === "piece" ? m.answer : m.kind === "movement" && task?.kind !== "identify" ? m.piece : undefined;
   const companion = companionPiece && <ChessCompanion piece={companionPiece}
     reaction={done ? "celebration" : companionRetry ? "encouragement" : "normal"} />;
   const revealMovement = m.kind === "movement" && (m.guided || help === 2);
-  const multi = m.kind === "danger" || m.kind === "movement" && m.objective === "destinations" || (m.kind === "coordinate" && !vision && (!m.guided || m.objective !== "square"));
+  const multi = task?.kind === "paint" || m.kind === "danger" || legacyMovement?.objective === "destinations" || (m.kind === "coordinate" && !vision && (!m.guided || m.objective !== "square"));
   const targets = useMemo(() => targetSquares(m), [m]);
-  const marked = m.kind === "movement" ? m.choices : m.kind === "coordinate" && (m.guided || help === 2) || help === 2 && multi ? targets
+  const fluencyMarked = task?.kind === "identify" && fluency ? [fluency.from, ...task.reaches]
+    : task?.kind === "blocker" ? [task.toward]
+    : task && "to" in task ? [task.to] : [];
+  const marked = task ? help === 2 && !choosesOffBoard ? [...new Set([...fluencyMarked, ...shownAnswer])] : fluencyMarked
+    : legacyMovement ? legacyMovement.choices : m.kind === "coordinate" && (m.guided || help === 2) || help === 2 && multi ? targets
     : demo && "to" in demo ? [demo.to] : [];
   if ("capture" in m && !m.capture) marked.push(...position.remaining);
-  const introduction = m.kind === "movement" && m.guided ? movementRules[m.piece] : m.kind === "piece" ? `${m.introduction} ${pieceClues[m.answer]}`
+  const introduction = legacyMovement?.guided ? movementRules[legacyMovement.piece] : m.kind === "piece" ? `${m.introduction} ${pieceClues[m.answer]}`
     : m.kind === "coordinate" && m.guided && m.objective === "square" ? `Find the letter ${m.value[0]} along the bottom, then the number ${m.value[1]} up the side. The star shows where they meet.`
     : m.introduction;
-  const demonstration = m.kind === "movement" ? m.objective === "trace"
-    ? `Follow ${movementPaths(m, m.choices[0])[0].join(", ")}. Then check your path.`
+  const demonstration = task ? task.kind === "legal"
+    ? `${titleCase(task.answer)}. ${m.hint}`
+    : task.kind === "identify" ? `Choose ${shownAnswer.join(" and ")}.`
+    : task.kind === "blocker" ? `The first piece is on ${shownAnswer[0]}.`
+    : task.kind === "paint" ? `Mark ${shownAnswer.join(", ")}.`
+    : `Follow ${shownAnswer.join(" to ")}.`
+    : legacyMovement ? legacyMovement.objective === "trace"
+    ? `Follow ${movementPaths(legacyMovement, legacyMovement.choices[0])[0].join(", ")}. Then check your path.`
     : `The movement arrows lead to ${targets.join(", ")}. Mark these stars, then check.`
     : m.kind === "piece" ? `Both outlined shapes are the ${m.answer}. Choose either one.`
     : m.kind === "coordinate" || m.kind === "danger" ? `Look for ${targets.join(", ")}.${multi ? " Select those squares, then check." : " Tap the star."}`
@@ -124,12 +147,13 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
     ? challengeTopics[m.kind].find(topic => topic.id === m.topic)?.name : undefined;
   const showIntroduction = !introduced || m.kind === "movement" || m.kind === "interaction" || m.kind === "tactic" || (m.kind === "coordinate" && m.guided);
   const patternPaths = useMemo(
-    () => (revealMovement && m.kind === "movement" ? movementDemonstration(m) : []),
-    [revealMovement, m],
+    () => (revealMovement && legacyMovement ? movementDemonstration(legacyMovement) : []),
+    [revealMovement, legacyMovement],
   );
   const answerPaths = useMemo(
-    () => (revealMovement && m.kind === "movement" ? targets.map(to => movementPaths(m, to)[0]) : []),
-    [revealMovement, m, targets],
+    () => revealMovement && task?.kind === "trace" ? fluencySolutions.slice(0, 1)
+      : revealMovement && legacyMovement ? targets.map(to => movementPaths(legacyMovement, to)[0]) : [],
+    [revealMovement, task, fluencySolutions, legacyMovement, targets],
   );
 
   const clearTransientVisuals = useCallback(() => {
@@ -226,6 +250,19 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
     } });
   }
   function check(answers: string[]) {
+    if (fluency && task) {
+      const won = matchesFluencyAnswer(fluency, answers);
+      const detail = task.kind === "identify" ? `You found ${answers.join(" and ")}.`
+        : task.kind === "blocker" ? `The piece on ${answers[0]} stops the line first.`
+          : task.kind === "legal" ? `That's right. ${m.hint}`
+            : `Your ${fluency.piece} can reach ${answers.join(", ")}.`;
+      record(won ? "completed" : "wrong-answer", () => {
+        if (task.kind === "blocker") setSelected(answers);
+        setInvalidStreak(n => won ? 0 : n + 1);
+        setMessage(won ? "" : "Have another look. You can revise your answer and try again.");
+      }, { art: "lantern", text: detail });
+      return;
+    }
     const won = exactTargets(m, answers);
     const squares = answers.join(", ");
     const result: MoveResult = m.kind === "movement"
@@ -303,6 +340,43 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
 
   function attemptFromTo(from: string, to: string, input: "tap" | "drag" | "keyboard", dropPoint?: BoardPoint) {
     if (!open || busy.current) return;
+    if (fluency && movesForFluency && task) {
+      const actor = position.pieces.find(p => p.square === from);
+      const canMove = actor && actor.color === fluency.side && (task.kind === "route" ? from === position.actor : from !== fluency.from);
+      if (!canMove || !legalMoves(actor, position.pieces).includes(to)) {
+        record("wrong-answer", () => showIllegalFeedback(from, to, input));
+        return;
+      }
+      const pieces = relocateFluencyPiece(position.pieces, actor, to);
+      const applyMove = () => {
+        const captured = position.pieces.find(p => p.square === to);
+        clearTransientVisuals();
+        setMoveAnimation({
+          id: ++fxId.current, from, to, piece: actor, fromPoint: dropPoint, captured,
+          capturedSquare: captured?.square, hop: actor.type === "knight",
+        });
+        setPosition({ ...position, pieces, actor: to, moves: position.moves + 1 });
+      };
+      if (task.kind === "route" && position.moves === 0) {
+        applyMove();
+        setSelected([to]);
+        setMessage(`First landing: ${to}. Now choose the second landing.`);
+        return;
+      }
+      const won = matchesFluencyAnswer(fluency, task.kind === "route" ? [fluency.from, from, to] : [from, to]);
+      record(won ? "completed" : "wrong-answer", () => {
+        if (won) applyMove();
+        else if (task.kind === "route") {
+          clearTransientVisuals();
+          setPosition(initialPosition(m));
+          setSelected([]);
+        }
+        setInvalidStreak(n => won ? 0 : n + 1);
+        setMessage(won ? "" : task.kind === "route" ? "That route missed the goal. The piece is back at its start."
+          : "That move does not open the path yet. Try another move.");
+      }, { art: "ribbon", text: task.kind === "route" ? `You reached ${to} in two moves.` : `The line to ${"to" in task ? task.to : to} is open.` });
+      return;
+    }
     const action = options.find((a): a is Move => "from" in a && a.from === from && a.to === to);
     if (action) {
       move(action, dropPoint);
@@ -316,7 +390,9 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
     const attackedKingSquare = piece?.type === "king" && (m.kind === "interaction" || m.kind === "tactic")
       && legalMoves(piece, position.pieces).includes(to) && !safeMoves(piece, position.pieces).includes(to)
       && !position.pieces.some(p => p.square === to && p.type === "king");
-    const cue = attackedKingSquare ? `Your king can't move to ${to}. That square is attacked` : piece && pieceRuleCues[piece.type];
+    const cue = attackedKingSquare ? `Your king can't move to ${to}. That square is attacked`
+      : fluency && piece?.type === "pawn" ? `This pawn moves toward rank ${piece.color === "black" ? "1" : "8"}`
+        : piece && pieceRuleCues[piece.type];
     setSelected([from]);
     setInvalidStreak(n => n + 1);
     setMessage(`That move doesn’t quite fit. ${cue ? `${cue}. ` : ""}Try another square.`);
@@ -350,8 +426,10 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
         setSelected(path => s === path.at(-1) ? path : s === path.at(-2) ? path.slice(0, -1) : [...path, s]);
         setMessage(""); return;
       }
-      if (!m.choices.includes(s)) { setMessage("Choose the starred squares you can reach in one move."); return; }
+      if (legacyMovement && !legacyMovement.choices.includes(s)) { setMessage("Choose the starred squares you can reach in one move."); return; }
     }
+    if (task?.kind === "blocker") return check([s]);
+    if (choosesOffBoard) return;
     if (m.kind === "coordinate" && !multi) return check([s]);
     if (multi) {
       if (m.kind === "danger" && !position.pieces.some(p => p.color === "white" && p.square === s)) {
@@ -360,6 +438,14 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
       setSelected(list => list.includes(s) ? list.filter(v => v !== s) : [...list, s]); setMessage(""); return;
     }
     const piece = position.pieces.find(p => p.square === s);
+    if (fluency && movesForFluency) {
+      const movable = piece?.color === fluency.side && (task?.kind === "route" ? s === position.actor : s !== fluency.from);
+      if (movable) {
+        setSelected([s]); setMessage(`${titleCase(piece.type)} selected on ${s}. Choose a destination.`);
+      } else if (selected.length) attemptFromTo(selected[0], s, "tap");
+      else setMessage("Select a piece to move, then choose its destination.");
+      return;
+    }
     if (piece?.color === "white" && (m.kind === "pawn" || position.actor === s)) {
       setSelected([s]); setMessage(`${titleCase(piece.type)} selected on ${s}. Choose a destination.`); return;
     }
@@ -380,10 +466,12 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
   }
   function checkPath() {
     if (m.kind !== "movement") return;
+    const to = task?.kind === "trace" ? task.to : legacyMovement?.choices[0];
+    if (!to) return;
     const won = correctMovementTrace(m, selected);
-    const validPaths = targets.flatMap(to => movementPaths(m, to));
+    const validPaths = fluency ? fluencySolutions : targets.flatMap(to => movementPaths(m, to));
     const mistake = won ? null : classifyTraceMistake(m.piece, selected, validPaths, m.from);
-    record(won ? "completed" : "bad-trace", () => {
+    record(won ? "completed" : fluency ? "wrong-answer" : "bad-trace", () => {
       if (won) {
         clearTransientVisuals();
         setInvalidStreak(0);
@@ -392,19 +480,19 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
           setMoveAnimation({
             id: ++fxId.current,
             from: m.from,
-            to: m.choices[0],
+            to,
             piece: actor,
             hop: m.piece === "knight",
           });
+          setPosition(p => ({ ...p, pieces: relocateFluencyPiece(p.pieces, actor, to) }));
         }
         setMessage("");
-        setPosition(p => ({ ...p, pieces: p.pieces.map(piece => ({ ...piece, square: m.choices[0] })) }));
       } else if (mistake) {
         setInvalidStreak(n => n + 1);
         setTraceError({ path: [...selected], badSquare: mistake.badSquare, ruleCue: mistake.ruleCue });
         setMessage(mistake.message);
       }
-    }, { art: "ribbon", text: `Your ${m.piece} followed the path to ${m.choices[0]}.` });
+    }, { art: "ribbon", text: `Your ${m.piece} followed the path to ${to}.` });
   }
   async function askForHelp() {
     if (!open || busy.current || help === 2) return;
@@ -412,6 +500,10 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
     busy.current = true;
     try {
       if (await onHelp(help === 0 ? "hinted" : "demonstrated")) {
+        if (help === 1 && movesForFluency) {
+          setPosition(initialPosition(m));
+          setSelected([]);
+        }
         setHelp(help === 0 ? 1 : 2);
         setInvalidStreak(0);
         setCompanionRetry(false);
@@ -425,8 +517,10 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
   const canDragSquare = useCallback((sq: string) => {
     if (!isMoveMission || !open) return false;
     const piece = position.pieces.find(p => p.square === sq);
+    if (fluency) return piece?.color === fluency.side &&
+      (task?.kind === "route" ? position.actor === sq : sq !== fluency.from);
     return Boolean(piece?.color === "white" && (m.kind === "pawn" || position.actor === sq));
-  }, [isMoveMission, open, position, m.kind]);
+  }, [isMoveMission, open, position, m.kind, fluency, task]);
 
   const draggingConfig = isMoveMission ? {
     pieceAt: (sq: string) => position.pieces.find(p => p.square === sq),
@@ -520,7 +614,7 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
 
   const turnHeading = m.kind === "coordinate" && m.objective === "square" && vision?.mode === "parent" ? "Find the called square"
     : m.kind === "coordinate" && m.objective === "square" && (m.guided || vision) ? `Find ${m.value}`
-    : challengeName ?? objectives[m.kind];
+    : task ? fluencyHeadings[task.kind] : challengeName ?? objectives[m.kind];
 
   return <section className={`activity board-activity${vision ? " vision-activity" : ""}`}>
     <div className="lesson-bar">
@@ -539,10 +633,10 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
           selected={selected}
           marked={marked}
           demo={demo}
-          done={!open}
+          done={!open || choosesOffBoard}
           onSquare={chooseSquare}
           selectionPuzzle={multi}
-          orientation={vision?.orientation}
+          orientation={vision?.orientation ?? (fluency ? orientation : undefined)}
           showCoordinates={vision?.showCoordinates}
           marker={vision && done ? targets[0] : undefined}
           clue={vision && help === 1 && m.kind === "coordinate" ? m.value : undefined}
@@ -575,6 +669,30 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
           <h2>{turnHeading}</h2>
           <p className="instruction">{m.instruction}</p>
         </div>
+        {fluency && <>
+          <p className="play-note">Movement only, not check.{fluency.piece === "pawn" && " White moves toward rank 8; Black moves toward rank 1, even when the board turns."}</p>
+          <OrientationPicker orientation={orientation} onChange={next => { interruptGuide(); setOrientation(next); }} disabled={!open} />
+        </>}
+        {task?.kind === "legal" && !done && <div className="actions-row" role="group" aria-label="Move verdict">
+          {(["yes", "no"] as const).map(answer => <button key={answer} className={`secondary${help === 2 && shownAnswer.includes(answer) ? " indicated" : ""}`}
+            disabled={!open} onClick={() => check([answer])}>{titleCase(answer)}</button>)}
+        </div>}
+        {task?.kind === "identify" && !done && <>
+          <div className="pieces" role="group" aria-label="Mystery piece choices">
+            {pieceNames.map(type => <button key={type} type="button" disabled={!open}
+              aria-pressed={task.mode === "all" ? selected.includes(type) : undefined}
+              className={`piece-choice${fluency?.side === "black" ? " black-piece" : ""}${(help === 2 && shownAnswer.includes(type)) || selected.includes(type) ? " indicated" : ""}`}
+              onClick={() => {
+                if (!open || busy.current) return;
+                if (task.mode === "one") check([type]);
+                else {
+                  setSelected(list => list.includes(type) ? list.filter(value => value !== type) : [...list, type]);
+                  setMessage("");
+                }
+              }}><PieceArt piece={type} /><span>{titleCase(type)}</span></button>)}
+          </div>
+          {task.mode === "all" && <button className="primary" disabled={!open || !selected.length} onClick={() => check(selected)}>Check pieces</button>}
+        </>}
         {tracing && !done && <div className="selection-bar">
           <span className="ribbon-readout" aria-live="polite">{selected.length ? `Ribbon: ${selected.join(" → ")}` : "Start at the piece"}</span>
           <button className="primary" disabled={!open || selected.length < 2} onClick={checkPath}>Check path</button>
@@ -588,7 +706,7 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
         </div>}
         {options.some(a => "pass" in a) && !done && <button className="secondary" disabled={!open} onClick={() => move({ pass: true })}>Pass turn</button>}
         {"maxMoves" in m && !done && <p className="play-note status-counter">Moves: {position.moves} of {m.maxMoves} · {position.remaining.length} {position.remaining.length === 1 ? "goal" : "goals"} left</p>}
-        {m.kind === "movement" && m.piece === "king" && <p className="play-note">Empty-board pattern only. King safety comes later.</p>}
+        {legacyMovement?.piece === "king" && <p className="play-note">Empty-board pattern only. King safety comes later.</p>}
         {pending ? <div className="retry-note" role="alert"><p>Your last action hasn’t been saved. Your board is waiting here.</p><button className="secondary" onClick={() => void submit(pending)}>Retry saving this action</button></div>
           : controls}
         {feedbackBox}
@@ -599,8 +717,12 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
           <CoordinateLabelsToggle shown={vision.showCoordinates} onChange={vision.onCoordinates} disabled={!open} />
         </div> : <details className="rule-book">
           <summary>{showIntroduction ? "How this works" : "Revisit the introduction"}</summary>
-          <p>{introduction !== (m.kind === "movement" ? movementRules[m.piece] : lessons[m.kind]) && <>{introduction} </>}{m.kind === "movement" ? movementRules[m.piece] : lessons[m.kind]}</p>
-          <p className="board-instructions" id="board-help">{m.kind === "movement"
+          <p>{fluency ? introduction : <>{introduction !== (legacyMovement ? movementRules[legacyMovement.piece] : lessons[m.kind]) && <>{introduction} </>}{legacyMovement ? movementRules[legacyMovement.piece] : lessons[m.kind]}</>}</p>
+          <p className="board-instructions" id="board-help">{task && !tracing
+            ? choosesOffBoard ? "Study the board, then use the answer buttons." : movesForFluency
+              ? "Drag your piece, tap source then destination, or use arrow keys and Enter."
+              : "Tap a square, or use arrow keys and Enter."
+            : m.kind === "movement"
             ? (tracing ? "Draw from the piece through each square, or tap each square of the path. Arrow keys and Enter work too."
               : "Tap the reachable stars, or use arrow keys and Enter.")
             : m.kind === "coordinate"
