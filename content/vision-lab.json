@@ -1,0 +1,182 @@
+[
+  {
+    "id": "vision-lab-rebuild-01", "kind": "rebuild", "stage": "start", "orientation": "white",
+    "title": "Camera Owl: One rook", "instruction": "Look at the rook. Hide the board when you're ready, then put the rook back.",
+    "hint": "Look for the rook's row and how close it is to the edge.",
+    "board": [{"type":"rook","color":"white","square":"b2"}]
+  },
+  {
+    "id": "vision-lab-rebuild-02", "kind": "rebuild", "stage": "practice", "orientation": "white",
+    "title": "Camera Owl: Two neighbors", "instruction": "Look at the bishop and the knight. When you're ready, hide them and rebuild the board.",
+    "hint": "Notice how far apart the two pieces are.",
+    "board": [{"type":"bishop","color":"white","square":"c3"},{"type":"knight","color":"black","square":"e5"}]
+  },
+  {
+    "id": "vision-lab-rebuild-03", "kind": "rebuild", "stage": "transfer", "orientation": "black",
+    "title": "Camera Owl: A rook behind its pawn", "instruction": "Look at the three pieces. Hide them when you're ready, then put all three back.",
+    "hint": "The rook and pawn share a file. Find their file first.",
+    "board": [{"type":"pawn","color":"black","square":"e5"},{"type":"rook","color":"black","square":"e6"},{"type":"knight","color":"white","square":"c4"}]
+  },
+  {
+    "id": "vision-lab-rebuild-04", "kind": "rebuild", "stage": "transfer", "orientation": "white",
+    "title": "Camera Owl: A shared row", "instruction": "Look at the three pieces. Hide them when you're ready, then put all three back.",
+    "hint": "The bishop and queen share a row. Look for the king under the queen.",
+    "board": [{"type":"king","color":"white","square":"f3"},{"type":"bishop","color":"black","square":"d5"},{"type":"queen","color":"white","square":"f5"}]
+  },
+  {
+    "id": "vision-lab-change-01", "kind": "change", "stage": "start", "orientation": "white",
+    "title": "Find the change: Rook on the move", "instruction": "Look at the rook. Change the board when you're ready, then pick the square it moved to.",
+    "hint": "A rook moves along a row or a file.",
+    "board": [{"type":"rook","color":"white","square":"d2"}],
+    "change": "moved", "after": [{"type":"rook","color":"white","square":"d5"}]
+  },
+  {
+    "id": "vision-lab-change-02", "kind": "change", "stage": "practice", "orientation": "black",
+    "title": "Find the change: One jump", "instruction": "Look at both pieces. Change the board when you're ready, then pick the square a piece moved to.",
+    "hint": "Check which piece is still on its old square.",
+    "board": [{"type":"knight","color":"white","square":"e3"},{"type":"bishop","color":"black","square":"b6"}],
+    "change": "moved", "after": [{"type":"knight","color":"white","square":"g4"},{"type":"bishop","color":"black","square":"b6"}]
+  },
+  {
+    "id": "vision-lab-change-03", "kind": "change", "stage": "transfer", "orientation": "white",
+    "title": "Find the change: A gap in the row", "instruction": "Look at the pieces. Change the board when you're ready, then pick where the missing piece was.",
+    "hint": "Two pieces started in the same row.",
+    "board": [{"type":"bishop","color":"black","square":"b4"},{"type":"rook","color":"white","square":"d4"},{"type":"knight","color":"black","square":"c6"}],
+    "change": "missing", "after": [{"type":"rook","color":"white","square":"d4"},{"type":"knight","color":"black","square":"c6"}]
+  },
+  {
+    "id": "vision-lab-change-04", "kind": "change", "stage": "transfer", "orientation": "black",
+    "title": "Find the change: A quiet step", "instruction": "Look at the pieces. Change the board when you're ready, then pick the square a piece moved to.",
+    "hint": "A Black pawn steps toward rank 1 when the way is clear.",
+    "board": [{"type":"pawn","color":"black","square":"f6"},{"type":"bishop","color":"white","square":"c3"},{"type":"knight","color":"black","square":"e7"}],
+    "change": "moved", "after": [{"type":"pawn","color":"black","square":"f5"},{"type":"bishop","color":"white","square":"c3"},{"type":"knight","color":"black","square":"e7"}]
+  },
+  {
+    "id": "vision-lab-pattern-01", "kind": "pattern", "stage": "start", "orientation": "white",
+    "title": "Pattern Twins: Rook and pawn", "instruction": "Pick the board where the same pieces slid together without turning.",
+    "hint": "Look for the same gap from rook to pawn.",
+    "board": [{"type":"rook","color":"white","square":"c2"},{"type":"pawn","color":"white","square":"c4"}],
+    "transform": "slide", "choices": [
+      {"id":"a","board":[{"type":"rook","color":"white","square":"f3"},{"type":"pawn","color":"white","square":"f4"}]},
+      {"id":"b","board":[{"type":"rook","color":"white","square":"f3"},{"type":"pawn","color":"white","square":"f5"}]},
+      {"id":"c","board":[{"type":"rook","color":"white","square":"f3"},{"type":"pawn","color":"white","square":"h3"}]}
+    ]
+  },
+  {
+    "id": "vision-lab-pattern-02", "kind": "pattern", "stage": "practice", "orientation": "black",
+    "title": "Pattern Twins: A jump and a line", "instruction": "Pick the board where all three pieces slid together without turning.",
+    "hint": "Start at the knight. Look one knight jump away for the pawn, then look for the rook.",
+    "board": [{"type":"knight","color":"white","square":"b3"},{"type":"pawn","color":"white","square":"d4"},{"type":"rook","color":"black","square":"d6"}],
+    "transform": "slide", "choices": [
+      {"id":"a","board":[{"type":"knight","color":"white","square":"d2"},{"type":"pawn","color":"white","square":"f3"},{"type":"rook","color":"black","square":"f6"}]},
+      {"id":"b","board":[{"type":"knight","color":"white","square":"d2"},{"type":"pawn","color":"white","square":"f3"},{"type":"rook","color":"black","square":"e5"}]},
+      {"id":"c","board":[{"type":"knight","color":"white","square":"d2"},{"type":"pawn","color":"white","square":"f3"},{"type":"rook","color":"black","square":"f5"}]}
+    ]
+  },
+  {
+    "id": "vision-lab-pattern-03", "kind": "pattern", "stage": "transfer", "orientation": "white",
+    "title": "Pattern Twins: Turn the pawn pair", "instruction": "Imagine turning the pattern halfway around and swapping White and Black. Pick the twin.",
+    "hint": "The pawn and bishop stay on the same slant. Now the Black pawn faces the other way.",
+    "board": [{"type":"pawn","color":"white","square":"c3"},{"type":"bishop","color":"white","square":"e5"},{"type":"knight","color":"black","square":"e4"}],
+    "transform": "turn-and-swap", "choices": [
+      {"id":"a","board":[{"type":"pawn","color":"black","square":"f6"},{"type":"bishop","color":"black","square":"d4"},{"type":"knight","color":"white","square":"d5"}]},
+      {"id":"b","board":[{"type":"pawn","color":"black","square":"f4"},{"type":"bishop","color":"black","square":"d6"},{"type":"knight","color":"white","square":"d5"}]},
+      {"id":"c","board":[{"type":"pawn","color":"white","square":"f6"},{"type":"bishop","color":"white","square":"d4"},{"type":"knight","color":"black","square":"d5"}]}
+    ]
+  },
+  {
+    "id": "vision-lab-pattern-04", "kind": "pattern", "stage": "transfer", "orientation": "black",
+    "title": "Pattern Twins: Turn the rook line", "instruction": "Turn the three-piece pattern halfway around in your mind and swap White and Black. Pick the twin, even if it slid.",
+    "hint": "The pawn and rook still share a file. The bishop now sits on the other side of the rook.",
+    "board": [{"type":"pawn","color":"black","square":"g6"},{"type":"rook","color":"black","square":"g4"},{"type":"bishop","color":"white","square":"e4"}],
+    "transform": "turn-and-swap", "choices": [
+      {"id":"a","board":[{"type":"pawn","color":"white","square":"c6"},{"type":"rook","color":"white","square":"c4"},{"type":"bishop","color":"black","square":"e4"}]},
+      {"id":"b","board":[{"type":"pawn","color":"white","square":"c4"},{"type":"rook","color":"white","square":"c6"},{"type":"bishop","color":"black","square":"e6"}]},
+      {"id":"c","board":[{"type":"pawn","color":"black","square":"c4"},{"type":"rook","color":"black","square":"c6"},{"type":"bishop","color":"white","square":"e6"}]}
+    ]
+  },
+  {
+    "id": "vision-lab-ghost-01", "kind": "ghost", "stage": "start", "orientation": "white",
+    "title": "Ghost Moves: A rook's path", "instruction": "Pick a marked square the rook can reach.",
+    "hint": "Follow a straight row or file from the rook.",
+    "board": [{"type":"rook","color":"white","square":"e2"}],
+    "actor":"e2", "choices":["f3","e5","d4"]
+  },
+  {
+    "id": "vision-lab-ghost-02", "kind": "ghost", "stage": "practice", "orientation": "black",
+    "title": "Ghost Moves: Bishop trail", "instruction": "Pick a marked square the Black bishop can land on.",
+    "hint": "A bishop follows a slant and cannot land on a friend.",
+    "board": [{"type":"bishop","color":"black","square":"d7"},{"type":"pawn","color":"black","square":"c6"}],
+    "actor":"d7", "choices":["c7","c6","g4","a4"]
+  },
+  {
+    "id": "vision-lab-ghost-03", "kind": "ghost", "stage": "transfer", "orientation": "white",
+    "title": "Ghost Moves: A blocked pawn", "instruction": "Pick a marked square the White pawn can reach from its starting row.",
+    "hint": "The pawn can't walk through a piece. Look for a capture one slanting step away.",
+    "board": [{"type":"pawn","color":"white","square":"d2"},{"type":"pawn","color":"white","square":"d3"},{"type":"knight","color":"black","square":"c3"}],
+    "actor":"d2", "choices":["d3","d4","e3","c3"]
+  },
+  {
+    "id": "vision-lab-ghost-04", "kind": "ghost", "stage": "transfer", "orientation": "black",
+    "title": "Ghost Moves: Jump between pieces", "instruction": "Pick a marked square the Black knight can land on.",
+    "hint": "Only the end of the knight's L matters. A friend can't share that square.",
+    "board": [{"type":"knight","color":"black","square":"e3"},{"type":"bishop","color":"black","square":"f5"},{"type":"rook","color":"white","square":"g2"}],
+    "actor":"e3", "choices":["f5","e2","g2","g3"]
+  },
+  {
+    "id": "vision-lab-defender-01", "kind": "defender", "stage": "start", "orientation": "white",
+    "title": "Missing defender: Rook friend", "instruction": "The knight attacks the White rook. Put a second White rook where it can guard its friend.",
+    "hint": "A rook guards along a clear row or file.",
+    "board": [{"type":"rook","color":"white","square":"c5"},{"type":"knight","color":"black","square":"b7"}],
+    "target":"c5", "missing":{"type":"rook","color":"white"}, "choices":["d4","c3","b3"]
+  },
+  {
+    "id": "vision-lab-defender-02", "kind": "defender", "stage": "practice", "orientation": "white",
+    "title": "Missing defender: Pawn friend", "instruction": "The bishop attacks the White pawn. Put another White pawn where it can guard its friend.",
+    "hint": "A pawn guards one slanting step forward, not straight ahead.",
+    "board": [{"type":"pawn","color":"white","square":"f5"},{"type":"bishop","color":"black","square":"h7"}],
+    "target":"f5", "missing":{"type":"pawn","color":"white"}, "choices":["e4","f4","g4","h4"]
+  },
+  {
+    "id": "vision-lab-defender-03", "kind": "defender", "stage": "transfer", "orientation": "black",
+    "title": "Missing defender: Turn the pawn guard", "instruction": "The White rook attacks the Black rook. Put a Black pawn where it can guard the Black rook.",
+    "hint": "A Black pawn guards one slanting step toward rank 1.",
+    "board": [{"type":"rook","color":"black","square":"c5"},{"type":"rook","color":"white","square":"h5"}],
+    "target":"c5", "missing":{"type":"pawn","color":"black"}, "choices":["c6","b6","d6","d4"]
+  },
+  {
+    "id": "vision-lab-defender-04", "kind": "defender", "stage": "transfer", "orientation": "black",
+    "title": "Missing defender: Bishop friend", "instruction": "The rook attacks the Black bishop. Put a second Black bishop where it can guard its friend.",
+    "hint": "Trace a slant back from the bishop to a marked square.",
+    "board": [{"type":"bishop","color":"black","square":"g5"},{"type":"rook","color":"white","square":"g1"},{"type":"pawn","color":"black","square":"f7"}],
+    "target":"g5", "missing":{"type":"bishop","color":"black"}, "choices":["d7","c6","e7","h7"]
+  },
+  {
+    "id": "vision-lab-safe-01", "kind": "safe", "stage": "start", "orientation": "white",
+    "title": "Safe square: Leave the row", "instruction": "Move the White rook to a marked square the Black rook cannot attack.",
+    "hint": "Look down the Black rook's row and file.",
+    "board": [{"type":"rook","color":"white","square":"b3"},{"type":"rook","color":"black","square":"h3"}],
+    "actor":"b3", "choices":["d3","b2","g3"]
+  },
+  {
+    "id": "vision-lab-safe-02", "kind": "safe", "stage": "practice", "orientation": "white",
+    "title": "Safe square: Capture or step away", "instruction": "Pick a marked square the White bishop can move to without being attacked there.",
+    "hint": "Picture the board after the move. A captured piece no longer attacks.",
+    "board": [{"type":"bishop","color":"white","square":"c3"},{"type":"rook","color":"black","square":"e5"},{"type":"pawn","color":"black","square":"e6"}],
+    "actor":"c3", "choices":["a5","e5","g7","b2"]
+  },
+  {
+    "id": "vision-lab-safe-03", "kind": "safe", "stage": "transfer", "orientation": "white",
+    "title": "Safe square: Scan before jumping", "instruction": "Pick a marked square the White knight can jump to without being attacked there.",
+    "hint": "Scan the rook's lines and the Black pawn's slants before you jump.",
+    "board": [{"type":"knight","color":"white","square":"f4"},{"type":"rook","color":"black","square":"h3"},{"type":"pawn","color":"black","square":"f7"}],
+    "actor":"f4", "choices":["g6","d5","d3"]
+  },
+  {
+    "id": "vision-lab-safe-04", "kind": "safe", "stage": "transfer", "orientation": "black",
+    "title": "Safe square: Read both threats", "instruction": "Pick a marked square the Black bishop can move to without being attacked there.",
+    "hint": "The White pawn guards a slant and the White rook guards straight lines.",
+    "board": [{"type":"bishop","color":"black","square":"c5"},{"type":"rook","color":"white","square":"d2"},{"type":"pawn","color":"white","square":"f6"}],
+    "actor":"c5", "choices":["b4","d4","e7","e3"]
+  }
+]
