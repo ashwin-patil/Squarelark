@@ -36,11 +36,11 @@ export function LessonCompanion({ mood }: { mood: "calm" | "celebrate" | "error"
   return <MeadowScene mood={mood} badge={mood === "celebrate" ? "Well done" : mood === "error" ? "Try again" : undefined} />;
 }
 
-export function LessonSuccess({ title, headingRef, children, ...props }: Omit<ComponentProps<"div">, "title" | "className"> & {
-  title: string; headingRef: Ref<HTMLHeadingElement>;
+export function LessonSuccess({ title, headingRef, headingDescription, children, ...props }: Omit<ComponentProps<"div">, "title" | "className"> & {
+  title: string; headingRef: Ref<HTMLHeadingElement>; headingDescription?: string;
 }) {
   return <div {...props} className="success lesson-success">
-    <h3 ref={headingRef} tabIndex={-1}><Icon name="check" size={18} /> {title}</h3>
+    <h3 ref={headingRef} tabIndex={-1} aria-describedby={headingDescription}><Icon name="check" size={18} /> {title}</h3>
     {children}
   </div>;
 }

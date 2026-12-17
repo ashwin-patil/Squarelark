@@ -1,13 +1,24 @@
 import { expect, test, type Page } from "@playwright/test";
+import { createProfile, emptyState, recordEvent } from "../../src/learning";
 import { openPractice } from "../fixtures/navigation";
+import { readProgress, seedProgress } from "../fixtures/progress";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const square = (page: Page, name: string) => page.getByTestId(`square-${name}`);
 const retry = (page: Page) => page.locator(".feedback .feedback-error");
 
-async function openNotation(page: Page, stage: "basics" | "complete" | "records", title: string) {
+async function openNotation(page: Page, stage: "basics" | "complete" | "records", title: string, seed = false) {
   await page.goto("/");
-  await page.getByTestId("create-profile").click();
+  if (seed) {
+    await expect(page.getByTestId("create-profile")).toBeVisible();
+    let state = createProfile(emptyState(), "Scout", "owl");
+    for (const activityId of ["notation-promotion-04", "notation-promotion-02"]) {
+      state = recordEvent(state, state.activeId!, { id: crypto.randomUUID(), activityId, sessionId: activityId,
+        now: new Date(), outcome: "completed", assistance: "independent" });
+    }
+    await page.evaluate(seedProgress, state);
+    await page.reload();
+  } else await page.getByTestId("create-profile").click();
   await openPractice(page, "Read the Move");
   await page.getByLabel("Learning stage").selectOption(stage);
   await page.locator(".mission-link").filter({ has: page.getByText(title, { exact: true }) }).click();
@@ -52,6 +63,72 @@ async function lastSpeech(page: Page) {
     return calls.at(-1);
   });
 }
+
+for (const { title, clue } of [
+  { title: "A pawn called e4", clue: /file.*rank/i },
+  { title: "The d-file start", clue: /file.*rank/i },
+  { title: "N is for knight", clue: /N for knight/i },
+]) {
+  test(`AC-01: initial Listen explains ${title} without recording help`, async ({ page }) => {
+    await installSpeechSpy(page);
+    await openNotation(page, "basics", title);
+    const before = await page.evaluate(readProgress);
+    await button(page, "Listen").press("Enter");
+    expect(await lastSpeech(page)).toMatch(clue);
+    expect(await page.evaluate(readProgress)).toEqual(before);
+  });
+}
+
+for (const { title, stage, from, to, clue } of [
+  { title: "N is for knight", stage: "basics", from: "f2", to: "f3", clue: /N (means|stands for|names|is for) (the )?knight/i },
+  { title: "White castles queenside", stage: "complete", from: "e1", to: "d1", clue: /king and rook.*together/i },
+  { title: "White castles queenside", stage: "complete", from: "e1", to: "g1", clue: /O-O-O.*queen.?s side/i },
+] as const) {
+  test(`AC-01: ${from}-${to} in ${title} identifies the missed rule`, async ({ page }) => {
+    await openNotation(page, stage, title);
+    await square(page, from).tap();
+    await square(page, to).tap();
+    await expect(retry(page)).toContainText(clue);
+    await expect(page.getByTestId("move-result")).toHaveCount(0);
+  });
+}
+
+test("AC-01: a wrong promotion names the piece to choose", async ({ page }) => {
+  await openNotation(page, "complete", "Promote to a queen");
+  await square(page, "a7").tap();
+  await square(page, "a8").tap();
+  await button(page, "Knight").click();
+  await expect(retry(page)).toContainText(/=Q.*choose.*queen/i);
+  await expect(page.getByTestId("move-result")).toHaveCount(0);
+});
+
+test("AC-01: quiet promotion shows and reads the new piece without an unearned badge", async ({ page }) => {
+  await installSpeechSpy(page);
+  await openNotation(page, "complete", "Promote to a queen");
+  await square(page, "a7").tap();
+  await square(page, "a8").tap();
+  await button(page, "Queen").click();
+  await expect(page.getByTestId("move-result")).toContainText(/a8.*became a queen/i);
+  await button(page, "Listen").press("Enter");
+  expect(await lastSpeech(page)).toMatch(/a8.*became a queen/i);
+  expect(await lastSpeech(page)).not.toMatch(/badge/i);
+  await expect(page.getByTestId("new-lesson-awards")).toHaveCount(0);
+});
+
+test("AC-01: capture promotion describes the new piece and earned notation badge", async ({ page }, info) => {
+  await installSpeechSpy(page);
+  await openNotation(page, "complete", "Promote to a bishop", true);
+  await square(page, "g7").tap();
+  await square(page, "h8").tap();
+  await button(page, "Bishop").click();
+  await expect(page.getByTestId("move-result")).toContainText(/captured.*h8.*became a bishop/i);
+  const description = /captured.*h8.*became a bishop.*New badge: Promotion notation/i;
+  await expect(page.getByRole("heading", { name: "Notation explored!" })).toHaveAccessibleDescription(description);
+  await expect(page.getByTestId("new-lesson-awards")).toHaveText("New badge: Promotion notation");
+  await button(page, "Listen").press("Enter");
+  expect(await lastSpeech(page)).toMatch(description);
+  await info.attach("capture-promotion-and-badge", { body: await page.screenshot({ fullPage: true, animations: "disabled" }), contentType: "image/png" });
+});
 
 async function rejectNextWrite(page: Page) {
   await page.evaluate(() => {

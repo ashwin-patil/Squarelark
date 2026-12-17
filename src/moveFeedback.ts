@@ -1,4 +1,4 @@
-import type { Move } from "chess.js";
+import type { Move, PieceSymbol } from "chess.js";
 import type { Piece } from "./engine";
 import { activities } from "./game";
 import type { Learner } from "./learning";
@@ -20,6 +20,10 @@ export function acceptedAwards(before: AwardState, after: AwardState, activityId
 
 export type LessonAwards = ReturnType<typeof acceptedAwards>;
 
+export const notationPieceNames: Record<PieceSymbol, Piece["type"]> = {
+  p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king",
+};
+
 export function recognitionRetry(picked: Piece["type"], clue: string) {
   return `That’s the ${picked}. ${clue}`;
 }
@@ -31,8 +35,12 @@ export function describeMove({ piece, to, captured }: MoveDetails): MoveResult {
   };
 }
 
-export function describeNotation({ san, to, captured }: Pick<Move, "san" | "to" | "captured">): MoveResult {
+export function describeNotation({ san, to, captured, promotion }: Pick<Move, "san" | "to" | "captured" | "promotion">): MoveResult {
   if (san.startsWith("O-O")) return { art: "lantern", text: `${san}: Your king reached ${to} and the rook moved beside it.` };
+  if (promotion) return {
+    art: captured ? "basket" : "lantern",
+    text: `${san}: Your pawn ${captured ? "captured on" : "reached"} ${to} and became a ${notationPieceNames[promotion]}.`,
+  };
   if (captured) return { art: "basket", text: `${san}: You captured and landed on ${to}.` };
   return { art: "lantern", text: `${san}: Your piece reached ${to}.` };
 }

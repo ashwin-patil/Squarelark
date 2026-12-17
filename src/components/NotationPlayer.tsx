@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
-import type { Move, PieceSymbol } from "chess.js";
+import type { Move } from "chess.js";
 import { notationCatalog, type Mission } from "../engine";
 import {
   notationExplanation, notationGame, notationMove, notationPosition, notationPrompt, notationQuestion,
   notationStageNames, notationStages, notationTopic, notationTopics, type NotationStage,
 } from "../notation";
 import type { Learner } from "../learning";
-import { describeNotation, type LessonAwards } from "../moveFeedback";
+import { describeNotation, notationPieceNames, type LessonAwards } from "../moveFeedback";
 import { type AttemptEvent, type JourneyCelebration, type PlayerCallbacks } from "./MissionPlayer";
 import { Board, type IllegalMoveVisual, type MoveAnimation } from "./board/Board";
 import { pieceRuleCues, type BoardPoint } from "./board/geometry";
-import { Icon, Listen } from "./FieldGuide";
-import { MoveFeedback } from "./MoveFeedback";
+import { Icon, Listen, titleCase } from "./FieldGuide";
+import { lessonAwardLabels, moveResultDescription, MoveFeedback, narrateMoveResult } from "./MoveFeedback";
 import { LessonAction, LessonCompanion, LessonFeedback, LessonProgress, LessonPrompt, LessonSaveRetry, LessonSuccess, type LessonMessage } from "./ChildLesson";
 import { PageTitle } from "./ExplorerPages";
 
@@ -23,6 +23,26 @@ function startingPieceCue({ san, from, to }: Move) {
   if (qualifier === from[0]) return `Start with the piece on file ${from[0]}.`;
   if (qualifier === from[1]) return `Start with the piece on rank ${from[1]}.`;
   return null;
+}
+
+function notationRetryCue(move: Move, solution: Move, disambiguation: boolean) {
+  if (solution.isKingsideCastle() || solution.isQueensideCastle()) {
+    if (!move.isKingsideCastle() && !move.isQueensideCastle()) return "Castling moves the king and rook together.";
+    return solution.isKingsideCastle() ? "O-O castles on the king's side." : "O-O-O castles on the queen's side.";
+  }
+  if (move.piece !== solution.piece) {
+    return solution.piece === "p" ? "No piece letter means a pawn." : `${solution.san[0]} means the ${notationPieceNames[solution.piece]}.`;
+  }
+  if (move.to === solution.to) {
+    if (solution.promotion && move.promotion && move.promotion !== solution.promotion) {
+      return `After =${solution.promotion.toUpperCase()}, choose the ${notationPieceNames[solution.promotion]}.`;
+    }
+    if (disambiguation) {
+      const originCue = startingPieceCue(solution);
+      if (originCue) return originCue;
+    }
+  }
+  return `${solution.to} is the destination in ${solution.san}.`;
 }
 
 export function NotationLobby({ profile, onStage, onStart }: {
@@ -90,10 +110,8 @@ export default function NotationPlayer({ mission: m, backLabel, practiceLabel, i
   }, []);
 
   useEffect(() => {
-    if (done) {
-      success.current?.setAttribute("aria-describedby", "move-result-description");
-      success.current?.focus();
-    } else if (moved) questionHeading.current?.focus();
+    if (done) success.current?.focus();
+    else if (moved) questionHeading.current?.focus();
   }, [done, moved]);
 
   const handleMoveAnimationDone = useCallback((id: number) => {
@@ -191,12 +209,7 @@ export default function NotationPlayer({ mission: m, backLabel, practiceLabel, i
           );
         }
         const attemptedPiece = meta && position.pieces.find(piece => piece.square === meta.from);
-        const originCue = m.topic === "disambiguation" && move?.to === solution.to ? startingPieceCue(solution) : null;
-        const retryCue = originCue ?? (solution.isKingsideCastle() || solution.isQueensideCastle()
-          ? "O-O and O-O-O name different sides."
-          : solution.promotion ? "The letter after = names the new piece."
-            : `${solution.to} is the destination in ${m.san}.`);
-        setMessage({ retry: true, text: move ? `That legal move is ${move.san}, not ${m.san}. ${retryCue}`
+        setMessage({ retry: true, text: move ? `That legal move is ${move.san}, not ${m.san}. ${notationRetryCue(move, solution, m.topic === "disambiguation")}`
           : `That move is not legal here. ${attemptedPiece ? `${pieceRuleCues[attemptedPiece.type]}.` : "Choose the piece named by the move."}` });
       }
     });
@@ -276,12 +289,14 @@ export default function NotationPlayer({ mission: m, backLabel, practiceLabel, i
   const recordCue = m.topic === "numbers" ? "Look at the number and count the dots after it."
     : m.topic === "results" ? "Read the score after the move."
       : "Look for the annotator’s marks after the move.";
-  const promotionNames: Record<PieceSymbol, string> = { q: "Queen", r: "Rook", b: "Bishop", n: "Knight", p: "Pawn", k: "King" };
   const helpCue = done ? null : revealed
-    ? `Try together: ${solution.from} to ${solution.to}${solution.promotion ? `, promote to ${promotionNames[solution.promotion]}` : ""}.${question ? ` Then choose: ${question.answer}.` : ""}`
+    ? `Try together: ${solution.from} to ${solution.to}${solution.promotion ? `, promote to ${titleCase(notationPieceNames[solution.promotion])}` : ""}.${question ? ` Then choose: ${question.answer}.` : ""}`
     : help === 1 ? `Look at the ${solution.piece === "p" ? "pawn's file" : "piece letter"}, then find the destination at the end of the move. ${m.hint}` : null;
-  const listenText = result?.text ?? (message?.retry ? message.text : moved && question && help === helpAtQuestionEntry
-    ? question.prompt : helpCue ?? `Play ${m.san}. ${instruction}`);
+  const awardLabels = lessonAwardLabels(awards);
+  const firstMoveCue = `${topic.lesson} ${helpCue ?? `Play ${m.san}. ${instruction}`}`;
+  const listenText = result ? narrateMoveResult(result, awardLabels) : message?.retry ? message.text
+    : moved && question && help === helpAtQuestionEntry ? question.prompt
+      : !moved && help === 0 ? firstMoveCue : helpCue ?? `Play ${m.san}. ${instruction}`;
   return <section className="activity board-activity notation-activity">
     <div className="lesson-bar">
       <button className="back-action" onClick={onBack}><Icon name="back" size={16} /> {backLabel ?? "Back to Read the Move"}</button>
@@ -319,7 +334,7 @@ export default function NotationPlayer({ mission: m, backLabel, practiceLabel, i
         </LessonPrompt>
         {promotions.length > 0 && <div className="actions-row" role="group" aria-label="Choose promotion">
           {promotions.map(move => <button className="secondary" key={move.promotion} onClick={() => attempt(move, { from: move.from, to: move.to, input: "tap" })}>
-            {move.promotion && promotionNames[move.promotion]}</button>)}
+            {move.promotion && titleCase(notationPieceNames[move.promotion])}</button>)}
         </div>}
         {!done && !pending && <div className="actions-row lesson-controls">
           {showHelpButton && <button className={`secondary${nudgeHelp ? " help-nudge" : ""}`} onClick={() => void askHelp()}><Icon name="spark" size={17} /> {help === 0 ? "Get a hint" : "Show me"}</button>}
@@ -335,8 +350,8 @@ export default function NotationPlayer({ mission: m, backLabel, practiceLabel, i
           })}>{answer}</button>)}</div></div>}
         {pending && <LessonSaveRetry onRetry={() => void submit(pending)} />}
         {done && <div className="notation-explanation"><h2>Read its parts</h2><ul>{notationExplanation(m).map(part => <li key={part}>{part}</li>)}</ul></div>}
-        {done && <LessonSuccess title="Notation explored!" headingRef={success} data-journey={journey ? "true" : undefined} onPointerDown={startSwipe} onPointerUp={finishSwipe} onPointerCancel={() => { swipeStart.current = null; }}>
-          {result && <MoveFeedback result={result} awards={awards} />}
+        {done && <LessonSuccess title="Notation explored!" headingRef={success} headingDescription={moveResultDescription(awardLabels)} data-journey={journey ? "true" : undefined} onPointerDown={startSwipe} onPointerUp={finishSwipe} onPointerCancel={() => { swipeStart.current = null; }}>
+          {result && <MoveFeedback result={result} awards={awardLabels} />}
           <p>Stay, stop, or choose what comes next.</p>
           {journey ? journey.complete
             ? <><p className="journey-crossing">You’ve completed the recommended adventure.</p>
