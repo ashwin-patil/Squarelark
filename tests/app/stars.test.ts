@@ -238,6 +238,37 @@ describe("AC-02: saved rewards", () => {
         { puzzle: { day: start, position: 0 } });
     }
 
+    it.each(["hinted", "demonstrated"] as const)("validates %s activity help transferred before the first puzzle attempt", mode => {
+      const initial = play(explorer(), "place-01", visit, { assistance: "hinted" });
+      const opened = ensureDailyPuzzles(initial, initial.activeId!, start);
+      expect(opened.profiles[0].puzzles![start].steps[0].activityId).toBe("place-01");
+      const helped = retainHelp(opened, opened.activeId!, "place-01", mode);
+      const explored = play(helped, "place-01");
+      const backup = JSON.parse(exportBackup(explored));
+      const restored = importBackup(JSON.stringify(backup), 0);
+      const resumed = play(restored, "place-01", returning, { puzzle: { day: start, position: 0 } });
+      expect(resumed.profiles[0].history.at(-1)?.assistance).toBe(mode);
+      expect(totals(resumed).lifetime).toBe(5);
+      delete backup.state.profiles[0].puzzles[start].pendingHelp;
+      expect(() => importBackup(JSON.stringify(backup), 0)).toThrow(/puzzle.*help/i);
+      const forged = JSON.parse(exportBackup(resumed));
+      const last = forged.state.profiles[0].history.at(-1);
+      last.assistance = "independent";
+      forged.state.profiles[0].stars.awards.push({ reason: "independent", subject: "place-01@1", eventId: last.id });
+      expect(() => importBackup(JSON.stringify(forged), 0)).toThrow(/puzzle.*help/i);
+    });
+
+    it("does not transfer help cleared before the set opens, even at the same history boundary", () => {
+      const initial = play(explorer(), "place-01", visit, { assistance: "hinted" });
+      const helped = retainHelp(initial, initial.activeId!, "place-01", "hinted");
+      const explored = play(helped, "place-01");
+      const opened = ensureDailyPuzzles(explored, explored.activeId!, start);
+      const resumed = play(importBackup(exportBackup(opened), 0), "place-01", returning,
+        { puzzle: { day: start, position: 0 } });
+      expect(resumed.profiles[0].history.at(-1)?.assistance).toBe("independent");
+      expect(totals(resumed).lifetime).toBe(10);
+    });
+
     it.each(["hinted", "demonstrated"] as const)("validates %s activity help transferred when Explore clears it", mode => {
       const state = secondBoard();
       const helped = retainHelp(state, state.activeId!, "place-01", mode);
