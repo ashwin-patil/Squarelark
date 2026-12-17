@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { recommend } from "../../src/curriculum";
 import { recallFor } from "../../src/recall";
 import {
-  createProfile, ensureAdventure, exportBackup, importBackup, loadLearning, migrate, recordEvent, resetProfile, retainHelp,
+  beginPractice, createProfile, ensureAdventure, exportBackup, importBackup, loadLearning, migrate, recordEvent, resetProfile, retainHelp,
   rankFor, saveEvent, saveLearning, starsFor, type LearningState, type RecordInput,
 } from "../../src/learning";
 import { saves, seedProgress } from "../fixtures/progress";
@@ -170,6 +170,43 @@ describe("AC-02: saved rewards", () => {
     const saved = await saveEvent(state, "fern", solve("fresh"));
     expect(saved.newAwards.map(a => a.reason)).toEqual(["completion", "independent"]);
     expect(totals(await loadLearning()).lifetime).toBe(10);
+  });
+
+  it("resumes a v6 Practice checkpoint without paying for the earlier solve", async () => {
+    const { stars, ...old } = play(explorer(), "knight-01").profiles[0];
+    expect(stars.awards).toHaveLength(2);
+    const set = { id: crypto.randomUUID(), activityIds: ["knight-01", "knight-02"], completedEventIds: ["turn-0"] };
+    old.history[0].practiceSetId = set.id;
+    const raw = { version: 6, revision: 4, activeId: old.id, profiles: [{ ...old, practice: set }] };
+    await seedProgress(raw);
+    const migrated = await loadLearning();
+    expect(migrated.profiles[0]).toEqual({ ...raw.profiles[0], stars: { start: 1, awards: [] } });
+    const turn = { id: set.id, cursor: 1 };
+    const helped = await saveLearning(retainHelp(migrated, old.id, "knight-02", "hinted", turn));
+    const input = { ...solve("resume", "knight-02"), practice: turn };
+    const saved = await saveEvent(helped, old.id, input);
+    expect(saved.newAwards.map(a => a.reason)).toEqual(["completion"]);
+    expect(saved.state.profiles[0]).toMatchObject({
+      practice: { completedEventIds: ["turn-0", "resume"] }, stars: { helpRequests: [{ after: 1 }] },
+    });
+    expect(await saveEvent(saved.state, old.id, input)).toEqual({ state: saved.state, newAwards: [] });
+    expect(importBackup(exportBackup(await loadLearning()), saved.state.revision)).toEqual(saved.state);
+    expect(resetProfile(saved.state, old.id).profiles[0]).toMatchObject({ practice: undefined, stars: { start: 0, awards: [] } });
+  });
+
+  it("rejects Practice attempts relabeled as a Daily adventure or daily puzzle set", () => {
+    const initial = explorer(), id = initial.activeId!;
+    const started = beginPractice(initial, id, ["knight-01"]);
+    const practice = { id: started.profiles[0].practice!.id, cursor: 0 };
+    const starEvidence = { dailySet: { day: start, position: 1 as const } };
+    const saved = play(started, "knight-01", visit, { practice });
+    expect(totals(saved).lifetime).toBe(10);
+    expect(() => play(started, "knight-01", visit, { practice, starEvidence })).toThrow(/daily|practice/i);
+    for (const extra of [{ dailyAdventure: true }, { starEvidence }]) {
+      const backup = JSON.parse(exportBackup(saved));
+      Object.assign(backup.state.profiles[0].history[0], extra);
+      expect(() => importBackup(JSON.stringify(backup), 0)).toThrow(/daily|practice/i);
+    }
   });
 
   it("preserves a linked recall bonus and its captured date across a timezone change and restore", async () => {

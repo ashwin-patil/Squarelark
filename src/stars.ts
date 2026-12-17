@@ -94,7 +94,7 @@ export function earnedStars(profile: Learner): Award[] {
       const { day, position } = dailySet;
       const solved = daily.get(day) ?? new Set<string>();
       if (event.diagnostic !== "solved" || exercise.mode !== "world" || event.journeyPosition !== undefined ||
-          adventures.has(event.sessionId) ||
+          event.practiceSetId || adventures.has(event.sessionId) ||
           (position === 1 && day !== event.localDate) || position !== solved.size + 1 || solved.has(board)) {
         throw new Error("Invalid daily set evidence.");
       }

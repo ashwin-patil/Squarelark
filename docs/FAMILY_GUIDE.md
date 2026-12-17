@@ -17,6 +17,10 @@
 | **Look back** | Open **Treasure** to see your keepsakes or visit the **Practice journal**. Try a familiar activity again when you want. |
 | **Take a break** | Finish a stop or leave and return. Earned practice milestones do not disappear. |
 
+**Practice Playground:** Under **Practice**, choose **Quick Play** or **Big Adventure** for an optional set. The times (about 5 or 10 minutes) are estimates and vary by learner; there is no timer, and smaller sets can finish sooner. A suggestion can revisit a concept after difficulty or bring back a skill for recall. A new explorer gets a gentle starter, not a judgment. A child can pick a favorite world, piece or skill instead.
+
+After any activity, return to **Adventure** or leave and resume from the Practice checkpoint, even after reloading. You can also choose a different set without finishing first; confirm the replacement to leave the old set behind without deleting your practice history or help. The previous board's in-progress moves are not saved, but help used on it still counts as help. Each explorer has their own set, separate from the Adventure, Daily and Vision routes. A completed set ends with a summary and offers deliberate replay.
+
 ## 👪 Parent view: "How do I help?"
 
 | When | A useful action | Avoid |
