@@ -238,6 +238,49 @@ describe("AC-02: saved rewards", () => {
         { puzzle: { day: start, position: 0 } });
     }
 
+    it.each(["hinted", "demonstrated"] as const)("validates %s activity help transferred when Explore clears it", mode => {
+      const state = secondBoard();
+      const helped = retainHelp(state, state.activeId!, "place-01", mode);
+      const explored = play(importBackup(exportBackup(helped), 0), "place-01");
+      expect(explored.profiles[0].pendingHelp).toEqual({});
+      const resumed = play(importBackup(exportBackup(explored), 0), "place-01", returning, { puzzle });
+      expect(resumed.profiles[0].history.at(-1)?.assistance).toBe(mode);
+      expect(totals(resumed).lifetime).toBe(10);
+      const backup = JSON.parse(exportBackup(explored));
+      delete backup.state.profiles[0].puzzles[start].pendingHelp;
+      expect(() => importBackup(JSON.stringify(backup), 0)).toThrow(/puzzle.*help/i);
+      const forged = JSON.parse(exportBackup(resumed));
+      const profile = forged.state.profiles[0], last = profile.history.at(-1);
+      last.assistance = "independent";
+      profile.stars.awards.push({ reason: "independent", subject: "place-01@1", eventId: last.id });
+      expect(() => importBackup(JSON.stringify(forged), 0)).toThrow(/puzzle.*help/i);
+    });
+
+    it("preserves the strongest transferred help from a classified pre-upgrade miss", () => {
+      const missed = play(secondBoard(), "place-01", visit, { outcome: "wrong-answer", assistance: "demonstrated" });
+      const { stars, ...legacy } = missed.profiles[0];
+      expect(stars.awards).toHaveLength(1);
+      const upgraded = migrate({ ...missed, version: 6, profiles: [legacy] });
+      const explored = play(upgraded, "place-01");
+      const requested = retainHelp(explored, explored.activeId!, "place-01", "hinted");
+      const again = play(requested, "place-01");
+      const saved = importBackup(exportBackup(again), 0);
+      expect(play(saved, "place-01", returning, { puzzle }).profiles[0].history.at(-1)?.assistance).toBe("demonstrated");
+      saved.profiles[0].puzzles![start].pendingHelp = "hinted";
+      expect(() => exportBackup(saved)).toThrow(/puzzle.*help/i);
+    });
+
+    it("does not infer a transfer from a one-off assisted solve or help cleared before the step opens", () => {
+      const state = secondBoard();
+      const helped = retainHelp(state, state.activeId!, "place-02", "hinted");
+      const early = play(helped, "place-02");
+      const explored = play(early, "place-01", visit, { assistance: "hinted" });
+      const two = play(importBackup(exportBackup(explored), 0), "place-01", returning, { puzzle });
+      const three = play(two, "place-02", returning, { puzzle: { day: start, position: 2 } });
+      const restored = importBackup(exportBackup(three), 0);
+      expect(restored.profiles[0].history.slice(-2).map(e => e.assistance)).toEqual(["independent", "independent"]);
+    });
+
     it.each([6, 7])("rejects lost pinned help after an Explore solve in a v%i backup", version => {
       const miss = play(secondBoard(), "place-01", visit, { puzzle, assistance: "hinted", outcome: "wrong-answer" });
       const explored = play(miss, "place-01");
