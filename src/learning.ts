@@ -455,19 +455,21 @@ function attemptTime(profileId: string, input: RecordInput): AttemptTime {
 export function recordEvent(state: LearningState, profileId: string, input: RecordInput): LearningState {
   return applyEvent(state, profileId, input, attemptTime(profileId, input));
 }
+function isDuplicateAttempt(profile: Learner, input: RecordInput) {
+  if (input.practice && (profile.practice?.id !== input.practice.id || input.puzzle)) throw new Error("This Practice set has changed. Return to Practice.");
+  const prior = profile.history.find(e => e.id === input.id);
+  if (!prior) return false;
+  if ((prior.puzzle || input.puzzle) && (prior.puzzle?.day !== input.puzzle?.day ||
+    prior.puzzle?.position !== input.puzzle?.position || prior.activityId !== input.activityId ||
+    prior.sessionId !== input.sessionId || prior.diagnostic !== (input.outcome === "completed" ? "solved" : input.outcome))) {
+    throw new Error("This Daily Puzzles attempt ID is already in use.");
+  }
+  return true;
+}
 function applyEvent(state: LearningState, profileId: string, input: RecordInput, time: AttemptTime): LearningState {
   const mission = missionById(input.activityId);
   return updateProfile(state, profileId, p => {
-    if (input.practice && (p.practice?.id !== input.practice.id || input.puzzle)) throw new Error("This Practice set has changed. Return to Practice.");
-    const prior = p.history.find(e => e.id === input.id);
-    if (prior) {
-      if ((prior.puzzle || input.puzzle) && (prior.puzzle?.day !== input.puzzle?.day ||
-        prior.puzzle?.position !== input.puzzle?.position || prior.activityId !== input.activityId ||
-        prior.sessionId !== input.sessionId || prior.diagnostic !== (input.outcome === "completed" ? "solved" : input.outcome))) {
-        throw new Error("This Daily Puzzles attempt ID is already in use.");
-      }
-      return p;
-    }
+    if (isDuplicateAttempt(p, input)) return p;
     if (p.settings.paused) throw new Error("This explorer is paused in grown-up settings.");
     if (input.practice && (!isCurrentPracticeTurn(p.practice, input.practice, mission.id) ||
       input.adventureId || input.journeyPosition !== undefined || input.visionRoundId || input.visionMode)) {
@@ -657,7 +659,7 @@ async function commitLearning(revision: number, prepare: (current: LearningState
 
 export async function saveEvent(state: LearningState, profileId: string, input: RecordInput) {
   const time = attemptTime(profileId, input);
-  const attempt = { ...input, starEvidence: structuredClone(input.starEvidence) };
+  const attempt = structuredClone(input);
   const caller = state.profiles.find(p => p.id === profileId);
   if (!caller) throw new Error("Explorer no longer exists.");
   const claimed = caller.history.some(e => e.id === attempt.id);
@@ -666,7 +668,7 @@ export async function saveEvent(state: LearningState, profileId: string, input: 
     const index = current.profiles.findIndex(p => p.id === profileId);
     if (index < 0) throw new Error("Explorer no longer exists.");
     const profile = current.profiles[index];
-    if (profile.history.some(e => e.id === attempt.id)) return current;
+    if (isDuplicateAttempt(profile, attempt)) return current;
     if (claimed) throw new Error("This attempt was not saved. Reload before retrying.");
     const next = validateState(applyEvent(current, profileId, attempt, time));
     newAwards = awardDetails(next.profiles[index], profile.stars.awards.length);

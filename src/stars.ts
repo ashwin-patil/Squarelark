@@ -76,6 +76,7 @@ export function earnedStars(profile: Learner): Award[] {
     }
   }
   const daily = new Map<string, Set<string>>();
+  const puzzleSolves = new Map<string, number>();
   let request = 0;
   for (const [index, event] of history.entries()) {
     // Journal order, not the device clock, decides which requests preceded this solve.
@@ -94,7 +95,7 @@ export function earnedStars(profile: Learner): Award[] {
       const { day, position } = dailySet;
       const solved = daily.get(day) ?? new Set<string>();
       if (event.diagnostic !== "solved" || exercise.mode !== "world" || event.journeyPosition !== undefined ||
-          event.practiceSetId || adventures.has(event.sessionId) ||
+          event.practiceSetId || event.puzzle || adventures.has(event.sessionId) ||
           (position === 1 && day !== event.localDate) || position !== solved.size + 1 || solved.has(board)) {
         throw new Error("Invalid daily set evidence.");
       }
@@ -111,6 +112,13 @@ export function earnedStars(profile: Learner): Award[] {
     if (event.assistance === "independent") earn("independent", board);
     if (recallOf) earn("recall", exercise.conceptId);
     if (dailySet?.position === 3) earn("daily-set", dailySet.day);
+    if (event.puzzle) {
+      // The pinned set validates order and distinct boards. Count only post-upgrade solves.
+      const { day } = event.puzzle;
+      const count = (puzzleSolves.get(day) ?? 0) + 1;
+      puzzleSolves.set(day, count);
+      if (count === 3) earn("daily-set", day);
+    }
     if (exercise.mode === "world" && exercise.difficulty === "challenge") earn("challenge", exercise.worldId);
     for (const badge of profile.badges) {
       if (badge.evidence.at(-1) === event.id && badge.awardedAt === event.timestamp) earn("badge", badge.id);

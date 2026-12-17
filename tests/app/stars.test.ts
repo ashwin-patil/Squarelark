@@ -212,13 +212,18 @@ describe("AC-02: saved rewards", () => {
     const first = { day: start, position: 0 } as const;
     const tagged = { puzzle: first, starEvidence: { dailySet: { day: start, position: 1 as const } } };
     const one = play(opened, "square-01", visit, { puzzle: first });
-    const { stars, ...legacy } = one.profiles[0];
-    expect(stars.awards).toHaveLength(1);
-    const upgraded = migrate({ ...one, version: 6, profiles: [legacy] });
-    const two = play(upgraded, "place-01", returning, { puzzle: { day: start, position: 1 } });
-    const three = play(two, "place-02", returning, { puzzle: { day: start, position: 2 } });
-    expect(totals(importBackup(exportBackup(three), 0)).lifetime).toBe(20);
-    expect(three.profiles[0].puzzles![start].cursor).toBe(3);
+    for (const before of [opened, one]) {
+      const { stars, ...legacy } = before.profiles[0];
+      expect(stars.awards).toHaveLength(before === opened ? 0 : 1);
+      const upgraded = migrate({ ...before, version: 6, profiles: [legacy] });
+      const started = before === opened ? play(upgraded, "square-01", visit, { puzzle: first }) : upgraded;
+      const two = play(started, "place-01", visit, { puzzle: { day: start, position: 1 } });
+      const three = play(two, "place-02", returning, { puzzle: { day: start, position: 2 } });
+      const restored = importBackup(exportBackup(three), 0);
+      expect(totals(restored, returning.today)).toMatchObject(before === opened
+        ? { daily: 25, lifetime: 40 } : { daily: 10, lifetime: 20 });
+      expect(restored.profiles[0].puzzles![start].cursor).toBe(3);
+    }
     expect(() => play(opened, "square-01", visit, tagged)).toThrow(/daily/i);
     const backup = JSON.parse(exportBackup(one));
     backup.state.profiles[0].history[0].starEvidence = tagged.starEvidence;
