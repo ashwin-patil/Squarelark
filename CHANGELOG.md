@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add untimed Practice Playground sets from recent difficulty, due recall or a favorite world, piece or skill. Save an explorer's checkpoint and truthful attempt evidence together without moving Adventure, Daily or Vision. Backups with Practice progress need a Practice-aware build.
 - Show what changed after a lesson move with illustrated captures, lit markers and traced paths. Give rule-specific retries, including the starting piece when notation is ambiguous, and read the current hint or demonstration on request. Show new keepsakes only after they are saved; silent and reduced-motion play keep the same result and stopping choices.
 - Open the journey map at the saved stop with a winding illustrated trail, world landmarks and bridges, a buddy marking the current place, and flowers and lanterns for progress. Browse the full numbered route and return directly to the saved stop without changing progress.
 - Give piece discovery and movement practice six original chess companions that show the rule, encourage a retry, and celebrate success without covering the board. Reuse optional local speech with a stop control and keep the instructions visible during silent, reduced-motion and offline play.

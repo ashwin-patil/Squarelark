@@ -1,0 +1,116 @@
+import { z } from "zod";
+import { curriculum, curriculumPlan } from "./curriculumMap";
+import { missionById, worldDefinitions, type Piece } from "./engine";
+import type { Learner } from "./learning";
+import { recallFor } from "./recall";
+
+export type PracticeSize = "quick" | "big";
+type World = (typeof worldDefinitions)[number]["id"];
+export type PracticeScope =
+  | { kind: "world"; id: World }
+  | { kind: "piece"; id: Piece["type"] }
+  | { kind: "skill"; id: string };
+type Suggestion =
+  | { kind: "difficulty" | "recall"; conceptId: string; label: string }
+  | { kind: "starter" | "manual"; label: string };
+export type PracticeSet = { activityIds: string[]; suggestion: Suggestion };
+type Exercise = ReturnType<typeof curriculum.lookup>;
+const exercises = curriculum.recommendedOrder.flatMap(curriculum.forConcept).filter(item => item.mode === "world");
+const byId = new Map(exercises.map(item => [item.activityId, item]));
+export const practiceSkills = [...new Set(exercises.map(item => item.conceptId))].map(id => {
+  const [group, skill] = id.split(".");
+  const name = group === "recognition" ? `Meet the ${skill}` : `${skill.replaceAll("-", " ")}${group === "notation" ? " notation" : ""}`;
+  return { id, name: name[0].toUpperCase() + name.slice(1) };
+});
+const sizes = { quick: 5, big: 9 };
+const difficulty = { introductory: 0, standard: 1, challenge: 2 };
+const easier = (a: Exercise, b: Exercise) => difficulty[a.difficulty] - difficulty[b.difficulty];
+
+export const practiceCheckpoint = z.strictObject({
+  id: z.uuid(),
+  activityIds: z.array(z.string().refine(id => byId.has(id), "Unavailable Practice activity.")).min(1).max(sizes.big),
+  completedEventIds: z.array(z.string().min(1)).max(sizes.big),
+}).refine(set => new Set(set.activityIds).size === set.activityIds.length &&
+  new Set(set.completedEventIds).size === set.completedEventIds.length &&
+  set.completedEventIds.length <= set.activityIds.length, "Invalid Practice checkpoint.");
+export type PracticeCheckpoint = z.infer<typeof practiceCheckpoint>;
+export type PracticeTurn = { id: string; cursor: number };
+
+export function currentPracticeTurn(set: PracticeCheckpoint | undefined) {
+  if (!set) return undefined;
+  const cursor = set.completedEventIds.length, activityId = currentPracticeActivity(set, cursor);
+  return activityId ? { id: set.id, cursor, activityId } : undefined;
+}
+
+export function isCurrentPracticeTurn(set: PracticeCheckpoint | undefined, turn: PracticeTurn, activityId: string) {
+  const current = currentPracticeTurn(set);
+  return !!current && current.id === turn.id && current.cursor === turn.cursor && current.activityId === activityId;
+}
+
+function inScope(item: Exercise, scope: PracticeScope) {
+  switch (scope.kind) {
+    case "world": return item.worldId === scope.id;
+    case "skill": return item.conceptId === scope.id;
+    case "piece": return item.conceptId === `recognition.${scope.id}` ||
+      item.conceptId === `movement.${scope.id}` || item.conceptId === `movement.${scope.id}-route` ||
+      scope.id === "pawn" && item.conceptId === "movement.pawn-race";
+  }
+}
+
+export function planPractice(
+  profile: Learner, clock: Parameters<typeof recallFor>[1], size: PracticeSize, scope?: PracticeScope,
+): PracticeSet {
+  const { concepts, queue } = recallFor(profile, clock);
+  const due = queue.flatMap(offer => {
+    const item = byId.get(offer.activityId);
+    return item && (!scope || inScope(item, scope)) ? [item] : [];
+  });
+  const recent = profile.history.flatMap(event => {
+    const item = byId.get(event.activityId);
+    return item && event.diagnostic && event.diagnostic !== "progress" ? [{ event, item }] : [];
+  }).slice(-8);
+  const retryIds = new Set(concepts.flatMap(({ retryEventId }) => retryEventId ? [retryEventId] : []));
+  const latest = new Map(recent.map(row => [row.item.conceptId, row.event.id]));
+  const missed = recent.findLast(({ event, item }) => {
+    const assistedMiss = event.assistance !== "independent" && event.outcome === "practice" &&
+      latest.get(item.conceptId) === event.id;
+    return (retryIds.has(event.id) || assistedMiss) && (!scope || inScope(item, scope));
+  })?.item;
+  const focus = missed ?? due[0];
+  const pool = scope ? exercises.filter(item => inScope(item, scope)) :
+    exercises.filter(item => focus
+      ? item.worldId === focus.worldId || due.includes(item)
+      : item.worldId === "playground" && item.difficulty !== "challenge");
+  if (!pool.length) throw new Error("No activities are available for this Practice pick.");
+
+  const seen = new Map(profile.history.map((event, index) => [event.activityId, index]));
+  const lastSeen = (item: Exercise) => seen.get(item.activityId) ?? -1;
+  const hasHelp = (item: Exercise) => Number((profile.pendingHelp[item.activityId] ?? "independent") !== "independent");
+  const focusDue = due.find(item => item.conceptId === focus?.conceptId);
+  // Only the scheduler's offer is due; other boards here are for voluntary practice.
+  const targets = pool.filter(item => item.conceptId === focus?.conceptId && item.variant.kind !== "guided")
+    .sort((a, b) => Number(b === focusDue) - Number(a === focusDue) || hasHelp(a) - hasHelp(b) ||
+      Number(a === missed) - Number(b === missed) || lastSeen(a) - lastSeen(b) || easier(a, b))
+    .slice(0, 3);
+  const prerequisites = curriculumPlan.find(concept => concept.id === focus?.conceptId)?.prerequisites ?? [];
+  const completed = (item: Exercise) => Number(Object.hasOwn(profile.completed, item.activityId));
+  const support = pool.filter(item => !targets.includes(item) && !due.includes(item));
+  const finish = support.toSorted((a, b) => easier(a, b) ||
+    Number(prerequisites.includes(b.conceptId)) - Number(prerequisites.includes(a.conceptId)) ||
+    completed(b) - completed(a) || Number(b.variant.kind === "guided") - Number(a.variant.kind === "guided"))[0];
+  const remaining = support.filter(item => item !== finish)
+    .sort((a, b) => easier(a, b) || hasHelp(a) - hasHelp(b) || lastSeen(a) - lastSeen(b));
+  const limit = sizes[size];
+  const body = [...new Set([...targets, ...due, ...remaining])].slice(0, finish ? limit - 1 : limit);
+  const activityIds = [...body, ...(finish ? [finish] : [])].map(item => item.activityId);
+  const suggestion: Suggestion = scope ? { kind: "manual", label: "Practise your pick." } :
+    focus ? {
+      kind: missed ? "difficulty" : "recall", conceptId: focus.conceptId,
+      label: focus.conceptId === "movement.bishop-route" ? "Help Benny find a diagonal." : `Try ${missionById(activityIds[0]).title}.`,
+    } : { kind: "starter", label: "Start with a playful board or piece activity." };
+  return { suggestion, activityIds };
+}
+
+export function currentPracticeActivity(set: Pick<PracticeSet, "activityIds">, cursor: number): string | undefined {
+  return set.activityIds[cursor];
+}
