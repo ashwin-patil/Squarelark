@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import {
   actions, challengeTopics, correctMovementTrace, exactTargets, initialPosition, isGuided, lessons, movementDemonstration, movementPaths, movementRules, opponent, pieceNames, solution, step, targetSquares,
-  type Action, type Mission,
+  type Action, type Mission, type Piece,
 } from "../engine";
 import { type Orientation } from "../game";
 import type { Assistance, RecordInput } from "../learning";
+import { describeMove, recognitionRetry, type LessonAwards, type MoveResult } from "../moveFeedback";
 import { ChessCompanion, companionCue } from "./ChessCompanion";
 import { CoordinateLabelsToggle, Icon, Listen, MeadowScene, OrientationPicker, PieceArt, pieceClues, titleCase } from "./FieldGuide";
+import { MoveFeedback } from "./MoveFeedback";
 import {
   Board,
   type IllegalMoveVisual,
@@ -21,7 +23,7 @@ export { Board } from "./board/Board";
 export type PlayerCallbacks = {
   initialHelp?: Assistance;
   onHelp: (mode: Assistance) => Promise<boolean>;
-  onRecord: (event: AttemptEvent) => Promise<boolean>;
+  onRecord: (event: AttemptEvent) => Promise<RecordAcceptance>;
   onNext: () => void;
   onBack: () => void;
 };
@@ -32,7 +34,6 @@ type Props = PlayerCallbacks & {
   mission: Exclude<Mission, { kind: "notation" }>;
   trail: string;
   back: string;
-  firstTrophy: boolean;
   introduced: boolean;
   journey?: JourneyCelebration & { insideStop?: boolean; currentWorld?: string };
   onDoneForNow?: () => void;
@@ -41,10 +42,11 @@ type Props = PlayerCallbacks & {
   vision?: { orientation: Orientation; onOrient: (orientation: Orientation) => void; showCoordinates: boolean; onCoordinates: (shown: boolean) => void; last: boolean; mode: "round" | "parent" };
 };
 export type AttemptEvent = Pick<RecordInput, "id" | "assistance" | "outcome" | "now">;
+export type RecordAcceptance = false | { awards: LessonAwards | null };
 type Move = Extract<Action, { from: string }>;
 
 function PieceChoices({ mission, demonstrated, locked, onPick }: {
-  mission: Extract<Mission, { kind: "piece" }>; demonstrated: boolean; locked: boolean; onPick: (piece: string) => void;
+  mission: Extract<Mission, { kind: "piece" }>; demonstrated: boolean; locked: boolean; onPick: (piece: Piece["type"]) => void;
 }) {
   const n = pieceNames.indexOf(mission.answer);
   const group = pieceNames.filter((_, i) => [n, (n + 2) % 6, (n + 3) % 6].includes(i));
@@ -63,13 +65,15 @@ function PieceChoices({ mission, demonstrated, locked, onPick }: {
 const headings = { piece: "Meet the piece", movement: "Learn the movement", coordinate: "Read the board", knight: "Make an L", rook: "Follow a straight path", bishop: "Find a diagonal", danger: "Look for attacks", fork: "Plan two threats", pawn: "Race to the far bank", interaction: "Play the interaction", tactic: "Explore a tactic" };
 const objectives = { piece: "Choose a piece", movement: "Follow a movement pattern", coordinate: "Explore the squares", knight: "Guide your knight", rook: "Guide your rook", bishop: "Guide your bishop", danger: "Mark the pieces in danger", fork: "Find a knight fork", pawn: "Guide your pawns", interaction: "Make the idea happen", tactic: "Make the idea happen" };
 
-export default function MissionPlayer({ mission: m, trail, back, firstTrophy, introduced, initialHelp, onHelp, onRecord, onNext, onBack, vision,
+export default function MissionPlayer({ mission: m, trail, back, introduced, initialHelp, onHelp, onRecord, onNext, onBack, vision,
   journey, onDoneForNow, onReplayJourney, onExplore }: Props) {
   const [position, setPosition] = useState(() => initialPosition(m));
   const [selected, setSelected] = useState<string[]>([]);
   const [help, setHelp] = useState<0 | 1 | 2>(initialHelp === "demonstrated" ? 2 : initialHelp === "hinted" ? 1 : 0);
   const [message, setMessage] = useState("");
   const [done, setDone] = useState(false);
+  const [result, setResult] = useState<MoveResult | null>(null);
+  const [awards, setAwards] = useState<LessonAwards | null>(null);
   const [pending, setPending] = useState<{ event: AttemptEvent; accept: () => void } | null>(null);
   const [traceError, setTraceError] = useState<TraceErrorVisual | null>(null);
   const [illegalMove, setIllegalMove] = useState<IllegalMoveVisual | null>(null);
@@ -83,7 +87,7 @@ export default function MissionPlayer({ mission: m, trail, back, firstTrophy, in
   const queuedReply = useRef<MoveAnimation | null>(null);
   const errorTimer = useRef<number | null>(null);
   const success = useRef<HTMLHeadingElement>(null);
-  const swipeStart = useRef<{ x: number; y: number } | null>(null);
+  const swipeStart = useRef<{ x: number; y: number; pointerId: number } | null>(null);
   const open = position.result === "playing" && !done && !pending;
   const options = useMemo(() => actions(m, position), [m, position]);
   const demonstrationPlan = useMemo(() => {
@@ -182,12 +186,12 @@ export default function MissionPlayer({ mission: m, trail, back, firstTrophy, in
   function startSwipe(e: PointerEvent<HTMLDivElement>) {
     if (!journey || e.pointerType !== "touch" || !e.isPrimary || !(e.target instanceof Element) ||
       e.target.closest("button,a,input,select,textarea,[role=button]")) return;
-    swipeStart.current = { x: e.clientX, y: e.clientY };
+    swipeStart.current = { x: e.clientX, y: e.clientY, pointerId: e.pointerId };
   }
   function finishSwipe(e: PointerEvent<HTMLDivElement>) {
     const start = swipeStart.current;
     swipeStart.current = null;
-    if (!start || e.pointerType !== "touch" || journey?.complete || !journey?.nextTitle ||
+    if (!start || e.pointerType !== "touch" || !e.isPrimary || e.pointerId !== start.pointerId || journey?.complete || !journey?.nextTitle ||
       !(e.target instanceof Element) || e.target.closest("button,a,input,select,textarea,[role=button]")) return;
     const dx = e.clientX - start.x, dy = e.clientY - start.y;
     if (dx < -64 && Math.abs(dy) < 52) onNext();
@@ -198,27 +202,48 @@ export default function MissionPlayer({ mission: m, trail, back, firstTrophy, in
     if (companionPiece) interruptGuide();
     busy.current = true;
     try {
-      if (await onRecord(action.event)) { setPending(null); action.accept(); }
+      const accepted = await onRecord(action.event);
+      if (accepted) {
+        setPending(null);
+        if (action.event.outcome === "completed") setAwards(accepted.awards);
+        action.accept();
+      }
       else setPending(action);
     } finally { busy.current = false; }
   }
-  function record(outcome: AttemptEvent["outcome"], accept: () => void) {
+  function record(outcome: AttemptEvent["outcome"], accept: () => void, result?: MoveResult) {
     if (!open || busy.current) return;
     const assistance: Assistance = isGuided(m) || help === 2 ? "demonstrated" : help === 1 ? "hinted" : "independent";
     const event = { id: crypto.randomUUID(), now: new Date(), outcome, assistance };
     void submit({ event, accept: () => {
       accept();
       if (companionPiece) setCompanionRetry(outcome === "wrong-answer" || outcome === "bad-trace");
-      if (outcome === "completed") setDone(true);
+      if (outcome === "completed") {
+        if (result) setResult(result);
+        setDone(true);
+      }
     } });
   }
   function check(answers: string[]) {
     const won = exactTargets(m, answers);
+    const squares = answers.join(", ");
+    const result: MoveResult = m.kind === "movement"
+      ? { art: "ribbon", text: `Your ${m.piece} can reach ${squares} in one move.` }
+      : m.kind === "danger"
+        ? { art: "lantern", text: `You spotted the pieces under attack on ${squares}.` }
+        : { art: "lantern", text: answers.length === 1 ? `You lit the lantern on ${squares}.` : `You lit the lanterns on ${squares}.` };
+    const retry = vision ? `That was ${answers[0]}. Try again: the file and rank meet at one square.`
+      : m.kind === "movement" ? `${pieceRuleCues[m.piece]}. Try marking the stars it can reach in one move.`
+        : m.kind === "danger" ? "Follow each black piece’s attack. Mark the white pieces it can reach."
+          : m.kind === "coordinate" && (m.objective === "dark" || m.objective === "light") ? `Look for the ${m.objective} squares in this patch.`
+            : m.kind === "coordinate" && m.objective === "file" ? "A file goes up and down. Look for the squares in that column."
+              : m.kind === "coordinate" && m.objective === "rank" ? "A rank goes across. Look for the squares in that row."
+                : "Match the file letter and rank number where they cross.";
     record(won ? "completed" : "wrong-answer", () => {
       if (won) setInvalidStreak(0);
       else setInvalidStreak(n => n + 1);
-      setMessage(won ? "" : vision ? `That was ${answers[0]}. Try again, or look for the file and rank.` : "Have another look. You can change your selection and try again.");
-    });
+      setMessage(won ? "" : vision ? retry : `Have another look. ${retry}`);
+    }, result);
   }
   function move(a: Action, dropPoint?: BoardPoint) {
     const afterWhite = step(m, position, a);
@@ -240,6 +265,9 @@ export default function MissionPlayer({ mission: m, trail, back, firstTrophy, in
     const blackMoving = blackAction && "from" in blackAction ? afterWhite.pieces.find(p => p.square === blackAction.from) : undefined;
     const blackCaptured = blackAction && "from" in blackAction ? afterWhite.pieces.find(p => p.square === blackAction.to) : undefined;
 
+    const result: MoveResult = "from" in a && movingPiece
+      ? describeMove({ piece: movingPiece.type, to: a.to, captured: capturedPiece?.type })
+      : { art: "lantern", text: "You passed when your piece could not move." };
     record(next.result === "won" ? "completed" : next.result === "playing" ? "progress" : "unsolved", () => {
       clearTransientVisuals();
       setInvalidStreak(0);
@@ -269,7 +297,7 @@ export default function MissionPlayer({ mission: m, trail, back, firstTrophy, in
         });
       }
       setMessage(("pass" in a ? "You passed." : `You moved ${a.from} to ${a.to}.`) + reply);
-    });
+    }, result);
   }
 
   function attemptFromTo(from: string, to: string, input: "tap" | "drag" | "keyboard", dropPoint?: BoardPoint) {
@@ -286,7 +314,7 @@ export default function MissionPlayer({ mission: m, trail, back, firstTrophy, in
     const piece = position.pieces.find(p => p.square === from);
     setSelected([from]);
     setInvalidStreak(n => n + 1);
-    setMessage("That move doesn’t quite fit. Try another square or ask for a hint.");
+    setMessage(`That move doesn’t quite fit. ${piece ? `${pieceRuleCues[piece.type]}. ` : ""}Try another square.`);
     if (piece) {
       if (errorTimer.current !== null) window.clearTimeout(errorTimer.current);
       setIllegalMove({
@@ -371,7 +399,7 @@ export default function MissionPlayer({ mission: m, trail, back, firstTrophy, in
         setTraceError({ path: [...selected], badSquare: mistake.badSquare, ruleCue: mistake.ruleCue });
         setMessage(mistake.message);
       }
-    });
+    }, { art: "ribbon", text: `Your ${m.piece} followed the path to ${m.choices[0]}.` });
   }
   async function askForHelp() {
     if (!open || busy.current || help === 2) return;
@@ -409,7 +437,8 @@ export default function MissionPlayer({ mission: m, trail, back, firstTrophy, in
 
   const showHelpButton = open && help < 2 && !(m.kind === "movement" && m.guided);
   const nudgeHelp = showHelpButton && invalidStreak >= 3;
-  const listenText = [showIntroduction && introduction, m.instruction, companionPiece && companionCue(companionPiece),
+  const listenText = result?.text || (!pending && (companionRetry || traceError || illegalMove || invalidStreak > 0) && message) || [m.instruction, companionPiece && companionCue(companionPiece),
+    tracing && companionPiece === "knight" && "The ribbon shows one jump, not extra moves.",
     help === 2 ? demonstration : help === 1 ? m.hint : ""].filter(Boolean).join(" ");
   const controls = !pending && !done && <div className="actions-row lesson-controls">
     {showHelpButton && <button className={`secondary${nudgeHelp ? " help-nudge" : ""}`} onClick={() => void askForHelp()}>
@@ -423,9 +452,10 @@ export default function MissionPlayer({ mission: m, trail, back, firstTrophy, in
   const hint = !done && help > 0 && position.result === "playing" && <p className="hint-message"><Icon name="spark" size={17} /><span><strong>{help === 1 ? "A little hint: " : "Let’s look together: "}</strong>{help === 1 ? m.hint : demonstration}</span></p>;
 
   const celebration = done && <div className="success" data-journey={journey ? "true" : undefined} onPointerDown={startSwipe} onPointerUp={finishSwipe} onPointerCancel={() => { swipeStart.current = null; }}>
-    <p className="eyebrow"><Icon name={firstTrophy ? "trophy" : "check"} size={16} /> {journey?.insideStop ? "Marker complete" : "Stop complete"}</p>
-    <h3 ref={success} tabIndex={-1}>{vision ? `Marker placed on ${targets[0]}!` : firstTrophy ? "Your first knight trophy!" : "Nicely explored!"}</h3>
-    <p>{vision ? "Leave whenever you’re ready. Your markers count as practice." : firstTrophy ? "You’ve earned a trophy and a golden pennant for your castle." : "Stay a moment, or see what’s next on your trail."}</p>
+    <p className="eyebrow"><Icon name={awards?.knightKeepsake ? "trophy" : "check"} size={16} /> {journey?.insideStop ? "Marker complete" : "Stop complete"}</p>
+    <h3 ref={success} tabIndex={-1} aria-describedby={result ? "move-result-description" : undefined}>{vision ? `Marker placed on ${targets[0]}!` : awards?.knightKeepsake ? "Your first knight trophy!" : "Nicely explored!"}</h3>
+    {result && <MoveFeedback result={result} awards={awards} />}
+    {vision && <p>Leave whenever you’re ready. Your markers count as practice.</p>}
     {journey ? journey.complete
       ? <><p className="journey-crossing">You’ve completed the recommended adventure.</p>
         <div className="actions-row"><button className="primary" onClick={onReplayJourney}><Icon name="replay" size={16} /> Replay adventure</button>
@@ -470,7 +500,9 @@ export default function MissionPlayer({ mission: m, trail, back, firstTrophy, in
           <p className="eyebrow"><Icon name="leaf" size={16} /> Your turn</p>
           <h2>{objectives[m.kind]}</h2>
           <p className="play-note">Both colors have the same shapes. Choose either {m.answer}.</p>
-          <PieceChoices mission={m} locked={!open} demonstrated={help === 2 || done} onPick={p => record(p === m.answer ? "completed" : "wrong-answer", () => setMessage(`That’s the ${p}. Let’s look for the ${m.answer} together.`))} />
+          <PieceChoices mission={m} locked={!open} demonstrated={help === 2 || done} onPick={p => record(p === m.answer ? "completed" : "wrong-answer",
+            () => setMessage(p === m.answer ? "" : recognitionRetry(p, pieceClues[m.answer])),
+            { art: "piece", piece: m.answer, text: `You found the ${m.answer}.` })} />
           {feedbackBox}
           {pending ? <div className="retry-note" role="alert"><p>Your last action hasn’t been saved. Your board is waiting here.</p><button className="secondary" onClick={() => void submit(pending)}>Retry saving this action</button></div> : controls}
           {celebration}
