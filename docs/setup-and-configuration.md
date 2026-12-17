@@ -33,6 +33,7 @@ Origin: [implementation issue #64](https://github.com/ashwin-patil/Squarelark/is
 | AC-03: fail-closed required gate | `.github/workflows/verify.yml` | `tests/test_policy.py`: gate dependencies, always-evaluate condition and success-only shell checks; actual hosted job/cancellation behavior requires a hosted run |
 | AC-04: full default command, least privilege and evidence | Workflow and verifier | Governance tests check permissions, SHA-pinned actions, credential-free checkouts, full default stage and per-shard artifacts |
 | AC-05: documentation and limitations | This section, `CHANGELOG.md` | Exact local commands/revision/results recorded on #64; human review and approval remain required |
+| AC-06: capture-promotion timeout | `tests/fixtures/progress.ts`, `tests/e2e/notation-feedback.spec.ts` | Fixed historical v6 save and storage/import/award regression in `tests/app/learning.test.ts`; both reported 30-second failures reproduced before the fix, then rerun in both browsers without increasing timeouts |
 
 Hosted sharding, artifact transfer and speedup cannot be established by local tests. Inspect the first hosted run before claiming a new wall-clock duration.
 

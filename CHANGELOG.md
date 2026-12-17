@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Stream verification output with per-command timings and stop after failed prerequisites. Split CI into fast checks/build and four browser shards sharing the same static build, cache npm downloads, and retain a fail-closed `Verify` gate and separate browser evidence without skipping tests on any change.
+- Repair the capture-promotion browser test's saved-progress fixture: restore a fixed pre-stars save with a pending badge instead of deleting an earned badge from a current profile. Keep save validation, badge assertions and browser timeouts unchanged.
 - Show each explorer's skill readiness, supported and independent examples, and reasons for revisiting a skill in Grown-ups. Open the exact journal entry or a matching Quick Play choice without moving the Adventure stop. Older records are not treated as proof of recall.
 - Add [24 movement fluency boards](docs/CONTENT_AND_RULES.md#movement-fluency-sq-17) across all six pieces and both colors. Copy a guided path, choose without arrows, then try mystery footprints, blockers, openings, reachable squares and two-move routes. Turning the board never changes pawn direction. Play or replay any board from its piece's world without changing existing journey stops.
 - Explain attacked king squares, notation retries, and the new piece after promotion. Listen includes the first teaching clue, including on reopened guided notation examples, keeps the one-jump explanation on knight traces, and reads newly earned keepsakes, which are also described by the success heading.

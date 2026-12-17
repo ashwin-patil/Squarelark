@@ -6,4 +6,4 @@ This index contains durable lessons that can guide future contributors. Add an e
 - [Diagnose readiness before changing storage](diagnose-readiness-before-storage.md)
 - [Record visible solutions as assisted practice](visible-solutions-are-assisted.md)
 - [Keep pointer paths in board space](pointer-paths-use-board-space.md)
-- [Keep historical saves independent of current writers and check consumer parity across route versions](historical-save-fixtures.md)
+- [Keep historical saves independent of current writers, earned-badge invariants and route versions](historical-save-fixtures.md)

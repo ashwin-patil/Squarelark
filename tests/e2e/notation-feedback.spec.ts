@@ -1,7 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createProfile, emptyState, recordEvent } from "../../src/learning";
 import { openPractice } from "../fixtures/navigation";
-import { readProgress, seedProgress } from "../fixtures/progress";
+import { pendingRookBadge, readProgress, seedProgress } from "../fixtures/progress";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const square = (page: Page, name: string) => page.getByTestId(`square-${name}`);
@@ -11,15 +10,9 @@ async function openNotation(page: Page, stage: "basics" | "complete" | "records"
   await page.goto("/");
   if (seed) {
     await expect(page.getByTestId("create-profile")).toBeVisible();
-    let state = createProfile(emptyState(), "Scout", "owl");
-    for (const activityId of ["rook-01", "rook-02", "rook-03"]) {
-      state = recordEvent(state, state.activeId!, { id: crypto.randomUUID(), activityId, sessionId: activityId,
-        now: new Date(), outcome: "completed", assistance: "independent" });
-    }
-    // Saved evidence can predate the badge; the next accepted completion evaluates it.
-    state.profiles[0].badges = [];
-    await page.evaluate(seedProgress, state);
+    await page.evaluate(seedProgress, pendingRookBadge);
     await page.reload();
+    await expect(button(page, "Practice")).toBeVisible();
   } else await page.getByTestId("create-profile").click();
   await openPractice(page, "Read the Move");
   await page.getByLabel("Learning stage").selectOption(stage);
