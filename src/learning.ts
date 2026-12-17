@@ -3,7 +3,7 @@ import { dailyCatalog, dailyKinds, isGuided, isParentVision, isVision, kinds, mi
 import { orientations, type Orientation } from "./game";
 import { notationStages, notationTopic, type NotationStage } from "./notation";
 import { classicPositionFor, classicStops, isVisionJourneyStop, stopsFor } from "./journey";
-import { dailyPuzzlesSchema, dailyPuzzleSetFor, puzzleProvenanceSchema, savedPuzzleSetFor, validateDailyPuzzles, type DailyPuzzleSet, type PuzzleProvenance } from "./dailyPuzzles";
+import { dailyPuzzlesSchema, dailyPuzzleSetFor, puzzleProvenanceSchema, savedPuzzleSetFor, strongestHelp, validateDailyPuzzles, type DailyPuzzleSet, type PuzzleProvenance } from "./dailyPuzzles";
 import { isCurrentPracticeTurn, practiceCheckpoint, type PracticeTurn } from "./practice";
 import { awardDetails, earnedStars, emptyStars, starEvidenceSchema, starsSchema, validateStars } from "./stars";
 export { rankFor, starsFor, type StarAward } from "./stars";
@@ -211,9 +211,6 @@ function validateBadges(profile: Learner) {
     }
   }
 }
-const helpRank: Assistance[] = ["independent", "hinted", "demonstrated"];
-const strongestHelp = (...modes: (Assistance | undefined)[]) =>
-  helpRank[Math.max(0, ...modes.map(mode => helpRank.indexOf(mode ?? "independent")))];
 function validateHelp(profile: Learner) {
   const pending = new Map<string, Assistance>();
   const { start, helpRequests = [] } = profile.stars;
@@ -230,14 +227,15 @@ function validateHelp(profile: Learner) {
     // Classified attempts can carry help into v7. A legacy practice twin cannot establish it.
     if (!event.diagnostic && event.outcome === "practice") continue;
     const previous = pending.get(event.activityId) ?? "independent";
-    const weaker = helpRank.indexOf(event.assistance) < helpRank.indexOf(previous);
+    const weaker = strongestHelp(previous, event.assistance) !== event.assistance;
     if (index >= start && weaker) throw new Error("Attempt lost recorded help.");
     if (event.outcome === "completed") pending.delete(event.activityId);
     else if (!weaker) pending.set(event.activityId, event.assistance);
   }
   if (request !== helpRequests.length) throw new Error("Invalid help request order or history boundary.");
   for (const [id, mode] of pending) {
-    if (helpRank.indexOf(profile.pendingHelp[id] ?? "independent") < helpRank.indexOf(mode)) throw new Error("Missing pending help.");
+    const saved = profile.pendingHelp[id] ?? "independent";
+    if (strongestHelp(saved, mode) !== saved) throw new Error("Missing pending help.");
   }
 }
 export function validateState(input: unknown): LearningState {
@@ -378,7 +376,8 @@ export function retainHelp(state: LearningState, id: string, activityId: string,
     if (set) next.puzzles = { ...p.puzzles, [set.localDate]: { ...set, pendingHelp: help === "independent" ? undefined : help } };
     if (mode === "independent") return next;
     const helpRequests = [...(p.stars.helpRequests ?? [])];
-    helpRequests.push({ after: p.history.length, activityId, contentVersion: 1, localDate: localDate(), assistance: mode });
+    helpRequests.push({ after: p.history.length, activityId, contentVersion: 1, localDate: localDate(), assistance: mode,
+      ...(turn && "day" in turn ? { puzzle: { day: turn.day, position: turn.position } } : {}) });
     return { ...next, stars: { ...p.stars, helpRequests } };
   });
 }

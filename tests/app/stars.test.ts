@@ -258,7 +258,8 @@ describe("AC-02: saved rewards", () => {
 
     it("checks a trailing pinned demonstration and keeps it through a detour until its own solve", () => {
       const state = secondBoard();
-      const helped = retainHelp(state, state.activeId!, "place-01", "demonstrated", puzzle);
+      const demo = retainHelp(state, state.activeId!, "place-01", "demonstrated", puzzle);
+      const helped = retainHelp(demo, state.activeId!, "place-01", "hinted", puzzle);
       const explored = play(helped, "place-01");
       const saved = importBackup(exportBackup(explored), 0);
       const resumed = play(saved, "place-01", returning, { puzzle });
@@ -269,6 +270,18 @@ describe("AC-02: saved rewards", () => {
       for (const before of [helped, explored]) {
         const backup = JSON.parse(exportBackup(before));
         backup.state.profiles[0].puzzles[start].pendingHelp = "hinted";
+        expect(() => importBackup(JSON.stringify(backup), 0)).toThrow(/puzzle.*help/i);
+        delete backup.state.profiles[0].puzzles[start].pendingHelp;
+        expect(() => importBackup(JSON.stringify(backup), 0)).toThrow(/puzzle.*help/i);
+      }
+    });
+
+    it("ties hint-only requests to the selected day and open step at that history prefix", () => {
+      const state = secondBoard();
+      const helped = retainHelp(state, state.activeId!, "place-01", "hinted", puzzle);
+      for (const change of [{ after: 0 }, { puzzle: { ...puzzle, day: returning.today } }, { puzzle: { ...puzzle, position: 2 } }]) {
+        const backup = JSON.parse(exportBackup(helped));
+        Object.assign(backup.state.profiles[0].stars.helpRequests[0], change);
         expect(() => importBackup(JSON.stringify(backup), 0)).toThrow(/puzzle.*help/i);
       }
     });
@@ -282,6 +295,9 @@ describe("AC-02: saved rewards", () => {
       expect(() => importBackup(JSON.stringify(backup), 0)).toThrow(/puzzle.*help/i);
       solve.assistance = "independent";
       profile.stars.awards.push({ reason: "independent", subject: "place-01@1", eventId: solve.id });
+      expect(() => importBackup(JSON.stringify(backup), 0)).toThrow(/puzzle.*help/i);
+      backup.state.version = 6;
+      delete profile.stars;
       expect(() => importBackup(JSON.stringify(backup), 0)).toThrow(/puzzle.*help/i);
     });
 
