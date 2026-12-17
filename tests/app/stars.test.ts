@@ -527,6 +527,47 @@ describe("AC-02: saved rewards", () => {
     expect(totals(await loadLearning()).lifetime).toBe(45);
   });
 
+  it("rejects a solve reusing a saved miss ID without changing legacy recordEvent replay", async () => {
+    const state = await saveLearning(explorer()), id = state.activeId!, completion = solve("attempt");
+    const miss = { ...completion, outcome: "illegal-move" as const };
+    const { state: saved } = await saveEvent(state, id, miss);
+    expect(recordEvent(saved, id, completion)).toEqual(saved);
+    await expect(saveEvent(state, id, completion)).rejects.toThrow(/another tab/i);
+    await expect(saveEvent(saved, id, completion)).rejects.toThrow(/already in use/i);
+    expect(await saveEvent(saved, id, miss)).toEqual({ state: saved, newAwards: [] });
+    expect(await loadLearning()).toEqual(saved);
+    const retry = await saveEvent(saved, id, { ...completion, id: "solve" });
+    expect(retry.newAwards.map(a => a.reason)).toEqual(["completion", "independent"]);
+    expect((await loadLearning()).profiles[0].history.map(e => e.diagnostic)).toEqual(["illegal-move", "solved"]);
+  });
+
+  it("matches ordinary receipts by board, visit and bonus evidence, not just ID", async () => {
+    const state = await saveLearning(explorer()), id = state.activeId!;
+    const dailySet = { day: start, position: 1 as const };
+    const input = { ...solve("first"), starEvidence: { dailySet } };
+    const { state: saved } = await saveEvent(state, id, input);
+    for (const change of [
+      { activityId: "knight-02" }, { sessionId: "other" }, { starEvidence: undefined },
+      { starEvidence: { dailySet: { ...dailySet, day: returning.today } } },
+      { starEvidence: { dailySet: { ...dailySet, position: 2 as const } } },
+      { starEvidence: { dailySet, recallOf: "another-miss" } },
+    ]) {
+      await expect(saveEvent(saved, id, { ...input, ...change })).rejects.toThrow(/already in use/i);
+    }
+    const retry = { ...input, starEvidence: { dailySet: { position: 1 as const, day: start } } };
+    expect(await saveEvent(saved, id, retry)).toEqual({ state: saved, newAwards: [] });
+    expect(await loadLearning()).toEqual(saved);
+  });
+
+  it("does not accept an unrelated recall link as the saved return", async () => {
+    const state = await saveLearning(spacedMiss(explorer())), id = state.activeId!;
+    const input = { ...solve("return", returnBoard), ...recovery };
+    const { state: saved } = await saveEvent(state, id, input);
+    await expect(saveEvent(saved, id, { ...input, starEvidence: { recallOf: "other" } })).rejects.toThrow(/already in use/i);
+    expect(await saveEvent(saved, id, input)).toEqual({ state: saved, newAwards: [] });
+    expect(await loadLearning()).toEqual(saved);
+  });
+
   it("does not invalidate another tab when redelivering a committed event", async () => {
     const state = await saveLearning(explorer()), id = state.activeId!, input = solve("first");
     const { state: tabA } = await saveEvent(state, id, input);
