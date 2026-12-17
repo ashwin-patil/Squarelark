@@ -230,6 +230,75 @@ describe("AC-02: saved rewards", () => {
     expect(() => importBackup(JSON.stringify(backup), 0)).toThrow(/daily/i);
   });
 
+  describe("pinned puzzle assistance", () => {
+    const puzzle = { day: start, position: 1 } as const;
+    function secondBoard() {
+      const initial = explorer();
+      return play(ensureDailyPuzzles(initial, initial.activeId!, start), "square-01", visit,
+        { puzzle: { day: start, position: 0 } });
+    }
+
+    it.each([6, 7])("rejects lost pinned help after an Explore solve in a v%i backup", version => {
+      const miss = play(secondBoard(), "place-01", visit, { puzzle, assistance: "hinted", outcome: "wrong-answer" });
+      const explored = play(miss, "place-01");
+      const backup = JSON.parse(exportBackup(explored));
+      const profile = backup.state.profiles[0];
+      if (version === 6) {
+        backup.state.version = 6;
+        delete profile.stars;
+      }
+      expect(profile.pendingHelp).toEqual({});
+      const restored = importBackup(JSON.stringify(backup), 0);
+      const resumed = play(restored, "place-01", returning, { puzzle });
+      expect(resumed.profiles[0].history.at(-1)?.assistance).toBe("hinted");
+      expect(totals(importBackup(exportBackup(resumed), 0)).lifetime).toBe(version === 6 ? 5 : 10);
+      delete profile.puzzles[start].pendingHelp;
+      expect(() => importBackup(JSON.stringify(backup), 0)).toThrow(/puzzle.*help/i);
+    });
+
+    it("checks a trailing pinned demonstration and keeps it through a detour until its own solve", () => {
+      const state = secondBoard();
+      const helped = retainHelp(state, state.activeId!, "place-01", "demonstrated", puzzle);
+      const explored = play(helped, "place-01");
+      const saved = importBackup(exportBackup(explored), 0);
+      const resumed = play(saved, "place-01", returning, { puzzle });
+      expect(resumed.profiles[0].history.at(-1)?.assistance).toBe("demonstrated");
+      const finished = play(resumed, "place-02", returning, { puzzle: { day: start, position: 2 } });
+      const later = play(finished, "place-01", returning);
+      expect(importBackup(exportBackup(later), 0).profiles[0].history.at(-1)?.assistance).toBe("independent");
+      for (const before of [helped, explored]) {
+        const backup = JSON.parse(exportBackup(before));
+        backup.state.profiles[0].puzzles[start].pendingHelp = "hinted";
+        expect(() => importBackup(JSON.stringify(backup), 0)).toThrow(/puzzle.*help/i);
+      }
+    });
+
+    it("rejects a downgraded puzzle completion even with matching independent stars", () => {
+      const miss = play(secondBoard(), "place-01", visit, { puzzle, assistance: "demonstrated", outcome: "wrong-answer" });
+      const resumed = play(play(miss, "place-01"), "place-01", returning, { puzzle });
+      const backup = JSON.parse(exportBackup(resumed));
+      const profile = backup.state.profiles[0], solve = profile.history.at(-1);
+      solve.assistance = "hinted";
+      expect(() => importBackup(JSON.stringify(backup), 0)).toThrow(/puzzle.*help/i);
+      solve.assistance = "independent";
+      profile.stars.awards.push({ reason: "independent", subject: "place-01@1", eventId: solve.id });
+      expect(() => importBackup(JSON.stringify(backup), 0)).toThrow(/puzzle.*help/i);
+    });
+
+    it("keeps older activity-only help when no pinned field was saved", () => {
+      const miss = play(secondBoard(), "place-01", visit, { puzzle, assistance: "hinted", outcome: "wrong-answer" });
+      const backup = JSON.parse(exportBackup(miss));
+      backup.state.version = 6;
+      delete backup.state.profiles[0].stars;
+      delete backup.state.profiles[0].puzzles[start].pendingHelp;
+      const restored = importBackup(JSON.stringify(backup), 0);
+      const explored = play(restored, "place-01");
+      const resumed = play(importBackup(exportBackup(explored), 0), "place-01", returning, { puzzle });
+      expect(resumed.profiles[0].history.at(-1)?.assistance).toBe("hinted");
+      expect(totals(resumed).lifetime).toBe(5);
+    });
+  });
+
   it("resumes a v6 Practice checkpoint without paying for the earlier solve", async () => {
     const { stars, ...old } = play(explorer(), "knight-01").profiles[0];
     expect(stars.awards).toHaveLength(2);
