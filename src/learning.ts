@@ -493,8 +493,12 @@ export async function loadLearning(): Promise<LearningState> {
     });
   } finally { db.close(); }
 }
-export async function saveLearning(next: LearningState): Promise<LearningState> {
-  const validated = validateState(next), db = await openDatabase();
+export async function saveLearning(next: LearningState, { replaceProfiles = false, temporary = false } = {}): Promise<LearningState> {
+  const replacement = replaceProfiles ? { ...next, profiles: next.profiles.map(p => ({
+    ...p, journey: { ...p.journey, resetId: crypto.randomUUID() },
+  })) } : next;
+  if (temporary) return { ...replacement, revision: replacement.revision + 1 };
+  const validated = validateState(replacement), db = await openDatabase();
   try {
     return await new Promise((resolve, reject) => {
       const tx = db.transaction("progress", "readwrite"), store = tx.objectStore("progress");

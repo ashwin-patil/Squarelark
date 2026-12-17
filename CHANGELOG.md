@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Discard another tab's pending Daily Puzzles work after a confirmed backup replacement, even when the restored puzzle is identical. Previewing a backup leaves saved explorers unchanged.
 - Add three [Daily Puzzles](docs/DAILY_PUZZLES.md) under Practice: familiar boards, recent revisits, and learned rules on new boards when the explorer's history supports them, without letting a warm-up crowd out a due revisit when another familiar board is available. Show each board's progress, keep unfinished sets and saved hints across local days, offer today's set after rollover, discard stale answers after a profile reset, and allow unscored replay without moving the Daily adventure, Journey, or Vision.
 - Open the journey map at the saved stop with a winding illustrated trail, world landmarks and bridges, a buddy marking the current place, and flowers and lanterns for progress. Browse the full numbered route and return directly to the saved stop without changing progress.
 - Give piece discovery and movement practice six original chess companions that show the rule, encourage a retry, and celebrate success without covering the board. Reuse optional local speech with a stop control and keep the instructions visible during silent, reduced-motion and offline play.

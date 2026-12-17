@@ -82,13 +82,13 @@ export default function Home() {
     if (next !== "lesson") { ongoing.current = null; setOuting(null); }
     focusMain.current = true; setScreen(next);
   }
-  async function persist(change: (s: LearningState) => LearningState) {
+  async function persist(change: (s: LearningState) => LearningState, { replaceProfiles = false } = {}) {
     if (!current.current || busy.current) return false;
     savedFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     busy.current = true; setSaving(true);
     try {
       const next = change(current.current);
-      const saved = temporary ? { ...next, revision: next.revision + 1 } : await saveLearning(next);
+      const saved = await saveLearning(next, { replaceProfiles, temporary });
       current.current = saved; setState(saved); setStorageError(""); return true;
     } catch (error) {
       setStorageError(error instanceof Error ? `Change not saved. ${error.message}` : "Change not saved. This device’s storage may be full or unavailable.");

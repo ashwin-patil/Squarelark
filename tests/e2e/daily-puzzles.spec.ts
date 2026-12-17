@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createProfile, emptyState, type LearningState } from "../../src/learning";
+import { createProfile, emptyState, exportBackup, type LearningState } from "../../src/learning";
 import { openPractice } from "../fixtures/navigation";
 import { readProgress, seedProgress } from "../fixtures/progress";
 
@@ -167,12 +167,14 @@ test("SQ-13 AC-02: the completed screen offers today's set after midnight withou
   await expect(button("Open today’s puzzle set")).toHaveCount(0);
 });
 
-test("SQ-13 AC-02: reading latest discards a pending puzzle solve after another tab resets the explorer", async ({ page, context }) => {
+for (const replacement of ["reset", "restore"] as const) test(`SQ-13 AC-02: reading latest discards a pending puzzle solve after another tab performs a ${replacement}`, async ({ page, context }) => {
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await page.goto("/");
   await page.getByRole("textbox").fill("Kestrel");
   await page.getByTestId("create-profile").click();
   await openPractice(page, "Daily Puzzles");
+  await expect(button("Start puzzles")).toBeVisible();
+  const before = await page.evaluate(readProgress);
   await button("Start puzzles").click();
 
   const other = await context.newPage();
@@ -181,11 +183,23 @@ test("SQ-13 AC-02: reading latest discards a pending puzzle solve after another 
   await otherButton("Grown-ups").click();
   await other.getByLabel("What is 3 plus 4?").fill("7");
   await otherButton("Open grown-up settings").click();
-  await otherButton("Reset learning progress").click();
-  await otherButton("Confirm reset").click();
+  if (replacement === "reset") {
+    await otherButton("Reset learning progress").click();
+    await otherButton("Confirm reset").click();
+  } else {
+    await other.getByLabel("Nickname", { exact: true }).fill("Later Kestrel");
+    await otherButton("Save explorer details").click();
+    await expect(other.getByRole("heading", { name: "Settings for Later Kestrel" })).toBeVisible();
+    await other.getByLabel("Select backup to restore").setInputFiles({
+      name: "earlier-explorers.json", mimeType: "application/json", buffer: Buffer.from(exportBackup(before)),
+    });
+    await otherButton("Confirm replace all").click();
+    await otherButton("Kestrel").click();
+  }
   await openPractice(other, "Daily Puzzles");
   await expect(otherButton("Start puzzles")).toBeVisible();
   const recreated = await other.evaluate(readProgress);
+  expect(recreated.profiles[0].puzzles).toEqual(before.profiles[0].puzzles);
 
   await page.getByTestId("square-d4").click();
   await expect(button("Retry saving this action")).toBeVisible();
