@@ -1,27 +1,31 @@
 import { z } from "zod";
-import { activities as firstTrail, canJump, isDark, squares } from "./game";
+import { activities as firstTrail, isDark, squares } from "./game";
 import authored from "../content/worlds.json";
 import foundations from "../content/foundations.json";
 import movement from "../content/movement.json";
+import movementFluency from "../content/movement-fluency.json";
 import deferred from "../content/deferred.json";
+import { fluencyActor, fluencyDrillSchema, fluencyObjectiveSchema, matchesFluencyAnswer, validateFluencyPack } from "./movementFluency";
+import { attacks, clearRay, illustratedMove, legalMoves, pieceNames, pieceSchema, squareSchema, xy, type Piece } from "./movementGeometry";
 import { notationExamples, notationExampleSchema, notationTopic, validateNotation } from "./notation";
 
-export const pieceNames = ["king", "queen", "rook", "bishop", "knight", "pawn"] as const;
-const squareSchema = z.string().regex(/^[a-h][1-8]$/);
-const pieceSchema = z.strictObject({
-  square: squareSchema, type: z.enum(pieceNames), color: z.enum(["white", "black"]),
-});
+export { attacks, legalMoves, pieceNames, type Piece } from "./movementGeometry";
 const common = {
   id: z.string().min(1), title: z.string().min(1), instruction: z.string().min(1),
   hint: z.string().min(1), introduction: z.string().min(1),
 };
+const legacyMovement = z.strictObject({
+  ...common, kind: z.literal("movement"), piece: z.enum(pieceNames), from: squareSchema,
+  objective: z.enum(["trace", "destinations"]), choices: z.array(squareSchema).min(1).max(4), guided: z.boolean(),
+});
+const fluencyMovement = fluencyDrillSchema.omit({ objective: true, pieces: true }).extend({
+  kind: z.literal("movement"), objective: z.literal("fluency"), task: fluencyObjectiveSchema,
+  introduction: common.introduction, guided: z.boolean(), occupants: z.array(pieceSchema),
+});
 export const missionSchema = z.discriminatedUnion("kind", [
   notationExampleSchema.extend({ ...common, kind: z.literal("notation") }),
   z.strictObject({ ...common, kind: z.literal("piece"), answer: z.enum(pieceNames) }),
-  z.strictObject({
-    ...common, kind: z.literal("movement"), piece: z.enum(pieceNames), from: squareSchema,
-    objective: z.enum(["trace", "destinations"]), choices: z.array(squareSchema).min(1).max(4), guided: z.boolean(),
-  }),
+  z.discriminatedUnion("objective", [legacyMovement, fluencyMovement]),
   z.strictObject({
     ...common, kind: z.literal("coordinate"),
     objective: z.enum(["square", "file", "rank", "dark", "light"]), value: z.string(),
@@ -45,9 +49,13 @@ export const missionSchema = z.discriminatedUnion("kind", [
   z.strictObject({ ...common, kind: z.literal("pawn"), pieces: z.array(pieceSchema).min(2), maxTurns: z.number().int().min(2).max(40) }),
 ]);
 export type Mission = z.infer<typeof missionSchema>;
-export type Piece = z.infer<typeof pieceSchema>;
 export type Kind = Mission["kind"];
-export type MovementMission = Extract<Mission, { kind: "movement" }>;
+export type MovementMission = z.infer<typeof legacyMovement>;
+export type FluencyMission = z.infer<typeof fluencyMovement>;
+export const isFluency = (m: Mission): m is FluencyMission => m.kind === "movement" && m.objective === "fluency";
+export function fluencyDrill({ task, id, piece, from, side, stage, occupants, title, instruction, hint }: FluencyMission) {
+  return { id, piece, from, side, stage, pieces: occupants, title, instruction, hint, objective: task };
+}
 export type ChallengeMission = Extract<Mission, { kind: "interaction" | "tactic" }>;
 export const pieceTeachingOrder = ["pawn", "rook", "knight", "bishop", "queen", "king"] as const;
 export const challengeTopics = {
@@ -108,8 +116,12 @@ export const notationCatalog = notationExamples.map(example => ({
   instruction: "Select the moving piece, then its destination. Read one move at your own pace.",
   hint: notationTopic(example).lesson,
 }));
-export const catalog: Mission[] = [...dailyCatalog, ...z.array(missionSchema).parse(foundations), ...z.array(missionSchema).parse(movement), ...z.array(missionSchema).parse(deferred), ...notationCatalog];
-export const movementActivities = (piece: Piece["type"]) => catalog.filter((m): m is MovementMission => m.kind === "movement" && m.piece === piece);
+export const fluencyCatalog: FluencyMission[] = validateFluencyPack(movementFluency).map(({ objective: task, pieces: occupants, ...drill }) => ({
+  ...drill, task, occupants, kind: "movement", objective: "fluency", guided: drill.stage === "copy",
+  introduction: "Look at how the pieces move and what blocks them. This movement drill does not test check.",
+}));
+export const catalog: Mission[] = [...dailyCatalog, ...z.array(missionSchema).parse(foundations), ...z.array(missionSchema).parse(movement), ...z.array(missionSchema).parse(deferred), ...notationCatalog, ...fluencyCatalog];
+export const movementActivities = (piece: Piece["type"]) => catalog.filter((m): m is MovementMission => m.kind === "movement" && !isFluency(m) && m.piece === piece);
 export const isGuided = (m: Mission) => (m.kind === "coordinate" || m.kind === "movement" || m.kind === "notation") && m.guided;
 export const visionTargets = ["a4", "b4", "h8", "f2", "h1", "c6", "a8", "e3", "a1", "g7", "d5", "f8"] as const;
 export const visionRoundSize = 4;
@@ -260,37 +272,6 @@ export function playableWorld(id: WorldId) {
 export const worldDefinitionFor = (mission: Mission) => playableWorld(worldId(mission));
 export const worldFor = (mission: Mission) => worldDefinitionFor(mission).name;
 
-const xy = (s: string) => [s.charCodeAt(0) - 97, Number(s[1])] as const;
-function clearRay(from: string, to: string, pieces: Piece[]) {
-  const [x, y] = xy(from), [tx, ty] = xy(to);
-  const dx = Math.sign(tx - x), dy = Math.sign(ty - y);
-  for (let a = x + dx, b = y + dy; a !== tx || b !== ty; a += dx, b += dy) {
-    if (pieces.some(p => p.square === String.fromCharCode(a + 97) + b)) return false;
-  }
-  return true;
-}
-export function attacks(piece: Piece, target: string, pieces: Piece[]): boolean {
-  if (piece.square === target || !squares.includes(target)) return false;
-  const [x, y] = xy(piece.square), [tx, ty] = xy(target);
-  const dx = Math.abs(tx - x), dy = Math.abs(ty - y);
-  if (piece.type === "knight") return canJump(piece.square, target);
-  if (piece.type === "king") return Math.max(dx, dy) === 1;
-  if (piece.type === "pawn") return dx === 1 && ty - y === (piece.color === "white" ? 1 : -1);
-  const line = (piece.type !== "bishop" && (dx === 0 || dy === 0)) || (piece.type !== "rook" && dx === dy);
-  return line && clearRay(piece.square, target, pieces);
-}
-export function legalMoves(piece: Piece, pieces: Piece[]): string[] {
-  return squares.filter(to => {
-    const occupant = pieces.find(p => p.square === to);
-    if (occupant?.color === piece.color) return false;
-    if (piece.type !== "pawn") return attacks(piece, to, pieces);
-    if (occupant) return attacks(piece, to, pieces);
-    const [x, y] = xy(piece.square), [tx, ty] = xy(to);
-    const direction = piece.color === "white" ? 1 : -1;
-    return x === tx && (ty - y === direction ||
-      (y === (piece.color === "white" ? 2 : 7) && ty - y === 2 * direction && clearRay(piece.square, to, pieces)));
-  });
-}
 const material: Record<Piece["type"], number> = { pawn: 1, knight: 3, bishop: 3, rook: 5, queen: 9, king: 100 };
 const sliders = (piece: Piece) => piece.type === "bishop" || piece.type === "rook" || piece.type === "queen";
 function movedPieces(pieces: Piece[], from: string, to: string) {
@@ -389,21 +370,7 @@ function completesChallenge(mission: ChallengeMission, before: Position, move: E
 }
 export function movementPaths(m: Pick<MovementMission, "piece" | "from">, to: string): string[][] {
   const piece: Piece = { type: m.piece, square: m.from, color: "white" };
-  if (!legalMoves(piece, [piece]).includes(to)) return [];
-  const [x, y] = xy(m.from), [tx, ty] = xy(to);
-  const square = (a: number, b: number) => String.fromCharCode(97 + a) + b;
-  const dx = Math.sign(tx - x), dy = Math.sign(ty - y);
-  if (m.piece === "knight") {
-    const horizontal = [m.from], vertical = [m.from];
-    for (let a = x + dx; a !== tx + dx; a += dx) horizontal.push(square(a, y));
-    for (let b = y + dy; b !== ty + dy; b += dy) horizontal.push(square(tx, b));
-    for (let b = y + dy; b !== ty + dy; b += dy) vertical.push(square(x, b));
-    for (let a = x + dx; a !== tx + dx; a += dx) vertical.push(square(a, ty));
-    return Math.abs(tx - x) === 2 ? [horizontal, vertical] : [vertical, horizontal];
-  }
-  const path = [m.from];
-  for (let i = 1; i <= Math.max(Math.abs(tx - x), Math.abs(ty - y)); i++) path.push(square(x + dx * i, y + dy * i));
-  return [path];
+  return legalMoves(piece, [piece]).includes(to) ? illustratedMove(piece, to) : [];
 }
 export function movementDemonstration(m: MovementMission): string[][] {
   const piece: Piece = { type: m.piece, square: m.from, color: "white" };
@@ -412,10 +379,13 @@ export function movementDemonstration(m: MovementMission): string[][] {
   // Show the longest arrow in each direction instead of overlapping every shorter move.
   return paths.filter(path => !paths.some(other => other.length > path.length && path.every((square, i) => other[i] === square)));
 }
-export const correctMovementTrace = (m: MovementMission, path: string[]) => m.objective === "trace" &&
-  movementPaths(m, m.choices[0]).some(route => route.length === path.length && route.every((square, i) => square === path[i]));
+export function correctMovementTrace(m: MovementMission | FluencyMission, path: string[]) {
+  if (isFluency(m)) return m.task.kind === "trace" && matchesFluencyAnswer(fluencyDrill(m), path);
+  return m.objective === "trace" &&
+    movementPaths(m, m.choices[0]).some(route => route.length === path.length && route.every((square, i) => square === path[i]));
+}
 export function targetSquares(m: Mission): string[] {
-  if (m.kind === "movement") return m.choices.filter(square => movementPaths(m, square).length > 0);
+  if (m.kind === "movement" && !isFluency(m)) return m.choices.filter(square => movementPaths(m, square).length > 0);
   if (m.kind === "coordinate") return m.region.filter(s =>
     m.objective === "square" ? s === m.value : m.objective === "file" ? s[0] === m.value :
       m.objective === "rank" ? s[1] === m.value : isDark(s) === (m.objective === "dark"));
@@ -428,6 +398,11 @@ export const exactTargets = (m: Mission, selection: string[]) => {
   return new Set(selection).size === selection.length && targets.length === selection.length && targets.every(s => selection.includes(s));
 };
 export function initialPosition(m: Mission): Position {
+  if (isFluency(m)) {
+    const pieces = m.occupants.map(p => ({ ...p }));
+    if (m.task.kind !== "identify") pieces.unshift(fluencyActor(m));
+    return { pieces, actor: m.from, remaining: [], moves: 0, passes: 0, turn: m.side, result: "playing" };
+  }
   return { pieces: m.kind === "movement" ? [{ square: m.from, type: m.piece, color: "white" }] : "pieces" in m ? m.pieces.map(p => ({ ...p })) : [], actor: "from" in m ? m.from : "",
     remaining: "targets" in m ? [...m.targets] : [], moves: 0, passes: 0, turn: "white", result: "playing" };
 }
@@ -494,9 +469,14 @@ export function solution(m: Mission, start = initialPosition(m), limit = 30_000)
 }
 export function validateCatalog(input: unknown): Mission[] {
   const missions = z.array(missionSchema).parse(input), ids = new Set<string>();
+  validateFluencyPack(missions.filter(isFluency).map(fluencyDrill));
   for (const m of missions) {
     if (ids.has(m.id)) throw new Error(`Duplicate activity: ${m.id}`);
     ids.add(m.id);
+    if (isFluency(m)) {
+      if (m.guided !== (m.stage === "copy")) throw new Error(`Wrong fluency guidance: ${m.id}`);
+      continue;
+    }
     if (m.kind === "notation") validateNotation(m);
     if (m.kind === "coordinate" && (new Set(m.region).size !== m.region.length || !targetSquares(m).length)) throw new Error(`Invalid board objective: ${m.id}`);
     if (m.kind === "movement" && (

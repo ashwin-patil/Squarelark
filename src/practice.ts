@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { curriculum, curriculumPlan } from "./curriculumMap";
-import { missionById, worldDefinitions, type Piece } from "./engine";
+import { isFluency, missionById, worldDefinitions, type Piece } from "./engine";
 import type { Learner } from "./learning";
 import { recallFor } from "./recall";
 
@@ -77,8 +77,11 @@ export function planPractice(
     return (retryIds.has(event.id) || assistedMiss) && (!scope || inScope(item, scope));
   })?.item;
   const focus = missed ?? due[0];
-  const pool = scope ? exercises.filter(item => inScope(item, scope)) :
-    exercises.filter(item => focus
+  // Keep the new pack out of a learner's sets until they've tried it in the worlds.
+  const available = profile.history.some(event => isFluency(missionById(event.activityId)))
+    ? exercises : exercises.filter(item => !item.format.startsWith("fluency-"));
+  const pool = scope ? available.filter(item => inScope(item, scope)) :
+    available.filter(item => focus
       ? item.worldId === focus.worldId || due.includes(item)
       : item.worldId === "playground" && item.difficulty !== "challenge");
   if (!pool.length) throw new Error("No activities are available for this Practice pick.");
