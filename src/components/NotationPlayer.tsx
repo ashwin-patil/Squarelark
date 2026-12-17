@@ -296,7 +296,7 @@ export default function NotationPlayer({ mission: m, backLabel, practiceLabel, i
   const firstMoveCue = `${topic.lesson} ${helpCue ?? `Play ${m.san}. ${instruction}`}`;
   const listenText = result ? narrateMoveResult(result, awardLabels) : message?.retry ? message.text
     : moved && question && help === helpAtQuestionEntry ? question.prompt
-      : !moved && help === 0 ? firstMoveCue : helpCue ?? `Play ${m.san}. ${instruction}`;
+      : !moved && (m.guided || help === 0) ? firstMoveCue : helpCue ?? `Play ${m.san}. ${instruction}`;
   return <section className="activity board-activity notation-activity">
     <div className="lesson-bar">
       <button className="back-action" onClick={onBack}><Icon name="back" size={16} /> {backLabel ?? "Back to Read the Move"}</button>

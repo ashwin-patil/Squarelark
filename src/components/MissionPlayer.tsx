@@ -445,6 +445,7 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
   const awardLabels = lessonAwardLabels(awards);
   const listenText = (result && narrateMoveResult(result, awardLabels)) || (!pending && (companionRetry || traceError || illegalMove || invalidStreak > 0) && message) ||
     [showIntroduction && introduction, m.instruction, companionPiece && companionCue(companionPiece),
+    m.kind === "movement" && tracing && m.piece === "knight" && !m.guided && "The ribbon shows one jump, not extra moves.",
     help === 2 ? demonstration : help === 1 ? m.hint : ""].filter(Boolean).join(" ");
   const controls = !pending && !done && <div className="actions-row lesson-controls">
     {showHelpButton && <button className={`secondary${nudgeHelp ? " help-nudge" : ""}`} onClick={() => void askForHelp()}>

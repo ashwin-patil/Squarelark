@@ -185,7 +185,6 @@ test("AC-01: an accepted retry does not announce a keepsake earned in another ta
   await square(page, "e6").tap();
   await expect(button(page, "Retry saving this action")).toBeVisible();
   await expect(result(page)).toHaveCount(0);
-  await expect(square(page, "a4")).not.toHaveAccessibleName(/marker placed/i);
   await button(page, "Read latest saved progress").click();
   await button(page, "Retry saving this action").click();
   await expect(result(page)).toContainText("e6");
@@ -253,6 +252,8 @@ test("AC-01: Vision waits for the accepted a4 write, then advances one marker on
   await square(page, "a4").tap();
   await expect(button(page, "Retry saving this action")).toBeVisible();
   await expect(result(page)).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Marker placed on a4!" })).toHaveCount(0);
+  await expect(square(page, "a4")).not.toHaveAccessibleName(/marker placed/i);
   await expect(button(page, "Next: Marker 2 of 4")).toHaveCount(0);
   expect(await page.evaluate(readProgress)).toEqual(before);
   await button(page, "Retry saving this action").press("Enter");

@@ -78,6 +78,18 @@ for (const { title, clue } of [
     await button(page, "Listen").press("Enter");
     expect(await lastSpeech(page)).toMatch(clue);
     expect(await page.evaluate(readProgress)).toEqual(before);
+    if (title === "A pawn called e4") {
+      await square(page, "e2").tap();
+      await square(page, "e3").tap();
+      await expect(retry(page)).toContainText("e3");
+      const afterRetry = await page.evaluate(readProgress);
+      expect(afterRetry.profiles[0].pendingHelp["notation-pawns-01"]).toBe("demonstrated");
+      await button(page, "Back to Read the Move").click();
+      await page.locator(".mission-link").filter({ has: page.getByText(title, { exact: true }) }).click();
+      await button(page, "Listen").press("Enter");
+      expect(await lastSpeech(page)).toMatch(clue);
+      expect(await page.evaluate(readProgress)).toEqual(afterRetry);
+    }
   });
 }
 
