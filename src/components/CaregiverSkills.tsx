@@ -1,0 +1,68 @@
+import { caregiverProgress } from "../caregiverProgress";
+import type { Learner } from "../learning";
+import { practiceSkills } from "../practice";
+
+type Props = {
+  profile: Learner;
+  clock: Parameters<typeof caregiverProgress>[1];
+  onEvidence: (eventId: string) => void;
+  onPractice: (conceptId?: string) => void;
+};
+
+const skillNames = new Map(practiceSkills.map(({ id, name }) => [id, name]));
+const skillLabel = (id: string) => skillNames.get(id) ?? (id === "vision.coordinates" ? "Vision coordinates" : id);
+const readinessLabels = {
+  Discovered: "Just getting started",
+  Learning: "Practising the skill",
+  Growing: "Tried independently",
+  Remembered: "Remembered after a gap",
+  Mastered: "Repeated recall and a different board",
+};
+const exampleLabels = {
+  unknown: "Older record: help or result not clear",
+  supported: "With support",
+  "completion-only": "Completed; not counted as independent recall",
+  independent: "Independent",
+  delayed: "Independent after a gap",
+};
+
+export default function CaregiverSkills({ profile, clock, onEvidence, onPractice }: Props) {
+  const { skills, due, recommendation, recommendationEvidence } = caregiverProgress(profile, clock);
+  const events = new Map(profile.history.map(event => [event.id, event]));
+  return <section className="paper section-gap" aria-labelledby="caregiver-skills">
+    <h2 id="caregiver-skills">Skill progress for {profile.name}</h2>
+    <p className="lede">Skill readiness describes what this explorer has shown on these activities. It is not a chess rating, rank, or test result.
+      Lark Stars are rewards, practice days show participation, and badges mark separate milestones.</p>
+    <p>The app can see its own hints, demonstrations and guided boards, but not help someone gives in person.
+      An entry with no app help may still be a quick correction, not independent recall.</p>
+    {!skills.length && <p>Not enough recorded practice yet to describe skill readiness.</p>}
+    <h3>Suggested next practice</h3>
+    <p>{recommendation.suggestion.label} {recommendationEvidence?.explanation}</p>
+    <div className="actions-row">
+      <button className="secondary" disabled={profile.settings.paused} onClick={() => onPractice()}>Open suggested Quick Play</button>
+      {recommendationEvidence && <button className="text-action" onClick={() => onEvidence(recommendationEvidence.eventId)}>See why in the journal</button>}
+    </div>
+    <h3>Ready to revisit</h3>
+    {due.length ? <ul>{due.map(({ conceptId, reason, explanation, practiceScope }) => <li key={conceptId}>
+      <strong>{skillLabel(conceptId)}</strong><p>{explanation}</p>
+      <div className="actions-row">
+        {practiceScope && <button className="secondary" disabled={profile.settings.paused}
+          onClick={() => onPractice(practiceScope.id)}>Practise {skillLabel(conceptId)}</button>}
+        <button className="text-action" onClick={() => onEvidence(reason.eventId)}>Journal reason for {skillLabel(conceptId)}</button>
+      </div>
+    </li>)}</ul> : <p>No revisit is due right now. Exploring or taking a break is fine.</p>}
+    {!!skills.length && <details className="section-gap"><summary>Recent skill examples</summary>
+      <ul>{skills.map(({ conceptId, readiness, examples }) => <li key={conceptId}>
+        <strong>{skillLabel(conceptId)}</strong>: {readiness ? readinessLabels[readiness] : "Not enough evidence yet"}
+        {!!examples.length && <ul>{examples.map(({ eventId, kind }) => {
+          const event = events.get(eventId);
+          return <li key={eventId}><button className="text-action" onClick={() => onEvidence(eventId)}>
+            {exampleLabels[kind]}: {event?.title} ({event?.localDate})
+          </button></li>;
+        })}</ul>}
+      </li>)}</ul>
+    </details>}
+    <p className="lede section-gap"><strong>Try it on a different board:</strong> Move the pieces to new starting squares and ask,
+      &quot;Can you show me the same idea here and explain your move?&quot; Give help if needed; one try does not prove mastery.</p>
+  </section>;
+}

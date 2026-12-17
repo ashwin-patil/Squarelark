@@ -121,7 +121,7 @@ test("a v5 explorer resumes Vision while a paused replay stays at its original s
   await expect(page.getByRole("button", { name: "The lantern row, Current stop, recommended next" })).toBeDisabled();
   await expect(page.locator(".journey-map-stops button:enabled")).toHaveCount(0);
   const state = await page.evaluate(readProgress);
-  expect(state.version).toBe(6);
+  expect(state.version).toBe(7);
   expect(state.profiles.map(p => p.history)).toEqual(raw.profiles.map(p => p.history));
 });
 

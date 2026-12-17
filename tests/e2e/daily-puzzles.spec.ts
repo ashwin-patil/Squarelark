@@ -39,6 +39,7 @@ test("SQ-13 AC-02: puzzles save separately, resume offline, retry a failed write
   await expect(status(0)).toBeVisible();
   await button("Switch profile: Fern").click();
   await button("Juniper").click();
+  await expect(button("Switch profile: Juniper")).toBeVisible();
   await context.setOffline(true);
   await page.reload();
   await openPuzzles();
@@ -73,9 +74,13 @@ test("SQ-13 AC-02: puzzles save separately, resume offline, retry a failed write
   const [juniper, fern] = after.profiles;
   expect(juniper).toMatchObject({ adventure: original.adventure, journey: original.journey, vision: original.vision });
   expect(fern.history).toEqual([]);
+  expect(fern.stars.awards).toEqual([]);
   expect(juniper.history).toHaveLength(3);
   expect(juniper.history.map(e => [e.puzzle?.position, e.assistance])).toEqual([[0, "demonstrated"], [1, "hinted"], [2, "independent"]]);
   expect(juniper.history[2].id).toBe(failedId);
+  expect(juniper.stars.awards.filter(a => a.reason === "daily-set")).toEqual([
+    { reason: "daily-set", subject: juniper.history[0].puzzle?.day, eventId: failedId },
+  ]);
   expect(juniper.history[0].sessionId).not.toBe(juniper.history[1].sessionId);
   expect(juniper.history[1].sessionId).toBe(juniper.history[2].sessionId);
 

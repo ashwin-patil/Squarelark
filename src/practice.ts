@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { curriculum, curriculumPlan } from "./curriculumMap";
-import { missionById, worldDefinitions, type Piece } from "./engine";
+import { isFluency, missionById, worldDefinitions, type Piece } from "./engine";
 import type { Learner } from "./learning";
 import { recallFor } from "./recall";
 
@@ -60,6 +60,12 @@ function inScope(item: Exercise, scope: PracticeScope) {
 export function planPractice(
   profile: Learner, clock: Parameters<typeof recallFor>[1], size: PracticeSize, scope?: PracticeScope,
 ): PracticeSet {
+  return planPracticeWithEvidence(profile, clock, size, scope).set;
+}
+
+export function planPracticeWithEvidence(
+  profile: Learner, clock: Parameters<typeof recallFor>[1], size: PracticeSize, scope?: PracticeScope,
+) {
   const { concepts, queue } = recallFor(profile, clock);
   const due = queue.flatMap(offer => {
     const item = byId.get(offer.activityId);
@@ -75,10 +81,13 @@ export function planPractice(
     const assistedMiss = event.assistance !== "independent" && event.outcome === "practice" &&
       latest.get(item.conceptId) === event.id;
     return (retryIds.has(event.id) || assistedMiss) && (!scope || inScope(item, scope));
-  })?.item;
-  const focus = missed ?? due[0];
-  const pool = scope ? exercises.filter(item => inScope(item, scope)) :
-    exercises.filter(item => focus
+  });
+  const focus = missed?.item ?? due[0];
+  // Keep the new pack out of a learner's sets until they've tried it in the worlds.
+  const available = profile.history.some(event => isFluency(missionById(event.activityId)))
+    ? exercises : exercises.filter(item => !item.format.startsWith("fluency-"));
+  const pool = scope ? available.filter(item => inScope(item, scope)) :
+    available.filter(item => focus
       ? item.worldId === focus.worldId || due.includes(item)
       : item.worldId === "playground" && item.difficulty !== "challenge");
   if (!pool.length) throw new Error("No activities are available for this Practice pick.");
@@ -90,7 +99,7 @@ export function planPractice(
   // Only the scheduler's offer is due; other boards here are for voluntary practice.
   const targets = pool.filter(item => item.conceptId === focus?.conceptId && item.variant.kind !== "guided")
     .sort((a, b) => Number(b === focusDue) - Number(a === focusDue) || hasHelp(a) - hasHelp(b) ||
-      Number(a === missed) - Number(b === missed) || lastSeen(a) - lastSeen(b) || easier(a, b))
+      Number(a === missed?.item) - Number(b === missed?.item) || lastSeen(a) - lastSeen(b) || easier(a, b))
     .slice(0, 3);
   const prerequisites = curriculumPlan.find(concept => concept.id === focus?.conceptId)?.prerequisites ?? [];
   const completed = (item: Exercise) => Number(Object.hasOwn(profile.completed, item.activityId));
@@ -108,7 +117,14 @@ export function planPractice(
       kind: missed ? "difficulty" : "recall", conceptId: focus.conceptId,
       label: focus.conceptId === "movement.bishop-route" ? "Help Benny find a diagonal." : `Try ${missionById(activityIds[0]).title}.`,
     } : { kind: "starter", label: "Start with a playful board or piece activity." };
-  return { suggestion, activityIds };
+  const set: PracticeSet = { suggestion, activityIds };
+  if (suggestion.kind === "difficulty" && missed) {
+    const eventId = missed.event.id;
+    const offer = queue.find(entry => entry.reason.eventId === eventId);
+    return { set, evidence: { eventId, explanation: offer?.explanation ?? "Another board can help after a recent difficult attempt." } };
+  }
+  const offer = suggestion.kind === "recall" && queue.find(entry => entry.activityId === focusDue?.activityId);
+  return { set, evidence: offer ? { eventId: offer.reason.eventId, explanation: offer.explanation } : null };
 }
 
 export function currentPracticeActivity(set: Pick<PracticeSet, "activityIds">, cursor: number): string | undefined {

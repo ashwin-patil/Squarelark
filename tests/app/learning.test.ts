@@ -182,7 +182,7 @@ describe("attempt diagnostics", () => {
     const next = recordEvent(state, state.activeId!, event("piece-01", "visit", { outcome: "wrong-answer" }));
     const profile = learner(next), entry = profile.history[0];
     const restore = (history: unknown[], version = 5) => importBackup(JSON.stringify({
-      format: "squarelark-backup", version: 1, state: { ...next, version, profiles: [{ ...profile, history }] },
+      format: "squarelark-backup", version: 1, state: { ...next, version, profiles: [{ ...profile, stars: undefined, history }] },
     }), state.revision);
     expect(() => restore([entry, entry])).toThrow("Duplicate learning evidence");
     expect(() => restore([entry], 4)).toThrow();
@@ -359,8 +359,9 @@ describe("foundation and vision progress", () => {
       state = recordEvent(state, state.activeId!, event(id, `visit-${i}`));
     }
     expect(learner(state).badges).toEqual([]);
-    const { vision, notationStage, journey: _journey, ...legacy } = learner(state);
+    const { vision, notationStage, journey: _journey, stars, ...legacy } = learner(state);
     expect(_journey.cursor).toBe(0);
+    expect(stars.start).toBe(0);
     const old = structuredClone(legacy);
     for (const entry of old.history) delete entry.diagnostic;
     old.history[0].assistance = "independent";
@@ -368,7 +369,8 @@ describe("foundation and vision progress", () => {
     const oldBadge = { id: "board", evidence: old.history.map(e => e.id), awardedAt: old.history[2].timestamp };
     old.badges.push(oldBadge);
     const loaded = migrate({ version: 2, revision: 1, activeId: id, profiles: [old] });
-    expect(learner(loaded)).toEqual({ ...old, vision, notationStage, journey: { cursor: 0, start: 0, outingProgress: 0, run: 0, classicThroughRun: 0 } });
+    expect(learner(loaded)).toEqual({ ...old, vision, notationStage, stars: { start: 3, awards: [] },
+      journey: { cursor: 0, start: 0, outingProgress: 0, run: 0, classicThroughRun: 0 } });
     state = recordEvent(loaded, id, event("square-01", "new-visit"));
     expect(learner(state).history.at(-1)?.assistance).toBe("demonstrated");
     expect(learner(state).badges).toEqual([oldBadge]);
@@ -514,11 +516,13 @@ describe("new curriculum progress without legacy mastery inflation", () => {
     let state = scout();
     const id = state.activeId!;
     state = recordEvent(state, id, event("file-01", "old-session"));
-    const { journey: _journey, ...oldProfile } = learner(state);
+    const { journey: _journey, stars, ...oldProfile } = learner(state);
     delete oldProfile.history[0].diagnostic;
     expect(_journey.cursor).toBe(0);
     const oldState = { version: 3, revision: state.revision, activeId: id, profiles: [oldProfile] };
     const migrated = migrate(oldState);
+    expect(stars.awards).not.toEqual([]);
+    expect(migrated.profiles[0].stars).toEqual({ start: 1, awards: [] });
     expect(migrated.profiles[0].history).toEqual(oldProfile.history);
     expect(migrated.profiles[0].completed).toEqual(oldProfile.completed);
     expect(migrated.profiles[0].journey).toEqual({ cursor: 1, start: 1, outingProgress: 0, run: 0, classicThroughRun: 0 });
@@ -552,7 +556,7 @@ describe("saved explorer compatibility", () => {
   it.each(Object.entries(saves))("loads %s from IndexedDB and a backup, preserving both explorers through a rewrite", async (_, raw) => {
     await seedProgress(raw);
     const loaded = await loadLearning();
-    expect(loaded).toMatchObject({ ...raw, version: 6, revision: "revision" in raw ? raw.revision : 0 });
+    expect(loaded).toMatchObject({ ...raw, version: 7, revision: "revision" in raw ? raw.revision : 0 });
     if (raw.version === 1) {
       for (const profile of loaded.profiles) {
         expect(profile).toMatchObject({ history: [], badges: [], milestones: [], adventure: null });
@@ -565,9 +569,9 @@ describe("saved explorer compatibility", () => {
       expect(loaded.profiles[1].journey).toEqual({ cursor: 0, start: 0, outingProgress: 0, run: 0, classicThroughRun: 0 });
       expect(loaded.profiles.map(p => [p.notationStage, p.vision.showCoordinates])).toEqual([["basics", true], ["basics", true]]);
       if (raw.version === 3) expect(loaded.profiles[0].history.at(-1)?.vision?.mode).toBe("round");
-    } else expect(loaded).toEqual({ ...raw, version: 6, profiles: raw.profiles.map(p => {
+    } else expect(loaded).toEqual({ ...raw, version: 7, profiles: raw.profiles.map(p => {
       if (!("journey" in p)) throw new Error("Missing saved journey");
-      return { ...p, journey: { ...p.journey, classicThroughRun: p.journey.run } };
+      return { ...p, journey: { ...p.journey, classicThroughRun: p.journey.run }, stars: { start: p.history.length, awards: [] } };
     }) });
     const backup = JSON.stringify({ format: "squarelark-backup", version: 1, state: raw });
     expect(importBackup(backup, 42)).toEqual({ ...loaded, revision: 42 });

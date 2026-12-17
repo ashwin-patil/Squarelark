@@ -6,6 +6,8 @@ import {
 } from "../learning";
 import { Avatar, Icon, titleCase } from "./FieldGuide";
 import { kindNames, PageTitle } from "./ExplorerPages";
+import CaregiverSkills from "./CaregiverSkills";
+import type { caregiverProgress } from "../caregiverProgress";
 
 type Props = {
   profile?: Learner;
@@ -14,12 +16,16 @@ type Props = {
   onStore: (change: (s: LearningState) => LearningState, options?: { replaceProfiles: boolean }) => Promise<boolean>;
   onProfiles: () => void;
   onJournal: () => void;
+  onSkillEvidence: (eventId: string) => void;
+  onSkillPractice: (conceptId?: string) => void;
+  clock?: Parameters<typeof caregiverProgress>[1];
   onCastle: () => void;
   onReplaced: () => void;
 };
 type Confirmation = { kind: "reset" | "delete"; revision: number } | { kind: "restore"; backup: LearningState; revision: number };
 
-export default function GrownUps({ profile: p, state, temporary, onStore, onProfiles, onJournal, onCastle, onReplaced }: Props) {
+export default function GrownUps({ profile: p, state, temporary, onStore, onProfiles, onJournal,
+  onSkillEvidence, onSkillPractice, clock, onCastle, onReplaced }: Props) {
   const [unlocked, setUnlocked] = useState(false);
   const [answer, setAnswer] = useState("");
   const [notice, setNotice] = useState("");
@@ -101,6 +107,7 @@ export default function GrownUps({ profile: p, state, temporary, onStore, onProf
         <div className="actions-row"><button className="secondary" onClick={onProfiles}>Choose or create explorer</button>
           {p && <><button className="text-action" onClick={onJournal}>View learning history</button><button className="text-action" onClick={onCastle}>View badge evidence</button></>}</div>
       </section>
+      {p && clock && <CaregiverSkills profile={p} clock={clock} onEvidence={onSkillEvidence} onPractice={onSkillPractice} />}
       {p && <><div className="spread settings-spread"><section className="paper"><h2>Explorer details</h2>
         <form className="settings-form" onSubmit={e => { e.preventDefault(); void save(s => renameProfile(s, p.id, name, avatar), "Explorer details saved."); }}>
           <label htmlFor="edit-name">Nickname</label><input id="edit-name" value={name} onChange={e => setName(e.target.value)} maxLength={24} autoComplete="off" />

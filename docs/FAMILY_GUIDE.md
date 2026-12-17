@@ -69,6 +69,14 @@ Choose **Practice → Daily Puzzles** for three short boards at your own pace. T
 
 **Mastery badges:** require at least three distinct independent completions across two sessions for the relevant skill; combined badges also require both constituent skills. Open a badge's journal evidence to see what supports it. A badge is a curriculum milestone, not a rating or formal assessment.
 
+**Skill readiness:** Open **Grown-ups** for the selected explorer. **Recent skill examples** separates work with support, completions that did not count as independent recall (such as a quick correction), independent work, and remembering after a gap. Older records may not say enough; an empty history is not a judgment. Lark Stars are rewards, not evidence of readiness. Practice days show participation; badges are separate milestones. None of these is a competitive rank or clinical score.
+
+**Choose a short revisit:** Read **Suggested next practice** or **Ready to revisit**. Open the journal reason to see the specific saved attempt behind it, or open Quick Play with the suggestion or a matching skill selected. An unfinished set is not replaced without confirmation. These practice sets do not move the Adventure stop; pausing still lets you read the journal.
+
+**Try a different board:** Put the pieces on new starting squares and ask, "Can you show me the same idea here and explain your move?" Give help if needed. One attempt is not proof of mastery, and in-person help is not recorded by the app.
+
+For [SQ-16](https://github.com/ashwin-patil/Squarelark/issues/35), see [AC-01 fixture evidence](../tests/app/caregiver-progress.test.ts) and [AC-02 browser scenarios](../tests/e2e/caregiver-progress.spec.ts). **AC-03 needs human review:** Ask a caregiver to explain the difference between supported practice and mastery, choose a useful next activity, and say what the records cannot tell them. Record the outcome without identifying any child.
+
 **Read the Move:** a separate activity gradually introduces basic moves, captures/check, complete notation and game-record reading. Its 44 examples include legal castling, en passant and promotion choices. Start at basics, choose any unlocked stage, and ask the learner to explain a move or result. Annotation marks express an author's opinion, not the app grading the child's play.
 
 **Not taught as a complete ruleset:** check, checkmate, stalemate and king safety are introduced in short local positions. Neither the simplified games nor the bounded notation examples are full chess games or establish complete competitive rules readiness. See [simplified rules](CONTENT_AND_RULES.md#explicit-simplified-rules).

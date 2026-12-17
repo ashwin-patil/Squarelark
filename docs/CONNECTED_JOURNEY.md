@@ -38,7 +38,7 @@ State v6 stores the last classic run number (`journey.classicThroughRun`) for ea
 - **Replay adventure** starts the new sequence in a later run without changing any prior entries. New and explicitly reset explorers have no classic boundary. Old help, diagnostic codes (including absent codes), badge evidence and activity versions are not remapped. Daily and Vision retain separate cursors.
 - After a save conflict, **Read latest saved progress** returns to Today if another tab reset the journey or changed its route, run or position. Each explicit reset creates a fresh `journey.resetId` so even a reset at the first pawn stop discards the old answer and hint. New and migrated journeys need no reset ID. Ordinary edits preserve it and allow retries.
 
-The backup envelope and IndexedDB version remain 1. The next successful write commits v6. **No downgrade or merge:** keep a private pre-upgrade backup; only restore that copy with an older build in a separate browser profile. It cannot include later play. See [backup safety](CONTENT_AND_RULES.md#backup-safety).
+The backup envelope and IndexedDB version remain 1. The next successful write commits [v7](LARK_STARS.md) with the v6 route mapping intact. **No downgrade or merge:** keep a private pre-upgrade backup; only restore that copy with an older build in a separate browser profile. It cannot include later play. See [backup safety](CONTENT_AND_RULES.md#backup-safety).
 
 | [SQ-07](https://github.com/ashwin-patil/Squarelark/issues/24) | Evidence |
 |---|---|

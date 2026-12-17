@@ -48,6 +48,8 @@ export default function Home() {
   const [screen, setScreen] = useState<Screen>("profiles");
   const [world, setWorld] = useState<string>(worldDefinitions[0].name);
   const [evidence, setEvidence] = useState<string | null>(null);
+  const [journalEntry, setJournalEntry] = useState<{ profileId: string; eventId: string }>();
+  const [practicePick, setPracticePick] = useState<{ profileId: string; conceptId?: string }>();
   const [puzzleDay, setPuzzleDay] = useState<string>();
   const [outing, setOuting] = useState<Outing | null>(null);
   const ongoing = useRef<Outing | null>(null);
@@ -60,6 +62,8 @@ export default function Home() {
   const [refreshKey, setRefreshKey] = useState(0);
   const focusMain = useRef(false);
   const active = activeLearner(state);
+  const journalEventId = journalEntry?.profileId === active?.id ? journalEntry?.eventId : undefined;
+  const initialPracticePick = practicePick?.profileId === active?.id ? practicePick : undefined;
   useEffect(() => {
     let mounted = true;
     async function open() {
@@ -75,7 +79,7 @@ export default function Home() {
   }, []);
   useEffect(() => {
     if (focusMain.current) document.getElementById("page-title")?.focus();
-  }, [screen, outing?.key, evidence, refreshKey]);
+  }, [screen, outing?.key, evidence, journalEventId, refreshKey]);
   useEffect(() => {
     if (saving || !savedFocus.current) return;
     const node = savedFocus.current;
@@ -84,6 +88,8 @@ export default function Home() {
   }, [saving]);
   function show(next: Screen) {
     if (next !== "lesson") { ongoing.current = null; setOuting(null); }
+    if (next !== "journal") setJournalEntry(undefined);
+    if (next !== "practice") setPracticePick(undefined);
     focusMain.current = true; setScreen(next);
   }
   async function persist(change: (s: LearningState) => LearningState, { replaceProfiles = false } = {}) {
@@ -147,8 +153,22 @@ export default function Home() {
       if (!existing && !p.settings.paused && !await persist(s => ensureDailyPuzzles(s, p.id, today, visit))) return;
       setPuzzleDay(existing?.localDate ?? today);
     }
-    if (next === "journal") setEvidence(null);
+    if (next === "journal") { setEvidence(null); setJournalEntry(undefined); }
+    if (next === "practice") setPracticePick(undefined);
     show(next);
+  }
+  function openSkillEvidence(eventId: string) {
+    const p = activeLearner(current.current);
+    if (busy.current || !p?.history.some(event => event.id === eventId && !isParentVision(event.activityId))) return;
+    setEvidence(null);
+    setJournalEntry({ profileId: p.id, eventId });
+    show("journal");
+  }
+  function openSkillPractice(conceptId?: string) {
+    const p = activeLearner(current.current);
+    if (!p || p.settings.paused || busy.current) return;
+    setPracticePick({ profileId: p.id, conceptId });
+    show("practice");
   }
   function start(m: Mission, source: Source, p: Learner | undefined = activeLearner(current.current), puzzle?: PuzzlePlay) {
     if (!p || !visit || p.settings.paused || busy.current) return;
@@ -368,6 +388,7 @@ export default function Home() {
               lesson.source === "parentVision" ? "vision" : lesson.source === "playground" ? "practice" : lesson.source)}
             onRecord={event => record(lesson, event)} onNext={() => continueOuting(lesson)} />
             : screen === "grownups" ? <><GrownUps key={`${active?.id}-${refreshKey}`} state={state} temporary={temporary} profile={active} onStore={persist} onProfiles={() => show("profiles")}
+              clock={visit ? { sessionId: visit, today: localDate() } : undefined} onSkillEvidence={openSkillEvidence} onSkillPractice={openSkillPractice}
               onJournal={() => void openDestination("journal")} onCastle={() => show("castle")} onReplaced={() => { setVisit(crypto.randomUUID()); show("profiles"); }} />
               {!active && <button className="back-action section-gap" onClick={() => show("profiles")}>Back to explorers</button>}</>
             : !active || screen === "profiles" ? <><ProfilePicker state={state} onChoose={choose} onCreate={create} /><Hero /></>
@@ -380,7 +401,8 @@ export default function Home() {
                 {practiceDestinations.map(({ screen: target, label, icon }) => <button className="secondary" key={target}
                   onClick={() => void openDestination(target)}><Icon name={icon} size={17} />{label}</button>)}
               </div>
-              {visit && <PracticePlayground key={`${active.id}-${refreshKey}`} profile={active} clock={{ sessionId: visit, today: localDate() }}
+              {visit && <PracticePlayground key={`${active.id}-${refreshKey}-${initialPracticePick ? initialPracticePick.conceptId ?? "suggested" : ""}`}
+                profile={active} clock={{ sessionId: visit, today: localDate() }} initialPick={initialPracticePick}
                 onChoose={ids => persist(s => beginPractice(s, active.id, ids))}
                 onResume={() => {
                   const p = activeLearner(current.current), turn = currentPracticeTurn(p?.practice);
@@ -402,7 +424,8 @@ export default function Home() {
               onToday={() => void openDestination("puzzles")} onBack={() => show("practice")} />
             : screen === "castle" ? <Castle profile={active} onJournal={() => void openDestination("journal")}
               onEvidence={id => { setEvidence(id); show("journal"); }} />
-            : screen === "journal" ? <Journal key={`${active.id}-${evidence}`} profile={active} evidence={evidence} onClear={() => setEvidence(null)} onCastle={() => show("castle")} /> : null}
+            : screen === "journal" ? <Journal key={`${active.id}-${evidence}-${journalEventId ?? ""}`} profile={active} evidence={evidence}
+              eventId={journalEventId} onClear={() => { setEvidence(null); setJournalEntry(undefined); }} onCastle={() => show("castle")} /> : null}
         </>}
       </fieldset>
     </main>
