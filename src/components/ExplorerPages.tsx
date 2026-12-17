@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { badgeCriteria, catalog, challengeTopics, isFluency, missionById, skillName, skills, towerFor, towerTrails, visionRoundSize, worldDefinitions, type Kind, type Mission } from "../engine";
 import { foundationTopics, pieceTopics } from "../curriculum";
 import { boardSquares, isDark, squares, type Orientation } from "../game";
@@ -54,17 +54,18 @@ export function Worlds({ profile, world, onWorld, onStart, onVision, onNotation 
           const next = activities.find(m => !profile.completed[m.id]);
           const count = activities.filter(m => m.kind === "movement" && profile.completed[m.id]).length;
           const fluency = missions.filter(isFluency).filter(m => m.piece === piece);
-          return <section key={piece} className="piece-topic"><h4>{titleCase(piece)}</h4>
-            <p>{count} of 4 movement games explored. Meet the shape, follow an arrow, then try your own paths and star choices.</p>
-            {next && <button className="secondary" disabled={profile.settings.paused} onClick={() => onStart(next)}>
-              {activities.some(m => profile.completed[m.id]) ? "Continue" : "Start"} {titleCase(piece)} <Icon name="arrow" size={16} /></button>}
-            {links(activities)}
-            {!!fluency.length && <>
-              <h5>{titleCase(piece)} movement fluency</h5>
+          return <Fragment key={piece}>
+            <section className="piece-topic"><h4>{titleCase(piece)}</h4>
+              <p>{count} of 4 movement games explored. Meet the shape, follow an arrow, then try your own paths and star choices.</p>
+              {next && <button className="secondary" disabled={profile.settings.paused} onClick={() => onStart(next)}>
+                {activities.some(m => profile.completed[m.id]) ? "Continue" : "Start"} {titleCase(piece)} <Icon name="arrow" size={16} /></button>}
+              {links(activities)}
+            </section>
+            {!!fluency.length && <section className="piece-topic"><h4>{titleCase(piece)} movement fluency</h4>
               <p>Copy a path, choose without arrows, then try these moves on a crowded board. Play any board in any order.</p>
               {links(fluency)}
-            </>}
-          </section>;
+            </section>}
+          </Fragment>;
         }) : kind === "interaction" || kind === "tactic" ? challengeTopics[kind].map(topic => {
           const activities = missions.filter((mission): mission is Extract<Mission, { kind: "interaction" | "tactic" }> =>
             mission.kind === kind && mission.topic === topic.id);
