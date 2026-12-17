@@ -3,11 +3,13 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import re
 import subprocess
 import sys
+import time
 import unittest
 from pathlib import Path
 from typing import Any, Callable
@@ -36,6 +38,7 @@ OPTIONAL_PATH_CATEGORIES = {"application"}
 PATH_CATEGORIES = REQUIRED_PATH_CATEGORIES | OPTIONAL_PATH_CATEGORIES
 PATH_KEYS = REQUIRED_PATH_KEYS | OPTIONAL_PATH_CATEGORIES
 RECURSION_GUARD = "AI_NATIVE_VERIFY_COMMAND_ACTIVE"
+BROWSER_COMMAND = ["node", "node_modules/@playwright/test/cli.js", "test"]
 
 
 class VerificationError(ValueError):
@@ -492,7 +495,8 @@ def run_project_commands(
     """Execute configured commands as argument arrays from the repository root."""
     failures: list[str] = []
     for index, command in enumerate(config["project_commands"]):
-        print(f"RUN project command {index + 1}: {json.dumps(command)}")
+        print(f"RUN project command {index + 1}: {json.dumps(command)}", flush=True)
+        started = time.monotonic()
         command_env = {
             key: value
             for key, value in os.environ.items()
@@ -519,22 +523,43 @@ def run_project_commands(
                 env=command_env,
                 shell=False,
                 text=True,
-                stdout=subprocess.PIPE,
+                stdout=None,
                 stderr=subprocess.STDOUT,
                 timeout=900,
                 check=False,
             )
         except subprocess.TimeoutExpired:
             failures.append(f"project command {index + 1} timed out after 900 seconds")
-            continue
+            print(f"VERIFY ERROR: {failures[-1]}", file=sys.stderr, flush=True)
+            break
         except OSError as exc:
             failures.append(f"project command {index + 1} could not start: {exc}")
-            continue
-        if result.stdout:
-            print(result.stdout, end="" if result.stdout.endswith("\n") else "\n")
+            print(f"VERIFY ERROR: {failures[-1]}", file=sys.stderr, flush=True)
+            break
+        print(
+            f"END project command {index + 1}: status {result.returncode} "
+            f"after {time.monotonic() - started:.1f}s",
+            flush=True,
+        )
         if result.returncode:
             failures.append(f"project command {index + 1} exited with status {result.returncode}")
+            print(f"VERIFY ERROR: {failures[-1]}", file=sys.stderr, flush=True)
+            break
     return failures
+
+
+def select_stage(config: dict[str, Any], stage: str, shard: str | None) -> dict[str, Any]:
+    if stage == "all" and shard is None:
+        return config
+    if shard is not None:
+        match = re.fullmatch(r"([1-9][0-9]*)/([1-9][0-9]*)", shard)
+        if stage != "browser" or match is None or int(match[1]) > int(match[2]):
+            raise VerificationError("--shard requires --stage browser and an index/total with 1 <= index <= total")
+    commands = config["project_commands"]
+    if commands.count(BROWSER_COMMAND) != 1 or commands[-1] != BROWSER_COMMAND:
+        raise VerificationError("staged verification requires exactly one final configured Playwright test command")
+    selected = commands[:-1] if stage == "checks" else [BROWSER_COMMAND + ([f"--shard={shard}"] if shard else [])]
+    return {**config, "project_commands": selected}
 
 
 def verification_mode_message(config: dict[str, Any]) -> str:
@@ -549,7 +574,11 @@ def run_tests() -> bool:
     return result.wasSuccessful()
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--stage", choices=("all", "checks", "browser"), default="all")
+    parser.add_argument("--shard", help="Playwright index/total; only valid with --stage browser")
+    args = parser.parse_args(argv)
     if os.environ.get(RECURSION_GUARD) == "1":
         print("VERIFY ERROR: recursive invocation from a configured project command is not allowed", file=sys.stderr)
         return 2
@@ -558,6 +587,7 @@ def main() -> int:
         schema = load_json(SCHEMA_PATH)
         validate_config(config, schema)
         validate_scaffold(config)
+        config = select_stage(config, args.stage, args.shard)
     except VerificationError as exc:
         print(f"VERIFY ERROR: {exc}", file=sys.stderr)
         return 2
@@ -565,11 +595,10 @@ def main() -> int:
     if not run_tests():
         print("VERIFY ERROR: governance unit tests failed", file=sys.stderr)
         return 1
-    print(verification_mode_message(config))
+    print(f"Verification stage: {args.stage}", flush=True)
+    print(verification_mode_message(config), flush=True)
     failures = run_project_commands(config, ROOT)
     if failures:
-        for failure in failures:
-            print(f"VERIFY ERROR: {failure}", file=sys.stderr)
         return 1
     print("PASS: scaffold configuration, governance contracts, and governance unit tests.")
     if config["project_commands"]:

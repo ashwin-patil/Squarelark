@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import copy
 import json
+import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -93,7 +95,72 @@ class PolicyTests(unittest.TestCase):
             "contents": "read", "issues": "read", "pull-requests": "read"
         })
         self.assertEqual(verify["permissions"], {"contents": "read"})
-        self.assertIn("python scripts/verify.py", str(verify["jobs"]["verify"]))
+        self.assertIn("python scripts/verify.py --stage checks", str(verify["jobs"]["checks"]))
+        self.assertIn("python scripts/verify.py --stage browser", str(verify["jobs"]["browser"]))
+
+    def test_verify_shards_share_build_and_preserve_required_gate(self) -> None:
+        workflow = yaml.safe_load(
+            (ROOT / ".github/workflows/verify.yml").read_text(encoding="utf-8")
+        )
+        self.assertEqual(workflow["concurrency"]["cancel-in-progress"], True)
+        checks, browser, gate = (workflow["jobs"][name] for name in ("checks", "browser", "verify"))
+        self.assertIn("default_branch", checks["if"])
+        self.assertIn("pull_request", checks["if"])
+        self.assertEqual(browser["needs"], "checks")
+        self.assertEqual(browser["strategy"], {
+            "fail-fast": False, "matrix": {"shard": [1, 2, 3, 4]},
+        })
+        browser_commands = "\n".join(step.get("run", "") for step in browser["steps"])
+        self.assertIn("npx playwright install --with-deps chromium webkit", browser_commands)
+        self.assertIn("python scripts/verify.py --stage browser --shard ${{ matrix.shard }}/4", browser_commands)
+        self.assertNotIn("scripts/build.mjs", browser_commands)
+        for job in (checks, browser):
+            self.assertNotIn("paths", job.get("if", ""))
+            checkout = next(step for step in job["steps"] if step.get("uses", "").startswith("actions/checkout@"))
+            self.assertFalse(checkout["with"]["persist-credentials"])
+            node = next(step for step in job["steps"] if step.get("uses", "").startswith("actions/setup-node@"))
+            self.assertEqual(node["with"]["cache"], "npm")
+        upload = next(step for step in checks["steps"] if step.get("name") == "Share verified static build")
+        download = next(step for step in browser["steps"] if step.get("uses", "").startswith("actions/download-artifact@"))
+        self.assertEqual(upload["with"]["name"], download["with"]["name"])
+        self.assertEqual(upload["with"]["path"], "out/")
+        self.assertEqual(download["with"]["path"], "out/")
+        self.assertTrue(upload["with"]["include-hidden-files"])
+        self.assertEqual(upload["with"]["if-no-files-found"], "error")
+        evidence = browser["steps"][-1]
+        self.assertIn("always()", evidence["if"])
+        self.assertIn("${{ matrix.shard }}", evidence["with"]["name"])
+        self.assertEqual(evidence["with"]["path"], "test-results/")
+        self.assertEqual(gate["name"], "Verify")
+        self.assertEqual(set(gate["needs"]), {"checks", "browser"})
+        self.assertIn("always()", gate["if"])
+        self.assertIn("default_branch", gate["if"])
+        gate_step = gate["steps"][0]
+        self.assertEqual(gate_step["env"], {
+            "CHECKS_RESULT": "${{ needs.checks.result }}",
+            "BROWSER_RESULT": "${{ needs.browser.result }}",
+        })
+        self.assertEqual(gate_step["run"].splitlines(), [
+            'test "$CHECKS_RESULT" = success',
+            'test "$BROWSER_RESULT" = success',
+        ])
+
+    @unittest.skipUnless(shutil.which("bash"), "Bash is required to execute the hosted gate")
+    def test_verify_gate_rejects_failure_cancellation_and_skipped_jobs(self) -> None:
+        workflow = yaml.safe_load(
+            (ROOT / ".github/workflows/verify.yml").read_text(encoding="utf-8")
+        )
+        command = workflow["jobs"]["verify"]["steps"][0]["run"]
+        results = ("success", "failure", "cancelled", "skipped")
+        for checks in results:
+            for browser in results:
+                with self.subTest(checks=checks, browser=browser):
+                    result = subprocess.run(
+                        [shutil.which("bash"), "--noprofile", "--norc", "-e", "-c", command],
+                        env={**os.environ, "CHECKS_RESULT": checks, "BROWSER_RESULT": browser},
+                        capture_output=True, text=True, timeout=10, check=False,
+                    )
+                    self.assertEqual(result.returncode == 0, checks == browser == "success")
 
     def test_policy_installs_pinned_dependencies_before_evaluation(self) -> None:
         policy = yaml.safe_load(
