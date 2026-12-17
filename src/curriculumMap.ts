@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { foundationTopics, pieceTopics } from "./curriculum";
 import {
-  catalog, challengeTopics, isGuided, isParentVision, isVision, missionById, parentVisionCatalog,
+  catalog, challengeTopics, fluencyCatalog, isFluency, isGuided, isParentVision, isVision, missionById, parentVisionCatalog,
   pieceTeachingOrder, registeredMissions, visionCatalog, worldDefinitionFor, type Mission,
 } from "./engine";
 import { notationGame, notationTopic, notationTopics } from "./notation";
@@ -24,13 +24,25 @@ export type Concept = z.infer<typeof concept>;
 type Exercise = z.infer<typeof exercise>;
 type ActivityRef = { activityId: string; contentVersion: number };
 
-// Only these authored traces are transfer prompts. Neither order nor a new ID implies transfer.
+// The original traces keep their published transfer sources.
 const transfers = new Map(pieceTeachingOrder.map(piece => [`move-${piece}-04`, {
   kind: "transfer" as const, id: `${piece}-varied-trace`, from: { activityId: `move-${piece}-02`, contentVersion: 1 as const },
 }]));
 
 function describeExercise(m: Mission): Exercise {
   const ref = { activityId: m.id, contentVersion: 1 } as const;
+  if (isFluency(m)) {
+    if (m.stage === "transfer") {
+      const source = fluencyCatalog.find(board => board.piece === m.piece && board.stage === "choose");
+      if (!source) throw new Error(`Missing independent fluency board: ${m.id}`);
+      return { ...ref, stage: "apply", difficulty: "challenge", variant: {
+        kind: "transfer", id: m.id, from: { activityId: source.id, contentVersion: 1 },
+      } };
+    }
+    return m.stage === "copy"
+      ? { ...ref, stage: "introduce", difficulty: "introductory", variant: { kind: "guided" } }
+      : { ...ref, stage: "practice", difficulty: "standard", variant: { kind: "example" } };
+  }
   const transfer = transfers.get(m.id);
   if (transfer) return { ...ref, stage: "apply", difficulty: "standard", variant: transfer };
   const variant: Exercise["variant"] = isGuided(m) ? { kind: "guided" } : { kind: "example" };
@@ -79,7 +91,8 @@ export const curriculumPlan: Concept[] = [
   group("vision.coordinates", ["board.coordinates"], [...visionCatalog, ...parentVisionCatalog]),
   ...pieceTopics.flatMap(({ piece, activities }) => [
     group(`recognition.${piece}`, [], activities.filter(m => m.kind === "piece")),
-    group(`movement.${piece}`, [`recognition.${piece}`], activities.filter(m => m.kind === "movement")),
+    group(`movement.${piece}`, [`recognition.${piece}`], [...activities.filter(m => m.kind === "movement"),
+      ...fluencyCatalog.filter(m => m.piece === piece)]),
   ]),
   ...(["knight", "rook", "bishop"] as const).map(kind =>
     group(`movement.${kind}-route`, [`movement.${kind}`], catalog.filter(m => m.kind === kind))),
@@ -96,6 +109,7 @@ export const curriculumPlan: Concept[] = [
 ];
 
 function side(m: Mission): "white" | "black" | "none" {
+  if (isFluency(m)) return m.side;
   if (m.kind === "notation") return notationGame(m).turn() === "w" ? "white" : "black";
   if (m.kind === "piece" || m.kind === "coordinate" || m.kind === "danger") return "none";
   return "white";
@@ -106,7 +120,7 @@ function resolveExercise(item: Exercise, id: string, m: Mission) {
   return {
     ...item, conceptId: id, worldId: worldDefinitionFor(m).id, side: side(m),
     mode: isParentVision(m.id) ? "parent" : isVision(m.id) ? "round" : "world",
-    format: m.kind === "movement" ? m.objective : m.kind,
+    format: isFluency(m) ? `fluency-${m.task.kind}` : m.kind === "movement" ? m.objective : m.kind,
   } as const;
 }
 
@@ -162,11 +176,19 @@ export function buildCurriculum(plan: Concept[], available: readonly Mission[] =
     const source = lookup(item.variant.from);
     const example = missions.get(source.activityId)!, transfer = missions.get(item.activityId)!;
     if (source.conceptId !== item.conceptId || source.variant.kind !== "example" ||
-        example.kind !== "movement" || transfer.kind !== "movement" || example.piece !== transfer.piece ||
-        example.objective !== "trace" || transfer.objective !== "trace") throw new Error(`Invalid transfer: ${item.activityId}`);
+        example.kind !== "movement" || transfer.kind !== "movement" || example.piece !== transfer.piece) {
+      throw new Error(`Invalid transfer: ${item.activityId}`);
+    }
+    if (isFluency(transfer)) {
+      if (!isFluency(example) || example.stage !== "choose" || transfer.stage !== "transfer" ||
+        transfer.occupants.length < 3 || example.from === transfer.from) throw new Error(`Invalid transfer: ${item.activityId}`);
+      continue;
+    }
+    if (example.objective !== "trace" || transfer.objective !== "trace") throw new Error(`Invalid transfer: ${item.activityId}`);
     const repeatedBoard = forConcept(item.conceptId).some(other => {
       const board = missions.get(other.activityId)!;
-      return board.id !== transfer.id && board.kind === "movement" && board.piece === transfer.piece && board.from === transfer.from;
+      return board.id !== transfer.id && board.kind === "movement" && !isFluency(board) &&
+        board.piece === transfer.piece && board.from === transfer.from;
     });
     if (repeatedBoard) throw new Error(`Repeated transfer board: ${transfer.id}`);
   }
