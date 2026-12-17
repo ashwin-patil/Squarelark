@@ -213,6 +213,7 @@ function validateBadges(profile: Learner) {
 }
 function validateHelp(profile: Learner) {
   const pending = new Map<string, Assistance>();
+  const clearedBySolve = new Map<string, Assistance>();
   const { start, helpRequests = [] } = profile.stars;
   let request = 0;
   // Include the trailing prefix: help can be saved before the next attempt exists.
@@ -229,14 +230,17 @@ function validateHelp(profile: Learner) {
     const previous = pending.get(event.activityId) ?? "independent";
     const weaker = strongestHelp(previous, event.assistance) !== event.assistance;
     if (index >= start && weaker) throw new Error("Attempt lost recorded help.");
-    if (event.outcome === "completed") pending.delete(event.activityId);
-    else if (!weaker) pending.set(event.activityId, event.assistance);
+    if (event.outcome === "completed") {
+      if (!event.puzzle && previous !== "independent") clearedBySolve.set(event.id, previous);
+      pending.delete(event.activityId);
+    } else if (!weaker) pending.set(event.activityId, event.assistance);
   }
   if (request !== helpRequests.length) throw new Error("Invalid help request order or history boundary.");
   for (const [id, mode] of pending) {
     const saved = profile.pendingHelp[id] ?? "independent";
     if (strongestHelp(saved, mode) !== saved) throw new Error("Missing pending help.");
   }
+  return clearedBySolve;
 }
 export function validateState(input: unknown): LearningState {
   const state = stateSchema.parse(input);
@@ -262,7 +266,7 @@ export function validateState(input: unknown): LearningState {
       const recordedDate = new Date(new Date(e.timestamp).getTime() - e.timezoneOffset * 60_000).toISOString().slice(0, 10);
       if (recordedDate !== e.localDate) throw new Error("Practice date does not match its recorded timezone.");
     }
-    validateHelp(p);
+    const clearedBySolve = validateHelp(p);
     validateBadges(p);
     const totals = practice(p);
     for (const id of p.milestones) {
@@ -285,7 +289,7 @@ export function validateState(input: unknown): LearningState {
       }
     }
     validateJourney(p);
-    validateDailyPuzzles(p);
+    validateDailyPuzzles(p, clearedBySolve);
     const round = p.vision.round;
     if (round) {
       const finished = p.history.filter(e => e.vision?.roundId === round.id && e.outcome === "completed").map(e => e.activityId);
