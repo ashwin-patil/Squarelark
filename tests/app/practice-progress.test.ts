@@ -38,36 +38,39 @@ describe("SQ-12 AC-02: practice checkpoint contract", () => {
     expect(resetProfile(saved, id).profiles[0].practice).toBeUndefined();
   });
 
-  it("rejects help and attempts from replaced or advanced turns", () => {
+  it("rejects replaced or advanced turns for both attempts and help", () => {
     const initial = setup(), id = initial.activeId!;
     const started = beginPractice(initial, id, boards);
     const practice = { id: started.profiles[0].practice!.id, cursor: 0 };
     const action = { id: "old-attempt", activityId: boards[0], assistance: "independent", outcome: "completed", sessionId: visit.sessionId, now, practice } as const;
     const helped = retainHelp(started, id, boards[0], "hinted", practice);
+    expect(helped.profiles[0].pendingHelp[boards[0]]).toBe("hinted");
     const replaced = beginPractice(helped, id, boards);
     expect(() => recordEvent(replaced, id, action)).toThrow(/practice set has changed/i);
     const solved = recordEvent(helped, id, action);
     expect(() => recordEvent(solved, id, { ...action, id: "late-action" })).toThrow(/practice set has changed/i);
-    for (const [state, expected] of [[replaced, { [boards[0]]: "hinted" }], [solved, {}]] as const) {
+    for (const state of [replaced, solved]) {
+      const before = structuredClone(state);
       expect(() => retainHelp(state, id, boards[0], "demonstrated", practice)).toThrow(/practice set has changed/i);
-      expect(state.profiles[0].pendingHelp).toEqual(expected);
+      expect(state).toEqual(before);
     }
     const miss = recordEvent(started, id, { ...action, outcome: "bad-trace" });
     expect(miss.profiles[0].practice).toEqual(started.profiles[0].practice);
   });
 
-  it("rejects starting, saving help and recording Practice while the explorer is paused", () => {
+  it("rejects starting a set, attempts and help while the explorer is paused", () => {
     const initial = setup(), id = initial.activeId!;
     const started = beginPractice(initial, id, boards), profile = started.profiles[0];
     const paused = updateProfile(started, id, p => ({ ...p, settings: { ...p.settings, paused: true } }));
     const practice = { id: profile.practice!.id, cursor: 0 };
+    const before = structuredClone(paused);
     expect(() => beginPractice(paused, id, boards)).toThrow(/paused/i);
     expect(() => retainHelp(paused, id, boards[0], "hinted", practice)).toThrow(/paused/i);
     expect(() => recordEvent(paused, id, {
       id: "paused-attempt", activityId: boards[0], outcome: "completed", assistance: "independent",
       sessionId: visit.sessionId, now, practice,
     })).toThrow(/paused/i);
-    expect(paused.profiles[0]).toMatchObject({ practice: profile.practice, pendingHelp: {}, history: [] });
+    expect(paused).toEqual(before);
   });
 
   it("rejects mixed Practice evidence when recording attempts or validating saved history", () => {
