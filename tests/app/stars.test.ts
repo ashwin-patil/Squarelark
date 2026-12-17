@@ -565,6 +565,23 @@ describe("AC-02: saved rewards", () => {
     expect(() => importBackup(JSON.stringify({ format: "squarelark-backup", version: 1, state }), 0)).toThrow(/help|assistance/i);
   });
 
+  it("acknowledges a committed Practice turn after replacement without accepting stale or relabeled turns", async () => {
+    const initial = explorer(), id = initial.activeId!;
+    const first = await saveLearning(beginPractice(initial, id, ["knight-01"]));
+    const input = { ...solve("practice-retry"), practice: { id: first.profiles[0].practice!.id, cursor: 0 } };
+    const completed = await saveEvent(first, id, input);
+    const next = await saveLearning(beginPractice(completed.state, id, ["knight-01"]));
+    const replacement = { id: next.profiles[0].practice!.id, cursor: 0 };
+    await expect(saveEvent(completed.state, id, input)).rejects.toThrow(/another tab/i);
+    expect(await saveEvent(next, id, input)).toEqual({ state: next, newAwards: [] });
+    expect(recordEvent(next, id, input)).toEqual(next);
+    await expect(saveEvent(next, id, { ...input, id: "stale" })).rejects.toThrow(/practice set has changed/i);
+    for (const practice of [replacement, undefined]) {
+      await expect(saveEvent(next, id, { ...input, practice })).rejects.toThrow(/already in use/i);
+    }
+    expect(await loadLearning()).toEqual(next);
+  });
+
   it("carries outstanding classified v6 help across the award boundary until the v7 solve", async () => {
     const { stars, ...profile } = explorer().profiles[0];
     expect(stars.awards).toEqual([]);
