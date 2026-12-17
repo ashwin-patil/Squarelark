@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Puzzles } from "../../src/components/ExplorerPages";
+import { currentPracticeTurn } from "../../src/practice";
 import { dailyPuzzleCatalog, dailyPuzzleSetFor, type DailyPuzzleSet } from "../../src/dailyPuzzles";
 import { correctMovementTrace, exactTargets, missionById, validateCatalog } from "../../src/engine";
-import { createProfile, ensureDailyPuzzles, exportBackup, importBackup, localDate, recordEvent, resetProfile, retainHelp, validateState } from "../../src/learning";
+import { beginPractice, createProfile, ensureDailyPuzzles, exportBackup, importBackup, localDate, recordEvent, resetProfile, retainHelp, validateState } from "../../src/learning";
 import { explorer, play, returning, start, visit } from "../fixtures/recall";
 
 const learner = () => explorer().profiles[0];
@@ -164,6 +165,21 @@ describe("SQ-13 AC-01: daily puzzle selection and calendar", () => {
   });
 
   describe("SQ-13 AC-02: puzzle provenance", () => {
+    it("round-trips both practice modes without sharing their checkpoint or attempt provenance", () => {
+      let state = explorer();
+      const id = state.activeId!;
+      state = beginPractice(state, id, ["place-01"]);
+      state = ensureDailyPuzzles(state, id, start);
+      const practice = currentPracticeTurn(state.profiles[0].practice)!;
+      state = play(state, "square-01", visit, { puzzle: { day: start, position: 0 } });
+      expect(state.profiles[0].practice?.completedEventIds).toEqual([]);
+      state = play(state, practice.activityId, visit, { practice });
+      const saved = importBackup(exportBackup(state), state.revision).profiles[0];
+      expect(saved.puzzles?.[start]?.solvedEventIds).toEqual(["turn-0"]);
+      expect(saved.practice?.completedEventIds).toEqual(["turn-1"]);
+      expect(saved.history.map(event => [event.puzzle?.day, event.practiceSetId]))
+        .toEqual([[start, undefined], [undefined, practice.id]]);
+    });
     it("renders a readable status alongside each board's title and role", () => {
       const set = dailyPuzzleSetFor(learner(), {}, start);
       const noop = () => {};
