@@ -295,6 +295,44 @@ describe("AC-02: saved rewards", () => {
       expect(importBackup(JSON.stringify(backup), 0).profiles[0].puzzles![start].cursor).toBe(1);
     });
 
+    it("preserves post-upgrade transfers on a genuinely unstarted v6 set", () => {
+      const initial = play(explorer(), "place-01", visit, { assistance: "hinted" });
+      const opened = ensureDailyPuzzles(initial, initial.activeId!, start);
+      const { stars, ...legacy } = opened.profiles[0];
+      const { openedAfter, ...oldSet } = legacy.puzzles![start];
+      expect(stars.awards).toHaveLength(1);
+      expect(openedAfter).toBe(1);
+      const upgraded = migrate({ ...opened, version: 6, profiles: [{ ...legacy, puzzles: { [start]: oldSet } }] });
+      const helped = retainHelp(upgraded, upgraded.activeId!, "place-01", "hinted");
+      const explored = play(helped, "place-01");
+      const backup = JSON.parse(exportBackup(explored));
+      const original = play(importBackup(JSON.stringify(backup), 0), "place-01", returning,
+        { puzzle: { day: start, position: 0 } });
+      expect(original.profiles[0].history.at(-1)?.assistance).toBe("hinted");
+      expect(totals(original).lifetime).toBe(5);
+      delete backup.state.profiles[0].puzzles[start].pendingHelp;
+      expect(() => importBackup(JSON.stringify(backup), 0)).toThrow(/puzzle.*help/i);
+    });
+
+    it("does not invent a pre-upgrade transfer and preserves already-started v6 sets", () => {
+      const initial = play(explorer(), "place-01", visit, { assistance: "hinted" });
+      const helped = retainHelp(initial, initial.activeId!, "place-01", "hinted");
+      const explored = play(helped, "place-01");
+      const opened = ensureDailyPuzzles(explored, explored.activeId!, start);
+      const started = play(opened, "place-01", visit, { puzzle: { day: start, position: 0 }, outcome: "wrong-answer" });
+      for (const before of [opened, started]) {
+        const { stars, ...legacy } = before.profiles[0];
+        const { openedAfter, ...oldSet } = legacy.puzzles![start];
+        expect(stars.awards.length).toBeGreaterThan(0);
+        expect(openedAfter).toBe(2);
+        const upgraded = migrate({ ...before, version: 6, profiles: [{ ...legacy, puzzles: { [start]: oldSet } }] });
+        const resumed = play(importBackup(exportBackup(upgraded), 0), "place-01", returning,
+          { puzzle: { day: start, position: 0 } });
+        expect(resumed.profiles[0].history.at(-1)?.assistance).toBe("independent");
+        expect(totals(resumed).lifetime).toBe(10);
+      }
+    });
+
     it.each(["hinted", "demonstrated"] as const)("validates %s activity help transferred when Explore clears it", mode => {
       const state = secondBoard();
       const helped = retainHelp(state, state.activeId!, "place-01", mode);
@@ -657,6 +695,25 @@ describe("AC-02: saved rewards", () => {
     const retry = { ...input, starEvidence: { dailySet: { position: 1 as const, day: start } } };
     expect(await saveEvent(saved, id, retry)).toEqual({ state: saved, newAwards: [] });
     expect(await loadLearning()).toEqual(saved);
+  });
+
+  it("distinguishes durable Journey receipts from ordinary Explore attempts", async () => {
+    const state = await saveLearning(explorer()), id = state.activeId!;
+    const ordinary = solve("explore", "piece-04");
+    const { state: saved } = await saveEvent(state, id, ordinary);
+    const journey = { ...ordinary, journeyPosition: 0 };
+    expect(recordEvent(saved, id, journey)).toEqual(saved);
+    await expect(saveEvent(state, id, journey)).rejects.toThrow(/another tab/i);
+    await expect(saveEvent(saved, id, journey)).rejects.toThrow(/already in use/i);
+    expect(await saveEvent(saved, id, ordinary)).toEqual({ state: saved, newAwards: [] });
+    expect(await loadLearning()).toEqual(saved);
+    const next = { ...journey, id: "journey" };
+    const { state: advanced } = await saveEvent(saved, id, next);
+    expect(advanced.profiles[0].journey.cursor).toBe(1);
+    expect(await saveEvent(advanced, id, next)).toEqual({ state: advanced, newAwards: [] });
+    await expect(saveEvent(advanced, id, { ...next, journeyPosition: undefined })).rejects.toThrow(/already in use/i);
+    await expect(saveEvent(advanced, id, { ...next, journeyPosition: 1 })).rejects.toThrow(/already in use/i);
+    expect(await loadLearning()).toEqual(advanced);
   });
 
   it("does not accept an unrelated recall link as the saved return", async () => {
