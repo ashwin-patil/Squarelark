@@ -1,6 +1,6 @@
 import { curriculum } from "./curriculumMap";
 import type { Learner } from "./learning";
-import { planPractice, practiceSkills, type PracticeScope } from "./practice";
+import { planPracticeWithEvidence, practiceSkills, type PracticeScope } from "./practice";
 import { recallWithEvidence } from "./recall";
 
 type ExampleKind = "unknown" | "supported" | "completion-only" | "independent" | "delayed";
@@ -14,6 +14,7 @@ export function caregiverProgress(profile: Learner, clock: Parameters<typeof rec
   const modernAttempts = new Set<string>();
   const modernCompletions = new Set<string>();
   const examplesByConcept = new Map<string, Example[]>();
+  const { set: recommendation, evidence: recommendationEvidence } = planPracticeWithEvidence(profile, clock, "quick");
 
   for (const event of profile.history.toReversed()) {
     const { conceptId, mode, variant, format } = curriculum.lookup(event);
@@ -45,6 +46,7 @@ export function caregiverProgress(profile: Learner, clock: Parameters<typeof rec
       conceptId, reason, explanation,
       practiceScope: practiceConcepts.has(conceptId) ? { kind: "skill", id: conceptId } satisfies PracticeScope : null,
     })),
-    recommendation: planPractice(profile, clock, "quick"),
+    recommendation,
+    recommendationEvidence,
   };
 }

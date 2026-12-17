@@ -232,7 +232,9 @@ function eventTime(e: LearningEvent) {
   return `${englishDate(wallTime, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })} (UTC${e.timezoneOffset > 0 ? "−" : "+"}${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")})`;
 }
 const modes = { independent: "Independent", hinted: "With a hint", demonstrated: "With a demonstration" };
-export function Journal({ profile, evidence, onClear, onCastle }: { profile: Learner; evidence: string | null; onClear: () => void; onCastle: () => void }) {
+export function Journal({ profile, evidence, eventId, onClear, onCastle }: {
+  profile: Learner; evidence: string | null; eventId?: string; onClear: () => void; onCastle: () => void;
+}) {
   const totals = practice(profile);
   const [month, setMonth] = useState(() => localDate().slice(0, 7));
   const [day, setDay] = useState("");
@@ -242,11 +244,12 @@ export function Journal({ profile, evidence, onClear, onCastle }: { profile: Lea
   const offset = (first.getUTCDay() + 6) % 7;
   const last = new Date(first); last.setUTCMonth(last.getUTCMonth() + 1, 0);
   const badge = profile.badges.find(b => b.id === evidence), name = skills.find(s => s.id === evidence)?.name;
-  const entries = profile.history.filter(e => badge ? badge.evidence.includes(e.id) : !day || e.localDate === day).toReversed();
+  const entries = profile.history.filter(e => eventId ? e.id === eventId : badge ? badge.evidence.includes(e.id) : !day || e.localDate === day).toReversed();
   const sessions = new Map([...new Set(profile.history.map(e => e.sessionId))].map((id, i) => [id, i + 1]));
   function changeMonth(n: number) { const next = new Date(first); next.setUTCMonth(next.getUTCMonth() + n); setMonth(next.toISOString().slice(0, 7)); setDay(""); setLimit(20); }
-  return <><PageTitle eyebrow="The field journal" title={badge ? `${name} evidence` : "Practice journal"}>{badge ? "The independent activities and sessions behind this badge." : `A record of ${profile.name}’s adventures. Practice days and weeks add up, even with breaks.`}</PageTitle>
-    {!badge && <section className="calendar-layout paper"><div><p className="eyebrow"><Icon name="leaf" size={16} /> Always yours</p>
+  return <><PageTitle eyebrow="The field journal" title={eventId ? "Skill journal entry" : badge ? `${name} evidence` : "Practice journal"}>
+    {eventId ? `The selected entry from ${profile.name}’s learning history.` : badge ? "The independent activities and sessions behind this badge." : `A record of ${profile.name}’s adventures. Practice days and weeks add up, even with breaks.`}</PageTitle>
+    {!badge && !eventId && <section className="calendar-layout paper"><div><p className="eyebrow"><Icon name="leaf" size={16} /> Always yours</p>
       <h2>Your practice calendar</h2><div className="practice-totals"><span><strong>{totals.days}</strong> practice {totals.days === 1 ? "day" : "days"}</span><span><strong>{totals.weeks}</strong> practice {totals.weeks === 1 ? "week" : "weeks"}</span></div>
       <p className="lede">A dot marks a practice day. Choose a day to read its entries. Weeks run Monday to Sunday.</p></div>
       <div className="calendar"><div className="calendar-toolbar"><button aria-label="Previous month" onClick={() => changeMonth(-1)}><Icon name="back" size={16} /></button><strong aria-live="polite">{monthLabel}</strong><button aria-label="Next month" onClick={() => changeMonth(1)}><Icon name="arrow" size={16} /></button></div>
@@ -257,10 +260,11 @@ export function Journal({ profile, evidence, onClear, onCastle }: { profile: Lea
             return <button key={date} aria-pressed={day === date} aria-label={`${date}${active ? ", practice day" : ", no practice"}`} onClick={() => { setDay(day === date ? "" : date); setLimit(20); }}>
               {i + 1}{active && <i aria-hidden="true" />}</button>;
           })}</div></div></section>}
-    <section className="paper section-gap"><p className="eyebrow"><Icon name="book" size={16} /> Learning history</p><h2>{badge ? "Qualifying entries" : day ? `Entries for ${day}` : "All entries"}</h2>
+    <section className="paper section-gap"><p className="eyebrow"><Icon name="book" size={16} /> Learning history</p><h2>{eventId ? "Selected entry" : badge ? "Qualifying entries" : day ? `Entries for ${day}` : "All entries"}</h2>
+      {eventId && <button className="text-action" onClick={onClear}>Show all history</button>}
       {badge && <div className="actions-row"><button className="text-action" onClick={onCastle}>Back to badges</button><button className="text-action" onClick={onClear}>Show all history</button></div>}
       {day && !badge && <button className="text-action" onClick={() => { setDay(""); setLimit(20); }}>Show all dates</button>}
-      {!entries.length ? <p className="lede">{day ? "No practice recorded on this date." : "Your first submitted answer or legal move will appear here. Earlier keepsakes without dates don’t create journal entries."}</p> :
+      {!entries.length ? <p className="lede">{eventId ? "This entry is no longer available for this explorer." : day ? "No practice recorded on this date." : "Your first submitted answer or legal move will appear here. Earlier keepsakes without dates don’t create journal entries."}</p> :
         <ol className="history-list">{entries.slice(0, limit).map(e => <li key={e.id}>
           <div className="history-stamp"><Icon name={e.outcome === "completed" ? "flag" : "leaf"} size={16} /><span>{e.outcome === "completed" ? "Completed" : "Practice"}</span></div>
           <div><strong>{e.title}</strong><p>{modes[e.assistance]} · Session {sessions.get(e.sessionId)}</p>

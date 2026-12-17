@@ -84,6 +84,22 @@ describe("SQ-16 AC-01: caregiver progress", () => {
     expect(project(corrected).recommendation).toMatchObject({
       suggestion: { kind: "difficulty", conceptId: "movement.knight" },
     });
+    expect(project(corrected)).toMatchObject({
+      recommendationEvidence: { eventId: "turn-0", explanation: "Another day is a chance to try again." },
+    });
+  });
+
+  it("links a non-due recommendation to the planner's assisted miss, not another due concept or later activity", () => {
+    let state = play(explorer(), "rook-01");
+    state = play(state, "bishop-03", returning, { outcome: "illegal-move", assistance: "hinted" });
+    state = play(state, "piece-01", returning);
+    expect(project(state)).toMatchObject({
+      due: [{ conceptId: "movement.rook-route", reason: { eventId: "turn-0" } }],
+      recommendation: { suggestion: { kind: "difficulty", conceptId: "movement.bishop-route" } },
+      recommendationEvidence: {
+        eventId: "turn-1", explanation: "Another board can help after a recent difficult attempt.",
+      },
+    });
   });
 
   it("keeps recent assistance, independent work and delayed recall distinct with exact journal links", () => {
@@ -111,6 +127,7 @@ describe("SQ-16 AC-01: caregiver progress", () => {
     expect(project(state)).toMatchObject({
       due: [{ conceptId, reason, explanation, practiceScope: { kind: "skill", id: conceptId } }],
       recommendation: planPractice(profile, returning, "quick"),
+      recommendationEvidence: { eventId: reason.eventId, explanation },
     });
     const scope = project(state).due[0].practiceScope;
     expect(planPractice(profile, returning, "quick", scope ?? undefined).activityIds[0]).toBe(activityId);

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Show each explorer's skill readiness, supported and independent examples, and reasons for revisiting a skill in Grown-ups. Open the exact journal entry or a matching Quick Play choice without moving the Adventure stop. Older records are not treated as proof of recall.
 - Explain attacked king squares, notation retries, and the new piece after promotion. Listen includes the first teaching clue, including on reopened guided notation examples, keeps the one-jump explanation on knight traces, and reads newly earned keepsakes, which are also described by the success heading.
 - Discard another tab's pending Daily Puzzles work after a confirmed backup replacement, even when the restored puzzle is identical. Previewing a backup leaves saved explorers unchanged.
 - Add three [Daily Puzzles](docs/DAILY_PUZZLES.md) under Practice: familiar boards, recent revisits, and learned rules on new boards when the explorer's history supports them, without letting a warm-up crowd out a due revisit when another familiar board is available. Show each board's progress, keep unfinished sets and saved hints across local days, offer today's set after rollover, discard stale answers after a profile reset, and allow unscored replay without moving the Daily adventure, Journey, or Vision.

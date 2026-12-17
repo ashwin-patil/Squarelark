@@ -9,6 +9,7 @@ import { Icon } from "./FieldGuide";
 type Props = {
   profile: Learner;
   clock: Parameters<typeof planPractice>[1];
+  initialPick?: { conceptId?: string };
   onChoose: (activityIds: string[]) => Promise<boolean>;
   onResume: () => void;
   onAdventure: () => void;
@@ -19,10 +20,10 @@ const label = (name: string) => name[0].toUpperCase() + name.slice(1);
 const worlds = worldDefinitions.map(({ id, name }) => ({ id, name }));
 const pieces = pieceTeachingOrder.map(id => ({ id, name: label(id) }));
 
-export default function PracticePlayground({ profile, clock, onChoose, onResume, onAdventure }: Props) {
-  const [kind, setKind] = useState<PickKind>("suggested");
-  const [choice, setChoice] = useState("");
-  const [choosing, setChoosing] = useState(false);
+export default function PracticePlayground({ profile, clock, initialPick, onChoose, onResume, onAdventure }: Props) {
+  const [kind, setKind] = useState<PickKind>(initialPick?.conceptId ? "skill" : "suggested");
+  const [choice, setChoice] = useState(initialPick?.conceptId ?? "");
+  const [choosing, setChoosing] = useState(!!initialPick);
   const [replacement, setReplacement] = useState<string[]>();
   const checkpoint = profile.practice;
   const turn = currentPracticeTurn(checkpoint);
