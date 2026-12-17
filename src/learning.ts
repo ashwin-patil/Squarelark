@@ -475,7 +475,8 @@ function isDuplicateAttempt(profile: Learner, input: RecordInput, source: "recor
   // Legacy replays ignore ordinary IDs, but a durable receipt must identify the submitted action.
   if (source === "saveEvent") {
     const evidence = input.starEvidence === undefined ? undefined : starEvidenceSchema.parse(input.starEvidence);
-    if (!sameAttempt || prior.starEvidence?.recallOf !== evidence?.recallOf ||
+    if (!sameAttempt || prior.journeyPosition !== input.journeyPosition ||
+        prior.starEvidence?.recallOf !== evidence?.recallOf ||
         prior.starEvidence?.dailySet?.day !== evidence?.dailySet?.day ||
         prior.starEvidence?.dailySet?.position !== evidence?.dailySet?.position) {
       throw new Error("This attempt ID is already in use.");
@@ -571,7 +572,14 @@ function applyEvent(state: LearningState, profileId: string, input: RecordInput,
 }
 function upgradeStars(input: unknown): LearningState {
   const old = previousV6StateSchema.parse(input);
-  return validateState({ ...old, version: 7, profiles: old.profiles.map(p => ({ ...p, stars: emptyStars(p.history.length) })) });
+  return validateState({ ...old, version: 7, profiles: old.profiles.map(p => ({
+    ...p,
+    ...(p.puzzles ? { puzzles: Object.fromEntries(Object.entries(p.puzzles).map(([day, set]) => [
+      day, set.openedAfter === undefined && set.cursor === 0 && !p.history.some(event => event.puzzle?.day === day)
+        ? { ...set, openedAfter: p.history.length } : set,
+    ])) } : {}),
+    stars: emptyStars(p.history.length),
+  })) });
 }
 export function migrate(input: unknown): LearningState {
   if (input === undefined) return emptyState();
