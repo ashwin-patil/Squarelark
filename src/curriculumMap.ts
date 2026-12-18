@@ -192,6 +192,13 @@ function labRelation(card: VisionCard) {
   return card.kind;
 }
 
+export function isLabRevisit(source: Exercise, candidate: Exercise) {
+  const difficulty = { introductory: 0, standard: 1, challenge: 2 };
+  if (difficulty[candidate.difficulty] > difficulty[source.difficulty]) return false;
+  const previous = missionById(source.activityId), next = missionById(candidate.activityId);
+  return previous.kind === "vision-lab" && next.kind === "vision-lab" && labRelation(previous.card) === labRelation(next.card);
+}
+
 function labPosition(card: VisionCard) {
   return card.board.map(piece => `${piece.square}:${piece.color}:${piece.type}`).sort().join("|");
 }

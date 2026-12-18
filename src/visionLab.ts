@@ -54,7 +54,7 @@ function changedSquare(card: Extract<VisionCard, { kind: "change" }>): string | 
   if (card.change === "missing") return added.length === 0 ? from.square : undefined;
   const [to] = added;
   if (added.length === 1 && from.type === to.type && from.color === to.color &&
-    legalMoves(from, card.board).includes(to.square)) return to.square;
+    legalMoves(from, card.board).includes(to.square)) return from.square;
 }
 
 function patternKey(pieces: Piece[], turn = false): string {

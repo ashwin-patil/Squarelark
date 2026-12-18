@@ -60,7 +60,8 @@ describe("SQ-18 AC-01: isolated Vision Lab", () => {
   it("finds exactly one changed piece among lookalikes, or where a piece went missing", () => {
     expect(visionBoard(change, "observe")).toEqual(change.board);
     expect(visionBoard(change, "answer")).toEqual(change.after);
-    expect(visionAnswers(change)).toEqual([{ kind: "square", value: "c5" }]);
+    expect(visionAnswers(change)).toEqual([{ kind: "square", value: "c3" }]);
+    expect(matchesVisionAnswer(change, { kind: "square", value: "c5" })).toBe(false);
     expect(matchesVisionAnswer(change, { kind: "square", value: "f3" })).toBe(false);
     const missing: VisionCard = { ...change, change: "missing", after: [white("rook", "c3"), black("pawn", "c6")] };
     expect(visionAnswers(missing)).toEqual([{ kind: "square", value: "f3" }]);
@@ -140,10 +141,10 @@ describe("SQ-18 AC-01: isolated Vision Lab", () => {
       "vision-lab-rebuild-02": ["white bishop c3", "black knight e5"],
       "vision-lab-rebuild-03": ["black pawn e5", "black rook e6", "white knight c4"],
       "vision-lab-rebuild-04": ["white king f3", "black bishop d5", "white queen f5"],
-      "vision-lab-change-01": ["d5"],
-      "vision-lab-change-02": ["g4"],
+      "vision-lab-change-01": ["d2"],
+      "vision-lab-change-02": ["e3"],
       "vision-lab-change-03": ["b4"],
-      "vision-lab-change-04": ["f5"],
+      "vision-lab-change-04": ["f6"],
       "vision-lab-pattern-01": ["b"],
       "vision-lab-pattern-02": ["c"],
       "vision-lab-pattern-03": ["a"],

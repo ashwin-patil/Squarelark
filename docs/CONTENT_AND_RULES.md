@@ -85,14 +85,14 @@ Open **Practice → Vision practice → Chess Vision Lab**. The [24 authored boa
 | Game | What to notice |
 |---|---|
 | Camera Owl | Rebuild the same pieces, colors and squares after choosing to hide the board. |
-| Find the Change | Compare before and after to find the one changed square, including where a piece went missing. |
-| Pattern Twins | Match a relationship across different squares or a turned board. For a turned pawn pattern, side and direction must match the new position. |
+| Find the Change | Compare before and after to remember where the piece started, whether it moved or went missing. |
+| Pattern Twins | Match a relationship across different squares or a turned board. For a turned pawn pattern, side and direction must match the new position. Every pattern shows written piece names, sides and squares as well as a diagram. |
 | Ghost Moves | Predict a landing square from the piece, its route and the pieces already on the board. |
 | Missing Defender and Safe Square | Place a defender that guards the named piece, or move to a legal destination not attacked after the move. More than one answer can be correct. |
 
 These are small boards for learning a specific rule, not positions from a full game. A black-facing board changes the view, not how Black's pieces move. Nothing hides on a timer. Tap or use the keyboard; written instructions and board descriptions are available without sound. Hints and **Show me** count as help, including on an immediate replay. Unsubmitted placements are not saved.
 
-A due board may appear in the Lab lobby. Daily Puzzles can select a familiar Lab board or a revisit; an unseen transfer needs independent evidence on its linked example. Lab results stay with the active explorer and do not move the Adventure or the four-marker round, or expose a parent-called target.
+A due board may appear in the Lab lobby. Lab and Daily Puzzles revisits use the same rule at no higher difficulty: a pawn's diagonal guard does not send the learner to a rook guard. Unseen transfer needs independent evidence on the linked example, and a board already attempted with or without help can count as later recall, not unseen transfer. Lab results stay with the active explorer and do not move the Adventure or the four-marker round, or expose a parent-called target.
 
 - **AC-01:** [Independent answer fixtures](../tests/app/vision-lab.test.ts) cover occupancy, defined changes, equivalent answers, attacks, directional transforms and invalid distractors. [Integration fixtures](../tests/app/vision-lab-integration.test.ts) cover recall, unseen transfer and saved evidence.
 - **AC-02:** [Component tests](../tests/app/vision-lab-player.test.ts) cover phase/privacy and help state. [Browser specs](../tests/e2e/vision-lab.spec.ts) cover keyboard/silent play, help and replay, interruption, pause, offline and profile isolation. Use the originating PR for executed results on its current revision.

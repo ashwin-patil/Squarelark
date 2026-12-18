@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { curriculum } from "./curriculumMap";
+import { curriculum, isLabRevisit } from "./curriculumMap";
 import { missionById } from "./engine";
 import type { Assistance, Learner } from "./learning";
 import { recallWithEvidence } from "./recall";
@@ -99,12 +99,12 @@ function select(profile: Learner, today: string, id: string): DailyPuzzleSet["st
       const due = dueByEvent.get(event.id);
       if (due?.reason.kind !== "retry" && due?.reason.kind !== "assisted") continue;
       const equivalents = curriculum.forConcept(source.conceptId)
-        .filter(exercise => exercise.format === source.format && exercise.variant.kind !== "transfer" &&
-          (source.mode !== "lab" || difficulty[exercise.difficulty] <= difficulty[source.difficulty]));
+        .filter(exercise => exercise.format === source.format && exercise.variant.kind !== "transfer");
       const familiarAttackers = dangerAttackers(missionById(source.activityId));
       const familiarRepeats = familiarAttackers.length ? equivalents.filter(exercise => seen.has(exercise.activityId)) : [];
       const revisit = [curriculum.lookup(due), ...equivalents.filter(exercise => !seen.has(exercise.activityId)), source, ...familiarRepeats]
         .find(exercise => exercise.activityId !== excludedId && available(exercise) &&
+          (source.mode !== "lab" || isLabRevisit(source, exercise)) &&
           dangerAttackers(missionById(exercise.activityId)).every(piece => familiarAttackers.includes(piece) || knownAttackers.has(piece)));
       if (revisit) return revisit;
     }

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { curriculum } from "./curriculumMap";
+import { curriculum, isLabRevisit } from "./curriculumMap";
 import { dailyCatalog, visionRoundIds, visionRoundSize } from "./engine";
 import type { Learner, LearningEvent } from "./learning";
 
@@ -106,7 +106,7 @@ function interval(event: LearningEvent, days: number): Schedule {
 
 function nextSchedule(
   event: LearningEvent, exercise: Exercise, prior: Track | undefined, evidence: Evidence,
-  attempts: Attempts, groups: ReadonlySet<string>,
+  attempts: Attempts, groups: ReadonlySet<string>, firstExposure: boolean,
 ): Schedule {
   const { id: eventId, diagnostic, assistance, localDate } = event;
   const board = key(event);
@@ -132,7 +132,7 @@ function nextSchedule(
   if (previousHelp) return { kind: "assisted", eventId: previousHelp };
 
   evidence.independent ??= eventId;
-  if (exercise.variant.kind === "transfer" && !repeated) {
+  if (exercise.variant.kind === "transfer" && (exercise.mode === "lab" ? firstExposure : !repeated)) {
     const source = attempts.independent.get(key(exercise.variant.from));
     if (source) evidence.transfer ??= { source, target: eventId };
   }
@@ -167,8 +167,7 @@ function nextExercise(conceptId: string, last: LearningEvent, seen: Map<string, 
     .filter(item => item.variant.kind !== "guided" &&
       (hasTriedFluency || !item.format.startsWith("fluency-")) &&
       (item.mode === "world" || item.mode === "round" && item.activityId === nextVisionTarget(profile.vision) ||
-        item.mode === "lab" && (previous.difficulty === "challenge" || item.difficulty === "introductory" ||
-          previous.difficulty === "standard" && item.difficulty === "standard")))
+        item.mode === "lab" && isLabRevisit(previous, item)))
     .map(item => ({ ...item, selection: selectionFor(item), seenAt: seen.get(key(item)) ?? -1 }))
     .sort((a, b) => preference.indexOf(a.selection) - preference.indexOf(b.selection) || a.seenAt - b.seenAt);
   const choice = candidates[0];
@@ -204,7 +203,9 @@ export function recallWithEvidence(profile: Learner, clock: Clock) {
   for (const [position, event] of profile.history.entries()) {
     const exercise = curriculum.lookup(event);
     if (exercise.mode === "parent") continue;
-    seen.set(key(event), position);
+    const board = key(event);
+    const firstExposure = !seen.has(board);
+    seen.set(board, position);
     if (event.diagnostic === "progress" || (!event.diagnostic && event.outcome === "practice")) continue;
 
     const { conceptId } = exercise;
@@ -217,10 +218,9 @@ export function recallWithEvidence(profile: Learner, clock: Clock) {
     }
     const prior = tracks.get(conceptId);
     const evidence = prior?.evidence ?? { discovered: event.id, delayed: [] };
-    const schedule = nextSchedule(event, exercise, prior, evidence, attempts, groups);
+    const schedule = nextSchedule(event, exercise, prior, evidence, attempts, groups, firstExposure);
     const unspaced = prior && prior.intervening.size < 2 ? prior : undefined;
     const retryDays = unspaced?.retryDays ?? new Map<string, Set<string>>();
-    const board = key(event);
     if (schedule.kind === "retry") {
       const dates = retryDays.get(board) ?? new Set<string>();
       dates.add(event.localDate);
@@ -251,8 +251,14 @@ export function recallWithEvidence(profile: Learner, clock: Clock) {
   const queue = ordered.flatMap(([conceptId, track]) => {
     const reason = dueReason(track, clock, groups);
     if (!reason) return [];
+    let source = track.last;
+    if (curriculum.lookup(source).mode === "lab" && reason.eventId !== source.id) {
+      const event = profile.history.find(item => item.id === reason.eventId);
+      if (!event) throw new Error(`Missing Lab recall event: ${reason.eventId}`);
+      source = event;
+    }
     return [{
-      conceptId, reason, explanation: explain(reason, track, clock), ...nextExercise(conceptId, track.last, seen, profile),
+      conceptId, reason, explanation: explain(reason, track, clock), ...nextExercise(conceptId, source, seen, profile),
     }];
   });
   return { concepts, queue, independentEvents: attempts.independentEvents };

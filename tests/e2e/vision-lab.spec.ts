@@ -33,6 +33,25 @@ async function hideRook(page: Page) {
 
 test.use({ reducedMotion: "reduce" });
 
+test("SQ-18 AC-02: the visible moved rook is not the answer", async ({ page }) => {
+  await page.goto("/");
+  await createExplorer(page, "Change scout");
+  await openLab(page);
+  await labCard(page, "Find the change: First look").click();
+  await button(page, "Look at the board").click();
+  await expect(square(page, "d2")).toHaveAccessibleName(/white rook/);
+  await button(page, "Change the board").click();
+  await expect(page.getByText("Pick the square where the piece started, before it moved.")).toBeVisible();
+  await expect(square(page, "d2")).toHaveAccessibleName(/^d2, (light|dark) square$/);
+  await expect(square(page, "d5")).toHaveAccessibleName(/white rook/);
+  await square(page, "d5").press("Enter");
+  await button(page, "Check answer").press("Enter");
+  await expect(page.getByText("Not quite. Look again and try a different answer.")).toBeVisible();
+  await square(page, "d2").press("Enter");
+  await button(page, "Check answer").press("Enter");
+  await expect(heading(page, "Nicely explored!")).toBeVisible();
+});
+
 test("SQ-18 AC-02: voluntarily reveal and hide, rebuild by keyboard without audio, then replay with a demonstration", async ({ page }) => {
   await page.goto("/");
   await createExplorer(page, "Lab scout");
@@ -150,6 +169,9 @@ test("SQ-18 AC-02: text board descriptions and a flipped keyboard board preserve
   await labCard(page, "Pattern Twins: Turn the pawn pair").click();
   await expect(button(page, "Choose pattern A")).toHaveAccessibleDescription(/black pawn on f6/);
   await expect(button(page, "Choose pattern B")).toHaveAccessibleDescription(/black pawn on f4/);
+  await expect(page.getByText(/^white pawn on c3;/)).toBeVisible();
+  await expect(button(page, "Choose pattern A").getByText(/^black pawn on f6;/)).toBeVisible();
+  await expect(button(page, "Choose pattern C").getByText(/^white pawn on f6;/)).toBeVisible();
   await button(page, "Choose pattern A").press("Enter");
   await button(page, "Check answer").press("Enter");
   await expect(heading(page, "Nicely explored!")).toBeVisible();

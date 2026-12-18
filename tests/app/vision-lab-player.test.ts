@@ -46,6 +46,18 @@ describe("SQ-18 AC-02: isolated Vision Lab player", () => {
     expect(evaluateVisionLab(task, after)).toBeNull();
   });
 
+  it("does not give away the moved rook answer on the changed board", () => {
+    const task = card("change-01");
+    const seen = visionLabTransition(task, beginVisionLab(task), { type: "look" });
+    expect(preview(task, seen)).toMatch(/aria-label="d2, [^"]*white rook"/);
+    const after = visionLabTransition(task, seen, { type: "hide" });
+    expect(preview(task, after)).toMatch(/aria-label="d2, (light|dark) square"/);
+    expect(preview(task, after)).toMatch(/aria-label="d5, [^"]*white rook"/);
+    const choose = (square: string) => evaluateVisionLab(task, visionLabTransition(task, after, { type: "square", square }));
+    expect(choose("d5")).toMatchObject({ outcome: "wrong-answer" });
+    expect(choose("d2")).toMatchObject({ outcome: "completed", assistance: "independent" });
+  });
+
   it("keeps local edits out of evidence and distinguishes a hint, a shown answer and an independent rebuild", () => {
     const seen = visionLabTransition(rookCard, beginVisionLab(rookCard), { type: "look" });
     const hidden = visionLabTransition(rookCard, seen, { type: "hide" });
@@ -90,6 +102,17 @@ describe("SQ-18 AC-02: isolated Vision Lab player", () => {
     expect(html).not.toMatch(/correct|highlighted goal|marker placed/i);
     expect(evaluateVisionLab(task, visionLabTransition(task, beginVisionLab(task), { type: "pattern", id: "a" })))
       .toEqual({ outcome: "completed", assistance: "independent" });
+  });
+
+  it.each([
+    ["pattern-03", "white pawn on c3", "black pawn on f6", "white pawn on f6"],
+    ["pattern-04", "black pawn on g6", "white pawn on c4", "black pawn on c4"],
+  ] as const)("shows written piece sides for the reference and color-only lookalikes on %s", (suffix, ...cues) => {
+    const task = card(suffix);
+    const html = preview(task, beginVisionLab(task));
+    for (const cue of cues) {
+      expect(html).toMatch(new RegExp(`<span (?![^>]*\\b(?:sr-only|aria-hidden)\\b)[^>]*>${cue};`));
+    }
   });
 
   it("only shows a landing or placed defender after an acknowledged solve", () => {

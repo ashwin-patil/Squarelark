@@ -25,28 +25,28 @@
   },
   {
     "id": "vision-lab-change-01", "kind": "change", "stage": "start", "orientation": "white",
-    "title": "Find the change: Rook on the move", "instruction": "Look at the rook. Change the board when you're ready, then pick the square it moved to.",
+    "title": "Find the change: First look", "instruction": "Pick the square where the piece started, before it moved.",
     "hint": "A rook moves along a row or a file.",
     "board": [{"type":"rook","color":"white","square":"d2"}],
     "change": "moved", "after": [{"type":"rook","color":"white","square":"d5"}]
   },
   {
     "id": "vision-lab-change-02", "kind": "change", "stage": "practice", "orientation": "black",
-    "title": "Find the change: One jump", "instruction": "Look at both pieces. Change the board when you're ready, then pick the square a piece moved to.",
+    "title": "Find the change: Two pieces", "instruction": "Pick the square where the piece that moved started.",
     "hint": "Check which piece is still on its old square.",
     "board": [{"type":"knight","color":"white","square":"e3"},{"type":"bishop","color":"black","square":"b6"}],
     "change": "moved", "after": [{"type":"knight","color":"white","square":"g4"},{"type":"bishop","color":"black","square":"b6"}]
   },
   {
     "id": "vision-lab-change-03", "kind": "change", "stage": "transfer", "orientation": "white",
-    "title": "Find the change: A gap in the row", "instruction": "Look at the pieces. Change the board when you're ready, then pick where the missing piece was.",
+    "title": "Find the change: A gap in the row", "instruction": "Pick the square where the missing piece was.",
     "hint": "Two pieces started in the same row.",
     "board": [{"type":"bishop","color":"black","square":"b4"},{"type":"rook","color":"white","square":"d4"},{"type":"knight","color":"black","square":"c6"}],
     "change": "missing", "after": [{"type":"rook","color":"white","square":"d4"},{"type":"knight","color":"black","square":"c6"}]
   },
   {
     "id": "vision-lab-change-04", "kind": "change", "stage": "transfer", "orientation": "black",
-    "title": "Find the change: A quiet step", "instruction": "Look at the pieces. Change the board when you're ready, then pick the square a piece moved to.",
+    "title": "Find the change: Three pieces", "instruction": "Pick the square where the piece that moved started.",
     "hint": "A Black pawn steps toward rank 1 when the way is clear.",
     "board": [{"type":"pawn","color":"black","square":"f6"},{"type":"bishop","color":"white","square":"c3"},{"type":"knight","color":"black","square":"e7"}],
     "change": "moved", "after": [{"type":"pawn","color":"black","square":"f5"},{"type":"bishop","color":"white","square":"c3"},{"type":"knight","color":"black","square":"e7"}]

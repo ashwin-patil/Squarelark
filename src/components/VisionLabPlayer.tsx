@@ -72,8 +72,8 @@ export function VisionLabBoard({ card, boardMission, view, locked, showCoordinat
   if (card.kind === "pattern") return <div className={styles.patterns}>
     <div className={styles.reference}>
       <h3>Look at this pattern</h3>
-      <span className="sr-only">{placements(view.board)}</span>
       <PatternBoard pieces={view.board} orientation={card.orientation} />
+      <span className={styles.patternDescription}>{placements(view.board)}</span>
     </div>
     <div className={styles.choices} role="group" aria-label="Pattern choices">
       {card.choices.map(({ id, board }) => {
@@ -82,8 +82,8 @@ export function VisionLabBoard({ card, boardMission, view, locked, showCoordinat
           aria-describedby={`${patternId}-${id}`} aria-pressed={view.pattern === id} disabled={locked}
           onClick={() => onPattern?.(id)}>
           <span>Pattern {label}{view.shownPatterns.includes(id) ? " (twin)" : ""}</span>
-          <span id={`${patternId}-${id}`} className="sr-only">{placements(board)}</span>
           <PatternBoard pieces={board} orientation={card.orientation} />
+          <span id={`${patternId}-${id}`} className={styles.patternDescription}>{placements(board)}</span>
         </button>;
       })}
     </div>
@@ -112,7 +112,7 @@ const copyFor = (card: VisionCard, phase: LabView["phase"]) => {
   if (phase === "show") return ["Look together", "Study the example, then go back to try it."];
   if (phase === "complete") return ["Nicely explored!", "You solved this Vision Lab board."];
   if (card.kind === "rebuild") return ["Rebuild the board", "Pick a piece below, then choose its square."];
-  if (card.kind === "change") return ["Spot the change", card.change === "missing" ? "Pick the square where the missing piece was." : "Pick the square the piece moved to."];
+  if (card.kind === "change") return ["Spot the change", card.instruction];
   return ["Your turn", card.instruction];
 };
 
