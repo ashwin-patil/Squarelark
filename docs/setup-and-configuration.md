@@ -6,6 +6,27 @@ Edit the versioned `project.config.json` using `schemas/project-config.schema.js
 
 `project_commands` are argument arrays executed by `scripts/verify.py` using `subprocess` with `shell=False`, a repository-root working directory, a timeout, and sensitive token/secret/password/credential/key/auth/connection environment variables removed. Shell `-c`/`-command` text is rejected. The verification workflow grants only `contents: read` and does not pass secrets. A consuming project should add tests in `tests/` and configure the commands it actually uses. An empty list reports **scaffold-only** validation. The read-only PR policy and Copilot setup workflow never execute these commands.
 
+## When verification runs
+
+Before pushing a coherent change, run `python scripts/verify.py` from the repository root on the final commit. It includes the configured application checks below. For curriculum changes also run `npm run validate:content`. Record the exact commands, results, full commit SHA and limitations on the PR. Refresh that evidence after new commits. Batch related changes where practical; update the PR for material changes, not progress alone. Request review when required or when substantive changes warrant another look.
+
+| Event | Before the push filter | With the filter |
+| --- | --- | --- |
+| Feature push without a PR | Verify scheduled, jobs skipped | Local checks only; no push run |
+| Feature push updating a PR | Skipped push run plus applicable PR verification | PR verification only |
+| PR opened, reopened or synchronized, including drafts | Full Verify | Unchanged, including docs-only changes |
+| Push to `main` | Full Verify | Unchanged |
+| Tag or other non-default ref push | No verification jobs executed | No push run |
+| PR metadata edit or ready-for-review transition targeting `main` | Trusted-base PR Policy | Unchanged, even at the same SHA |
+
+The job guards already excluded non-default pushes. The filter removes scheduling noise, not measured runner time or billed cost. Compare like-for-like runs for 7–30 days after adoption. Check PR and `main` delivery separately; local tests cannot prove hosted scheduling or cancellation.
+
+`main` is a literal in [Verify](../.github/workflows/verify.yml), not a dynamic default-branch expression. When renaming the default branch, update `push.branches` and its regression in `tests/test_policy.py` together and confirm the next default-branch run. There is no separate release branch, tag job, merge queue trigger or deployment in Verify. Manual Copilot setup and PR Policy are separate. The [merge requirements](merge-rules.md) still apply.
+
+The [Copilot app configuration](../.github/github-app.yml) adds instructions only. Review and accept externally changed configuration in the app; until then, the previous settings remain effective. These instructions do not configure Actions, automatic review, billing or branch protection.
+
+**Rollback:** Through a reviewed PR, restore the original unfiltered `pull_request:` and `push:` entries under `on:` by removing only `branches: [main]`. Revert the matching regression and guidance changes, including the new app instructions, preserving subsequent unrelated settings. No cache or artifact cleanup is needed.
+
 ## Verification feedback and browser parallelism
 
 `python scripts/verify.py` remains the full local check: governance contracts/tests, ESLint, TypeScript, Vitest, static build, and the complete Chromium/WebKit browser suite. Child output now streams directly to the terminal, command boundaries include elapsed seconds, and a failed command, timeout or launch error stops later commands. Fix the prerequisite failure and rerun; an interrupted run is not evidence that the unexecuted checks passed.

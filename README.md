@@ -84,7 +84,7 @@ Open **http://localhost:3000**. Development mode does not install an offline ser
 
 | Need | Command / guide |
 |---|---|
-| Verify the project | `python scripts/verify.py` runs governance checks, lint, type checks, unit/content tests, static build and browser tests. |
+| Verify the project | `python scripts/verify.py` runs governance checks, lint, type checks, unit/content tests, static build and browser tests. See [when verification runs](docs/setup-and-configuration.md#when-verification-runs) before pushing. |
 | Check activity content | `npm run validate:content` |
 | Build static output | `npm run build` writes `out/`. |
 | Preview offline behavior | After building: `python scripts/serve.py 3140 --directory out`; open **http://127.0.0.1:3140**. |
