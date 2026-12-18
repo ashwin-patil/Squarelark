@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type Ref } from "react";
+import type { Stage } from "../fullChess";
+import FullChess, { fullStages, type ExitGuard } from "./FullChess";
 import { leagueStages, leagueTurn, type LeagueResult, type LeagueStage } from "../miniChessLeague";
 import { notationPieceNames } from "../moveFeedback";
 import { Board } from "./board/Board";
@@ -24,24 +26,33 @@ function finish(result: LeagueResult) {
   }
 }
 
-export default function MiniChessLeague({ onBack, paused }: { onBack: () => void; paused: boolean }) {
+export default function MiniChessLeague({ onBack, paused, exitGuard }: { onBack: () => void; paused: boolean; exitGuard: Ref<ExitGuard> }) {
   const [index, setIndex] = useState<number>();
+  const [full, setFull] = useState<Stage>();
   const [run, setRun] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { heading.current?.focus(); }, [index]);
+  useEffect(() => { heading.current?.focus(); }, [index, full]);
+  if (full && !paused) return <FullChess stage={full} exitGuard={exitGuard} onLeave={() => setFull(undefined)} />;
   if (index !== undefined && !paused) return <LeagueBoard key={`${index}-${run}`} index={index}
     onLeave={() => setIndex(undefined)} onRestart={() => setRun(n => n + 1)} onNext={() => setIndex(index + 1)} />;
 
   return <section>
     <div className="lesson-top page-heading">
       <h1 id="page-title" tabIndex={-1} ref={heading}>Mini Chess League</h1>
-      <p className="lede">Pass and play on one device, or try both sides yourself. Each move takes one turn. No timer.</p>
+      <p className="lede">Pass and play on boards 1–7, or meet a local opponent on boards 8–10. No timer.</p>
       <p className="lede">No points or awards. Leaving or reloading starts the board over. Your Adventure stays put.</p>
     </div>
     <div className="mission-grid" role="group" aria-label="League stages">
       {leagueStages.map((stage, i) => <button key={stage.title} className="mission-link" disabled={paused} onClick={() => setIndex(i)}>
         <div><span>{label(stage)} · {stage.limit} turns</span><br />
           <strong>{i + 1}. {stage.title}</strong><p className="play-note">{stage.goal}</p></div>
+        <Icon name="arrow" size={18} />
+      </button>)}
+    </div>
+    <h2 className="section-gap">Full chess on this device</h2>
+    <div className="mission-grid" role="group" aria-label="Full chess stages">
+      {fullStages.map(({ stage, title, goal }) => <button key={stage} className="mission-link" disabled={paused} onClick={() => setFull(stage)}>
+        <div><strong>{stage}. {title}</strong><p className="play-note">{goal}</p></div>
         <Icon name="arrow" size={18} />
       </button>)}
     </div>

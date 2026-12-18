@@ -40,7 +40,7 @@ Use **File and rank labels: on/off** in Vision to hide or restore the small lett
 
 The grown-up **Daily adventure and journey length** setting controls when the route offers a stopping point (four or five stops); it never blocks an intentional continuation. The route has a clear ending with replay or open-world exploration.
 
-Open **Practice → Play: Mini Chess League** to [take turns on seven short boards](MINI_CHESS_LEAGUE.md). Try both colors or pass the device. Four simplified drills lead to three legal chess positions. There are no points or saved matches. Leaving or reloading restarts the board without moving your Adventure stop.
+Open **Practice → Play: Mini Chess League** to [take turns or play a local opponent](MINI_CHESS_LEAGUE.md). Boards 1–7 are short pass-and-play games. In stages 8–10, choose a color and try a guided opening, optional help or your own moves. Pause while the page stays open. Leaving, switching profiles or reloading discards the game without moving your Adventure stop.
 
 ## Read the Move at your pace
 

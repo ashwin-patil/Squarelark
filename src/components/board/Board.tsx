@@ -34,6 +34,7 @@ export function Board({
   answerPaths = [],
   traceError,
   attackedSquare,
+  lastMove,
   illegalMove,
   moveAnimation,
   onMoveAnimationDone,
@@ -60,6 +61,7 @@ export function Board({
   answerPaths?: string[][];
   traceError?: TraceErrorVisual | null;
   attackedSquare?: string;
+  lastMove?: { from: string; to: string };
   illegalMove?: IllegalMoveVisual | null;
   moveAnimation?: MoveAnimation | null;
   onMoveAnimationDone?: (id: number) => void;
@@ -156,6 +158,7 @@ export function Board({
           const outside = mission.kind === "coordinate" && !mission.region.includes(s);
           const target = marked.includes(s);
           const chosen = selected.includes(s);
+          const previous = lastMove?.from === s ? "from" : lastMove?.to === s ? "to" : undefined;
           const fileClue = showCoordinates && i >= 56 && clue?.[0] === s[0];
           const rankClue = showCoordinates && i % 8 === 0 && clue?.[1] === s[1];
           const isDragOrigin = activeDrag?.from === s;
@@ -169,6 +172,7 @@ export function Board({
             outside && "outside the patch",
             target && "highlighted goal",
             attackedSquare === s && "attacked square",
+            previous && `last move ${previous}`,
             chosen && "selected",
             fileClue && "highlighted file label",
             rankClue && "highlighted rank label",
@@ -182,6 +186,7 @@ export function Board({
             ref={node => { if (node) nodes.current.set(s, node); else nodes.current.delete(s); }}
             data-testid={`square-${s}`}
             data-square={s}
+            data-last-move={previous}
             aria-label={label}
             aria-disabled={done || outside || undefined}
             aria-pressed={selectionPuzzle && !outside ? chosen : undefined}

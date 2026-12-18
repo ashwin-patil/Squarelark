@@ -1,0 +1,52 @@
+.setup {
+  max-width: 34rem;
+  margin-inline: auto;
+}
+.setup h1, .game h1 {
+  margin: 0 0 .4rem;
+  font-size: clamp(1.5rem, 4vw, 2rem);
+}
+.setup fieldset { margin-top: 1rem; font-weight: 700; }
+.choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .55rem;
+  margin-top: .4rem;
+}
+.choices button { flex-wrap: wrap; padding: .55rem .2rem; }
+.choices button[aria-pressed="true"] {
+  background: #ffefbf;
+  border-color: var(--forest);
+  box-shadow: inset 0 0 0 2px var(--forest);
+}
+.choices small { display: block; font-weight: 500; }
+.choices svg, .buddy svg { width: 2.2rem; height: 2.2rem; }
+.tools, .buddy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem;
+  font-size: .9rem;
+}
+.tools { margin-bottom: .35rem; }
+.tools > div { margin: 0 0 0 auto; }
+.game h2 { font-size: 1.35rem; }
+.game .tools button, .game aside button { min-height: 44px; padding: .45rem .65rem; font-size: .86rem; }
+.turn { min-height: 3.1rem; text-align: center; }
+.turn p { color: var(--muted); font-size: .86rem; }
+.game [data-last-move]::before {
+  content: "";
+  position: absolute;
+  inset: 5%;
+  border: 2px dashed #704514;
+  border-radius: .3rem;
+  background: rgb(255 203 97 / .35);
+  pointer-events: none;
+}
+.game [data-last-move="to"]::before { border-style: solid; }
+@media (max-width: 42rem) {
+  .game { --board-size: min(100%, 22.5rem); }
+}
+@media (forced-colors: active) {
+  .choices button[aria-pressed="true"] { border: 3px double Highlight; }
+}

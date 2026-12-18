@@ -14,7 +14,7 @@
 | Help a pawn, try promotion choices and compare wins and draws | [Endgame Playground](ENDGAME_PLAYGROUND.md) |
 | Set up the army and choose useful first moves | [Opening Academy](OPENING_ACADEMY.md) |
 | Compare two plans, guess a reply and try a fresh layout | [Thinking Island and Strategy Kingdom](STRATEGY_KINGDOM.md) |
-| Take turns on seven short boards and compare drills with chess | [Mini Chess League](MINI_CHESS_LEAGUE.md) |
+| Take turns on seven short boards or play full chess with a local opponent | [Mini Chess League](MINI_CHESS_LEAGUE.md) |
 | Check offline behavior and device limitations | [Offline delivery and device review](PWA_AND_DEVICE_REVIEW.md) |
 
 ## 🏗️ Design and build
