@@ -34,6 +34,7 @@ export function Worlds({ profile, world, onWorld, onStart, onVision, onNotation 
   const missions = selectedWorld.activities;
   const worldId = selectedWorld.id;
   const groups = [...new Set(missions.map(m => m.kind))];
+  const endgames = missions.filter(m => m.kind === "endgame");
   function atlasHeading(kind: Kind) {
     if (kind === "defense") return worldId === "guardian" ? "Protect a piece" : "Escape check and castle";
     if (kind === "tactic" && !missions.some(m => m.kind === kind && m.topic === "king-safety")) return "Tactics";
@@ -62,12 +63,10 @@ export function Worlds({ profile, world, onWorld, onStart, onVision, onNotation 
       {groups.filter(kind => kind !== "movement" && kind !== "notation").map(kind => <div key={kind} className="atlas-section"><h3>{atlasHeading(kind)}</h3>
         {kind === "endgame" ? <>
           <p className="lede">Start with a king and a pawn. Each pair shows one way, then lets you try a different board.</p>
-          {[...Map.groupBy(missions.filter(m => m.kind === "endgame"), endgameConcept)].map(([topic, boards]) => {
-            return <section key={topic} className="piece-topic">
-              <h4>{skillName(`endgame-${topic}`)}{(topic === "opposition" || topic === "rook-mate") && " (optional)"}</h4>
-              {links(boards)}
-            </section>;
-          })}
+          {[...new Set(endgames.map(endgameConcept))].map(topic => <section key={topic} className="piece-topic">
+            <h4>{skillName(`endgame-${topic}`)}{(topic === "opposition" || topic === "rook-mate") && " (optional)"}</h4>
+            {links(endgames.filter(m => endgameConcept(m) === topic))}
+          </section>)}
         </> : kind === "coordinate" ? foundationTopics.map(topic => <section key={topic.title} className="board-topic"><h4>{topic.title}</h4>
           {links(topic.activities.map(missionById))}</section>)
         : kind === "piece" ? pieceTopics.filter(topic => missions.includes(topic.activities[0])).map(({ piece, activities }) => {

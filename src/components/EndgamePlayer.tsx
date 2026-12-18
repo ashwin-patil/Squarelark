@@ -29,7 +29,10 @@ export default function EndgamePlayer({ mission, trail, backLabel, initialHelp =
   const [helpFailed, setHelpFailed] = useState(false);
   const [saved, setSaved] = useState<Exclude<RecordAcceptance, false>>();
   const [saving, setSaving] = useState(false);
+  const [speechVersion, setSpeechVersion] = useState(0);
   const busy = useRef(false);
+  const board = useRef<HTMLDivElement>(null);
+  const returnFocus = useRef<string | undefined>(undefined);
   const success = useRef<HTMLHeadingElement>(null);
   const action = useRef<HTMLButtonElement>(null);
   const done = feedback?.outcome === "completed";
@@ -56,7 +59,22 @@ export default function EndgamePlayer({ mission, trail, backLabel, initialHelp =
   useEffect(() => {
     if (done) success.current?.focus();
     else if (feedback || choosing) action.current?.focus();
+    else if (returnFocus.current) {
+      board.current?.querySelector<HTMLButtonElement>(returnFocus.current)?.focus();
+      returnFocus.current = undefined;
+    }
   }, [done, feedback, choosing]);
+
+  function resumeBoard(keyboard: boolean) {
+    if (keyboard) {
+      const square = promotions[0]?.from ?? progress?.move.to ?? played?.from;
+      returnFocus.current = square ? `[data-square="${square}"]` : '[data-square][tabindex="0"]';
+    }
+    if (progress) setFirst(progress);
+    setFeedback(undefined);
+    setPromotions([]);
+    setSelected(undefined);
+  }
 
   async function persistHelp(mode: "hinted" | "demonstrated") {
     const ok = await onHelp(mode);
@@ -121,11 +139,12 @@ export default function EndgamePlayer({ mission, trail, backLabel, initialHelp =
     <div className="lesson-bar">
       <button className="back-action" disabled={saving} onClick={onBack}><Icon name="back" size={16} /> {backLabel}</button>
       <div className="lesson-bar-title"><span className="eyebrow">{trail}</span><h1 id="page-title" tabIndex={-1}>{mission.title}</h1></div>
-      <Listen text={listen} />
+      <Listen text={listen} interruptKey={speechVersion} />
     </div>
     <div className="board-stage">
-      <div className="play play-stage">
+      <div ref={board} className="play play-stage">
         <Board mission={mission} position={position} orientation={side} done={boardLocked} onSquare={choose}
+          onInteract={() => setSpeechVersion(version => version + 1)}
           selectionPuzzle={false} selected={selected ? [selected] : []}
           marked={played ? [played.to] : first ? [first.reply.to] : turn.escapes}
           patterns={progress ? [[progress.reply.from, progress.reply.to]] : []}
@@ -150,13 +169,14 @@ export default function EndgamePlayer({ mission, trail, backLabel, initialHelp =
               onClick={() => answer(m.lan)}>
               <PieceArt piece={notationPieceNames[m.promotion]} />{titleCase(notationPieceNames[m.promotion])}
             </button>)}
-            <button className="secondary" disabled={locked} onClick={() => { setPromotions([]); setSelected(undefined); }}>Cancel</button>
+            <button className="secondary" disabled={locked} onClick={event => resumeBoard(event.detail === 0)}>Cancel</button>
           </div>}
           <LessonFeedback message={feedback ? { text: feedback.text, retry } : null}>
             {cue && <p className="hint-message">{cue}</p>}
           </LessonFeedback>
-          {progress && <LessonAction ref={action} onClick={() => { setFirst(progress); setFeedback(undefined); }}>Show reply</LessonAction>}
-          {retry && <LessonAction ref={action} onClick={() => setFeedback(undefined)}>Try again</LessonAction>}
+          {(progress || retry) && <LessonAction ref={action} onClick={event => resumeBoard(event.detail === 0)}>
+            {progress ? "Show reply" : "Try again"}
+          </LessonAction>}
           {!feedback && help !== "demonstrated" && <div className="actions-row lesson-controls">
             <button className="secondary" disabled={saving || !!pending} onClick={() => void askHelp()}>
               <Icon name="spark" size={17} /> {pendingClue ? "Retry saving help" : help === "independent" ? "Get a hint" : "Show me"}

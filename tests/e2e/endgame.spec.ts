@@ -29,6 +29,93 @@ test.beforeEach(async ({ page }) => {
   await create(page, "Valley scout");
 });
 
+test("SQ-24 AC-02: all 18 boards stay in lesson order without Map.groupBy", async ({ page }) => {
+  expect(await page.evaluate(() => Reflect.deleteProperty(Map, "groupBy"))).toBe(true);
+  await valley(page);
+  const boards = page.getByRole("region", { name: "Activities in Endgame Valley" }).getByRole("button");
+  const titles = [
+    "Walk with a friend", "A new neighbor", "Catch the runner", "Cut across",
+    "A bigger hat", "Leave a door open", "Guard the finish", "Lead the way",
+    "Two tall towers", "A sideways ladder", "A smaller box", "One little gap",
+    "A corner hug", "Catch in a net", "Face to face", "Across the path",
+    "One last fence", "Along the edge",
+  ];
+  await expect(boards).toHaveCount(titles.length);
+  for (const [index, title] of titles.entries()) {
+    await expect(boards.nth(index)).toHaveAccessibleName(`${title} Explore`);
+    await expect(boards.nth(index)).toBeEnabled();
+  }
+  await boards.last().tap();
+  await expect(page.getByRole("heading", { name: "Along the edge" })).toBeFocused();
+});
+
+test("SQ-24 AC-02: stop narration or interrupt it with the first board input without an attempt", async ({ page }) => {
+  await page.evaluate(() => {
+    Object.defineProperties(window, {
+      SpeechSynthesisUtterance: { value: class { constructor(public text: string) {} } },
+      speechSynthesis: { value: {
+        getVoices: () => [{ lang: "en-US", localService: true }],
+        speak: (utterance: SpeechSynthesisUtterance) => Reflect.set(window, "endgameSpeech", utterance.text),
+        cancel: () => Reflect.set(window, "endgameSpeech", "stopped"),
+      } },
+    });
+  });
+  const speech = () => page.evaluate(() => Reflect.get(window, "endgameSpeech"));
+  await valley(page);
+  await card(page, "Catch the runner").tap();
+  await button(page, "Listen").press("Enter");
+  expect(await speech()).toContain("catch the pawn");
+  await expect(button(page, "Stop audio")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(button(page, "Listen")).toBeFocused();
+  expect(await speech()).toBe("stopped");
+  await page.keyboard.press("Enter");
+  expect(await speech()).toContain("catch the pawn");
+  await square(page, "d4").tap();
+  await expect(square(page, "d4")).toHaveAccessibleName(/selected/);
+  await expect(button(page, "Listen")).toBeVisible();
+  expect(await speech()).toBe("stopped");
+  expect((await page.evaluate(readProgress)).profiles[0].history).toHaveLength(0);
+});
+
+async function keys(page: Page, ...sequence: string[]) {
+  for (const key of sequence) await page.keyboard.press(key);
+}
+
+test("SQ-24 AC-02: keyboard Cancel returns to the pawn without submitting a promotion", async ({ page }) => {
+  await valley(page);
+  await card(page, "Lead the way").tap();
+  await expect(page.getByRole("heading", { name: "Lead the way" })).toBeFocused();
+  await keys(page, "Tab", "Tab", "ArrowRight", "ArrowRight", "ArrowDown");
+  await expect(square(page, "f2")).toBeFocused();
+  await keys(page, "Enter", "ArrowUp", "Enter");
+  await expect(page.getByRole("group", { name: "Choose promotion" }).getByRole("button").first()).toBeFocused();
+  await keys(page, "Tab", "Tab", "Tab", "Tab");
+  await expect(button(page, "Cancel")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(square(page, "f2")).toBeFocused();
+  await expect(square(page, "f2")).not.toHaveAccessibleName(/selected/);
+  await keys(page, "ArrowRight", "ArrowDown");
+  await expect(square(page, "e3")).toBeFocused();
+  expect((await page.evaluate(readProgress)).profiles[0].history).toHaveLength(0);
+});
+
+test("SQ-24 AC-02: keyboard Show reply hands the turn back to the board for the capture", async ({ page }) => {
+  await valley(page);
+  await card(page, "Catch the runner").tap();
+  await expect(page.getByRole("heading", { name: "Catch the runner" })).toBeFocused();
+  await keys(page, "Tab", "Tab", "ArrowRight", "ArrowRight", "ArrowRight", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown");
+  await expect(square(page, "d4")).toBeFocused();
+  await keys(page, "Enter", "ArrowRight", "Enter");
+  await expect(button(page, "Show reply")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(square(page, "e4")).toBeFocused();
+  await keys(page, "Enter", "ArrowRight", "ArrowDown");
+  await expect(square(page, "f3")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(success(page)).toBeFocused();
+});
+
 test("SQ-24 AC-02: catch a pawn, watch the reply, then recall the new board without arrows", async ({ page }) => {
   await valley(page);
   await card(page, "Catch the runner").tap();

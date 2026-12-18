@@ -2,7 +2,9 @@
 
 Choose **Practice → Explore worlds → Endgame Valley**. All 18 original boards are open. Start with **Walk with a friend**: help the king take one step, then try the black pieces on **A new neighbor**. Stop after a single idea if you like. A solved exercise is not necessarily a won game.
 
-Tap a piece and its destination, drag, or use arrow keys and Enter. The learner's side stays at the bottom. **Listen** can read the prompt using a local voice when available. The first board in each pair shows an example arrow; the second starts without it. **Get a hint** gives a clue and **Show me** gives one answer, not necessarily the only one. Promotion uses four picture buttons, never an automatic queen. Canceling a choice does not count as an attempt.
+Tap a piece and its destination, drag, or use arrow keys and Enter. The learner's side stays at the bottom. **Listen** can read the prompt using a local voice when available. Select **Stop audio** or interact with the board to stop narration. The first board in each pair shows an example arrow; the second starts without it. **Get a hint** gives a clue and **Show me** gives one answer, not necessarily the only one.
+
+Promotion uses four picture buttons, never an automatic queen. Canceling clears the selection without recording an attempt. With the keyboard, **Cancel** returns focus to the pawn and **Show reply** returns it to the piece you just moved. Keep using the arrow keys without tabbing back through the page.
 
 ## Inventory and rules
 
