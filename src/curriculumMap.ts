@@ -3,10 +3,12 @@ import { foundationTopics, pieceTopics } from "./curriculum";
 import { defenseConcept } from "./defense";
 import { endgameConcept } from "./endgame";
 import {
-  catalog, challengeTopics, defenseMissions, endgameMissions, fluencyCatalog, isFluency, isGuided, isParentVision, isVision, missionById, mixedMissions, parentVisionCatalog,
-  pieceTeachingOrder, registeredMissions, treasureMissions, visionCatalog, visionLabCatalog, worldDefinitionFor, type Mission,
+  catalog, challengeTopics, defenseMissions, endgameMissions, fluencyCatalog, isFluency, isGuided, isParentVision, isVision, missionById,
+  mixedMissions, openingMissions, parentVisionCatalog, pieceTeachingOrder, registeredMissions, treasureMissions, visionCatalog,
+  visionLabCatalog, worldDefinitionFor, type Mission,
 } from "./engine";
 import { notationGame, notationTopic, notationTopics } from "./notation";
+import { openingCardFor, openingRecallTopic } from "./openingAcademy";
 import type { VisionCard } from "./visionLab";
 
 const identity = z.strictObject({ activityId: z.string().min(1), contentVersion: z.literal(1) });
@@ -43,6 +45,13 @@ const labTransfers: Partial<Record<string, string>> = {
 
 function describeExercise(m: Mission): Exercise {
   const ref = { activityId: m.id, contentVersion: 1 } as const;
+  if (m.kind === "opening") {
+    const card = openingCardFor(m.id);
+    if (card.kind === "copy") return { ...ref, stage: "introduce", difficulty: "introductory", variant: { kind: "guided" } };
+    if (card.kind === "setup") return { ...ref, stage: "introduce", difficulty: "introductory", variant: { kind: "example" } };
+    return { ...ref, stage: card.topic === "look-again" ? "apply" : "practice", difficulty: card.topic === "look-again" ? "challenge" : "standard",
+      variant: { kind: "example" } };
+  }
   if (m.kind === "mixed") {
     if (m.stage === "guide") return { ...ref, stage: "introduce", difficulty: "introductory", variant: { kind: "guided" } };
     if (m.stage === "match") return { ...ref, stage: "practice", difficulty: "standard", variant: { kind: "example" } };
@@ -104,6 +113,10 @@ const labConcepts = {
 } as const satisfies Record<VisionCard["kind"], readonly [string, readonly string[]]>;
 
 const prerequisites = {
+  opening: {
+    setup: ["board.shade"], principles: ["opening.setup", "movement.pawn", "movement.knight", "movement.bishop"],
+    "adapt-to-reply": ["opening.principles"], "mate-defense": ["opening.principles", "tactic.checkmate"],
+  },
   endgame: {
     "active-king": ["tactic.king-safety", "movement.pawn-race"],
     "safe-promotion": ["endgame.active-king", "tactic.stalemate"],
@@ -170,11 +183,17 @@ export const curriculumPlan: Concept[] = [
       mixedMissions.filter(board => board.topic === topic))),
   ...Object.entries(prerequisites.endgame).map(([id, requires]) => group(`endgame.${id}`, requires,
     endgameMissions.filter(m => endgameConcept(m) === id))),
+  ...Object.entries(prerequisites.opening).map(([topic, requires]) => group(`opening.${topic}`, requires,
+    openingMissions.filter(m => openingRecallTopic(openingCardFor(m.id)) === topic))),
   ...Object.entries(labConcepts).map(([kind, [id, requires]]) => group(id, [...requires],
     visionLabCatalog.filter(m => m.card.kind === kind))),
 ];
 
 function side(m: Mission): "white" | "black" | "none" {
+  if (m.kind === "opening") {
+    const card = openingCardFor(m.id);
+    return card.kind === "setup" ? "none" : card.side === "w" ? "white" : "black";
+  }
   if (m.kind === "defense" || m.kind === "endgame" || m.kind === "mixed") return m.fen.split(" ")[1] === "w" ? "white" : "black";
   if (m.kind === "treasure") {
     return "fen" in m.example ? m.example.fen.split(" ")[1] === "w" ? "white" : "black" : "none";
@@ -202,6 +221,7 @@ function resolveExercise(item: Exercise, id: string, m: Mission) {
     mode: m.kind === "vision-lab" ? "lab" : isParentVision(m.id) ? "parent" : isVision(m.id) ? "round" : "world",
     format: m.kind === "mixed" ? (m.stage === "move" ? "mixed-move" : "mixed-match") :
       m.kind === "defense" || m.kind === "endgame" ? `${m.kind}-${m.goal}` :
+      m.kind === "opening" ? `opening-${openingCardFor(m.id).kind}` :
       m.kind === "vision-lab" ? `vision-lab-${m.card.kind}` : m.kind === "treasure" ? `treasure-${m.example.kind}` :
       isFluency(m) ? `fluency-${m.task.kind}` : m.kind === "movement" ? m.objective : m.kind,
   } as const;

@@ -7,7 +7,7 @@ New explorers start a 40-stop route in **Chess Playground**. Recognize the pawn,
 | Little Explorer | Chess Playground, Straight & Diagonal Kingdom, Jumping Island, Royal Village | None |
 | Chess Adventurer | Vision Valley, Treasure Traders, Guardian Forest, King Rescue | None |
 | Chess Detective | Pattern Academy, Tactics Mountain, [Endgame Valley](ENDGAME_PLAYGROUND.md) (optional) | Thinking Island |
-| Chess Champion | None yet | Opening Academy, Strategy Kingdom, Puzzle Masters, Championship Castle |
+| Chess Champion | [Opening Academy](OPENING_ACADEMY.md) (optional) | Strategy Kingdom, Puzzle Masters, Championship Castle |
 
 These are recommendations, not ranks. All published activities remain available. The [registry](../src/engine.ts) maps whole missions, not just their kinds: for example, a rook trace and a knight trace go to different worlds. Treasure Traders introduces danger and attack. Guardian Forest follows with defense and then fair trades, so the next crossing leads straight to King Rescue. Atlas headings describe the challenges in the selected world; only King Rescue lists king safety. Castle credit still groups the original catalog by the six [classic trails](CONTENT_AND_RULES.md#open-world-organization); a new destination is not a seventh tower.
 

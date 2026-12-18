@@ -12,6 +12,7 @@
 | Understand the activity types | [Content, curriculum and simplified rules](CONTENT_AND_RULES.md) |
 | Learn piece values and see what happens after a capture | [Treasure Traders](TREASURE_TRADERS.md) |
 | Help a pawn, try promotion choices and compare wins and draws | [Endgame Playground](ENDGAME_PLAYGROUND.md) |
+| Set up the army and choose useful first moves | [Opening Academy](OPENING_ACADEMY.md) |
 | Take turns on seven short boards and compare drills with chess | [Mini Chess League](MINI_CHESS_LEAGUE.md) |
 | Check offline behavior and device limitations | [Offline delivery and device review](PWA_AND_DEVICE_REVIEW.md) |
 

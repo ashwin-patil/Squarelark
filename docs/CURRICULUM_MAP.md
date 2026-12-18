@@ -35,6 +35,7 @@ For `movement.knight`, `move-knight-01` traces from d4 with guidance, `-02` star
 | [Defense](CONTENT_AND_RULES.md#defense-and-king-safety-sq-20) | Combine defending and safe captures before protecting a piece. Contrast this with ending check. Add castling after check escapes and rook movement, without requiring notation. |
 | [Mixed tactics](CONTENT_AND_RULES.md#mixed-tactics-sq-21) | After exchanges, escaping check and mate, pair each guided relationship with an independent `mixed-match`. Only an unseen `mixed-move` linked to that independently solved match can demonstrate transfer. Rescue and calculation are separate practice concepts. |
 | [Endgame Playground](ENDGAME_PLAYGROUND.md) | Use pawn movement and king safety before active king play and safe promotion. Combine mate and stalemate with queen and rook movement. Direct opposition and the one-rook finish are optional. |
+| [Opening Academy](OPENING_ACADEMY.md) | Set up the board before applying principles. Learn pawn, knight and bishop movement before choosing how to develop. Copy cards are guided examples, not independent recall; look-again cards ask for a decision on the actual board. |
 | Notation | Play a pawn move and find a coordinate before reading a pawn destination. Learn the other pieces' movements before piece letters; use check/mate before reading their symbols and safety before castling. |
 
 ## Add an approved pack

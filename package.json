@@ -11,7 +11,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "validate:content": "vitest run tests/app/content.test.ts tests/app/engine.test.ts tests/app/daily-puzzles.test.ts tests/app/movement-fluency.test.ts tests/app/treasure-traders.test.ts tests/app/treasure-registration.test.ts tests/app/treasure-play.test.ts tests/app/vision-lab.test.ts tests/app/defense.test.ts tests/app/endgame.test.ts tests/app/endgame-registration.test.ts tests/app/mixed-tactics.test.ts tests/app/mini-chess-league.test.ts",
+    "validate:content": "vitest run tests/app/content.test.ts tests/app/engine.test.ts tests/app/daily-puzzles.test.ts tests/app/movement-fluency.test.ts tests/app/treasure-traders.test.ts tests/app/treasure-registration.test.ts tests/app/treasure-play.test.ts tests/app/vision-lab.test.ts tests/app/defense.test.ts tests/app/endgame.test.ts tests/app/endgame-registration.test.ts tests/app/mixed-tactics.test.ts tests/app/opening-academy.test.ts tests/app/mini-chess-league.test.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {
