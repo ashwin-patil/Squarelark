@@ -44,6 +44,7 @@ For [SQ-06 AC-03](https://github.com/ashwin-patil/Squarelark/issues/25), observe
 | **Vision practice** · 4 per round | Hear or read a coordinate and place a marker from either side of the board. | "Here’s a4. Can you find it after we turn the board?" |
 | **Grown-up Vision prompt** | The grown-up chooses a square, says it aloud, and hands over; the learner sees no answer highlight before placing a marker. | "Which file and rank did I call?" |
 | **Free board** | Explore squares and turn the board without recording practice or mastery. | "Can you find the same square from the other side?" |
+| [Mini Chess League](MINI_CHESS_LEAGUE.md) | Take turns in four simplified drills, then play three short legal positions. No match or awards are saved. | "Is this a drill or chess? What must we check before moving our king?" |
 | **Knight jumps** · 8 | L-shaped movement, jumping over pieces and planning a short capture sequence. | "Where could the knight land? Which move helps the goal?" |
 | **Rook routes** · 6 | Horizontal/vertical movement, blockers and multi-goal route planning. | "What blocks the straight path? Where could you turn?" |
 | **Bishop paths** · 6 | Diagonal movement, color constraints and routes around blockers. | "Can a diagonal reach that square? What is in the way?" |
