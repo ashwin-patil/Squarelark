@@ -169,7 +169,7 @@ describe("published activity identities", () => {
       const registered = readinessLevels.flatMap(level => level.worlds.map(world => world.id));
       expect(new Set(registered).size).toBe(16);
       expect(readinessLevels.map(level => level.worlds.length)).toEqual([4, 4, 4, 4]);
-      expect(worldDefinitions.map(world => world.id)).toEqual([...registered.slice(0, 10), "endgame", "opening"]);
+      expect(worldDefinitions.map(world => world.id)).toEqual([...registered.slice(0, 10), "thinking", "endgame", "opening", "strategy"]);
       const exposed = worldDefinitions.flatMap(world => world.activities.map(m => m.id));
       expect(exposed.sort()).toEqual(catalog.map(m => m.id).sort());
       expect(worldDefinitions.every(world => world.activities.length > 0)).toBe(true);

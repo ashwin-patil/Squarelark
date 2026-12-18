@@ -9,13 +9,27 @@ const square = (page: Page, name: string) => page.getByTestId(`square-${name}`);
 const recommended = (page: Page) => page.getByTestId("continue-adventure");
 const expectedWorlds = [
   "Chess Playground", "Straight & Diagonal Kingdom", "Jumping Island", "Royal Village", "Vision Valley",
-  "Treasure Traders", "Guardian Forest", "King Rescue", "Pattern Academy", "Tactics Mountain", "Endgame Valley", "Opening Academy",
+  "Treasure Traders", "Guardian Forest", "King Rescue", "Pattern Academy", "Tactics Mountain", "Thinking Island", "Endgame Valley", "Opening Academy", "Strategy Kingdom",
 ];
 async function createExplorer(page: Page, name: string) {
   await page.getByRole("textbox").fill(name);
   await page.getByTestId("create-profile").click();
   await expect(heading(page, "Your next stop")).toBeVisible();
 }
+
+test("SQ-23: Journey keeps 40 stops and shows both new atlas landmarks", async ({ page }) => {
+  await page.goto("/");
+  await createExplorer(page, "Map scout");
+  await button(page, "Journey map").tap();
+  await expect(heading(page, "Your learning journey")).toBeVisible();
+  await button(page, "All stops").tap();
+  const stops = page.getByRole("list", { name: "Recommended journey stops" }).getByRole("button");
+  await expect(stops).toHaveCount(40);
+  await expect(stops.first()).toHaveAccessibleName("Meet the pawn, Current stop, recommended next");
+  await page.getByText("World landmarks", { exact: true }).tap();
+  await expect(page.getByText("Thinking Island", { exact: true })).toBeVisible();
+  await expect(page.getByText("Strategy Kingdom", { exact: true })).toBeVisible();
+});
 
 test("all playable worlds expose their full activities without empty future destinations", async ({ page }) => {
   test.setTimeout(60_000);
@@ -25,6 +39,7 @@ test("all playable worlds expose their full activities without empty future dest
   await openPractice(page, "Explore worlds");
   const worlds = page.getByRole("group", { name: "Worlds" }).getByRole("button");
   await expect(worlds).toHaveCount(expectedWorlds.length);
+  for (const [index, world] of expectedWorlds.entries()) await expect(worlds.nth(index)).toHaveAccessibleName(new RegExp(world));
   const challenges: Record<string, [string, string[]][]> = {
     "Treasure Traders": [["Attack games", ["Attack"]]],
     "Guardian Forest": [["Defend · Trade", ["Defend", "Trade"]]],
@@ -39,6 +54,8 @@ test("all playable worlds expose their full activities without empty future dest
     const missions = activities.locator(".mission-link");
     const cards = catalog.filter(m => m.kind !== "notation" && worldFor(m) === world);
     if (world === "Endgame Valley" || world === "Opening Academy") expect(cards).toHaveLength(18);
+    if (world === "Thinking Island") expect(cards).toHaveLength(6);
+    if (world === "Strategy Kingdom") expect(cards).toHaveLength(12);
     await expect(missions).toHaveCount(cards.length);
     for (const [name, topics] of challenges[world] ?? []) {
       const group = activities.locator(".atlas-section").filter({ has: page.getByRole("heading", { level: 3, name, exact: true }) });

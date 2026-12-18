@@ -1,0 +1,164 @@
+[
+  {
+    "kind": "strategy", "id": "strategy-knight-room", "idea": "knight-room", "role": "compare",
+    "title": "Room to hop", "fen": "7k/7p/8/8/8/2N1P3/8/K7 w - - 0 1",
+    "instruction": "Which hop gives your knight more places to go after their pawn steps?",
+    "plans": [
+      { "label": "Hop toward the middle", "move": "c3d5", "reply": "h7h6", "explanation": "There are seven places to hop next. Your own pawn takes up one spot." },
+      { "label": "Hop to the edge", "move": "c3a2", "reply": "h7h6", "explanation": "There are three places to hop next. The edge cuts off the other hops." }
+    ]
+  },
+  {
+    "kind": "strategy", "id": "strategy-knight-room-apply", "idea": "knight-room", "role": "apply",
+    "title": "Watch the middle", "fen": "7k/7p/8/3p4/8/6N1/8/K7 w - - 0 1",
+    "instruction": "First check if a pawn can take your knight right away. Which safe hop leaves your knight room after their reply?",
+    "plans": [
+      { "label": "Hop toward the middle", "move": "g3e4", "reply": "d5e4", "explanation": "Their pawn can take the knight in the middle. Now there are no knight hops." },
+      { "label": "Hop to the edge", "move": "g3h5", "reply": "h7h6", "explanation": "Neither pawn can take your knight. After this pawn steps, your knight still has four hops." }
+    ]
+  },
+  {
+    "kind": "strategy", "id": "strategy-bishop-room", "idea": "bishop-room", "role": "compare",
+    "title": "Open the window", "fen": "7k/7p/8/8/8/8/PP1P4/2B3K1 w - - 0 1", "focus": "c1",
+    "instruction": "Which pawn can step to make more room for your bishop?",
+    "plans": [
+      { "label": "Step the pawn near the edge", "move": "a2a3", "reply": "h7h6", "explanation": "The bishop still has a friend in the way on both sides." },
+      { "label": "Step the pawn by the bishop", "move": "d2d3", "reply": "h7h6", "explanation": "Now your bishop can slide past the pawn. Trace the slanting path." }
+    ]
+  },
+  {
+    "kind": "strategy", "id": "strategy-bishop-room-apply", "idea": "bishop-room", "role": "apply",
+    "title": "Find the other window", "fen": "1k3b2/4pppp/8/8/8/8/P7/K7 b - - 0 1", "focus": "f8",
+    "instruction": "You play Black. Which pawn can step to make more room for your bishop?",
+    "plans": [
+      { "label": "Step the pawn on e7", "move": "e7e6", "reply": "a2a3", "explanation": "The bishop has a path on the e7 side now. The other side is still blocked." },
+      { "label": "Step the pawn on h7", "move": "h7h6", "reply": "a2a3", "explanation": "The edge pawn moves, but neither pawn next to the bishop has moved." }
+    ]
+  },
+  {
+    "kind": "strategy", "id": "strategy-open-file", "idea": "open-file", "role": "compare",
+    "title": "Find an empty lane", "fen": "2r4k/8/8/8/8/8/1P6/R5K1 w - - 0 1",
+    "instruction": "Which slide puts your rook in a lane with no pawns from end to end?",
+    "plans": [
+      { "label": "Slide beside the pawn", "move": "a1b1", "reply": "c8b8", "explanation": "Their rook comes into your lane. Your pawn still blocks your rook, and now their rook could take that pawn." },
+      { "label": "Slide one lane farther", "move": "a1c1", "reply": "c8c5", "explanation": "There are no pawns in this lane. Their rook slides closer: your rook can reach it, but cannot go past it." }
+    ]
+  },
+  {
+    "kind": "strategy", "id": "strategy-open-file-apply", "idea": "open-file", "role": "apply",
+    "title": "Check the whole lane", "fen": "1k5r/5p2/8/8/8/8/8/1K4R1 b - - 0 1",
+    "instruction": "You play Black. Which slide puts your rook in a lane with no pawns from end to end?",
+    "plans": [
+      { "label": "Slide one square", "move": "h8g8", "reply": "g1g4", "explanation": "No pawns block this lane. Their rook moves up it, so your rook can reach it but cannot go past it." },
+      { "label": "Slide two squares", "move": "h8f8", "reply": "g1f1", "explanation": "Their rook enters your lane and looks right at your pawn. That pawn still stops your rook from sliding down the lane." }
+    ]
+  },
+  {
+    "kind": "strategy", "id": "strategy-find-a-job", "idea": "find-a-job", "role": "compare",
+    "title": "Give a friend a job", "fen": "7k/7p/8/8/8/8/1P6/R1B3K1 w - - 0 1",
+    "instruction": "The rook and bishop are still at home. Which one would you bring out first?",
+    "plans": [
+      { "label": "Bring out the bishop", "move": "c1f4", "reply": "h7h6", "explanation": "The bishop comes out. Now it can see along two long slanting paths. The rook still waits." },
+      { "label": "Bring out the rook", "move": "a1a4", "reply": "h7h6", "explanation": "The rook can slide across the board from here. The bishop still waits. Both plans give a friend a job." }
+    ]
+  },
+  {
+    "kind": "strategy", "id": "strategy-find-a-job-apply", "idea": "find-a-job", "role": "apply",
+    "title": "Pick a helper", "fen": "1k3b1r/4p1p1/8/8/8/8/P7/6K1 b - - 0 1", "focus": "f8",
+    "instruction": "You play Black. Your bishop has no moves, but your rook can already slide. Which plan gives the stuck bishop a path?",
+    "plans": [
+      { "label": "Bring out the rook", "move": "h8h5", "reply": "a2a3", "explanation": "The rook can slide across the board, but the bishop still has a pawn in the way on both sides." },
+      { "label": "Step the pawn on e7", "move": "e7e6", "reply": "a2a3", "explanation": "The pawn steps aside. The piece that had no moves now has five places to go." }
+    ]
+  },
+  {
+    "kind": "strategy", "id": "strategy-protect-a-friend", "idea": "protect-a-friend", "role": "compare",
+    "title": "Keep your bishop", "fen": "4k3/5p1p/8/8/2B5/8/8/K7 w - - 0 1",
+    "instruction": "Which move keeps the other side from taking your bishop right away?",
+    "plans": [
+      { "label": "Take their pawn", "move": "c4f7", "reply": "e8f7", "explanation": "You got a pawn, but their king takes your bishop right back." },
+      { "label": "Slide back", "move": "c4d3", "reply": "h7h6", "explanation": "No piece can take your bishop here this turn. You do not need to grab the pawn." }
+    ]
+  },
+  {
+    "kind": "strategy", "id": "strategy-protect-a-friend-apply", "idea": "protect-a-friend", "role": "apply",
+    "title": "Look before taking", "fen": "7k/8/8/5b2/8/8/P1P5/3K4 b - - 0 1",
+    "instruction": "You play Black. Which move keeps the other side from taking your bishop right away?",
+    "plans": [
+      { "label": "Slide away", "move": "f5g6", "reply": "a2a3", "explanation": "Your bishop is out of reach this turn. Their king cannot follow it." },
+      { "label": "Take their pawn", "move": "f5c2", "reply": "d1c2", "explanation": "Their king takes your bishop. Look at what can take back before you grab a pawn." }
+    ]
+  },
+  {
+    "kind": "strategy", "id": "strategy-king-shelter", "idea": "king-shelter", "role": "compare",
+    "title": "A pawn in front", "fen": "k7/7p/8/8/8/8/1P3P2/4K3 w - - 0 1",
+    "instruction": "Which step puts a friendly pawn right in front of your king?",
+    "plans": [
+      { "label": "Step toward the f-pawn", "move": "e1f1", "reply": "h7h6", "explanation": "Your pawn is right in front of your king. Think of it as a little wall on this lane." },
+      { "label": "Step toward the b-pawn", "move": "e1d1", "reply": "h7h6", "explanation": "That is a legal step, but there is no friendly pawn right in front of the king here." }
+    ]
+  },
+  {
+    "kind": "strategy", "id": "strategy-king-shelter-apply", "idea": "king-shelter", "role": "apply",
+    "title": "Find shelter from this side", "fen": "4k3/3p2p1/8/8/8/8/P7/K7 b - - 0 1",
+    "instruction": "You play Black. Which step puts a friendly pawn right in front of your king?",
+    "plans": [
+      { "label": "Step to f8", "move": "e8f8", "reply": "a2a3", "explanation": "The g-pawn is off to one side. There is no pawn right in front of the king." },
+      { "label": "Step to d8", "move": "e8d8", "reply": "a2a3", "explanation": "Your king has its own pawn directly in front of it. A pawn helps on one lane, not against every attack." }
+    ]
+  },
+  {
+    "kind": "strategy", "id": "strategy-pawn-neighbors", "idea": "pawn-neighbors", "role": "compare",
+    "title": "Step beside a friend", "fen": "7k/7p/8/8/3P4/4P2P/8/K7 w - - 0 1",
+    "instruction": "Which pawn can step right beside a friend?",
+    "plans": [
+      { "label": "Step the edge pawn", "move": "h3h4", "reply": "h7h6", "explanation": "There is no friendly pawn next to this one. It has to go alone." },
+      { "label": "Step the middle pawn", "move": "e3e4", "reply": "h7h6", "explanation": "These two pawns stand side by side. They take up space together, but they do not guard each other from here." }
+    ]
+  },
+  {
+    "kind": "strategy", "id": "strategy-pawn-neighbors-apply", "idea": "pawn-neighbors", "role": "apply",
+    "title": "Find the neighbor", "fen": "7k/8/p3p3/5p2/8/8/7P/K7 b - - 0 1",
+    "instruction": "You play Black. Which pawn can step right beside a friend?",
+    "plans": [
+      { "label": "Step the middle pawn", "move": "e6e5", "reply": "h2h3", "explanation": "The pawn lands beside the other black pawn. Neither has to stand alone on its lane." },
+      { "label": "Step the edge pawn", "move": "a6a5", "reply": "h2h3", "explanation": "The other pawns are far away. This pawn still has no friend beside it." }
+    ]
+  },
+  {
+    "kind": "strategy", "id": "strategy-pawn-chain", "idea": "pawn-chain", "role": "compare",
+    "title": "A pawn has your back", "fen": "7k/7p/8/8/8/2PP1P2/8/K7 w - - 0 1",
+    "instruction": "Which step puts your pawn one slanting step ahead of a friendly pawn?",
+    "plans": [
+      { "label": "Step the d-pawn", "move": "d3d4", "reply": "h7h6", "explanation": "Look one slanting step back. The pawn on c3 could take back if an enemy took on d4." },
+      { "label": "Step the f-pawn", "move": "f3f4", "reply": "h7h6", "explanation": "There is no friendly pawn behind it on either slant. This pawn has no pawn ready to take back." }
+    ]
+  },
+  {
+    "kind": "strategy", "id": "strategy-pawn-chain-apply", "idea": "pawn-chain", "role": "apply",
+    "title": "Find the pawn behind", "fen": "7k/8/2pp1p2/8/8/8/7P/K7 b - - 0 1",
+    "instruction": "You play Black. Which step puts your pawn one slanting step ahead of a friendly pawn?",
+    "plans": [
+      { "label": "Step the f-pawn", "move": "f6f5", "reply": "h2h3", "explanation": "There is no friendly pawn one slanting step behind f5." },
+      { "label": "Step the d-pawn", "move": "d6d5", "reply": "h2h3", "explanation": "The pawn on c6 is behind d5, on a slant. It could take back if an enemy took the front pawn." }
+    ]
+  },
+  {
+    "kind": "strategy", "id": "strategy-room-to-grow", "idea": "room-to-grow", "role": "compare",
+    "title": "Leave room to grow", "fen": "7k/8/4p3/8/8/8/4P3/K7 w - - 0 1",
+    "instruction": "If their pawn steps toward yours, which plan still leaves your pawn a step forward?",
+    "plans": [
+      { "label": "Step twice as far", "move": "e2e4", "reply": "e6e5", "explanation": "You reached farther, but the other pawn stops you nose to nose. Pawns do not take straight ahead." },
+      { "label": "Step one square", "move": "e2e3", "reply": "e6e5", "explanation": "There is still an empty square in front of your pawn. You can step there next." }
+    ]
+  },
+  {
+    "kind": "strategy", "id": "strategy-room-to-grow-apply", "idea": "room-to-grow", "role": "apply",
+    "title": "Save a step", "fen": "7k/2p5/8/8/8/2P5/8/K7 b - - 0 1",
+    "instruction": "You play Black. If their pawn steps toward yours, which plan still leaves your pawn a step forward?",
+    "plans": [
+      { "label": "Step one square", "move": "c7c6", "reply": "c3c4", "explanation": "The square between the pawns is empty. Your pawn can still move one step." },
+      { "label": "Step twice as far", "move": "c7c5", "reply": "c3c4", "explanation": "The pawns meet. Neither can step into the other, even though yours moved farther first." }
+    ]
+  }
+]

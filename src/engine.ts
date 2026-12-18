@@ -12,6 +12,8 @@ import { defenseConcept, defenseSchema, validateDefensePack } from "./defense";
 import { openingAcademy, openingCardFor, openingTopic, openingTopicNames, validateOpeningAcademy } from "./openingAcademy";
 import endgame from "../content/endgame.json";
 import { endgameConcept, endgameSchema, validateEndgames } from "./endgame";
+import strategy from "../content/strategy.json";
+import { strategyIdeaNames, strategySchema, strategyWorld, validateStrategyPack, type StrategyMission } from "./strategy";
 import { fluencyActor, fluencyDrillSchema, fluencyObjectiveSchema, matchesFluencyAnswer, validateFluencyPack } from "./movementFluency";
 import { attacks, clearRay, illustratedMove, legalMoves, pieceNames, pieceSchema, squareSchema, xy, type Piece } from "./movementGeometry";
 import { notationExamples, notationExampleSchema, notationTopic, validateNotation } from "./notation";
@@ -36,6 +38,7 @@ const openingMissionSchema = z.strictObject({ ...common, kind: z.literal("openin
   id: common.id.refine(id => openingAcademy.some(card => card.id === id), "Unknown opening activity."),
 });
 export const missionSchema = z.discriminatedUnion("kind", [
+  strategySchema,
   mixedSchema,
   endgameSchema,
   defenseSchema,
@@ -109,6 +112,7 @@ export type Action = { from: string; to: string } | { pass: true };
 
 export const lessons: Record<Kind, string> = {
   opening: "Set up the board, make a plan and look at the other team's reply.",
+  strategy: "Look at two plans. What changes if the other side replies?",
   mixed: "Look at both sides. What could they do next?",
   endgame: "With just a few pieces left, what can your king help you do?",
   defense: "Look: is anything in danger? Choose a safe move. Imagine the reply.",
@@ -156,16 +160,18 @@ export const mixedMissions = mixedSchema.array().parse(mixed);
 export const openingMissions: z.infer<typeof openingMissionSchema>[] = openingAcademy.map(card => ({
   id: card.id, title: card.title, instruction: card.prompt, hint: card.hint, kind: "opening", introduction: lessons.opening,
 }));
+export const strategyMissions = z.array(strategySchema).parse(strategy);
 export type VisionLabMission = z.infer<typeof visionLabMissionSchema>;
 export const visionLabCatalog: VisionLabMission[] = visionLab.map(card => ({
   id: card.id, title: card.title, instruction: card.instruction, hint: card.hint,
   kind: "vision-lab", card, introduction: lessons["vision-lab"],
 }));
-export const catalog: Mission[] = [...dailyCatalog, ...z.array(missionSchema).parse(foundations), ...z.array(missionSchema).parse(movement), ...z.array(missionSchema).parse(deferred), ...notationCatalog, ...fluencyCatalog, ...treasureMissions, ...defenseMissions, ...endgameMissions, ...mixedMissions, ...openingMissions];
+export const catalog: Mission[] = [...dailyCatalog, ...z.array(missionSchema).parse(foundations), ...z.array(missionSchema).parse(movement), ...z.array(missionSchema).parse(deferred), ...notationCatalog, ...fluencyCatalog, ...treasureMissions, ...defenseMissions, ...endgameMissions, ...mixedMissions, ...openingMissions, ...strategyMissions];
 export const movementActivities = (piece: Piece["type"]) => catalog.filter((m): m is MovementMission => m.kind === "movement" && !isFluency(m) && m.piece === piece);
 export const isGuided = (m: Mission) => m.kind === "treasure" ? m.example.guided :
   m.kind === "mixed" ? m.stage === "guide" :
   m.kind === "opening" ? openingCardFor(m.id).kind === "copy" :
+  m.kind === "strategy" ? m.role === "compare" :
   (m.kind === "coordinate" || m.kind === "movement" || m.kind === "notation" || m.kind === "defense" || m.kind === "endgame") && m.guided;
 export const visionTargets = ["a4", "b4", "h8", "f2", "h1", "c6", "a8", "e3", "a1", "g7", "d5", "f8"] as const;
 export const visionRoundSize = 4;
@@ -224,11 +230,13 @@ const visionLabSkillNames = {
   "vision-lab-safe": "Finding safe squares",
 } as const satisfies Record<`vision-lab-${VisionCard["kind"]}`, string>;
 export type SkillId = (typeof skills)[number]["id"] | "treasure" | `mixed-${MixedMission["topic"]}` | `defense-${ReturnType<typeof defenseConcept>}` |
-  `endgame-${ReturnType<typeof endgameConcept>}` | `opening-${keyof typeof openingTopicNames}` | `movement-${Piece["type"]}` |
+  `endgame-${ReturnType<typeof endgameConcept>}` | `opening-${keyof typeof openingTopicNames}` | `strategy-${StrategyMission["idea"]}` | `movement-${Piece["type"]}` |
   `interaction-${(typeof challengeTopics.interaction)[number]["id"]}` | `tactic-${(typeof challengeTopics.tactic)[number]["id"]}` |
   `notation-${(typeof notationCatalog)[number]["topic"]}` | keyof typeof visionLabSkillNames;
 export function skillName(id: string) {
   if (id.startsWith("mixed-")) return `Tactics: ${id.slice(6)}`;
+  const strategyName = Object.entries(strategyIdeaNames).find(([key]) => id === `strategy-${key}`);
+  if (strategyName) return strategyName[1];
   if (id.startsWith("endgame-")) {
     const name = id.slice("endgame-".length).replaceAll("-", " ");
     return name.charAt(0).toUpperCase() + name.slice(1);
@@ -256,6 +264,7 @@ export function skillName(id: string) {
 }
 export function missionSkills(m: Mission): SkillId[] {
   if (m.kind === "opening") return [`opening-${openingTopic(openingCardFor(m.id))}`];
+  if (m.kind === "strategy") return [`strategy-${m.idea}`];
   if (m.kind === "mixed") return [`mixed-${m.topic}`];
   if (m.kind === "endgame") return [`endgame-${endgameConcept(m)}`];
   if (m.kind === "defense") return [`defense-${defenseConcept(m)}`];
@@ -280,7 +289,7 @@ export const towerTrails = [
   { name: "Movement Forest", kinds: ["knight", "rook", "bishop"] },
   { name: "Pawn Paths", kinds: ["pawn"] },
   { name: "Interactions Garden", kinds: ["danger", "interaction", "treasure"] },
-  { name: "Tactics Trail", kinds: ["fork", "tactic", "defense", "endgame", "mixed", "opening"] },
+  { name: "Tactics Trail", kinds: ["fork", "tactic", "defense", "endgame", "mixed", "opening", "strategy"] },
 ] as const satisfies readonly { name: string; kinds: readonly Kind[] }[];
 export function towerFor(kind: Kind) {
   const trail = towerTrails.find(t => t.kinds.some(k => k === kind));
@@ -330,6 +339,7 @@ function worldId(m: Mission): WorldId {
     case "opening": return "opening";
     case "mixed": return m.stage === "move" ? "tactics" : "patterns";
     case "endgame": return "endgame";
+    case "strategy": return strategyWorld(m);
     case "interaction": return ({ attack: "treasure", defend: "guardian", trade: "guardian", gambit: "tactics" } as const)[m.topic];
     case "fork": return "patterns";
     case "tactic": return ({
@@ -342,7 +352,7 @@ export const worldDefinitions = readinessLevels.flatMap(level => level.worlds.ma
   ...world, level: level.name, activities: catalog.filter(m => worldId(m) === world.id),
 }))).filter(world => world.activities.length > 0);
 export const dailyKinds: Kind[] = ["piece", "coordinate", "knight", "rook", "bishop", "danger", "fork", "pawn"];
-export const kinds: Kind[] = [...dailyKinds, "movement", "interaction", "tactic", "notation", "treasure", "vision-lab", "defense", "endgame", "mixed", "opening"];
+export const kinds: Kind[] = [...dailyKinds, "movement", "interaction", "tactic", "notation", "treasure", "vision-lab", "defense", "endgame", "mixed", "opening", "strategy"];
 export function playableWorld(id: WorldId) {
   const world = worldDefinitions.find(definition => definition.id === id);
   if (!world) throw new Error(`World has no playable activities: ${id}`);
@@ -553,6 +563,8 @@ export function validateCatalog(input: unknown): Mission[] {
   validateMixedPack(missions.filter(m => m.kind === "mixed"));
   validateEndgames(missions.filter(m => m.kind === "endgame"));
   validateOpeningAcademy(missions.flatMap(m => m.kind === "opening" ? [openingCardFor(m.id)] : []));
+  const plans = missions.filter(m => m.kind === "strategy");
+  if (plans.length) validateStrategyPack(plans);
   const exchanges = missions.filter(m => m.kind === "treasure");
   if (exchanges.length) validateTreasurePack(exchanges.map(m => m.example));
   validateVisionPack(missions.flatMap(m => m.kind === "vision-lab" ? [m.card] : []));
