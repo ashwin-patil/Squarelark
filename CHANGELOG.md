@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Open [Endgame Playground](docs/ENDGAME_PLAYGROUND.md) in Endgame Valley. Try 18 paired boards for active kings, catching and escorting pawns, promotion choices, smaller boxes, checkmate and stalemate. Step through example replies at your own pace. Practice and recall remember help without changing the journey, Daily pools, Pawn Race or Read the Move.
 - Add a [PR Policy startup runbook](docs/setup-and-configuration.md#pr-policy-startup-on-public-repositories) and a tested, single-workflow Actions policy example. No repository settings change; recovery still needs administrator approval and fresh hosted evidence.
 - Schedule Verify on pull requests and `main` pushes without creating skipped feature-push runs. Document [local checks, review and Copilot app guidance](docs/setup-and-configuration.md#when-verification-runs).
 - Add [18 Treasure Traders activities](docs/TREASURE_TRADERS.md) for pictured piece values, safe captures and simple exchanges. The rook hint points to the five-token pile regardless of layout. Show readable coordinates on light and dark squares in either orientation, the chosen prediction, and the real legal reply before judging the trade. Keep tokens visible in forced colors, read results and rewards with Listen, and retain saved retries and help without changing either Daily pool or moving the Journey marker. Credit correct predictions on the day the learner selects **Finish exchange**, even across midnight or a save retry.
