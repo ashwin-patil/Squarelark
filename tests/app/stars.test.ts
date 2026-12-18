@@ -730,6 +730,57 @@ describe("AC-02: saved rewards", () => {
     expect(await loadLearning()).toEqual(saved);
   });
 
+  it("derives and persists one recall bonus from the exact eligible miss, including after a failed write", async () => {
+    const state = await saveLearning(spacedMiss(explorer())), id = state.activeId!;
+    const input = solve("automatic-return", returnBoard, `${start}T23:59:00`);
+    const capture = { earnRecall: true };
+    const put = vi.spyOn(IDBObjectStore.prototype, "put").mockImplementationOnce(() => {
+      throw new DOMException("Storage full", "QuotaExceededError");
+    });
+    try { await expect(saveEvent(state, id, input, capture)).rejects.toMatchObject({ name: "QuotaExceededError" }); }
+    finally { put.mockRestore(); }
+    expect(await loadLearning()).toEqual(state);
+    const offset = input.now!.getTimezoneOffset();
+    vi.spyOn(input.now!, "getDate").mockReturnValue(29);
+    vi.spyOn(input.now!, "getTimezoneOffset").mockReturnValue(offset - 120);
+    const receipt = await saveEvent(state, id, { ...input }, capture);
+    expect(receipt.newAwards.filter(a => a.reason === "recall")).toEqual([
+      { reason: "recall", subject: "movement.bishop", eventId: input.id, points: 10, localDate: start },
+    ]);
+    const reloaded = await loadLearning();
+    expect(reloaded.profiles[0].history.at(-1)).toMatchObject({
+      starEvidence: { recallOf: "miss" }, localDate: start, timezoneOffset: offset,
+    });
+    expect(await saveEvent(reloaded, id, { ...input, now: new Date(input.now!.toISOString()) }, capture))
+      .toEqual({ state: reloaded, newAwards: [] });
+    expect(importBackup(exportBackup(reloaded), reloaded.revision)).toEqual(reloaded);
+  });
+
+  it("does not convert a quick correction or a helped return into a recall claim", async () => {
+    const missed = play(explorer(), "move-bishop-02", visit, { id: "miss", outcome: "bad-trace" });
+    let state = await saveLearning(missed), id = state.activeId!;
+    const capture = { earnRecall: true };
+    const quick = await saveEvent(state, id, solve("quick", returnBoard), capture);
+    expect(quick.state.profiles[0].history.at(-1)?.starEvidence).toBeUndefined();
+    const missedAgain = play(quick.state, "move-bishop-02", visit, { id: "miss-again", outcome: "bad-trace" });
+    state = await saveLearning(requestHelp(play(play(missedAgain, "knight-01"), "knight-02")));
+    const helped = await saveEvent(state, id, solve("helped", returnBoard), capture);
+    expect(helped.state.profiles[0].history.at(-1)).toMatchObject({ assistance: "hinted" });
+    expect(helped.state.profiles[0].history.at(-1)?.starEvidence).toBeUndefined();
+    expect(helped.newAwards.some(a => a.reason === "recall")).toBe(false);
+  });
+
+  it("does not swap a captured recall link for a newer miss after a stale-tab retry", async () => {
+    const state = await saveLearning(spacedMiss(explorer())), id = state.activeId!;
+    const input = { ...solve("original-return", returnBoard, `${returning.today}T12:00:00`), sessionId: returning.sessionId };
+    const newer = await saveLearning(play(state, "move-bishop-02", visit, { id: "new-miss", outcome: "bad-trace" }));
+    await expect(saveEvent(state, id, input, { earnRecall: true })).rejects.toThrow(/another tab/i);
+    await expect(saveEvent(newer, id, { ...input }, { earnRecall: true })).rejects.toThrow(/invalid recall evidence/i);
+    expect(await loadLearning()).toEqual(newer);
+    const fresh = await saveEvent(newer, id, { ...input, id: "fresh-return" }, { earnRecall: true });
+    expect(fresh.state.profiles[0].history.at(-1)?.starEvidence).toEqual({ recallOf: "new-miss" });
+  });
+
   it("does not invalidate another tab when redelivering a committed event", async () => {
     const state = await saveLearning(explorer()), id = state.activeId!, input = solve("first");
     const { state: tabA } = await saveEvent(state, id, input);

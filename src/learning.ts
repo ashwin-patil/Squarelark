@@ -5,7 +5,7 @@ import { notationStages, notationTopic, type NotationStage } from "./notation";
 import { classicPositionFor, classicStops, isVisionJourneyStop, stopsFor } from "./journey";
 import { dailyPuzzlesSchema, dailyPuzzleSetFor, puzzleProvenanceSchema, savedPuzzleSetFor, strongestHelp, validateDailyPuzzles, type DailyPuzzleSet, type PuzzleProvenance } from "./dailyPuzzles";
 import { isCurrentPracticeTurn, practiceCheckpoint, type PracticeTurn } from "./practice";
-import { awardDetails, earnedStars, emptyStars, starEvidenceSchema, starsSchema, validateStars } from "./stars";
+import { awardDetails, earnedStars, emptyStars, recallEvidenceFor, starEvidenceSchema, starsSchema, validateStars } from "./stars";
 import { celebrationsFor } from "./celebrations";
 export { rankFor, starsFor, type StarAward } from "./stars";
 
@@ -458,6 +458,8 @@ export type RecordInput = {
 // Players keep the original Date across retries, even when rebuilding the input.
 type AttemptTime = Pick<LearningEvent, "timestamp" | "localDate" | "timezoneOffset">;
 const attemptTimes = new WeakMap<Date | RecordInput, Map<string, AttemptTime>>();
+// Freeze the inferred link (including no link) with the original attempt across retries.
+const automaticRecall = new WeakMap<AttemptTime, string | undefined>();
 function attemptTime(profileId: string, input: RecordInput): AttemptTime {
   const key = input.now ?? input;
   const attempts = attemptTimes.get(key) ?? new Map<string, AttemptTime>();
@@ -497,6 +499,10 @@ function isDuplicateAttempt(profile: Learner, input: RecordInput, source: "recor
   }
   return true;
 }
+function attemptAssistance(profile: Learner, mission: Mission, input: RecordInput) {
+  return isGuided(mission) ? "demonstrated" : strongestHelp(input.assistance,
+    input.puzzle ? puzzleHelp(profile, mission.id, input.puzzle) : profile.pendingHelp[mission.id]);
+}
 function applyEvent(state: LearningState, profileId: string, input: RecordInput, time: AttemptTime): LearningState {
   const mission = missionById(input.activityId);
   return updateProfile(state, profileId, p => {
@@ -510,8 +516,7 @@ function applyEvent(state: LearningState, profileId: string, input: RecordInput,
     if (input.starEvidence?.dailySet && input.adventureId) throw new Error("Daily adventure is not a daily puzzle set.");
     if (input.adventureId && (p.adventure?.id !== input.adventureId || p.adventure.missionIds[p.adventure.cursor] !== mission.id)) throw new Error("This adventure has changed. Return to Today.");
     const activityHelp = p.pendingHelp[mission.id];
-    const effectiveHelp = isGuided(mission) ? "demonstrated" : strongestHelp(input.assistance,
-      input.puzzle ? puzzleHelp(p, mission.id, input.puzzle) : activityHelp);
+    const effectiveHelp = attemptAssistance(p, mission, input);
     let updatedPuzzles = p.puzzles;
     if (input.puzzle) {
       const { day, position } = puzzleProvenanceSchema.parse(input.puzzle);
@@ -704,12 +709,23 @@ async function commitLearning(revision: number, prepare: (current: LearningState
   } finally { db.close(); }
 }
 
-export async function saveEvent(state: LearningState, profileId: string, input: RecordInput) {
+export async function saveEvent(state: LearningState, profileId: string, input: RecordInput, { earnRecall = false } = {}) {
   const time = attemptTime(profileId, input);
   const attempt = structuredClone(input);
   const caller = state.profiles.find(p => p.id === profileId);
   if (!caller) throw new Error("Explorer no longer exists.");
-  const claimed = caller.history.some(e => e.id === attempt.id);
+  const claimed = caller.history.find(e => e.id === attempt.id);
+  if (earnRecall && attempt.outcome === "completed" && !attempt.starEvidence?.recallOf) {
+    if (!automaticRecall.has(time)) {
+      const recallOf = claimed ? claimed.starEvidence?.recallOf : recallEvidenceFor(caller, {
+        activityId: attempt.activityId, contentVersion: 1, localDate: time.localDate, sessionId: attempt.sessionId,
+        diagnostic: "solved", assistance: attemptAssistance(caller, missionById(attempt.activityId), attempt),
+      });
+      automaticRecall.set(time, recallOf);
+    }
+    const recallOf = automaticRecall.get(time);
+    if (recallOf) attempt.starEvidence = { ...attempt.starEvidence, recallOf };
+  }
   let newAwards: ReturnType<typeof awardDetails> = [];
   const saved = await commitLearning(state.revision, current => {
     const index = current.profiles.findIndex(p => p.id === profileId);

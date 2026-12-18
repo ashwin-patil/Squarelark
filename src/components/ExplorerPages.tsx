@@ -5,6 +5,7 @@ import { boardSquares, isDark, squares, type Orientation } from "../game";
 import { localDate, milestoneRules, practice, starsFor, type Learner, type LearningEvent } from "../learning";
 import { celebrationsFor } from "../celebrations";
 import { castleProgress } from "../rewardProgress";
+import { rankProgressFor } from "../stars";
 import type { DailyPuzzleSet } from "../dailyPuzzles";
 import { CoordinateLabelsToggle, firstKnight, Icon, OrientationPicker, PieceArt, titleCase } from "./FieldGuide";
 import { DailySticker } from "./DailySticker";
@@ -223,6 +224,7 @@ export function Castle({ profile, onEvidence, onJournal, onPrizeViewed }: {
   const { towers, worlds } = castleProgress(profile);
   const { bestStreak, dailyPrizes } = celebrationsFor(profile);
   const { daily, lifetime, rank } = starsFor(profile, localDate());
+  const rankProgress = rankProgressFor(lifetime);
   const viewed = new Set(profile.viewedPrizeIds);
   const pennant = !!firstKnight && !!profile.completed[firstKnight.id];
   return <><PageTitle eyebrow="The treasure room" title="Your castle">A place for keepsakes, earned skills, and the paths you’ve explored.</PageTitle>
@@ -239,7 +241,12 @@ export function Castle({ profile, onEvidence, onJournal, onPrizeViewed }: {
     </section>
     <section className="paper section-gap"><p className="eyebrow"><Icon name="spark" size={16} /> Participation</p><h2>Lark Stars and rank</h2>
       <p className="lede"><strong>{rank}</strong> · {lifetime} total Lark Stars · {daily} today</p>
-      <p>Lark Stars add up toward your next rank. They don’t unlock worlds or measure mastery.</p>
+      {rankProgress.next && <div className={rewardStyles.rank}>
+        <p>Next rank: <strong>{rankProgress.next.rank}</strong> at {rankProgress.next.minimum} Lark Stars.</p>
+        <progress value={lifetime - rankProgress.floor} max={rankProgress.next.minimum - rankProgress.floor}
+          aria-label={`Progress to ${rankProgress.next.rank}`} />
+      </div>}
+      <p>Lark Stars don’t unlock worlds or measure mastery.</p>
       <p><strong>Personal best:</strong> {bestStreak ? `${bestStreak} practice ${bestStreak === 1 ? "day" : "days"} in a row` : "No practice days yet"}. Your best stays yours after a break.</p>
     </section>
     <section className="paper section-gap"><p className="eyebrow"><Icon name="flag" size={16} /> Places explored</p><h2>World progress</h2>

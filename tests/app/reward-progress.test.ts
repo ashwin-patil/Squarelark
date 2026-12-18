@@ -6,7 +6,7 @@ import { celebrationsFor } from "../../src/celebrations";
 import { DailySticker } from "../../src/components/DailySticker";
 import { ensureDailyPuzzles, saveEvent, saveLearning } from "../../src/learning";
 import { acceptedLessonAwards, castleProgress } from "../../src/rewardProgress";
-import { awardDetails } from "../../src/stars";
+import { awardDetails, rankProgressFor } from "../../src/stars";
 import { explorer, play, returning, start } from "../fixtures/recall";
 
 describe("SQ-15 AC-02: display saved reward changes", () => {
@@ -42,6 +42,11 @@ describe("SQ-15 AC-02: display saved reward changes", () => {
     expect(castleProgress(profile).worlds.filter(w => w.explored > 0).map(w => [w.id, w.explored])).toEqual([
       ["lines", 1], ["jumps", 1],
     ]);
+  });
+
+  it("uses the current rank floor and the next ledger threshold, with no next rank at the top", () => {
+    expect(rankProgressFor(85)).toEqual({ rank: "Pawn Pioneer", floor: 50, next: { rank: "Rook Ranger", minimum: 150 } });
+    expect(rankProgressFor(2500)).toEqual({ rank: "Squarelark Champion", floor: 2500, next: undefined });
   });
 
   it("shows the named daily bonus only on the accepted final puzzle", () => {

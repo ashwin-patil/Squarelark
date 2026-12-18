@@ -51,7 +51,12 @@
   display: block;
 }
 
-.world progress {
+.world progress,
+.rank progress {
   width: 100%;
   accent-color: #3a7151;
+}
+
+.rank {
+  max-width: 24rem;
 }

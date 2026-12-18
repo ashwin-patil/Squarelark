@@ -293,7 +293,7 @@ export default function Home() {
         (!isVision(a.mission.id) || a.visionCursor === visionRoundSize - 1) ? { journeyPosition: a.journeyPosition } : {}),
     };
     if (temporary) return await persist(s => recordEvent(s, a.profileId, input)) ? { awards: null } : false;
-    const saved = await commit(s => saveEvent(s, a.profileId, input));
+    const saved = await commit(s => saveEvent(s, a.profileId, input, { earnRecall: true }));
     if (!saved) return false;
     const after = activeLearner(saved.state);
     return { awards: after ? acceptedLessonAwards(before, after, event.id, saved.newAwards) : null };
