@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Schedule Verify on pull requests and `main` pushes without creating skipped feature-push runs. Document [local checks, review and Copilot app guidance](docs/setup-and-configuration.md#when-verification-runs).
 - Add [18 Treasure Traders activities](docs/TREASURE_TRADERS.md) for pictured piece values, safe captures and simple exchanges. The rook hint points to the five-token pile regardless of layout. Show readable coordinates on light and dark squares in either orientation, the chosen prediction, and the real legal reply before judging the trade. Keep tokens visible in forced colors, read results and rewards with Listen, and retain saved retries and help without changing either Daily pool or moving the Journey marker. Credit correct predictions on the day the learner selects **Finish exchange**, even across midnight or a save retry.
 - Add [Chess Vision Lab](docs/CONTENT_AND_RULES.md#chess-vision-lab-sq-18), with 24 untimed boards for memory, scanning, pattern matching, move prediction, defenders and safe squares. Children choose when to hide the board and can play without sound or dragging. Profile-based revisits and Daily Puzzles use saved attempt evidence without changing the four-marker Vision round or parent-called targets.
 - Keep Vision Lab clues out of always-visible titles, preserve saved help through retries and replays, and reserve unseen recall boards until their linked examples are independently solved. Grown-up settings show readable Lab skill names without offering a nonexistent Lab introduction.
