@@ -210,8 +210,13 @@ export function recallFor(profile: Learner, clock: Clock) {
 }
 
 export function recallWithEvidence(profile: Learner, clock: Clock) {
-  const { concepts, queue, independentEvents, transfers } = projectRecall(profile, clock);
-  return { concepts, queue, independentEvents, transfers };
+  const { concepts, queue, independentEvents } = projectRecall(profile, clock);
+  return { concepts, queue, independentEvents };
+}
+
+export function advancedEvidence(profile: Learner, clock: Clock) {
+  const { independentEvents, transfers } = projectRecall(profile, clock, clock.today);
+  return { independentEvents, transfers };
 }
 
 export function visionLabRecommendation(profile: Learner, clock: Clock) {
@@ -227,7 +232,7 @@ export function visionLabRecommendation(profile: Learner, clock: Clock) {
   if (next) return { kind: "next", activityId: next.id } as const;
 }
 
-function projectRecall(profile: Learner, clock: Clock) {
+function projectRecall(profile: Learner, clock: Clock, evidenceThrough?: string) {
   clockSchema.parse(clock);
   const groups = dailyGroups(profile);
   const tracks = new Map<string, Track>();
@@ -250,6 +255,8 @@ function projectRecall(profile: Learner, clock: Clock) {
       const source = attempts.independent.get(key(exercise.variant.from));
       if (source) started.set(board, source);
     }
+    // Clock corrections never undo exposure or reopen a line. Only advice has a date cutoff.
+    if (evidenceThrough && event.localDate > evidenceThrough) continue;
     if (event.diagnostic === "progress" || (!event.diagnostic && event.outcome === "practice")) continue;
 
     const { conceptId } = exercise;

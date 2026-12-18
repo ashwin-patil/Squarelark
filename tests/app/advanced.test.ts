@@ -54,6 +54,24 @@ it("AC-01: a future repeat cannot replace a recent source before transfer is eva
   expect(result).toMatchObject({ ready: true, successes: 4, days: 2 });
   expect(result.rows.filter(row => row.source).map(row => [row.event.activityId, row.source?.id]))
     .toEqual([[warm[4], "turn-0"], [warm[2], "turn-0"]]);
+  expect(recallFor(profile, returning).concepts[0].evidence.transfer).toEqual({ source: "turn-1", target: "turn-3" });
+});
+
+it("AC-01: correcting the clock cannot make a previously attempted layout unfamiliar", () => {
+  const exposed = solve(explorer(), warm[2], { today: "2028-03-01", sessionId: "ahead" });
+  const early = solve(solve(exposed, warm[3]), warm[4]);
+  const sources = solve(solve(early, warm[0], returning), warm[1], returning);
+  const profile = solve(sources, warm[2], returning).profiles[0];
+  expect(advice(profile)).toMatchObject({ ready: false, transfer: false, successes: 5, days: 2 });
+});
+
+it("AC-01: a source learned after opening a line cannot qualify after a clock correction", () => {
+  const opened = play(explorer(), "masters-21", { today: "2028-03-01", sessionId: "ahead" },
+    { outcome: "progress", mastersMove: "a1a8" });
+  const source = play(opened, "masters-01", returning, { mastersMove: "a1a8" });
+  const profile = play(source, "masters-21", returning, { mastersMove: "a8e8" }).profiles[0];
+  expect(advancedAdvice(profile, returning).find(row => row.topic === "mate"))
+    .toMatchObject({ successes: 2, transfer: false });
 });
 
 it("AC-01: correction after coaching cannot create transfer; old source dates fall out of the window", () => {

@@ -2,7 +2,7 @@ import { curriculum } from "./curriculumMap";
 import { missionById } from "./engine";
 import type { Learner, LearningEvent } from "./learning";
 import { mastersTopic, mastersTopics } from "./masters";
-import { recallWithEvidence } from "./recall";
+import { advancedEvidence } from "./recall";
 
 type Topic = keyof typeof mastersTopics;
 const related = new Map<string, Topic>([
@@ -11,19 +11,17 @@ const related = new Map<string, Topic>([
   ["climb-rain", "mate"], ["climb-dawn", "mate"], ["climb-acorn", "material"],
 ]);
 
-export function advancedAdvice(profile: Learner, clock: Parameters<typeof recallWithEvidence>[1]) {
-  // Keep older exposures, but a clock change must not let future attempts replace today's sources.
-  const history = profile.history.filter(event => event.localDate <= clock.today);
-  const { independentEvents, transfers } = recallWithEvidence({ ...profile, history }, clock);
+export function advancedAdvice(profile: Learner, clock: Parameters<typeof advancedEvidence>[1]) {
+  const { independentEvents, transfers } = advancedEvidence(profile, clock);
   const start = new Date(`${clock.today}T00:00:00Z`);
   start.setUTCDate(start.getUTCDate() - 29);
   const since = start.toISOString().slice(0, 10);
-  const recent = (event: LearningEvent) => event.localDate >= since;
-  const byId = new Map(history.map(e => [e.id, e]));
+  const recent = (event: LearningEvent) => event.localDate >= since && event.localDate <= clock.today;
+  const byId = new Map(profile.history.map(e => [e.id, e]));
   type Example = { event: LearningEvent; independent: boolean; source?: LearningEvent };
   const examples = new Map<string, Example[]>();
   const layouts = new Set<string>();
-  for (const event of history.reverse()) {
+  for (const event of profile.history.toReversed()) {
     if (!event.diagnostic || event.diagnostic === "progress" || !recent(event)) continue;
     const board = missionById(event.activityId);
     const topic = board.kind === "masters" ? mastersTopic(board) : related.get(board.id);
