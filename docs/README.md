@@ -9,7 +9,8 @@
 | Understand the vision and current features | [Project overview](../README.md) |
 | Start playing, understand rewards or protect progress | [Visual play guide](PLAY_GUIDE.md) |
 | See child/parent perspectives and the skills practiced | [Family guide and parent prompts](FAMILY_GUIDE.md) |
-| Understand the eight activity types | [Content, curriculum and simplified rules](CONTENT_AND_RULES.md) |
+| Understand the activity types | [Content, curriculum and simplified rules](CONTENT_AND_RULES.md) |
+| Learn piece values and see what happens after a capture | [Treasure Traders](TREASURE_TRADERS.md) |
 | Check offline behavior and device limitations | [Offline delivery and device review](PWA_AND_DEVICE_REVIEW.md) |
 
 ## 🏗️ Design and build

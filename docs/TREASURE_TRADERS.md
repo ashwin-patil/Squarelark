@@ -19,6 +19,8 @@ The pack uses ordinary captures in positions verified with `chess.js`. The illus
 
 ## Progress and evidence
 
+The curriculum maps these cards to `treasure.piece-value`, `treasure.safe-capture`, and `treasure.exchange`. Poisoned Cookie and Good Deal or Bad Deal share the exchange concept.
+
 Guided cards record demonstrated practice. On other cards, a requested hint or demonstration is held by the standard saved-progress flow until completion, including after reload. Independent attempts are recorded separately. Treasure Traders is available in Practice and concept recall, but does not change either Daily pool. Replaying a card does not duplicate its existing completion or independent Lark Star award.
 
 | Criterion | Evidence |
