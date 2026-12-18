@@ -117,8 +117,11 @@ test("AC-01: quiet promotion shows and reads the new piece without an unearned b
   await button(page, "Queen").click();
   await expect(page.getByTestId("move-result")).toContainText(/a8.*became a queen/i);
   await button(page, "Listen").press("Enter");
-  expect(await lastSpeech(page)).toMatch(/a8.*became a queen/i);
-  expect(await lastSpeech(page)).not.toMatch(/badge/i);
+  const speech = await lastSpeech(page);
+  expect(speech).toMatch(/a8.*became a queen/i);
+  expect(speech).not.toMatch(/badge/i);
+  expect(speech).toContain("Lark Stars.");
+  expect(speech).toContain("Vision Valley:");
   await expect(page.getByTestId("new-lesson-awards")).toHaveCount(0);
 });
 

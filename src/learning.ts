@@ -5,7 +5,8 @@ import { notationStages, notationTopic, type NotationStage } from "./notation";
 import { classicPositionFor, classicStops, isVisionJourneyStop, stopsFor } from "./journey";
 import { dailyPuzzlesSchema, dailyPuzzleSetFor, puzzleProvenanceSchema, savedPuzzleSetFor, strongestHelp, validateDailyPuzzles, type DailyPuzzleSet, type PuzzleProvenance } from "./dailyPuzzles";
 import { isCurrentPracticeTurn, practiceCheckpoint, type PracticeTurn } from "./practice";
-import { awardDetails, earnedStars, emptyStars, starEvidenceSchema, starsSchema, validateStars } from "./stars";
+import { awardDetails, earnedStars, emptyStars, recallEvidenceFor, starEvidenceSchema, starsSchema, validateStars } from "./stars";
+import { celebrationsFor } from "./celebrations";
 export { rankFor, starsFor, type StarAward } from "./stars";
 
 const assistance = z.enum(["independent", "hinted", "demonstrated"]);
@@ -77,10 +78,13 @@ const previousV6StateSchema = previousV5StateSchema.extend({
   version: z.literal(6), profiles: z.array(previousV6ProfileSchema),
 });
 const profileSchema = previousV6ProfileSchema.extend({
-  history: z.array(eventSchema), stars: starsSchema,
+  history: z.array(eventSchema), stars: starsSchema, viewedPrizeIds: z.array(z.string().min(1)),
 });
 const stateSchema = previousV6StateSchema.extend({
   version: z.literal(7), profiles: z.array(profileSchema),
+});
+const legacyPrizeStateSchema = stateSchema.extend({
+  profiles: z.array(profileSchema.partial({ viewedPrizeIds: true })),
 });
 const previousV3StateSchema = z.strictObject({
   version: z.literal(3), revision: z.number().int().nonnegative(), activeId: z.string().nullable(),
@@ -243,7 +247,9 @@ function validateHelp(profile: Learner) {
   return clearedBySolve;
 }
 export function validateState(input: unknown): LearningState {
-  const state = stateSchema.parse(input);
+  return validateParsedState(stateSchema.parse(input));
+}
+function validateParsedState(state: LearningState): LearningState {
   const unique = (values: string[]) => new Set(values).size === values.length;
   if (!unique(state.profiles.map(p => p.id)) || (state.activeId !== null && !state.profiles.some(p => p.id === state.activeId))) throw new Error("Invalid profile references.");
   for (const p of state.profiles) {
@@ -298,13 +304,20 @@ export function validateState(input: unknown): LearningState {
       }
     }
     validateStars(p);
+    if (p.viewedPrizeIds.length) {
+      const earned = new Set(celebrationsFor(p).dailyPrizes.map(prize => prize.id));
+      if (!unique(p.viewedPrizeIds) || p.viewedPrizeIds.some(id => !earned.has(id))) {
+        throw new Error("Invalid daily prize receipt.");
+      }
+    }
   }
   return state;
 }
 export function createProfile(state: LearningState, name: string, avatar: string): LearningState {
   const profile: Learner = { id: crypto.randomUUID(), name: name.trim().slice(0, 24) || `Explorer ${state.profiles.length + 1}`,
     avatar: z.enum(["owl", "fox", "frog"]).parse(avatar), completed: {}, pendingHelp: {}, history: [], introduced: [], badges: [], milestones: [],
-    adventure: null, vision: emptyVision(), notationStage: "basics", journey: emptyJourney(), stars: emptyStars(), settings: { paused: false, sessionLength: 4 } };
+    adventure: null, vision: emptyVision(), notationStage: "basics", journey: emptyJourney(), stars: emptyStars(), viewedPrizeIds: [],
+    settings: { paused: false, sessionLength: 4 } };
   return { ...state, activeId: profile.id, profiles: [...state.profiles, profile] };
 }
 export function updateProfile(state: LearningState, id: string, change: (profile: Learner) => Learner): LearningState {
@@ -332,7 +345,7 @@ export function deleteProfile(state: LearningState, id: string) {
 }
 export function resetProfile(state: LearningState, id: string) {
   return updateProfile(state, id, p => ({ ...p, completed: {}, pendingHelp: {}, history: [], introduced: [], badges: [], milestones: [],
-    adventure: null, practice: undefined, puzzles: undefined, vision: { ...p.vision, round: null },
+    adventure: null, practice: undefined, puzzles: undefined, viewedPrizeIds: [], vision: { ...p.vision, round: null },
     journey: { ...emptyJourney(), resetId: crypto.randomUUID() }, stars: emptyStars() }));
 }
 export function setVisionOrientation(state: LearningState, id: string, orientation: Orientation) {
@@ -445,6 +458,8 @@ export type RecordInput = {
 // Players keep the original Date across retries, even when rebuilding the input.
 type AttemptTime = Pick<LearningEvent, "timestamp" | "localDate" | "timezoneOffset">;
 const attemptTimes = new WeakMap<Date | RecordInput, Map<string, AttemptTime>>();
+// Freeze the original candidate, but never substitute a different miss on retry.
+const automaticRecall = new WeakMap<AttemptTime, string | undefined>();
 function attemptTime(profileId: string, input: RecordInput): AttemptTime {
   const key = input.now ?? input;
   const attempts = attemptTimes.get(key) ?? new Map<string, AttemptTime>();
@@ -484,6 +499,10 @@ function isDuplicateAttempt(profile: Learner, input: RecordInput, source: "recor
   }
   return true;
 }
+function attemptAssistance(profile: Learner, mission: Mission, input: RecordInput) {
+  return isGuided(mission) ? "demonstrated" : strongestHelp(input.assistance,
+    input.puzzle ? puzzleHelp(profile, mission.id, input.puzzle) : profile.pendingHelp[mission.id]);
+}
 function applyEvent(state: LearningState, profileId: string, input: RecordInput, time: AttemptTime): LearningState {
   const mission = missionById(input.activityId);
   return updateProfile(state, profileId, p => {
@@ -497,8 +516,7 @@ function applyEvent(state: LearningState, profileId: string, input: RecordInput,
     if (input.starEvidence?.dailySet && input.adventureId) throw new Error("Daily adventure is not a daily puzzle set.");
     if (input.adventureId && (p.adventure?.id !== input.adventureId || p.adventure.missionIds[p.adventure.cursor] !== mission.id)) throw new Error("This adventure has changed. Return to Today.");
     const activityHelp = p.pendingHelp[mission.id];
-    const effectiveHelp = isGuided(mission) ? "demonstrated" : strongestHelp(input.assistance,
-      input.puzzle ? puzzleHelp(p, mission.id, input.puzzle) : activityHelp);
+    const effectiveHelp = attemptAssistance(p, mission, input);
     let updatedPuzzles = p.puzzles;
     if (input.puzzle) {
       const { day, position } = puzzleProvenanceSchema.parse(input.puzzle);
@@ -570,9 +588,18 @@ function applyEvent(state: LearningState, profileId: string, input: RecordInput,
     return { ...next, stars: { ...next.stars, awards: earnedStars(next) } };
   });
 }
+function upgradePrizeReceipts(input: unknown): LearningState {
+  const saved = legacyPrizeStateSchema.parse(input);
+  return validateParsedState({ ...saved, profiles: saved.profiles.map(p => {
+    const profile: Learner = { ...p, viewedPrizeIds: p.viewedPrizeIds ?? [] };
+    // Missing is a pre-feature save. An explicit empty list must keep genuine surprises pending.
+    if (p.viewedPrizeIds === undefined) profile.viewedPrizeIds = celebrationsFor(profile).dailyPrizes.map(prize => prize.id);
+    return profile;
+  }) });
+}
 function upgradeStars(input: unknown): LearningState {
   const old = previousV6StateSchema.parse(input);
-  return validateState({ ...old, version: 7, profiles: old.profiles.map(p => ({
+  return upgradePrizeReceipts({ ...old, version: 7, profiles: old.profiles.map(p => ({
     ...p,
     ...(p.puzzles ? { puzzles: Object.fromEntries(Object.entries(p.puzzles).map(([day, set]) => [
       day, set.openedAfter === undefined && set.cursor === 0 && !p.history.some(event => event.puzzle?.day === day)
@@ -611,7 +638,7 @@ export function migrate(input: unknown): LearningState {
       ...p, vision: emptyVision(), notationStage: "basics", journey: initialJourney(p),
     })) });
   }
-  return validateState(input);
+  return upgradePrizeReceipts(input);
 }
 export const BACKUP_MAX_BYTES = 10_000_000;
 function checkBackupSize(text: string) {
@@ -682,17 +709,35 @@ async function commitLearning(revision: number, prepare: (current: LearningState
   } finally { db.close(); }
 }
 
-export async function saveEvent(state: LearningState, profileId: string, input: RecordInput) {
+export async function saveEvent(state: LearningState, profileId: string, input: RecordInput, { earnRecall = false } = {}) {
   const time = attemptTime(profileId, input);
   const attempt = structuredClone(input);
   const caller = state.profiles.find(p => p.id === profileId);
   if (!caller) throw new Error("Explorer no longer exists.");
-  const claimed = caller.history.some(e => e.id === attempt.id);
+  const claimed = caller.history.find(e => e.id === attempt.id);
+  const inferRecall = earnRecall && attempt.outcome === "completed" && !attempt.starEvidence?.recallOf;
+  const currentRecall = (profile: Learner) => recallEvidenceFor(profile, {
+    activityId: attempt.activityId, contentVersion: 1, localDate: time.localDate, sessionId: attempt.sessionId,
+    diagnostic: "solved", assistance: attemptAssistance(profile, missionById(attempt.activityId), attempt),
+  });
+  if (inferRecall) {
+    if (!automaticRecall.has(time)) {
+      automaticRecall.set(time, claimed ? claimed.starEvidence?.recallOf : currentRecall(caller));
+    }
+  }
   let newAwards: ReturnType<typeof awardDetails> = [];
   const saved = await commitLearning(state.revision, current => {
     const index = current.profiles.findIndex(p => p.id === profileId);
     if (index < 0) throw new Error("Explorer no longer exists.");
     const profile = current.profiles[index];
+    const recallOf = inferRecall ? automaticRecall.get(time) : undefined;
+    if (recallOf) {
+      const prior = profile.history.find(e => e.id === attempt.id);
+      // Check the proof at commit time, or honor the result of its earlier commit.
+      if (prior ? prior.starEvidence?.recallOf : currentRecall(profile) === recallOf) {
+        attempt.starEvidence = { ...attempt.starEvidence, recallOf };
+      }
+    }
     if (isDuplicateAttempt(profile, attempt, "saveEvent")) return current;
     if (claimed) throw new Error("This attempt was not saved. Reload before retrying.");
     const next = validateState(applyEvent(current, profileId, attempt, time));
@@ -700,4 +745,19 @@ export async function saveEvent(state: LearningState, profileId: string, input: 
     return next;
   });
   return { state: saved, newAwards };
+}
+
+// Use the reset ID captured when the prize was shown, not the latest profile's reset ID.
+export async function savePrizeViewed(state: LearningState, profileId: string, prizeId: string, resetId: string | undefined) {
+  return commitLearning(state.revision, current => {
+    const profile = current.profiles.find(p => p.id === profileId);
+    if (!profile) throw new Error("Explorer no longer exists.");
+    if (profile.journey.resetId !== resetId) throw new Error("This explorer's progress has changed. Reopen Treasure.");
+    const viewed = profile.viewedPrizeIds;
+    if (viewed.includes(prizeId)) return current;
+    if (!celebrationsFor(profile).dailyPrizes.some(prize => prize.id === prizeId)) {
+      throw new Error("This daily prize has not been earned by this explorer.");
+    }
+    return updateProfile(current, profileId, p => ({ ...p, viewedPrizeIds: [...viewed, prizeId] }));
+  });
 }
