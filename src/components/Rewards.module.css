@@ -1,0 +1,62 @@
+.shelf,
+.worlds,
+.stickers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: .75rem;
+  list-style: none;
+  margin: .75rem 0 0;
+  padding: 0;
+}
+
+.trophy,
+.stickerCard,
+.world {
+  border: 1px solid #bac9ae;
+  border-radius: .75rem;
+  padding: .8rem;
+  background: #f3f6eb;
+}
+
+.trophy,
+.stickerCard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+}
+
+.trophyArt {
+  display: grid;
+  place-items: center;
+  width: 3.75rem;
+  height: 3.75rem;
+  border-radius: 50%;
+  background: #ffe8a6;
+  color: #70470d;
+}
+
+.sticker {
+  flex: none;
+  width: 3.5rem;
+  height: 3.5rem;
+}
+
+.stickerCard p {
+  margin: 0 0 .35rem;
+}
+
+.world strong,
+.world small {
+  display: block;
+}
+
+.world progress,
+.rank progress {
+  width: 100%;
+  accent-color: #3a7151;
+}
+
+.rank {
+  max-width: 24rem;
+}

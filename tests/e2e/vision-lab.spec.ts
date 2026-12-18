@@ -33,6 +33,36 @@ async function hideRook(page: Page) {
 
 test.use({ reducedMotion: "reduce" });
 
+test("SQ-18 AC-02: saved Lab rewards are visible, narrated, and acknowledgeable", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperties(window, {
+      SpeechSynthesisUtterance: { value: class { constructor(public text: string) {} } },
+      speechSynthesis: { value: {
+        getVoices: () => [{ lang: "en-US", localService: true }],
+        speak: (utterance: SpeechSynthesisUtterance) => Reflect.set(window, "labSpeech", utterance.text),
+        cancel: () => undefined,
+      } },
+    });
+  });
+  await page.goto("/");
+  await createExplorer(page, "Reward scout");
+  await openLab(page);
+  await labCard(page, rookCard).click();
+  await hideRook(page);
+  await button(page, "White rook").click();
+  await square(page, "b2").click();
+  await expect(page.getByRole("list", { name: "New explorer rewards" })).toHaveCount(0);
+  await button(page, "Check answer").click();
+  const updates = page.getByRole("list", { name: "New explorer rewards" });
+  await expect(updates).toContainText(/\+\d+ Lark Stars/);
+  await expect(updates).toContainText("New daily sticker");
+  await button(page, "Listen").click();
+  expect(await page.evaluate(() => Reflect.get(window, "labSpeech"))).toMatch(/Lark Stars.*New daily sticker/);
+  await button(page, "Close sticker").click();
+  await expect(page.getByText("In your sticker book")).toBeVisible();
+  expect((await page.evaluate(readProgress)).profiles[0].viewedPrizeIds).toHaveLength(1);
+});
+
 test("SQ-18 AC-02: refreshing after a save conflict keeps newly saved help through replay", async ({ page, context }) => {
   await page.goto("/");
   await createExplorer(page, "Refresh scout");

@@ -5,15 +5,16 @@ import type { Mission, Position } from "../engine";
 import { boardSquares, isDark } from "../game";
 import { pieceNames, type Piece } from "../movementGeometry";
 import type { Learner } from "../learning";
-import type { LessonAwards } from "../moveFeedback";
 import { visionLabRecommendation } from "../recall";
+import type { LessonRewards } from "../rewardProgress";
 import { visionLab, type VisionCard } from "../visionLab";
 import { beginVisionLab, evaluateVisionLab, strongerVisionHelp, visionLabTransition, visionLabView } from "../visionLabPlay";
 import { Board } from "./board/Board";
 import { LessonSaveRetry } from "./ChildLesson";
+import { DailySticker } from "./DailySticker";
 import { Listen, PieceArt, titleCase } from "./FieldGuide";
 import type { AttemptEvent, PlayerCallbacks } from "./MissionPlayer";
-import { lessonAwardLabels } from "./MoveFeedback";
+import { lessonAwardLabels, narrateMoveResult, RewardUpdates } from "./MoveFeedback";
 import styles from "./VisionLab.module.css";
 
 const families = {
@@ -134,7 +135,7 @@ export function VisionLabPlayer(props: PlayerProps) {
   </section> : <VisionLabRound key={JSON.stringify([props.attemptKey, props.card.id])} {...props} />;
 }
 
-function VisionLabRound({ card, boardMission, initialHelp = "independent", onHelp, onRecord, onNext, onBack,
+function VisionLabRound({ card, boardMission, initialHelp = "independent", onHelp, onRecord, onPrizeViewed, onNext, onBack,
   showCoordinates, backLabel = "Back to Vision Lab", nextLabel = "Continue", replayAllowed = true }: PlayerProps) {
   const [state, setState] = useState(() => beginVisionLab(card, initialHelp));
   const savedHelp = strongerVisionHelp(state.help, initialHelp);
@@ -143,7 +144,7 @@ function VisionLabRound({ card, boardMission, initialHelp = "independent", onHel
   const [pending, setPending] = useState<AttemptEvent | null>(null);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
-  const [awards, setAwards] = useState<LessonAwards | null>(null);
+  const [awards, setAwards] = useState<LessonRewards | null>(null);
   const busy = useRef(false), heading = useRef<HTMLHeadingElement>(null);
   const player = useRef<HTMLElement>(null);
   const view = visionLabView(card, state);
@@ -158,6 +159,10 @@ function VisionLabRound({ card, boardMission, initialHelp = "independent", onHel
       : card.kind === "pattern" ? `Twin: Pattern ${view.shownPatterns.join(", ").toUpperCase()}.`
         : `Try ${view.shownSquares.join(" or ")}.`;
   const awardLabels = lessonAwardLabels(awards);
+  const prize = awards?.prize;
+  const listenText = state.phase === "complete"
+    ? narrateMoveResult({ text: `${label} ${instruction}` }, awards)
+    : [instruction, orientation, focus, hint && `Hint: ${hint}`, shown].filter(Boolean).join(" ");
 
   useEffect(() => { heading.current?.focus(); }, [state.phase]);
 
@@ -239,7 +244,7 @@ function VisionLabRound({ card, boardMission, initialHelp = "independent", onHel
     {hint && <p role="status">Hint: {hint}</p>}
     {shown && <p role="status">{shown}</p>}
     {notice && <p role="status">{notice}</p>}
-    <Listen text={[instruction, orientation, focus, hint && `Hint: ${hint}`, shown].filter(Boolean).join(" ")}
+    <Listen text={listenText}
       interruptKey={["ready", "observe", "answer", "show", "complete"].indexOf(state.phase)} />
     {pending && <LessonSaveRetry onRetry={() => void submit(pending)} />}
     <div className="actions-row">
@@ -261,8 +266,12 @@ function VisionLabRound({ card, boardMission, initialHelp = "independent", onHel
         }}>Replay board</button>}
       </>}
     </div>
-    {state.phase === "complete" && awardLabels.length > 0 && <ul aria-label="New keepsakes">
-      {awardLabels.map(award => <li key={award.id}>{award.label}</li>)}
-    </ul>}
+    {state.phase === "complete" && <>
+      {awardLabels.length > 0 && <ul aria-label="New keepsakes">
+        {awardLabels.map(award => <li key={award.id}>{award.label}</li>)}
+      </ul>}
+      <RewardUpdates awards={awards} />
+      {prize && <DailySticker prize={prize} openOnArrival onViewed={() => onPrizeViewed(prize.id, prize.resetId)} />}
+    </>}
   </section>;
 }

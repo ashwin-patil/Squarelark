@@ -6,7 +6,7 @@ import {
   beginPractice, createProfile, ensureAdventure, ensureDailyPuzzles, exportBackup, importBackup, loadLearning, migrate, recordEvent, resetProfile, retainHelp,
   rankFor, saveEvent, saveLearning, starsFor, type LearningState, type RecordInput,
 } from "../../src/learning";
-import { saves, seedProgress } from "../fixtures/progress";
+import { beforePrizeReceipts, saves, seedProgress } from "../fixtures/progress";
 import { explorer, play, returning, start, visit } from "../fixtures/recall";
 
 const totals = (state: LearningState, day = start) => starsFor(state.profiles[0], day);
@@ -91,7 +91,7 @@ describe("AC-01: Lark Star identities", () => {
   it.each([
     ["completed", "solved"], ["practice", "bad-trace"], ["completed", undefined], ["practice", undefined],
   ] as const)("checks same-day v6 help without paying it: %s, diagnostic %s", (outcome, diagnostic) => {
-    const { stars, ...profile } = explorer().profiles[0];
+    const { stars, ...profile } = beforePrizeReceipts(explorer().profiles[0]);
     const state = migrate({ version: 6, activeId: profile.id, revision: 1, profiles: [{
       ...profile, history: [{ id: "old", activityId: "move-bishop-04", sessionId: "old-visit", contentVersion: 1,
         mode: "digital", title: "Trace", skills: ["movement-bishop"], timestamp: `${start}T12:00:00.000Z`,
@@ -164,7 +164,8 @@ describe("AC-02: saved rewards", () => {
     ] };
     await seedProgress(raw);
     const state = await loadLearning();
-    expect(state.profiles).toEqual(raw.profiles.map(p => ({ ...p, stars: { start: p.history.length, awards: [] } })));
+    expect(state.profiles).toEqual(raw.profiles.map(p => ({ ...p, stars: { start: p.history.length, awards: [] },
+      viewedPrizeIds: [JSON.stringify([p.id, p.history[0].localDate, p.history[0].id])] })));
     expect(importBackup(JSON.stringify({ format: "squarelark-backup", version: 1, state: raw }), raw.revision)).toEqual(state);
     expect(state.profiles.map(p => starsFor(p, start).lifetime)).toEqual([0, 0]);
     const saved = await saveEvent(state, "fern", solve("fresh"));
@@ -213,7 +214,7 @@ describe("AC-02: saved rewards", () => {
     const tagged = { puzzle: first, starEvidence: { dailySet: { day: start, position: 1 as const } } };
     const one = play(opened, "square-01", visit, { puzzle: first });
     for (const before of [opened, one]) {
-      const { stars, ...legacy } = before.profiles[0];
+      const { stars, ...legacy } = beforePrizeReceipts(before.profiles[0]);
       expect(stars.awards).toHaveLength(before === opened ? 0 : 1);
       const upgraded = migrate({ ...before, version: 6, profiles: [legacy] });
       const started = before === opened ? play(upgraded, "square-01", visit, { puzzle: first }) : upgraded;
@@ -298,7 +299,7 @@ describe("AC-02: saved rewards", () => {
     it("preserves post-upgrade transfers on a genuinely unstarted v6 set", () => {
       const initial = play(explorer(), "place-01", visit, { assistance: "hinted" });
       const opened = ensureDailyPuzzles(initial, initial.activeId!, start);
-      const { stars, ...legacy } = opened.profiles[0];
+      const { stars, ...legacy } = beforePrizeReceipts(opened.profiles[0]);
       const { openedAfter, ...oldSet } = legacy.puzzles![start];
       expect(stars.awards).toHaveLength(1);
       expect(openedAfter).toBe(1);
@@ -321,7 +322,7 @@ describe("AC-02: saved rewards", () => {
       const opened = ensureDailyPuzzles(explored, explored.activeId!, start);
       const started = play(opened, "place-01", visit, { puzzle: { day: start, position: 0 }, outcome: "wrong-answer" });
       for (const before of [opened, started]) {
-        const { stars, ...legacy } = before.profiles[0];
+        const { stars, ...legacy } = beforePrizeReceipts(before.profiles[0]);
         const { openedAfter, ...oldSet } = legacy.puzzles![start];
         expect(stars.awards.length).toBeGreaterThan(0);
         expect(openedAfter).toBe(2);
@@ -353,7 +354,7 @@ describe("AC-02: saved rewards", () => {
 
     it("preserves the strongest transferred help from a classified pre-upgrade miss", () => {
       const missed = play(secondBoard(), "place-01", visit, { outcome: "wrong-answer", assistance: "demonstrated" });
-      const { stars, ...legacy } = missed.profiles[0];
+      const { stars, ...legacy } = beforePrizeReceipts(missed.profiles[0]);
       expect(stars.awards).toHaveLength(1);
       const upgraded = migrate({ ...missed, version: 6, profiles: [legacy] });
       const explored = play(upgraded, "place-01");
@@ -384,6 +385,7 @@ describe("AC-02: saved rewards", () => {
       if (version === 6) {
         backup.state.version = 6;
         delete profile.stars;
+        delete profile.viewedPrizeIds;
       }
       expect(profile.pendingHelp).toEqual({});
       const restored = importBackup(JSON.stringify(backup), 0);
@@ -436,6 +438,7 @@ describe("AC-02: saved rewards", () => {
       expect(() => importBackup(JSON.stringify(backup), 0)).toThrow(/puzzle.*help/i);
       backup.state.version = 6;
       delete profile.stars;
+      delete profile.viewedPrizeIds;
       expect(() => importBackup(JSON.stringify(backup), 0)).toThrow(/puzzle.*help/i);
     });
 
@@ -444,6 +447,7 @@ describe("AC-02: saved rewards", () => {
       const backup = JSON.parse(exportBackup(miss));
       backup.state.version = 6;
       delete backup.state.profiles[0].stars;
+      delete backup.state.profiles[0].viewedPrizeIds;
       delete backup.state.profiles[0].puzzles[start].pendingHelp;
       const restored = importBackup(JSON.stringify(backup), 0);
       const explored = play(restored, "place-01");
@@ -454,14 +458,15 @@ describe("AC-02: saved rewards", () => {
   });
 
   it("resumes a v6 Practice checkpoint without paying for the earlier solve", async () => {
-    const { stars, ...old } = play(explorer(), "knight-01").profiles[0];
+    const { stars, ...old } = beforePrizeReceipts(play(explorer(), "knight-01").profiles[0]);
     expect(stars.awards).toHaveLength(2);
     const set = { id: crypto.randomUUID(), activityIds: ["knight-01", "knight-02"], completedEventIds: ["turn-0"] };
     old.history[0].practiceSetId = set.id;
     const raw = { version: 6, revision: 4, activeId: old.id, profiles: [{ ...old, practice: set }] };
     await seedProgress(raw);
     const migrated = await loadLearning();
-    expect(migrated.profiles[0]).toEqual({ ...raw.profiles[0], stars: { start: 1, awards: [] } });
+    expect(migrated.profiles[0]).toEqual({ ...raw.profiles[0], stars: { start: 1, awards: [] },
+      viewedPrizeIds: [JSON.stringify([old.id, start, "turn-0"])] });
     const turn = { id: set.id, cursor: 1 };
     const helped = await saveLearning(retainHelp(migrated, old.id, "knight-02", "hinted", turn));
     const input = { ...solve("resume", "knight-02"), practice: turn };
@@ -537,7 +542,7 @@ describe("AC-02: saved rewards", () => {
 
   it("orders requests by full history length, including pre-upgrade rows and trailing requests", () => {
     const original = play(explorer(), "knight-03");
-    const { stars, ...old } = original.profiles[0];
+    const { stars, ...old } = beforePrizeReceipts(original.profiles[0]);
     expect(stars.awards).not.toHaveLength(0);
     const upgraded = migrate({ ...original, version: 6, profiles: [old] });
     const first = requestHelp(upgraded, "demonstrated");
@@ -558,7 +563,7 @@ describe("AC-02: saved rewards", () => {
   });
 
   it("keeps undated pending help without guessing a request day on older saves", () => {
-    const { stars, ...old } = explorer().profiles[0];
+    const { stars, ...old } = beforePrizeReceipts(explorer().profiles[0]);
     old.pendingHelp[returnBoard] = "hinted";
     const saved = { activeId: old.id, revision: 1 };
     for (const state of [
@@ -725,6 +730,62 @@ describe("AC-02: saved rewards", () => {
     expect(await loadLearning()).toEqual(saved);
   });
 
+  it("derives and persists one recall bonus from the exact eligible miss, including after a failed write", async () => {
+    const state = await saveLearning(spacedMiss(explorer())), id = state.activeId!;
+    const input = solve("automatic-return", returnBoard, `${start}T23:59:00`);
+    const capture = { earnRecall: true };
+    const put = vi.spyOn(IDBObjectStore.prototype, "put").mockImplementationOnce(() => {
+      throw new DOMException("Storage full", "QuotaExceededError");
+    });
+    try { await expect(saveEvent(state, id, input, capture)).rejects.toMatchObject({ name: "QuotaExceededError" }); }
+    finally { put.mockRestore(); }
+    expect(await loadLearning()).toEqual(state);
+    const offset = input.now!.getTimezoneOffset();
+    vi.spyOn(input.now!, "getDate").mockReturnValue(29);
+    vi.spyOn(input.now!, "getTimezoneOffset").mockReturnValue(offset - 120);
+    const receipt = await saveEvent(state, id, { ...input }, capture);
+    expect(receipt.newAwards.filter(a => a.reason === "recall")).toEqual([
+      { reason: "recall", subject: "movement.bishop", eventId: input.id, points: 10, localDate: start },
+    ]);
+    const reloaded = await loadLearning();
+    expect(reloaded.profiles[0].history.at(-1)).toMatchObject({
+      starEvidence: { recallOf: "miss" }, localDate: start, timezoneOffset: offset,
+    });
+    expect(await saveEvent(reloaded, id, { ...input, now: new Date(input.now!.toISOString()) }, capture))
+      .toEqual({ state: reloaded, newAwards: [] });
+    expect(importBackup(exportBackup(reloaded), reloaded.revision)).toEqual(reloaded);
+  });
+
+  it("does not convert a quick correction or a helped return into a recall claim", async () => {
+    const missed = play(explorer(), "move-bishop-02", visit, { id: "miss", outcome: "bad-trace" });
+    const state = await saveLearning(missed), id = state.activeId!;
+    const capture = { earnRecall: true };
+    const quick = await saveEvent(state, id, solve("quick", returnBoard), capture);
+    expect(quick.state.profiles[0].history.at(-1)?.starEvidence).toBeUndefined();
+    const missedAgain = play(quick.state, "move-bishop-02", visit, { id: "miss-again", outcome: "bad-trace" });
+    const withHelp = await saveLearning(requestHelp(play(play(missedAgain, "knight-01"), "knight-02")));
+    const helped = await saveEvent(withHelp, id, solve("helped", returnBoard), capture);
+    expect(helped.state.profiles[0].history.at(-1)).toMatchObject({ assistance: "hinted" });
+    expect(helped.state.profiles[0].history.at(-1)?.starEvidence).toBeUndefined();
+    expect(helped.newAwards.some(a => a.reason === "recall")).toBe(false);
+  });
+
+  it("does not swap a captured recall link for a newer miss after a stale-tab retry", async () => {
+    const state = await saveLearning(spacedMiss(explorer())), id = state.activeId!;
+    const input = { ...solve("original-return", returnBoard, `${returning.today}T12:00:00`), sessionId: returning.sessionId };
+    const newer = await saveLearning(play(state, "move-bishop-02", visit, { id: "new-miss", outcome: "bad-trace" }));
+    await expect(saveEvent(state, id, input, { earnRecall: true })).rejects.toThrow(/another tab/i);
+    await expect(saveEvent(newer, id, { ...input, starEvidence: { recallOf: "miss" } }, { earnRecall: true }))
+      .rejects.toThrow(/invalid recall evidence/i);
+    const retried = await saveEvent(newer, id, { ...input }, { earnRecall: true });
+    expect(retried.state.profiles[0].history.at(-1)).toMatchObject({
+      id: input.id, timestamp: input.now!.toISOString(), localDate: returning.today,
+    });
+    expect(retried.state.profiles[0].history.at(-1)?.starEvidence).toBeUndefined();
+    expect(retried.newAwards.map(a => a.reason)).toEqual(["completion", "independent"]);
+    expect(await saveEvent(retried.state, id, input, { earnRecall: true })).toEqual({ state: retried.state, newAwards: [] });
+  });
+
   it("does not invalidate another tab when redelivering a committed event", async () => {
     const state = await saveLearning(explorer()), id = state.activeId!, input = solve("first");
     const { state: tabA } = await saveEvent(state, id, input);
@@ -869,7 +930,7 @@ describe("AC-02: saved rewards", () => {
   });
 
   it("carries outstanding classified v6 help across the award boundary until the v7 solve", async () => {
-    const { stars, ...profile } = explorer().profiles[0];
+    const { stars, ...profile } = beforePrizeReceipts(explorer().profiles[0]);
     expect(stars.awards).toEqual([]);
     const raw = { version: 6, activeId: profile.id, revision: 7, profiles: [{
       ...profile, introduced: ["knight"], pendingHelp: { "knight-01": "hinted" },
@@ -904,7 +965,7 @@ it("AC-03: participation rank neither awards mastery nor changes readiness", () 
   const profile = state.profiles[0];
   expect(totals(state).rank).toBe("Pawn Pioneer");
   expect(profile.badges).toEqual([]);
-  const { stars, ...old } = profile;
+  const { stars, ...old } = beforePrizeReceipts(profile);
   const legacy = migrate({ ...state, version: 6, profiles: [old] }).profiles[0];
   expect(legacy.stars.awards.length).toBeLessThan(stars.awards.length);
   expect(recommend(profile)).toEqual(recommend(legacy));

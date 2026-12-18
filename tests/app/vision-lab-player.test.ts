@@ -169,7 +169,7 @@ describe("SQ-18 AC-02: isolated Vision Lab player", () => {
     const html = renderToStaticMarkup(createElement(VisionLabPlayer, {
       attemptKey: "explorer-visit", card: rookCard, boardMission, paused: true,
       onBack: () => undefined, onNext: () => undefined,
-      onHelp: async () => true, onRecord: async () => ({ awards: null }),
+      onHelp: async () => true, onRecord: async () => ({ awards: null }), onPrizeViewed: async () => true,
     }));
     expect(html).toContain("Play is paused");
     expect(html).not.toMatch(/data-square=|Look at the board|Listen/);
