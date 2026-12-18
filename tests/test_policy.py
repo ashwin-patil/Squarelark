@@ -80,14 +80,56 @@ class PolicyTests(unittest.TestCase):
                            if step.get("run", "").startswith("npm ci\n"))
         self.assertLess(node_setup, app_install)
 
+    def test_event_policy_example_targets_only_the_trusted_workflow(self) -> None:
+        example = load_json(ROOT / "docs/pr-policy.example.json")
+        name = example.pop("name")
+        self.assertIsInstance(name, str)
+        self.assertTrue(name.strip())
+        # Missing workflow_path or an empty include can target every workflow.
+        self.assertEqual(example, {
+            "enforcement": "active",
+            "conditions": {
+                "workflow_path": {"include": [".github/workflows/pr-policy.yml"], "exclude": []},
+            },
+            "rules": [{
+                "type": "restrict_action_events",
+                "parameters": {"allowed_events": ["pull_request_target"]},
+            }],
+        })
+
+    def test_policy_runs_only_for_default_branch_pr_metadata_events(self) -> None:
+        workflow = yaml.load(
+            (ROOT / ".github/workflows/pr-policy.yml").read_text(encoding="utf-8"),
+            Loader=yaml.BaseLoader,
+        )
+        self.assertEqual(workflow["name"], "PR Policy")
+        self.assertEqual(workflow["on"], {
+            "pull_request_target": {
+                "types": ["opened", "reopened", "synchronize", "edited", "ready_for_review"],
+            },
+        })
+        self.assertEqual(set(workflow["jobs"]), {"policy"})
+        job = workflow["jobs"]["policy"]
+        self.assertEqual(job["name"], "PR Policy")
+        self.assertEqual(job["if"],
+                         "github.event.pull_request.base.ref == github.event.repository.default_branch")
+        self.assertNotIn("permissions", job)
+
     def test_workflows_separate_hosted_verification_from_metadata_policy(self) -> None:
         policy_text = (ROOT / ".github/workflows/pr-policy.yml").read_text(encoding="utf-8")
         policy = yaml.safe_load(policy_text)
         verify = yaml.safe_load(
             (ROOT / ".github/workflows/verify.yml").read_text(encoding="utf-8")
         )
-        self.assertIn("closingIssuesReferences(first: 2)", policy_text)
-        self.assertIn("github.paginate(github.rest.pulls.listFiles", policy_text)
+        snapshots = [step["with"]["script"] for step in policy["jobs"]["policy"]["steps"]
+                     if step.get("uses", "").startswith("actions/github-script@")]
+        self.assertEqual(len(snapshots), 2)
+        for script in snapshots:
+            self.assertIn("closingIssuesReferences(first: 2)", script)
+            self.assertIn("github.paginate(github.rest.pulls.listFiles", script)
+            self.assertIn("pr.base.sha !== context.payload.pull_request.base.sha", script)
+            self.assertIn("pr.head.sha !== context.payload.pull_request.head.sha", script)
+        self.assertIn("payload.snapshot_after = after", snapshots[1])
         self.assertIn("ref: ${{ github.event.pull_request.base.sha }}", policy_text)
         self.assertNotIn("pr.body", policy_text)
         self.assertNotIn("pulls.listReviews", policy_text)
@@ -167,22 +209,23 @@ class PolicyTests(unittest.TestCase):
             (ROOT / ".github/workflows/pr-policy.yml").read_text(encoding="utf-8")
         )
         steps = policy["jobs"]["policy"]["steps"]
-        checkout = next(i for i, step in enumerate(steps)
-                        if step.get("uses", "").startswith("actions/checkout@"))
-        setup = next(i for i, step in enumerate(steps)
-                     if step.get("uses", "").startswith("actions/setup-python@"))
-        install = next(i for i, step in enumerate(steps)
-                       if step.get("run") ==
-                       "python -m pip install --requirement requirements-governance.txt")
-        evaluations = [i for i, step in enumerate(steps)
-                       if "python scripts/pr_policy.py" in step.get("run", "")]
-        self.assertLess(checkout, setup)
-        self.assertEqual(steps[checkout]["with"]["ref"],
-                         "${{ github.event.pull_request.base.sha }}")
-        self.assertLess(setup, install)
-        self.assertEqual(len(evaluations), 2)
-        for evaluation in evaluations:
-            self.assertLess(install, evaluation)
+        evaluate_command = 'python scripts/pr_policy.py --input "$RUNNER_TEMP/pr-policy.json"'
+        self.assertEqual([
+            step["uses"].partition("@")[0] if "uses" in step else step["run"]
+            for step in steps
+        ], [
+            "actions/checkout",
+            "actions/setup-python",
+            "python -m pip install --requirement requirements-governance.txt",
+            "actions/github-script",
+            evaluate_command,
+            "actions/github-script",
+            evaluate_command,
+        ])
+        self.assertEqual(steps[0]["with"], {
+            "ref": "${{ github.event.pull_request.base.sha }}",
+            "persist-credentials": False,
+        })
 
     def test_policy_cli_runs_from_repository_root(self) -> None:
         result = subprocess.run(
