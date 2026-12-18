@@ -1,4 +1,5 @@
 import type { Move, PieceSymbol } from "chess.js";
+import type { AttemptEvent } from "./components/MissionPlayer";
 import type { Assistance } from "./learning";
 import { evaluateTreasureCapture, treasureAnswers, type TreasureExample } from "./treasureTraders";
 
@@ -40,4 +41,13 @@ export function treasureAttempt(example: TreasureExample, answer: string, help: 
     outcome: correct ? "completed" : "wrong-answer",
     assistance: example.guided ? "demonstrated" : help,
   } as const;
+}
+
+export function treasureCaptureAction(example: BoardExample, choice: string, help: Assistance) {
+  return example.kind === "good-deal" ? { kind: "inspect", choice } as const
+    : { kind: "predict", choice, attempt: treasureAttempt(example, choice, help) } as const;
+}
+
+export function treasureReviewHelp(attempt: Pick<AttemptEvent, "outcome" | "assistance">) {
+  return attempt.outcome === "wrong-answer" && attempt.assistance === "independent" ? "hinted" as const : undefined;
 }

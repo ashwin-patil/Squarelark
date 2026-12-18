@@ -5,8 +5,8 @@ Open **Practice → Explore worlds → Treasure Traders**, then look under **Pie
 | Lesson | Examples | What to notice |
 |---|---:|---|
 | Match and balance | 7 | Pictures and token piles show the usual material values: pawn 1, knight or bishop 3, rook 5, queen 9. The king is priceless and is never traded. Learners can compare the piles without doing sums. |
-| Free Cookie | 4 | Choose a capture and look for a legal move that takes the same piece right back. A blocked or pinned defender may not be able to reply. |
-| Poisoned Cookie | 3 | A tempting capture can give up a bigger pile on the reply. Try an alternative or inspect a different legal reply before judging. |
+| Free Cookie | 4 | Predict which capture can't be taken right back, then watch what happens. A blocked or pinned defender may not be able to reply. |
+| Poisoned Cookie | 3 | Predict which tempting capture gives up a bigger pile, then inspect the legal replies before seeing the explanation. |
 | Good Deal or Bad Deal | 4 | Watch the capture and reply, then compare the pieces that came off: gain, lose, or trade evenly in material. |
 
 These are approximate values, not scores for pieces and not Lark Stars. A material gain in the illustrated exchange does not mean winning the game or that a capture is safe from every other tactic.
@@ -21,7 +21,7 @@ The pack uses ordinary captures in positions verified with `chess.js`. The illus
 
 The curriculum maps these cards to `treasure.piece-value`, `treasure.safe-capture`, and `treasure.exchange`. Poisoned Cookie and Good Deal or Bad Deal share the exchange concept.
 
-Guided cards record demonstrated practice. On other cards, a requested hint or demonstration is held by the standard saved-progress flow until completion, including after reload. Independent attempts are recorded separately. Treasure Traders is available in Practice and concept recall, but does not change either Daily pool. Replaying a card does not duplicate its existing completion or independent Lark Star award.
+Guided cards record demonstrated practice. Free Cookie and Poisoned Cookie save the capture prediction before showing the resulting board. Reviewing an independent miss saves hint-level help before showing the result, so retrying or reloading after that feedback does not count as a fresh independent answer. Requested hints and demonstrations also persist until completion. Good Deal shows the reply and the pieces taken before asking for a verdict. Treasure Traders is available in Practice and concept recall, but does not change either Daily pool. Replaying a card does not duplicate its existing completion or independent Lark Star award.
 
 | Criterion | Evidence |
 |---|---|

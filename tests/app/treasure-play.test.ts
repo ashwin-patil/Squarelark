@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import TreasureTradersPlayer from "../../src/components/TreasureTradersPlayer";
-import { treasureAttempt, treasureCaptureChoices, treasurePreview } from "../../src/treasurePlay";
+import { treasureAttempt, treasureCaptureAction, treasureCaptureChoices, treasurePreview, treasureReviewHelp } from "../../src/treasurePlay";
 import { treasureCatalog } from "../../src/treasureTraders";
 
 function example(id: string) {
@@ -33,10 +33,20 @@ describe("Treasure Traders player AC-02", () => {
     expect(pictured).not.toContain("Try this one");
     const capture = render(board("treasure-free-choices"));
     expect(capture).toContain("White-facing board:");
-    expect(capture.match(/Play capture:/g)).toHaveLength(3);
+    expect(capture.match(/Predict capture:/g)).toHaveLength(3);
     expect(capture).not.toContain("Show reply:");
-    expect(capture).not.toContain("Check this capture");
+    expect(capture).not.toContain("See what happens");
     expect(render(board("treasure-deal-black"))).not.toContain("Judge the exchange");
+  });
+
+  it("shows a restored demonstration on the correct capture option", () => {
+    const markup = renderToStaticMarkup(createElement(TreasureTradersPlayer, {
+      example: board("treasure-poison-queen"), initialHelp: "demonstrated",
+      onHelp: async () => true, onRecord: async () => ({ awards: null }),
+      onNext: () => undefined, onBack: () => undefined,
+    }));
+    expect(markup).toContain("Predict capture: White queen on d2 takes the rook on d5.<small>Try this one</small>");
+    expect(markup).not.toContain("Predict capture: White queen on d2 takes the pawn on a2.<small>Try this one</small>");
   });
 
   it("shows each actual legal reply and compares the pieces that came off", () => {
@@ -73,6 +83,18 @@ describe("Treasure Traders player AC-02", () => {
       expect(treasureAttempt(card, choice, "independent")).toEqual({ outcome: "completed", assistance: "independent" });
       expect(treasureAttempt(card, choice, "hinted")).toEqual({ outcome: "completed", assistance: "hinted" });
     }
+  });
+
+  it("commits either capture prediction before disclosure and retains help when reviewing an independent miss", () => {
+    const card = board("treasure-free-choices");
+    const wrong = treasureCaptureAction(card, "f3h4", "independent");
+    const correct = treasureCaptureAction(card, "a2a5", "independent");
+    expect(wrong).toEqual({ kind: "predict", choice: "f3h4", attempt: { outcome: "wrong-answer", assistance: "independent" } });
+    expect(correct).toEqual({ kind: "predict", choice: "a2a5", attempt: { outcome: "completed", assistance: "independent" } });
+    expect(treasureReviewHelp(treasureAttempt(card, "f3h4", "independent"))).toBe("hinted");
+    expect(treasureReviewHelp(treasureAttempt(card, "f3h4", "demonstrated"))).toBeUndefined();
+    expect(treasureReviewHelp(treasureAttempt(card, "a2a5", "independent"))).toBeUndefined();
+    expect(treasureCaptureAction(board("treasure-deal-pawn"), "c4d5", "independent")).toEqual({ kind: "inspect", choice: "c4d5" });
   });
 
   it("records authored guidance and retained demonstration; good deals grade the verdict, not the shown move", () => {
