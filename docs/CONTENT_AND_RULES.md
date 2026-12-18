@@ -17,6 +17,7 @@ The curriculum has **294 world activities**, 12 app-chosen Vision targets and 64
 | [Endgame Playground](ENDGAME_PLAYGROUND.md) | `endgame` | `endgame-*` / 18 | Help or catch pawns, promote safely, reduce king steps and distinguish mate from a draw. Six boards include a legal example reply and a second learner turn. |
 | Tactics and king safety | `tactic` | pin/skewer/battery/discovered/check/checkmate/stalemate/king-safety / 24 | Three distinct positions per concept. Solve by legal moves, with self-check prevention and local check, mate and stalemate evaluation. |
 | Free-board Vision | UI-only | one unscored board | Move a marker and flip orientation without creating learning or mastery evidence. |
+| [Mini Chess League](MINI_CHESS_LEAGUE.md) | `league` screen, not a world activity | 7 unscored pass-and-play boards | Four simplified drills and three legal chess positions. Each move uses one turn. Promotion and the turn cap are practice stops, not chess wins. |
 | Read the Move | `notation` | `notation-<topic>-<number>` / 44 | Play the exact legal SAN move, including any promotion choice, then identify record metadata where requested. Four open stages; 3-5 tasks per teaching section. |
 | G01 Hungry Knight | `knight` | knight-01..08 / 8 | Capture required pawns within the declared move limit; decoys are not required. Final two activities require sequential captures. |
 | G02 Rook Treasure Hunt | `rook` | rook-01..06 / 6 | Visit all empty treasure squares or capture every required pawn within the move limit; never jump blockers. |

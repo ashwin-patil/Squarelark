@@ -40,7 +40,7 @@ Use **File and rank labels: on/off** in Vision to hide or restore the small lett
 
 The grown-up **Daily adventure and journey length** setting controls when the route offers a stopping point (four or five stops); it never blocks an intentional continuation. The route has a clear ending with replay or open-world exploration.
 
-Planned destinations only appear when playable: Mini Chess League ([SQ-26](https://github.com/ashwin-patil/Squarelark/issues/44)) will introduce its own **Play** destination for bounded games, not replace Adventure's start/resume action.
+Open **Practice → Play: Mini Chess League** to [take turns on seven short boards](MINI_CHESS_LEAGUE.md). Try both colors or pass the device. Four simplified drills lead to three legal chess positions. There are no points or saved matches. Leaving or reloading restarts the board without moving your Adventure stop.
 
 ## Read the Move at your pace
 

@@ -42,7 +42,7 @@ export function Board({
   onReplayDone,
   onInteract,
 }: {
-  mission: Mission;
+  mission: Mission | { kind: "league" };
   position: Position;
   selected: string[];
   marked: string[];

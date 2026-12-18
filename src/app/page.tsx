@@ -22,10 +22,11 @@ import OpeningAcademyPlayer from "../components/OpeningAcademyPlayer";
 import EndgamePlayer from "../components/EndgamePlayer";
 import NotationPlayer, { NotationLobby } from "../components/NotationPlayer";
 import PracticePlayground from "../components/PracticePlayground";
+import MiniChessLeague from "../components/MiniChessLeague";
 import { VisionLabLobby, VisionLabPlayer } from "../components/VisionLabPlayer";
 import { currentPracticeTurn, isCurrentPracticeTurn, type PracticeTurn } from "../practice";
 
-type Screen = "profiles" | "today" | "journey" | "practice" | "daily" | "puzzles" | "worlds" | "vision" | "vision-lab" | "notation" | "castle" | "journal" | "grownups" | "lesson";
+type Screen = "profiles" | "today" | "journey" | "practice" | "league" | "daily" | "puzzles" | "worlds" | "vision" | "vision-lab" | "notation" | "castle" | "journal" | "grownups" | "lesson";
 type Source = "practice" | "playground" | "journey" | "worlds" | "daily" | "puzzles" | "trail" | "vision" | "parentVision" | "notation" | "vision-lab";
 type PuzzlePlay = PuzzleProvenance & { replay: boolean; resetId?: string };
 type Outing = {
@@ -36,7 +37,7 @@ type Outing = {
 };
 const sections = [
   { screen: "today", label: "Adventure", icon: "trail", pages: ["today", "journey"] },
-  { screen: "practice", label: "Practice", icon: "leaf", pages: ["practice", "worlds", "vision", "vision-lab", "notation", "daily", "puzzles"] },
+  { screen: "practice", label: "Practice", icon: "leaf", pages: ["practice", "worlds", "vision", "vision-lab", "notation", "daily", "puzzles", "league"] },
   { screen: "castle", label: "Treasure", icon: "castle", pages: ["castle", "journal"] },
 ] as const satisfies readonly { screen: Screen; label: string; icon: string; pages: readonly Screen[] }[];
 const practiceDestinations = [
@@ -45,6 +46,7 @@ const practiceDestinations = [
   { screen: "notation", label: "Read the Move", icon: "book" },
   { screen: "daily", label: "Daily adventure", icon: "trail" },
   { screen: "puzzles", label: "Daily Puzzles", icon: "spark" },
+  { screen: "league", label: "Play: Mini Chess League", icon: "flag" },
 ] as const;
 const activeLearner = (s: LearningState | null) => s?.profiles.find(p => p.id === s.activeId);
 
@@ -520,10 +522,13 @@ export default function Home() {
             : screen === "today" ? <Today profile={active} onTrail={a => start(missionById(a.id), "trail")}
               onJourney={() => void startCurrentJourney()} onJourneyMap={() => show("journey")}
               onDoneForNow={() => void stopJourneyForNow()} />
+            : screen === "league" ? <MiniChessLeague key={`${active.id}-${refreshKey}`} paused={active.settings.paused}
+              onBack={() => show("practice")} />
             : screen === "practice" ? <><div className="lesson-top page-heading"><h1 id="page-title" tabIndex={-1}>Practice</h1>
               <p className="lede">Pick a detour. Your place in Adventure stays the same.</p></div>
               <div className="practice-destinations" role="group" aria-label="Practice destinations">
                 {practiceDestinations.map(({ screen: target, label, icon }) => <button className="secondary" key={target}
+                  disabled={target === "league" && active.settings.paused}
                   onClick={() => void openDestination(target)}><Icon name={icon} size={17} />{label}</button>)}
               </div>
               {visit && <PracticePlayground key={`${active.id}-${refreshKey}-${initialPracticePick ? initialPracticePick.conceptId ?? "suggested" : ""}`}
