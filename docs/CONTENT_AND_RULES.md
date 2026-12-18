@@ -49,6 +49,8 @@ These are one-move decisions, not a best-move search. The player never captures 
 
 The three concepts have separate Practice and recall evidence. Guided examples (`hop`, `step`, `rook`) and **Show me** are demonstrated. An illegal move or a legal move missing the goal records a different diagnostic; selection alone records neither. Rule-specific coaching after a miss saves hint-level support before revealing the clue. A new board can be tried without that help. No changes to either Daily pool, published Journey routes, or legacy badge criteria. Backups containing new IDs require a build that knows these activities.
 
+If the move saves but its clue does not, **Retry saving help** saves just the help, without counting the move twice. The explanation and board cues wait for that save. For an attacked castling route, follow the dashed line from the attacker to the cross on the unsafe square. The square's accessible name also identifies the attack.
+
 **Evidence:** [Move sets and registration](../tests/app/defense.test.ts) cover AC-01/02 and saved evidence; [production browser scenarios](../tests/e2e/defense.spec.ts) cover AC-03, including offline replay and failed saves. Human chess and caregiver review are still required: compare the legal escapes, check that a child can distinguish guarding from ending check, and review the castle paths, shelter advice, wording and visual cues on both sides.
 
 ## Recommended path and review

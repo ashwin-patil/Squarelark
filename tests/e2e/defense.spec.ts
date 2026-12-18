@@ -19,6 +19,17 @@ async function move(page: Page, from: string, to: string) {
   await square(page, to).tap();
 }
 
+async function expectAttack(page: Page, to: string) {
+  const target = square(page, to);
+  await expect(target).toHaveAccessibleName(/attacked/);
+  await expect(target).not.toHaveAccessibleName(/highlighted goal/);
+  const marker = page.getByTestId("error-marker");
+  await expect(marker).toBeVisible();
+  // White f8-f1 and Black c1-c8 both run down the sixth displayed file.
+  await expect(marker).toHaveAttribute("transform", "translate(550 750)");
+  await expect(page.getByTestId("pattern-arrow")).toHaveAttribute("d", /^M550 \d{2} L550 7\d{2}$/);
+}
+
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date("2028-02-28T12:00:00Z"));
   await page.goto("/");
@@ -84,6 +95,51 @@ test("SQ-20 AC-03: explain the king's crossing square and distinguish a legal ca
   await expect(square(page, "d8")).toHaveAccessibleName(/black rook/);
   await expect(square(page, "d8")).toHaveAccessibleName(/highlighted goal/);
   await expect(page.getByText(/pawn shelter/i)).toBeVisible();
+});
+
+test("SQ-20 AC-03: retry only a failed coaching write and recover the exact crossing clue", async ({ page }) => {
+  await openBoard(page, "King Rescue", "Across the river");
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    let writes = 0;
+    IDBObjectStore.prototype.put = function (value, key) {
+      if (++writes === 2) {
+        IDBObjectStore.prototype.put = put;
+        throw new DOMException("Storage full", "QuotaExceededError");
+      }
+      return put.call(this, value, key);
+    };
+  });
+  await move(page, "e1", "g1");
+  await expect(page.getByText(/Help did not save/)).toBeVisible();
+  const [before] = (await page.evaluate(readProgress)).profiles;
+  expect(before.history).toMatchObject([{ diagnostic: "illegal-move", assistance: "independent" }]);
+  await expect(page.getByText(/cross.*f1.*attacked/i)).toHaveCount(0);
+  await expect(page.getByTestId("error-marker")).toHaveCount(0);
+  await expect(page.getByTestId("pattern-arrow")).toHaveCount(0);
+  await expect(square(page, "f1")).not.toHaveAccessibleName(/attacked/);
+  await expect(button(page, "Castle king side")).toBeDisabled();
+  await button(page, "Retry saving help").tap();
+  await expect(page.getByText(/cross.*f1.*attacked/i)).toBeVisible();
+  await expectAttack(page, "f1");
+  const [after] = (await page.evaluate(readProgress)).profiles;
+  expect(after.history).toEqual(before.history);
+  expect(after.pendingHelp["defense-cross"]).toBe("hinted");
+  await button(page, "Cannot castle").tap();
+  await expect(success(page)).toBeVisible();
+  expect((await page.evaluate(readProgress)).profiles[0].history.map(e => [e.diagnostic, e.assistance]))
+    .toEqual([["illegal-move", "independent"], ["solved", "hinted"]]);
+});
+
+test("SQ-20 AC-03: mark the attacked landing on a Black-facing board only after coaching", async ({ page }) => {
+  await openBoard(page, "King Rescue", "The landing place");
+  await expect(square(page, "c8")).not.toHaveAccessibleName(/attacked/);
+  await expect(page.getByTestId("error-marker")).toHaveCount(0);
+  await expect(page.getByTestId("pattern-arrow")).toHaveCount(0);
+  await move(page, "e8", "c8");
+  await expect(page.getByText(/land on c8.*attacked/i)).toBeVisible();
+  await expectAttack(page, "c8");
+  await expect(square(page, "e8")).toHaveAccessibleName(/black king/);
 });
 
 test("SQ-20 AC-03: guided play and recognizing mate do not require reading moves", async ({ page }) => {

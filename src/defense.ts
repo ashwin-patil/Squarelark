@@ -56,32 +56,36 @@ export function defenseAnswers(board: Board) {
   return solutions(board, game, game.moves({ verbose: true }));
 }
 
-function castleObstacle(game: Chess, wing: "k" | "q") {
+type Cue = { text: string; attacked?: Square };
+
+function castleObstacle(game: Chess, wing: "k" | "q"): Cue {
   const rank = game.turn() === "w" ? "1" : "8";
   const enemy = opposite(game.turn());
   const cross: Square = `${wing === "k" ? "f" : "d"}${rank}`;
   const land: Square = `${wing === "k" ? "g" : "c"}${rank}`;
   const rook = game.get(`${wing === "k" ? "h" : "a"}${rank}`);
-  if (rook?.color !== game.turn() || rook.type !== "r") return "There is no friendly rook in that corner.";
-  if (!game.getCastlingRights(game.turn())[wing]) return "This king and rook have lost the right to castle. Moving back cannot bring it back.";
-  if (game.isCheck()) return "The king cannot castle out of check.";
-  if (game.get(cross) || game.get(land) || (wing === "q" && game.get(`b${rank}`))) return "A piece is in the way. Every square between king and rook must be empty.";
-  if (game.isAttacked(cross, enemy)) return `The king cannot cross ${cross}. That square is attacked.`;
-  if (game.isAttacked(land, enemy)) return `The king cannot land on ${land}. That square is attacked.`;
-  return "";
+  if (rook?.color !== game.turn() || rook.type !== "r") return { text: "There is no friendly rook in that corner." };
+  if (!game.getCastlingRights(game.turn())[wing]) return { text: "This king and rook have lost the right to castle. Moving back cannot bring it back." };
+  if (game.isCheck()) return { text: "The king cannot castle out of check.", attacked: `e${rank}` };
+  if (game.get(cross) || game.get(land) || (wing === "q" && game.get(`b${rank}`))) {
+    return { text: "A piece is in the way. Every square between king and rook must be empty." };
+  }
+  if (game.isAttacked(cross, enemy)) return { text: `The king cannot cross ${cross}. That square is attacked.`, attacked: cross };
+  if (game.isAttacked(land, enemy)) return { text: `The king cannot land on ${land}. That square is attacked.`, attacked: land };
+  throw new Error("Expected an illegal castle.");
 }
 
-function illegalCue(game: Chess, code: string) {
+function illegalCue(game: Chess, code: string): Cue {
   const [king] = game.findPiece({ type: "k", color: game.turn() });
   const enemy = opposite(game.turn());
-  if (code.slice(2) === game.findPiece({ type: "k", color: enemy })[0]) return "We never capture a king. Keep your own king safe.";
+  if (code.slice(2) === game.findPiece({ type: "k", color: enemy })[0]) return { text: "We never capture a king. Keep your own king safe." };
   if (/^e([18])[cg]\1$/.test(code) && code.startsWith(king)) return castleObstacle(game, code[2] === "g" ? "k" : "q");
   const checks = game.attackers(king, enemy);
-  if (checks.length > 1) return "Two checks at once! Only a king move can escape both.";
-  if (code.startsWith(king)) return "A king takes one step and must stay off attacked squares. Keep the two kings apart.";
-  if (checks.length && game.get(checks[0])?.type === "n") return "A knight jumps over a block. Take the knight or move the king to safety.";
-  if (checks.length) return "Your king is still in check. Guarding it is not enough. Move, take the checker or block its line.";
-  return "Check the piece's path. It cannot leave your king in check.";
+  if (checks.length > 1) return { text: "Two checks at once! Only a king move can escape both." };
+  if (code.startsWith(king)) return { text: "A king takes one step and must stay off attacked squares. Keep the two kings apart." };
+  if (checks.length && game.get(checks[0])?.type === "n") return { text: "A knight jumps over a block. Take the knight or move the king to safety." };
+  if (checks.length) return { text: "Your king is still in check. Guarding it is not enough. Move, take the checker or block its line." };
+  return { text: "Check the piece's path. It cannot leave your king in check." };
 }
 
 const retry = {
@@ -89,9 +93,17 @@ const retry = {
   guard: "Imagine the capture. If you cannot take back, try another helper. Keep the marked piece in place and the line open.",
   block: "Keep the marked piece still. Put a helper between it and the attacker.",
   capture: "Take the attacker where the other side cannot take you right back.",
-  escape: "There is a way out. Look for a king step, a capture or a block.",
-  castle: "Look again. Try moving the king two squares toward a rook, or choose Cannot castle.",
 };
+
+function retryCue(board: Board, moves: Move[]) {
+  if (board.goal === "castle") return moves.some(move => move.isKingsideCastle() || move.isQueensideCastle())
+    ? "You can castle here. Move the king two squares toward a rook."
+    : "Check the king's path and the story of the rook. Can they castle together?";
+  if (board.goal !== "escape") return retry[board.goal];
+  if (moves.every(move => move.piece === "k")) return "Only the king can get out of this check. Look for a safe step.";
+  if (moves.some(move => move.piece !== "k" && move.isCapture())) return "There is a way out. Which friend can take the checker?";
+  return "There is a way out. Which friend can block the line?";
+}
 
 function success(board: Board, game: Chess, move?: Move) {
   if (!move) {
@@ -99,7 +111,7 @@ function success(board: Board, game: Chess, move?: Move) {
     const reasons = (["k", "q"] as const).filter(wing => {
       const corner = game.get(`${wing === "k" ? "h" : "a"}${game.turn() === "w" ? "1" : "8"}`);
       return corner?.type === "r" && corner.color === game.turn();
-    }).map(wing => castleObstacle(game, wing));
+    }).map(wing => castleObstacle(game, wing).text);
     return reasons.length ? [...new Set(reasons)].join(" ") : "There is no friendly rook in either corner.";
   }
   switch (board.goal) {
@@ -125,11 +137,11 @@ export function defenseResult(board: Board, code: string) {
   const game = legalPosition(board.fen);
   const moves = game.moves({ verbose: true });
   const move = moves.find(candidate => candidate.lan === code);
-  if (!move && code !== "none") return { outcome: "illegal-move", text: illegalCue(game, code) } as const;
+  if (!move && code !== "none") return { outcome: "illegal-move", ...illegalCue(game, code) } as const;
   if (solutions(board, game, moves).includes(code)) {
     return { outcome: "completed", text: success(board, game, move), move } as const;
   }
-  return { outcome: "wrong-answer", text: retry[board.goal] } as const;
+  return { outcome: "wrong-answer", text: retryCue(board, moves) } as const;
 }
 
 export function validateDefensePack(input: unknown) {

@@ -134,6 +134,18 @@ describe("SQ-20 AC-01/02: independently enumerated answers on the published boar
 });
 
 describe("SQ-20 AC-03: open practice and recall", () => {
+  it.each([
+    ["double", /only.*king/i, /capture|block/i],
+    ["knight", /king|take/i, /block/i],
+    ["doors", /can castle/i, /cannot castle/i],
+  ] as const)("coaches a rejected no-move answer using only real alternatives on %s", (id, expected, rejected) => {
+    const board = defenseMissions.find(m => m.id === `defense-${id}`)!;
+    const result = defenseResult(board, "none");
+    expect(result.outcome).toBe("wrong-answer");
+    expect(result.text).toMatch(expected);
+    expect(result.text).not.toMatch(rejected);
+  });
+
   it("keeps supported, independent and historical evidence separate", () => {
     const id = "defense-knight";
     const state = explorer();

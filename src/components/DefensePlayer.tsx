@@ -21,6 +21,7 @@ export default function DefensePlayer({ mission, trail, backLabel, initialHelp =
   const [selected, setSelected] = useState<string>();
   const [help, setHelp] = useState(mission.guided ? "demonstrated" : initialHelp);
   const [pending, setPending] = useState<Submission>();
+  const [pendingClue, setPendingClue] = useState<Submission["result"]>();
   const [feedback, setFeedback] = useState<Submission["result"]>();
   const [accepted, setAccepted] = useState<Exclude<RecordAcceptance, false>>();
   const [saving, setSaving] = useState(false);
@@ -28,14 +29,16 @@ export default function DefensePlayer({ mission, trail, backLabel, initialHelp =
   const busy = useRef(false);
   const success = useRef<HTMLHeadingElement>(null);
   const done = feedback?.outcome === "completed";
-  const locked = saving || !!pending || done;
+  const locked = saving || !!pending || !!pendingClue || done;
   const move = done ? feedback.move : undefined;
   const position = useMemo(() => notationPosition(move ? new Chess(move.after) : start), [move, start]);
   const focus = mission.target ?? king;
-  const marked = move ? [move.to] : [focus];
+  const attacked = feedback?.outcome === "illegal-move" ? feedback.attacked : undefined;
+  const marked = move ? [move.to] : attacked ? [] : [focus];
   if (move?.isKingsideCastle()) marked.push(`f${side === "white" ? "1" : "8"}`);
   if (move?.isQueensideCastle()) marked.push(`d${side === "white" ? "1" : "8"}`);
-  const threats = !done && help === "hinted" ? start.attackers(focus, opposite(start.turn())).map(from => [from, focus]) : [];
+  const danger = attacked ?? focus;
+  const threats = !done && (attacked || help === "hinted") ? start.attackers(danger, opposite(start.turn())).map(from => [from, danger]) : [];
   const example = useMemo(() => !done && help === "demonstrated" ? defenseAnswers(mission)[0] : undefined, [done, help, mission]);
   const noMove = mission.goal === "castle" ? "Cannot castle" : "No escape";
   const helpLabel = help === "independent" ? "Get a hint" : "Show me";
@@ -65,18 +68,24 @@ export default function DefensePlayer({ mission, trail, backLabel, initialHelp =
       setPending(undefined);
       setSelected(undefined);
       // A rule-specific retry can disclose an answer. Save help before giving that clue.
-      if (action.result.outcome !== "completed" && help === "independent" && !await persistHelp("hinted")) return;
+      if (action.result.outcome !== "completed" && help === "independent" && !await persistHelp("hinted")) {
+        setPendingClue(action.result);
+        return;
+      }
       setAccepted(saved);
       setFeedback(action.result);
     } finally { busy.current = false; setSaving(false); }
   }
 
   async function askHelp() {
-    if (locked || busy.current) return;
+    if (pending || done || busy.current) return;
     busy.current = true;
     setSaving(true);
     try {
-      if (await persistHelp(help === "independent" ? "hinted" : "demonstrated")) setFeedback(undefined);
+      if (await persistHelp(help === "independent" ? "hinted" : "demonstrated")) {
+        setFeedback(pendingClue);
+        setPendingClue(undefined);
+      }
     } finally { busy.current = false; setSaving(false); }
   }
 
@@ -103,7 +112,7 @@ export default function DefensePlayer({ mission, trail, backLabel, initialHelp =
       <div className="play play-stage">
         <Board mission={mission} position={position} orientation={side} done={locked} onSquare={choose}
           selectionPuzzle={false} selected={selected ? [selected] : []}
-          marked={marked} patterns={threats}
+          marked={marked} patterns={threats} attackedSquare={attacked}
           answerPaths={example && example !== "none" ? [[example.slice(0, 2), example.slice(2)]] : []}
           dragging={{ pieceAt, canDrag: square => !locked && pieceAt(square)?.color === side,
             onSelectStart: setSelected, onDrop: (from, to) => { if (pieceAt(to)?.color !== side) answer(from + to); } }} />
@@ -125,9 +134,9 @@ export default function DefensePlayer({ mission, trail, backLabel, initialHelp =
             {cue && <p className="hint-message">{cue}</p>}
           </LessonFeedback>
           {help !== "demonstrated" && <div className="actions-row lesson-controls">
-            <button className="secondary" disabled={locked} onClick={() => void askHelp()}><Icon name="spark" size={17} /> {helpLabel}</button>
+            <button className="secondary" disabled={saving || !!pending} onClick={() => void askHelp()}><Icon name="spark" size={17} /> {pendingClue ? "Retry saving help" : helpLabel}</button>
           </div>}
-          {helpFailed && <p role="alert">Help did not save. Use {helpLabel} to try again.</p>}
+          {helpFailed && <p role="alert">Help did not save. {pendingClue ? "Your move is saved. Retry just the clue." : `Use ${helpLabel} to try again.`}</p>}
           {pending && <LessonSaveRetry onRetry={() => void submit(pending)} />}
           <p className="play-note">{lessons.defense}</p>
         </>}
