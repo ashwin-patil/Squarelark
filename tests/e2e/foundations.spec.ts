@@ -7,34 +7,39 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 const heading = (page: Page, name: string) => page.getByRole("heading", { name, exact: true });
 const square = (page: Page, name: string) => page.getByTestId(`square-${name}`);
 const recommended = (page: Page) => page.getByTestId("continue-adventure");
+const expectedWorlds = [
+  "Chess Playground", "Straight & Diagonal Kingdom", "Jumping Island", "Royal Village", "Vision Valley",
+  "Treasure Traders", "Guardian Forest", "King Rescue", "Pattern Academy", "Tactics Mountain", "Opening Academy",
+];
 async function createExplorer(page: Page, name: string) {
   await page.getByRole("textbox").fill(name);
   await page.getByTestId("create-profile").click();
   await expect(heading(page, "Your next stop")).toBeVisible();
 }
 
-test("all ten playable worlds expose their full activities without empty future destinations", async ({ page }) => {
+test("all playable worlds expose their full activities without empty future destinations", async ({ page }) => {
   test.setTimeout(60_000);
   await page.goto("/");
   await createExplorer(page, "Board scout");
   await expect(heading(page, "Meet the pawn")).toBeVisible();
   await openPractice(page, "Explore worlds");
   const worlds = page.getByRole("group", { name: "Worlds" }).getByRole("button");
-  await expect(worlds).toHaveCount(10);
+  await expect(worlds).toHaveCount(expectedWorlds.length);
   const challenges: Record<string, [string, string[]][]> = {
     "Treasure Traders": [["Attack games", ["Attack"]]],
     "Guardian Forest": [["Defend · Trade", ["Defend", "Trade"]]],
     "King Rescue": [["Tactics and king safety", ["Check", "Keep your king safe"]]],
     "Pattern Academy": [["Tactics", ["Pin", "Skewer"]]],
     "Tactics Mountain": [["Gambit games", ["Gambit"]], ["Tactics", ["Battery", "Discovered attack", "Checkmate", "Stalemate"]]],
+    "Opening Academy": [["Opening activities", ["Set up the army", "Try a plan", "Copy a short example", "Look again"]]],
   };
-  for (const world of ["Chess Playground", "Straight & Diagonal Kingdom", "Jumping Island", "Royal Village", "Vision Valley",
-    "Treasure Traders", "Guardian Forest", "King Rescue", "Pattern Academy", "Tactics Mountain"]) {
-    await page.getByRole("button", { name: new RegExp(world) }).click();
+  for (const world of expectedWorlds) {
+    await worlds.filter({ hasText: world }).click();
     const activities = page.getByRole("region", { name: `Activities in ${world}` });
     const missions = activities.locator(".mission-link");
     const cards = catalog.filter(m => m.kind !== "notation" && worldFor(m) === world);
     await expect(missions).toHaveCount(cards.length);
+    if (world === "Opening Academy") await expect(missions).toHaveCount(18);
     for (const [name, topics] of challenges[world] ?? []) {
       const group = activities.locator(".atlas-section").filter({ has: page.getByRole("heading", { level: 3, name, exact: true }) });
       await expect(group.getByRole("heading", { level: 4 })).toHaveText(topics);
@@ -282,7 +287,7 @@ for (const [width, height] of [[768, 1024], [1024, 768], [820, 1180], [1180, 820
     await page.reload();
   await openPractice(page, "Explore worlds", "tap");
   const worldCards = page.getByRole("group", { name: "Worlds" }).getByRole("button");
-  await expect(worldCards).toHaveCount(10);
+  await expect(worldCards).toHaveCount(expectedWorlds.length);
   for (const card of await worldCards.all()) {
     const bounds = await card.boundingBox();
     expect(bounds).not.toBeNull();
