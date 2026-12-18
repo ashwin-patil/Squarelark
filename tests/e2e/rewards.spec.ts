@@ -31,14 +31,14 @@ async function screenshot(page: Page, info: TestInfo, name: string) {
   await info.attach(name, { path, contentType: "image/png" });
 }
 
-async function holdStickerWrite(page: Page, fail = false) {
-  await page.evaluate(fail => {
+async function holdStickerWrite(page: Page, fail = false, releaseEvent = "release-sticker-write") {
+  await page.evaluate(({ fail, releaseEvent }) => {
     const { open } = IDBFactory.prototype;
     IDBFactory.prototype.open = function (...args) {
       IDBFactory.prototype.open = open;
       const request = open.apply(this, args);
       const ready = new Promise<void>(resolve => {
-        window.addEventListener("release-sticker-write", () => resolve(), { once: true });
+        window.addEventListener(releaseEvent, () => resolve(), { once: true });
       });
       Object.defineProperty(request, "onsuccess", {
         set(callback: (event: Event) => void) {
@@ -58,7 +58,7 @@ async function holdStickerWrite(page: Page, fail = false) {
       });
       return request;
     };
-  }, fail);
+  }, { fail, releaseEvent });
 }
 
 test("SQ-15 AC-02/03: Treasure keeps legacy and interrupted stickers; keyboard Done works offline", async ({ page, context }, info) => {
@@ -369,3 +369,60 @@ test("SQ-15 AC-02: Treasure rolls over today's Stars without leaving or rewritin
   await expect(page.getByText(/10 total Lark Stars · 0 today/)).toBeVisible();
   expect(await page.evaluate(readProgress)).toEqual(before);
 });
+
+for (const queuedOuting of [false, true]) {
+  test(`SQ-15 AC-03: a second sticker waits for ${queuedOuting ? "a queued outing save" : "another sticker save"}`, async ({ page }) => {
+    const earlier = visit.today;
+    const first = play(explorer(), "knight-01");
+    const openSticker = (day: string) => button(page, `Open sticker earned ${day}`).click();
+    const closeSticker = (day: string) => page.getByRole("listitem").filter({ hasText: day })
+      .getByRole("button", { name: "Close sticker", exact: true });
+
+    await open(page, queuedOuting ? first : play(first, "knight-02", { ...visit, today }));
+    if (queuedOuting) {
+      await page.getByTestId("continue-journey").click();
+      await button(page, "Pawn").click();
+      await expect(updates(page)).toContainText("New daily sticker");
+    } else {
+      await treasure(page);
+      await openSticker(today);
+      await openSticker(earlier);
+    }
+
+    await holdStickerWrite(page);
+    try {
+      if (queuedOuting) {
+        await button(page, "Close sticker").click();
+        await button(page, "Done for now").press("Enter");
+        await treasure(page);
+        await openSticker(earlier);
+      } else {
+        await closeSticker(today).click();
+      }
+      await expect(closeSticker(earlier)).toBeDisabled();
+      await expect(page.getByRole("status").filter({ hasText: "Saving your sticker" })).toBeVisible();
+      await expect(page.getByText("You can close another sticker when saving finishes.")).toBeVisible();
+      await expect(button(page, "Practice journal")).toBeEnabled();
+      await expect(page.getByText(/Could not mark this sticker viewed/)).toHaveCount(0);
+      if (queuedOuting) {
+        await holdStickerWrite(page, false, "release-outing-write");
+        await page.evaluate(() => window.dispatchEvent(new Event("release-sticker-write")));
+        await expect(page.getByRole("status").filter({ hasText: "Saving your sticker" })).toHaveCount(0);
+        await expect(page.getByRole("status").filter({ hasText: "Saving your place in Adventure" })).toBeVisible();
+        await expect(closeSticker(earlier)).toBeDisabled();
+        await expect(button(page, "Practice journal")).toBeEnabled();
+      }
+    } finally {
+      await page.evaluate(() => {
+        window.dispatchEvent(new Event("release-sticker-write"));
+        window.dispatchEvent(new Event("release-outing-write"));
+      });
+    }
+    await expect(closeSticker(earlier)).toBeEnabled();
+    await closeSticker(earlier).click();
+    await expect(page.getByText("In your sticker book", { exact: true })).toHaveCount(2);
+    const saved = (await page.evaluate(readProgress)).profiles[0];
+    expect(saved.viewedPrizeIds).toHaveLength(2);
+    if (queuedOuting) expect(saved.journey.outingProgress).toBe(0);
+  });
+}

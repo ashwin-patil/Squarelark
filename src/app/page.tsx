@@ -491,7 +491,8 @@ export default function Home() {
             : screen === "puzzles" ? <Puzzles set={viewedPuzzle} paused={active.settings.paused}
               onStart={replay => { if (viewedPuzzle) startPuzzle(viewedPuzzle, replay); }}
               onToday={() => void openDestination("puzzles")} onBack={() => show("practice")} />
-            : screen === "castle" ? <Castle key={active.id} profile={active} temporary={temporary} onJournal={() => void openDestination("journal")}
+            : screen === "castle" ? <Castle key={active.id} profile={active} temporary={temporary} stickerWritePending={savingSticker || savingOuting}
+              onJournal={() => void openDestination("journal")}
               onPrizeViewed={id => acknowledgePrize(active.id, id, active.journey.resetId)}
               onEvidence={id => { setEvidence(id); show("journal"); }} />
             : screen === "journal" ? <Journal key={`${active.id}-${evidence}-${journalEventId ?? ""}`} profile={active} evidence={evidence}

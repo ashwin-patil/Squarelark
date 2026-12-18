@@ -24,8 +24,8 @@ function StickerArt({ cosmetic }: { cosmetic: Prize["cosmeticId"] }) {
   </svg>;
 }
 
-export function DailySticker({ prize, viewed = false, openOnArrival = false, onViewed }: {
-  prize: Prize; viewed?: boolean; openOnArrival?: boolean; onViewed: () => Promise<boolean>;
+export function DailySticker({ prize, viewed = false, openOnArrival = false, waitingToSave = false, onViewed }: {
+  prize: Prize; viewed?: boolean; openOnArrival?: boolean; waitingToSave?: boolean; onViewed: () => Promise<boolean>;
 }) {
   const [opened, setOpened] = useState(openOnArrival);
   const [dismissed, setDismissed] = useState(false);
@@ -51,7 +51,7 @@ export function DailySticker({ prize, viewed = false, openOnArrival = false, onV
       {viewed || dismissed ? <small>In your sticker book</small>
         : <><p className="play-note">You can leave anytime. Your sticker will be here.</p>
           {saveFailed && <p role="status">Could not mark this sticker viewed. Try closing it again, or leave it in your sticker book.</p>}
-          <button type="button" className="secondary" disabled={saving} onClick={async () => {
+          <button type="button" className="secondary" disabled={saving || waitingToSave} onClick={async () => {
             setSaving(true);
             setSaveFailed(false);
             try {

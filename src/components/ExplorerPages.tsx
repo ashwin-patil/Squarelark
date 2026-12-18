@@ -223,8 +223,9 @@ function CastleArt({ towers, pennant, lights }: { towers: number; pennant: boole
     <path d="M166 135v-13q11-20 23 0v13zm-42 15q14-12 42-16h23q-21 8-24 16z" fill="#b3976a" />
   </svg>;
 }
-export function Castle({ profile, temporary, onEvidence, onJournal, onPrizeViewed }: {
-  profile: Learner; temporary: boolean; onEvidence: (id: string) => void; onJournal: () => void; onPrizeViewed: (id: string) => Promise<boolean>;
+export function Castle({ profile, temporary, stickerWritePending, onEvidence, onJournal, onPrizeViewed }: {
+  profile: Learner; temporary: boolean; stickerWritePending: boolean;
+  onEvidence: (id: string) => void; onJournal: () => void; onPrizeViewed: (id: string) => Promise<boolean>;
 }) {
   const { towers, worlds } = castleProgress(profile);
   const { bestStreak, dailyPrizes } = celebrationsFor(profile);
@@ -266,9 +267,10 @@ export function Castle({ profile, temporary, onEvidence, onJournal, onPrizeViewe
     <section className="paper section-gap"><p className="eyebrow"><Icon name="book" size={16} /> Daily finds</p><h2>Sticker book</h2>
       {temporary ? <p>Stickers are only collected in saved play.</p> : <>
         <p className="lede">Your first solve of a day adds a sticker, with or without help. There’s no hurry to look.</p>
+        {stickerWritePending && <p className="play-note">You can close another sticker when saving finishes.</p>}
         {dailyPrizes.length ? <ul className={rewardStyles.stickers}>{dailyPrizes.toReversed().map(prize =>
           <li key={`${profile.journey.resetId ?? ""}:${prize.id}`}><DailySticker prize={prize} viewed={viewed.has(prize.id)}
-            onViewed={() => onPrizeViewed(prize.id)} /></li>,
+            waitingToSave={stickerWritePending} onViewed={() => onPrizeViewed(prize.id)} /></li>,
         )}</ul> : <p>No stickers collected yet.</p>}
       </>}
     </section>
