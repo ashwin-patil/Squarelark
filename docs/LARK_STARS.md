@@ -76,6 +76,6 @@ Post-upgrade attempts cannot drop recorded help on a board until its completion,
 
 | ID | Evidence |
 |---|---|
-| AC-01 | [Celebrations](../tests/app/celebrations.test.ts) covers helped and first solves, saved dates, midnight, repeat solves and breaks. [Learning storage](../tests/app/learning.test.ts) covers failed writes, duplicate acknowledgement, interruption, migration, restore, reset and explorer isolation. |
+| AC-01 | [Celebrations and persistence](../tests/app/celebrations.test.ts) covers helped and first solves, saved dates, midnight, repeat solves and breaks, failed writes, duplicate acknowledgement, interruption, migration, restore, reset and explorer isolation. |
 | AC-02 | [Reward projection](../tests/app/reward-progress.test.ts), [Stars persistence](../tests/app/stars.test.ts) and [browser checks](../tests/e2e/rewards.spec.ts) cover actual committed changes, one Daily Puzzles and recall bonus each, rank, separate world progress and unchanged badge evidence. Browser attachments: `treasure-trophies-rank-worlds-and-stickers`, `accepted-daily-puzzle-bonus`, `accepted-recall-bonus`. |
 | AC-03 | [Browser checks](../tests/e2e/rewards.spec.ts) cover offline play, keyboard Done, static rewards and recovery of an interrupted sticker. Browser attachment: `saved-success-with-static-sticker`. **Needs human review:** check that trophies, mastery and participation are distinguishable and that a child can stop without pressure. |
