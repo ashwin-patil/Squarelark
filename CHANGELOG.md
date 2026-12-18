@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add [Chess Vision Lab](docs/CONTENT_AND_RULES.md#chess-vision-lab-sq-18), with 24 untimed boards for memory, scanning, pattern matching, move prediction, defenders and safe squares. Children choose when to hide the board and can play without sound or dragging. Profile-based revisits and Daily Puzzles use saved attempt evidence without changing the four-marker Vision round or parent-called targets.
 - Stream verification output with per-command timings and stop after failed prerequisites. Split CI into fast checks/build and four browser shards sharing the same static build, cache npm downloads, and retain a fail-closed `Verify` gate and separate browser evidence without skipping tests on any change.
 - Repair the capture-promotion browser test's saved-progress fixture: restore a fixed pre-stars save with a pending badge instead of deleting an earned badge from a current profile. Keep save validation, badge assertions and browser timeouts unchanged.
 - Show each explorer's skill readiness, supported and independent examples, and reasons for revisiting a skill in Grown-ups. Open the exact journal entry or a matching Quick Play choice without moving the Adventure stop. Older records are not treated as proof of recall.
