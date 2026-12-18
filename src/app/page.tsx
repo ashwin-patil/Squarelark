@@ -56,6 +56,7 @@ export default function Home() {
   const [visit, setVisit] = useState<string>();
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
+  const pendingPrizeWrite = useRef<Promise<unknown> | null>(null);
   const savedFocus = useRef<HTMLElement | null>(null);
   const [temporary, setTemporary] = useState(false);
   const [storageError, setStorageError] = useState("");
@@ -92,26 +93,34 @@ export default function Home() {
     if (next !== "practice") setPracticePick(undefined);
     focusMain.current = true; setScreen(next);
   }
-  async function commit<T extends { state: LearningState }>(write: (state: LearningState) => Promise<T>): Promise<T | false> {
+  async function commit<T extends { state: LearningState }>(write: (state: LearningState) => Promise<T>, lockControls = true): Promise<T | false> {
+    if (lockControls && pendingPrizeWrite.current) await pendingPrizeWrite.current;
     if (!current.current || busy.current) return false;
-    savedFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    busy.current = true; setSaving(true);
+    busy.current = true;
+    if (lockControls) {
+      savedFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setSaving(true);
+    }
     try {
       const saved = await write(current.current);
       current.current = saved.state; setState(saved.state); setStorageError(""); return saved;
     } catch (error) {
       setStorageError(error instanceof Error ? `Change not saved. ${error.message}` : "Change not saved. This device’s storage may be full or unavailable.");
       return false;
-    } finally { busy.current = false; setSaving(false); }
+    } finally { busy.current = false; if (lockControls) setSaving(false); }
   }
   async function persist(change: (s: LearningState) => LearningState, { replaceProfiles = false } = {}) {
     return !!await commit(async s => ({ state: await saveLearning(change(s), { replaceProfiles, temporary }) }));
   }
   async function acknowledgePrize(profileId: string, prizeId: string, resetId: string | undefined) {
-    if (temporary) return false;
-    return !!await commit(async s => ({ state: await savePrizeViewed(s, profileId, prizeId, resetId) }));
+    if (temporary || busy.current) return false;
+    const write = commit(async s => ({ state: await savePrizeViewed(s, profileId, prizeId, resetId) }), false);
+    pendingPrizeWrite.current = write;
+    try { return !!await write; }
+    finally { pendingPrizeWrite.current = null; }
   }
   async function readLatest() {
+    if (pendingPrizeWrite.current) await pendingPrizeWrite.current;
     if (busy.current) return;
     busy.current = true; setSaving(true);
     try {
@@ -241,7 +250,9 @@ export default function Home() {
   async function doneForNow(a: Outing) {
     const p = activeLearner(current.current);
     if (!p || p.id !== a.profileId || ongoing.current?.key !== a.key) return;
-    if (await persist(s => finishJourneyOuting(s, p.id))) show("journey");
+    const leavingDuringStickerWrite = !!pendingPrizeWrite.current;
+    if (leavingDuringStickerWrite) show("journey");
+    if (await persist(s => finishJourneyOuting(s, p.id)) && !leavingDuringStickerWrite) show("journey");
   }
   async function replayTheJourney() {
     const p = activeLearner(current.current);

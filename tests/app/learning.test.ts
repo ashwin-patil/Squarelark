@@ -226,7 +226,9 @@ describe("daily adventures", () => {
     expect(later.slice(0, 2)).toEqual(["rook-06", "knight-08"]);
   });
   it("persists four/five stops, at most one new activity skill, natural finish and date-boundary resume", () => {
+    const profileId = vi.spyOn(crypto, "randomUUID").mockReturnValueOnce("00000000-0000-4000-8000-000000000000");
     let state = scout();
+    profileId.mockRestore();
     const id = state.activeId!;
     const secondCopy = ensureAdventure(state, id, "2026-12-13");
     state = ensureAdventure(state, id, "2026-12-13");

@@ -775,10 +775,15 @@ describe("AC-02: saved rewards", () => {
     const input = { ...solve("original-return", returnBoard, `${returning.today}T12:00:00`), sessionId: returning.sessionId };
     const newer = await saveLearning(play(state, "move-bishop-02", visit, { id: "new-miss", outcome: "bad-trace" }));
     await expect(saveEvent(state, id, input, { earnRecall: true })).rejects.toThrow(/another tab/i);
-    await expect(saveEvent(newer, id, { ...input }, { earnRecall: true })).rejects.toThrow(/invalid recall evidence/i);
-    expect(await loadLearning()).toEqual(newer);
-    const fresh = await saveEvent(newer, id, { ...input, id: "fresh-return" }, { earnRecall: true });
-    expect(fresh.state.profiles[0].history.at(-1)?.starEvidence).toEqual({ recallOf: "new-miss" });
+    await expect(saveEvent(newer, id, { ...input, starEvidence: { recallOf: "miss" } }, { earnRecall: true }))
+      .rejects.toThrow(/invalid recall evidence/i);
+    const retried = await saveEvent(newer, id, { ...input }, { earnRecall: true });
+    expect(retried.state.profiles[0].history.at(-1)).toMatchObject({
+      id: input.id, timestamp: input.now!.toISOString(), localDate: returning.today,
+    });
+    expect(retried.state.profiles[0].history.at(-1)?.starEvidence).toBeUndefined();
+    expect(retried.newAwards.map(a => a.reason)).toEqual(["completion", "independent"]);
+    expect(await saveEvent(retried.state, id, input, { earnRecall: true })).toEqual({ state: retried.state, newAwards: [] });
   });
 
   it("does not invalidate another tab when redelivering a committed event", async () => {

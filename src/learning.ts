@@ -458,7 +458,7 @@ export type RecordInput = {
 // Players keep the original Date across retries, even when rebuilding the input.
 type AttemptTime = Pick<LearningEvent, "timestamp" | "localDate" | "timezoneOffset">;
 const attemptTimes = new WeakMap<Date | RecordInput, Map<string, AttemptTime>>();
-// Freeze the inferred link (including no link) with the original attempt across retries.
+// Freeze the original candidate, but never substitute a different miss on retry.
 const automaticRecall = new WeakMap<AttemptTime, string | undefined>();
 function attemptTime(profileId: string, input: RecordInput): AttemptTime {
   const key = input.now ?? input;
@@ -715,22 +715,29 @@ export async function saveEvent(state: LearningState, profileId: string, input: 
   const caller = state.profiles.find(p => p.id === profileId);
   if (!caller) throw new Error("Explorer no longer exists.");
   const claimed = caller.history.find(e => e.id === attempt.id);
-  if (earnRecall && attempt.outcome === "completed" && !attempt.starEvidence?.recallOf) {
+  const inferRecall = earnRecall && attempt.outcome === "completed" && !attempt.starEvidence?.recallOf;
+  const currentRecall = (profile: Learner) => recallEvidenceFor(profile, {
+    activityId: attempt.activityId, contentVersion: 1, localDate: time.localDate, sessionId: attempt.sessionId,
+    diagnostic: "solved", assistance: attemptAssistance(profile, missionById(attempt.activityId), attempt),
+  });
+  if (inferRecall) {
     if (!automaticRecall.has(time)) {
-      const recallOf = claimed ? claimed.starEvidence?.recallOf : recallEvidenceFor(caller, {
-        activityId: attempt.activityId, contentVersion: 1, localDate: time.localDate, sessionId: attempt.sessionId,
-        diagnostic: "solved", assistance: attemptAssistance(caller, missionById(attempt.activityId), attempt),
-      });
-      automaticRecall.set(time, recallOf);
+      automaticRecall.set(time, claimed ? claimed.starEvidence?.recallOf : currentRecall(caller));
     }
-    const recallOf = automaticRecall.get(time);
-    if (recallOf) attempt.starEvidence = { ...attempt.starEvidence, recallOf };
   }
   let newAwards: ReturnType<typeof awardDetails> = [];
   const saved = await commitLearning(state.revision, current => {
     const index = current.profiles.findIndex(p => p.id === profileId);
     if (index < 0) throw new Error("Explorer no longer exists.");
     const profile = current.profiles[index];
+    const recallOf = inferRecall ? automaticRecall.get(time) : undefined;
+    if (recallOf) {
+      const prior = profile.history.find(e => e.id === attempt.id);
+      // Check the proof at commit time, or honor the result of its earlier commit.
+      if (prior ? prior.starEvidence?.recallOf : currentRecall(profile) === recallOf) {
+        attempt.starEvidence = { ...attempt.starEvidence, recallOf };
+      }
+    }
     if (isDuplicateAttempt(profile, attempt, "saveEvent")) return current;
     if (claimed) throw new Error("This attempt was not saved. Reload before retrying.");
     const next = validateState(applyEvent(current, profileId, attempt, time));

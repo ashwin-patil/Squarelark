@@ -1,4 +1,5 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { celebrationsFor } from "../../src/celebrations";
 import { starsFor, type LearningState } from "../../src/learning";
 import { openPractice } from "../fixtures/navigation";
 import { beforePrizeReceipts, readProgress, seedProgress } from "../fixtures/progress";
@@ -137,3 +138,101 @@ test("SQ-15 AC-02: a verified revisit pays exactly one persisted recall bonus", 
   expect(profile.history.find(e => e.id === bonus[0].eventId)?.starEvidence).toEqual({ recallOf: "miss" });
   expect(profile.history.at(-1)?.starEvidence).toBeUndefined();
 });
+
+test("SQ-15 AC-02: Read latest and retry save the original solve without stale recall", async ({ page }) => {
+  let state = play(explorer(), "move-bishop-02", visit, { id: "miss", outcome: "bad-trace" });
+  state = play(play(state, "knight-01"), "knight-02");
+  await open(page, state);
+  await openPractice(page, "Explore worlds");
+  await page.getByRole("button", { name: /Straight & Diagonal Kingdom/ }).click();
+  await page.getByRole("button", { name: /A different diagonal/ }).click();
+  for (const name of ["b6", "c5", "d4", "e3", "f2"]) await square(page, name).click();
+
+  const saved = await page.evaluate(readProgress);
+  const changed = play(saved, "move-bishop-02", visit, { id: "newer-miss", outcome: "bad-trace" });
+  await page.evaluate(seedProgress, { ...changed, revision: saved.revision + 1 });
+  await button(page, "Check path").click();
+  await expect(button(page, "Retry saving this action")).toBeVisible();
+  await button(page, "Read latest saved progress").click();
+  await page.clock.setFixedTime(new Date("2028-03-02T12:00:00Z"));
+  await button(page, "Retry saving this action").click();
+  await expect(updates(page)).toContainText("+10 Lark Stars");
+  await expect(updates(page)).not.toContainText("recall bonus");
+  const profile = (await page.evaluate(readProgress)).profiles[0];
+  const solves = profile.history.filter(e => e.activityId === "move-bishop-04");
+  expect(solves).toHaveLength(1);
+  expect(solves[0].timestamp).toBe(`${today}T12:00:00.000Z`);
+  expect(solves[0].starEvidence).toBeUndefined();
+});
+
+for (const player of ["movement", "notation", "journey"] as const) {
+  test(`SQ-15 AC-03: ${player} Done leaves during a pending sticker acknowledgement`, async ({ page }) => {
+    if (player === "notation") {
+      await open(page);
+      await openPractice(page, "Read the Move");
+      await button(page, "Continue: A pawn called e4").click();
+      await square(page, "e2").click();
+      await square(page, "e4").click();
+    } else if (player === "movement") {
+      await open(page, play(play(explorer(), "piece-01"), "square-01"));
+      await page.locator("summary").filter({ hasText: "The Knight Trail" }).click();
+      await page.getByTestId("continue-knight-trail").click();
+      await square(page, "d4").click();
+      await square(page, "e6").click();
+    } else {
+      await open(page);
+      await page.getByTestId("continue-journey").click();
+      await button(page, "Pawn").click();
+    }
+    await expect(updates(page)).toContainText("New daily sticker");
+    const close = button(page, "Close sticker");
+    await page.evaluate(() => {
+      const { put } = IDBObjectStore.prototype;
+      IDBObjectStore.prototype.put = function () {
+        IDBObjectStore.prototype.put = put;
+        throw new DOMException("Test sticker write failure", "QuotaExceededError");
+      };
+    });
+    await close.click();
+    await expect(page.getByText(/Change not saved.*Test sticker write failure/)).toBeVisible();
+    await expect(page.getByText(/Could not mark this sticker viewed/)).toBeVisible();
+    await expect(close).toBeEnabled();
+    await page.evaluate(() => {
+      const { open } = IDBFactory.prototype;
+      IDBFactory.prototype.open = function (...args) {
+        IDBFactory.prototype.open = open;
+        const request = open.apply(this, args);
+        const ready = new Promise<void>(resolve => {
+          window.addEventListener("release-sticker-write", () => resolve(), { once: true });
+        });
+        Object.defineProperty(request, "onsuccess", {
+          set(callback: (event: Event) => void) {
+            request.addEventListener("success", event => { void ready.then(() => callback(event)); }, { once: true });
+          },
+        });
+        return request;
+      };
+    });
+    await close.click();
+    await expect(close).toBeDisabled();
+    try {
+      const done = button(page, "Done for now");
+      await expect(done).toBeEnabled();
+      await done.press("Enter");
+      await expect(close).toHaveCount(0);
+      if (player === "journey") {
+        await expect(button(page, "Pawn parcel path, Current stop, recommended next")).toBeVisible();
+      }
+    } finally {
+      await page.evaluate(() => window.dispatchEvent(new Event("release-sticker-write")));
+    }
+    await expect.poll(async () => {
+      const profile = (await page.evaluate(readProgress)).profiles[0];
+      const sticker = celebrationsFor(profile).dailyPrizes.find(prize => prize.localDate === today);
+      return !!sticker && profile.viewedPrizeIds.includes(sticker.id);
+    }).toBe(true);
+    if (player === "journey") {
+      await expect.poll(async () => (await page.evaluate(readProgress)).profiles[0].journey.outingProgress).toBe(0);
+    }
+  });
+}

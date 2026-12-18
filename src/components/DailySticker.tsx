@@ -30,6 +30,7 @@ export function DailySticker({ prize, viewed = false, openOnArrival = false, onV
   const [opened, setOpened] = useState(openOnArrival);
   const [dismissed, setDismissed] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   const heading = useRef<HTMLParagraphElement>(null);
   const moveFocus = useRef(false);
   useEffect(() => {
@@ -49,10 +50,13 @@ export function DailySticker({ prize, viewed = false, openOnArrival = false, onV
     <div><p tabIndex={-1} ref={heading}><strong>{names[prize.cosmeticId]}</strong> · <time dateTime={prize.localDate}>{prize.localDate}</time></p>
       {viewed || dismissed ? <small>In your sticker book</small>
         : <><p className="play-note">You can leave anytime. Your sticker will be here.</p>
+          {saveFailed && <p role="status">Could not mark this sticker viewed. Try closing it again, or leave it in your sticker book.</p>}
           <button type="button" className="secondary" disabled={saving} onClick={async () => {
             setSaving(true);
+            setSaveFailed(false);
             try {
               if (await onViewed()) { moveFocus.current = true; setDismissed(true); }
+              else setSaveFailed(true);
             } finally { setSaving(false); }
           }}>Close sticker</button></>}
     </div>
