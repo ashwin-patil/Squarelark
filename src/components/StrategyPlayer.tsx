@@ -88,7 +88,7 @@ export default function StrategyPlayer({ mission, trail, backLabel, nextLabel = 
       if (!saved) { setPending(action); return; }
       setPending(undefined);
       setAccepted(saved);
-      setHelp(action.event.assistance);
+      if (action.result.outcome === "wrong-answer" && help === "independent") setHelp("hinted");
       setFeedback(action.result);
     } finally { busy.current = false; setSaving(false); }
   }
@@ -96,9 +96,7 @@ export default function StrategyPlayer({ mission, trail, backLabel, nextLabel = 
   function answer() {
     if (choice === undefined || busy.current || pending) return;
     const result = strategyResult(mission, choice);
-    // The miss reveals the other answer. Save its help with the attempt, before showing feedback.
-    const assistance = result.outcome === "wrong-answer" && help === "independent" ? "hinted" : help;
-    void submit({ result, event: { id: crypto.randomUUID(), now: new Date(), outcome: result.outcome, assistance } });
+    void submit({ result, event: { id: crypto.randomUUID(), now: new Date(), outcome: result.outcome, assistance: help } });
   }
 
   return <section className="activity board-activity">

@@ -6,7 +6,7 @@ import { classicStops, journeyStops } from "../../src/journey";
 import { exportBackup, importBackup, retainHelp } from "../../src/learning";
 import { recallFor } from "../../src/recall";
 import { strategyResult } from "../../src/strategy";
-import { explorer, play, returning } from "../fixtures/recall";
+import { explorer, play, returning, visit } from "../fixtures/recall";
 
 it("SQ-23 AC-02: each comparison points to its own unguided layout and stays outside Journey and Daily", () => {
   const boards = catalog.filter(m => m.kind === "strategy");
@@ -54,4 +54,33 @@ it("SQ-23 AC-02: the due helper board only awards independent credit for a move 
   expect(miss.stars.awards.filter(award => award.subject === `${board.id}@1`)).toEqual([]);
   expect(solve.completed[board.id]).toBe("independent");
   expect(solve.stars.awards.filter(award => award.subject === `${board.id}@1`).map(award => award.reason)).toEqual(["completion", "independent"]);
+});
+
+it("SQ-23 AC-02: an unaided strategy miss schedules a spaced retry and retains the revealed hint separately", () => {
+  const board = "strategy-knight-room-apply";
+  const miss = { id: "strategy-miss", outcome: "wrong-answer" } as const;
+  const state = explorer();
+  const missed = play(state, board, visit, miss);
+  const id = missed.activeId!;
+  const [outside, otherOutside] = ["rook-01", "bishop-01"];
+  const once = play(missed, outside);
+  const spaced = play(once, otherOutside);
+  expect(recallFor(once.profiles[0], visit).queue).toEqual([]);
+  expect(recallFor(spaced.profiles[0], visit).queue).toMatchObject([
+    { activityId: board, reason: { kind: "retry", eventId: miss.id } },
+  ]);
+  expect(missed.profiles[0].history).toMatchObject([{ id: miss.id, assistance: "independent", diagnostic: "wrong-answer" }]);
+  expect(missed.profiles[0].pendingHelp[board]).toBe("hinted");
+  expect(missed.profiles[0].stars.helpRequests).toMatchObject([{ after: 1, activityId: board, assistance: "hinted" }]);
+
+  const restored = importBackup(exportBackup(spaced), spaced.revision);
+  const solved = play(restored, board);
+  expect(solved.profiles[0].history.at(-1)).toMatchObject({ assistance: "hinted", diagnostic: "solved" });
+  expect(solved.profiles[0].stars.awards.filter(award => award.subject === `${board}@1`).map(award => award.reason)).toEqual(["completion"]);
+  expect(play(solved, board, visit, miss).profiles[0]).toEqual(solved.profiles[0]);
+  const previouslyShown = retainHelp(state, id, board, "demonstrated");
+  const stronger = play(previouslyShown, board, visit, miss).profiles[0];
+  expect(stronger.history.at(-1)?.assistance).toBe("demonstrated");
+  expect(stronger.pendingHelp[board]).toBe("demonstrated");
+  expect(stronger.stars.helpRequests).toEqual(previouslyShown.profiles[0].stars.helpRequests);
 });

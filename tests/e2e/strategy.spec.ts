@@ -131,7 +131,9 @@ test("SQ-23 AC-02: a failed clue write reveals nothing; a retried miss stays ass
   const id = await page.locator("body").getAttribute("data-failed-id");
   await button(page, "Retry saving this action").tap();
   await expect(page.getByText(/Choose the other plan/)).toBeVisible();
-  expect((await page.evaluate(readProgress)).profiles[0].history).toMatchObject([{ id, diagnostic: "wrong-answer", assistance: "hinted" }]);
+  const [missed] = (await page.evaluate(readProgress)).profiles;
+  expect(missed.history).toMatchObject([{ id, diagnostic: "wrong-answer", assistance: "independent" }]);
+  expect(missed.pendingHelp["strategy-knight-room-apply"]).toBe("hinted");
   await button(page, "Back to worlds").tap();
   await world(page, "Thinking Island");
   await button(page, "Watch the middle Explore").tap();
@@ -140,7 +142,7 @@ test("SQ-23 AC-02: a failed clue write reveals nothing; a retried miss stays ass
   await expect(success(page)).toBeVisible();
   const [learner] = (await page.evaluate(readProgress)).profiles;
   expect(learner.history).toMatchObject([
-    { id, diagnostic: "wrong-answer", assistance: "hinted" },
+    { id, diagnostic: "wrong-answer", assistance: "independent" },
     { diagnostic: "solved", assistance: "hinted" },
   ]);
   expect(learner.stars.awards.filter(award => award.subject === "strategy-knight-room-apply@1").map(award => award.reason)).toEqual(["completion"]);

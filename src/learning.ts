@@ -390,16 +390,24 @@ export function retainHelp(state: LearningState, id: string, activityId: string,
     if (turn && !("day" in turn) && !isCurrentPracticeTurn(p.practice, turn, activityId)) {
       throw new Error("This Practice set has changed. Return to Practice.");
     }
-    const set = turn && "day" in turn ? currentPuzzle(p, activityId, turn, turn.resetId) : undefined;
-    const help = strongestHelp(p.pendingHelp[activityId], mode, set?.pendingHelp);
-    const next = { ...p, pendingHelp: { ...p.pendingHelp, [activityId]: help } };
-    if (set) next.puzzles = { ...p.puzzles, [set.localDate]: { ...set, pendingHelp: help === "independent" ? undefined : help } };
-    if (mode === "independent") return next;
-    const helpRequests = [...(p.stars.helpRequests ?? [])];
-    helpRequests.push({ after: p.history.length, activityId, contentVersion: 1, localDate: localDate(), assistance: mode,
-      ...(turn && "day" in turn ? { puzzle: { day: turn.day, position: turn.position } } : {}) });
-    return { ...next, stars: { ...p.stars, helpRequests } };
+    const puzzle = turn && "day" in turn
+      ? { set: currentPuzzle(p, activityId, turn, turn.resetId), position: turn.position }
+      : undefined;
+    return withRetainedHelp(p, activityId, mode, localDate(), puzzle);
   });
+}
+
+function withRetainedHelp(p: Learner, activityId: string, mode: Assistance, day: string,
+  puzzle?: { set: DailyPuzzleSet; position: PuzzleProvenance["position"] }): Learner {
+  const set = puzzle?.set;
+  const help = strongestHelp(p.pendingHelp[activityId], mode, set?.pendingHelp);
+  const next = { ...p, pendingHelp: { ...p.pendingHelp, [activityId]: help } };
+  if (set) next.puzzles = { ...p.puzzles, [set.localDate]: { ...set, pendingHelp: help === "independent" ? undefined : help } };
+  if (mode === "independent") return next;
+  const helpRequests = [...(p.stars.helpRequests ?? [])];
+  helpRequests.push({ after: p.history.length, activityId, contentVersion: 1, localDate: day, assistance: mode,
+    ...(puzzle ? { puzzle: { day: puzzle.set.localDate, position: puzzle.position } } : {}) });
+  return { ...next, stars: { ...p.stars, helpRequests } };
 }
 export function introduce(state: LearningState, id: string, introduced: Kind[]) {
   return updateProfile(state, id, p => ({ ...p, introduced: [...new Set([...p.introduced, ...introduced])] }));
@@ -589,7 +597,11 @@ function applyEvent(state: LearningState, profileId: string, input: RecordInput,
         : p.journey,
       vision: input.visionRoundId && input.outcome === "completed" && round ? { ...p.vision, round: { ...round, cursor: round.cursor + 1 } } : p.vision,
     }, event.timestamp);
-    return { ...next, stars: { ...next.stars, awards: earnedStars(next) } };
+    const recorded = { ...next, stars: { ...next.stars, awards: earnedStars(next) } };
+    // Strategy feedback reveals the other answer only after this miss saves.
+    return mission.kind === "strategy" && input.outcome === "wrong-answer" && effectiveHelp === "independent"
+      ? withRetainedHelp(recorded, mission.id, "hinted", time.localDate)
+      : recorded;
   });
 }
 function upgradePrizeReceipts(input: unknown): LearningState {
