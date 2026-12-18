@@ -2,6 +2,7 @@ import { z } from "zod";
 import { curriculum, isLabRevisit } from "./curriculumMap";
 import { dailyCatalog, visionRoundIds, visionRoundSize } from "./engine";
 import type { Learner, LearningEvent } from "./learning";
+import { visionLab } from "./visionLab";
 
 const intervals = [1, 3, 7, 14, 30];
 const dailyIds = new Set(dailyCatalog.map(mission => mission.id));
@@ -151,6 +152,10 @@ function nextVisionTarget({ round }: Learner["vision"]) {
   return visionRoundIds(round ? round.index + 1 : 0)[0];
 }
 
+function canRecommendLabBoard(item: Exercise, exposed: boolean, independent: Attempts["independent"]) {
+  return item.mode !== "lab" || item.variant.kind !== "transfer" || exposed || independent.has(key(item.variant.from));
+}
+
 function nextExercise(conceptId: string, last: LearningEvent, seen: Map<string, number>,
   independent: Attempts["independent"], profile: Learner) {
   const previous = curriculum.lookup(last);
@@ -170,8 +175,7 @@ function nextExercise(conceptId: string, last: LearningEvent, seen: Map<string, 
       (item.mode === "world" || item.mode === "round" && item.activityId === nextVisionTarget(profile.vision) ||
         item.mode === "lab" && isLabRevisit(previous, item)))
     .map(item => ({ ...item, selection: selectionFor(item), seenAt: seen.get(key(item)) ?? -1 }))
-    .filter(item => item.mode !== "lab" || item.variant.kind !== "transfer" ||
-      !item.selection.startsWith("unseen-") || independent.has(key(item.variant.from)))
+    .filter(item => canRecommendLabBoard(item, !item.selection.startsWith("unseen-"), independent))
     .sort((a, b) => preference.indexOf(a.selection) - preference.indexOf(b.selection) || a.seenAt - b.seenAt);
   const choice = candidates[0];
   if (!choice) throw new Error(`No recall exercise for ${conceptId}`);
@@ -198,6 +202,24 @@ export function recallFor(profile: Learner, clock: Clock) {
 }
 
 export function recallWithEvidence(profile: Learner, clock: Clock) {
+  const { concepts, queue, independentEvents } = projectRecall(profile, clock);
+  return { concepts, queue, independentEvents };
+}
+
+export function visionLabRecommendation(profile: Learner, clock: Clock) {
+  const { queue, seen, independent } = projectRecall(profile, clock);
+  const revisit = queue.find(item => curriculum.lookup(item).mode === "lab");
+  if (revisit) return { kind: "revisit", activityId: revisit.activityId } as const;
+  const next = visionLab.find(({ id: activityId }) => {
+    if (Object.hasOwn(profile.completed, activityId)) return false;
+    const item = curriculum.lookup({ activityId, contentVersion: 1 });
+    const exposed = seen.has(key(item)) || (profile.pendingHelp[activityId] ?? "independent") !== "independent";
+    return canRecommendLabBoard(item, exposed, independent);
+  });
+  if (next) return { kind: "next", activityId: next.id } as const;
+}
+
+function projectRecall(profile: Learner, clock: Clock) {
   clockSchema.parse(clock);
   const groups = dailyGroups(profile);
   const tracks = new Map<string, Track>();
@@ -265,5 +287,5 @@ export function recallWithEvidence(profile: Learner, clock: Clock) {
       ...nextExercise(conceptId, source, seen, attempts.independent, profile),
     }];
   });
-  return { concepts, queue, independentEvents: attempts.independentEvents };
+  return { concepts, queue, seen, independent: attempts.independent, independentEvents: attempts.independentEvents };
 }

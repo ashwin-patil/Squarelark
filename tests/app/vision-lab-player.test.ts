@@ -2,13 +2,13 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import CaregiverSkills from "../../src/components/CaregiverSkills";
-import { VisionLabBoard, VisionLabPlayer } from "../../src/components/VisionLabPlayer";
+import { VisionLabBoard, VisionLabLobby, VisionLabPlayer } from "../../src/components/VisionLabPlayer";
 import { missionById } from "../../src/engine";
 import { visionLab, type VisionCard } from "../../src/visionLab";
 import {
   beginVisionLab, evaluateVisionLab, visionLabView, visionLabTransition,
 } from "../../src/visionLabPlay";
-import { explorer, play, returning } from "../fixtures/recall";
+import { explorer, play, returning, visit } from "../fixtures/recall";
 
 const card = (suffix: string) => {
   const found = visionLab.find(candidate => candidate.id === `vision-lab-${suffix}`);
@@ -23,6 +23,26 @@ const preview = (card: VisionCard, state: ReturnType<typeof beginVisionLab>) => 
 ));
 
 describe("SQ-18 AC-02: isolated Vision Lab player", () => {
+  it("keeps unseen transfer boards manually available but does not suggest them after a hint or quick correction", () => {
+    const pair = card("rebuild-02"), target = card("rebuild-03");
+    const start = play(explorer(), rookCard.id);
+    const lobby = (state: typeof start, clock = visit) => {
+      const profile = state.profiles[0];
+      const props = { profile, clock,
+        onStart: () => undefined, onBack: () => undefined };
+      return renderToStaticMarkup(createElement(VisionLabLobby, props));
+    };
+    const missed = play(start, pair.id, visit, { outcome: "wrong-answer" });
+    const helped = play(start, pair.id, visit, { assistance: "hinted" });
+    for (const state of [play(missed, pair.id), helped]) {
+      const html = lobby(state);
+      expect(html).toContain(`Try next: ${card("change-01").title}`);
+      expect(html).toContain(`<strong>${target.title}</strong><span>Try a new board</span>`);
+    }
+    expect(lobby(play(start, pair.id))).toContain(`Try next: ${target.title}`);
+    expect(lobby(helped, returning)).toContain(`Revisit: ${rookCard.title}`);
+  });
+
   it("shows readable caregiver labels for all six Lab concepts", () => {
     const state = ["rebuild", "change", "pattern", "ghost", "defender", "safe"]
       .reduce((current, family) => play(current, `vision-lab-${family}-01`), explorer());

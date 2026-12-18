@@ -4,7 +4,9 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { Mission, Position } from "../engine";
 import { boardSquares, isDark } from "../game";
 import { pieceNames, type Piece } from "../movementGeometry";
+import type { Learner } from "../learning";
 import type { LessonAwards } from "../moveFeedback";
+import { visionLabRecommendation } from "../recall";
 import { visionLab, type VisionCard } from "../visionLab";
 import { beginVisionLab, evaluateVisionLab, strongerVisionHelp, visionLabTransition, visionLabView } from "../visionLabPlay";
 import { Board } from "./board/Board";
@@ -23,20 +25,22 @@ const families = {
   safe: ["Safe square", "Look for threats before you move."],
 } as const;
 
-export function VisionLabLobby({ paused, completed, revisitId, onStart, onBack }: {
-  paused: boolean; completed: Readonly<Record<string, unknown>>; revisitId?: string;
+export function VisionLabLobby({ profile, clock, onStart, onBack }: {
+  profile: Learner; clock?: Parameters<typeof visionLabRecommendation>[1];
   onStart: (card: VisionCard) => void; onBack: () => void;
 }) {
-  const revisit = visionLab.find(card => card.id === revisitId);
-  const next = visionLab.find(card => !completed[card.id]);
+  const { completed, settings: { paused } } = profile;
+  const recommendation = !paused && clock ? visionLabRecommendation(profile, clock) : undefined;
+  const suggested = visionLab.find(card => card.id === recommendation?.activityId);
   return <section className={styles.lobby} aria-label="Chess Vision Lab">
     <button className="text-action" type="button" onClick={onBack}>Back to Vision practice</button>
     <h1 id="page-title" tabIndex={-1}>Chess Vision Lab</h1>
     <p>Look closely, try a board, and stop whenever you like. There is no timer.</p>
     {paused
       ? <p role="status">Play is paused. A grown-up can turn it back on.</p>
-      : revisit ? <button className="primary" type="button" onClick={() => onStart(revisit)}>Revisit: {revisit.title}</button>
-        : next && <button className="primary" type="button" onClick={() => onStart(next)}>Try next: {next.title}</button>}
+      : suggested && <button className="primary" type="button" onClick={() => onStart(suggested)}>
+        {recommendation?.kind === "revisit" ? "Revisit" : "Try next"}: {suggested.title}
+      </button>}
     {Object.entries(families).map(([kind, [name, description]]) => <section key={kind} className="paper">
       <h2>{name}</h2>
       <p>{description}</p>

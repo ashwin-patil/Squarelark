@@ -153,7 +153,7 @@
   },
   {
     "id": "vision-lab-safe-01", "kind": "safe", "stage": "start", "orientation": "white",
-    "title": "Safe square: Leave the row", "instruction": "Move the White rook to a marked square the Black rook cannot attack.",
+    "title": "Safe square: Lantern patrol", "instruction": "Move the White rook to a marked square the Black rook cannot attack.",
     "hint": "Look down the Black rook's row and file.",
     "board": [{"type":"rook","color":"white","square":"b3"},{"type":"rook","color":"black","square":"h3"}],
     "actor":"b3", "choices":["d3","b2","g3"]

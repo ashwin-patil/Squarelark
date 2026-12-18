@@ -18,9 +18,7 @@ import MissionPlayer, { type AttemptEvent, type RecordAcceptance } from "../comp
 import NotationPlayer, { NotationLobby } from "../components/NotationPlayer";
 import PracticePlayground from "../components/PracticePlayground";
 import { VisionLabLobby, VisionLabPlayer } from "../components/VisionLabPlayer";
-import { curriculum } from "../curriculumMap";
 import { currentPracticeTurn, isCurrentPracticeTurn, type PracticeTurn } from "../practice";
-import { recallFor } from "../recall";
 
 type Screen = "profiles" | "today" | "journey" | "practice" | "daily" | "puzzles" | "worlds" | "vision" | "vision-lab" | "notation" | "castle" | "journal" | "grownups" | "lesson";
 type Source = "practice" | "playground" | "journey" | "worlds" | "daily" | "puzzles" | "trail" | "vision" | "parentVision" | "notation" | "vision-lab";
@@ -330,8 +328,6 @@ export default function Home() {
   }
   const lesson = active && screen === "lesson" && outing?.profileId === active.id ? outing : null;
   const viewedPuzzle = puzzleDay ? active?.puzzles?.[puzzleDay] : undefined;
-  const labRevisit = screen === "vision-lab" && active && visit && !active.settings.paused
-    ? recallFor(active, { sessionId: visit, today: localDate() }).queue.find(item => curriculum.lookup(item).mode === "lab") : undefined;
   const journeyNext = active && lesson?.source === "journey" && lesson.journeyPosition !== undefined
     ? stopsFor(active.journey)[lesson.journeyPosition + 1] : undefined;
   const journeyAtEnd = lesson?.source === "journey" && !journeyNext;
@@ -436,7 +432,7 @@ export default function Home() {
             : screen === "vision" ? <Vision profile={active} onStart={() => void startVision()} onParentTarget={target => start(parentVisionMission(target), "parentVision")}
               onLab={() => show("vision-lab")}
               onOrient={side => void orient(side)} onCoordinates={shown => void coordinates(shown)} onToday={() => show("today")} />
-            : screen === "vision-lab" ? <VisionLabLobby paused={active.settings.paused} completed={active.completed} revisitId={labRevisit?.activityId}
+            : screen === "vision-lab" ? <VisionLabLobby profile={active} clock={visit ? { sessionId: visit, today: localDate() } : undefined}
               onStart={card => start(missionById(card.id), "vision-lab")} onBack={() => show("vision")} />
             : screen === "daily" ? <Daily profile={active} onWorlds={() => show("worlds")} onStart={() => {
               const a = active.adventure; if (a && a.cursor < a.missionIds.length) start(missionById(a.missionIds[a.cursor]), "daily");

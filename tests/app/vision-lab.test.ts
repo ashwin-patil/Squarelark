@@ -46,6 +46,7 @@ describe("SQ-18 AC-01: isolated Vision Lab", () => {
     ["vision-lab-rebuild-03", /behind|file/i],
     ["vision-lab-rebuild-04", /shared row|bishop|queen/i],
     ["vision-lab-change-03", /gap|row|bishop/i],
+    ["vision-lab-safe-01", /leave|row|b2/i],
   ] as const)("keeps the gated spatial clue out of the always-visible title for %s", (id, clue) => {
     expect(visionLab.find(card => card.id === id)?.title).toEqual(expect.any(String));
     expect(visionLab.find(card => card.id === id)?.title).not.toMatch(clue);
