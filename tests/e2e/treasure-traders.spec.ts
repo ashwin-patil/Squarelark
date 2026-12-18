@@ -86,6 +86,15 @@ test("SQ-19 AC-02: reveal a legal reply before judging and retry with retained a
     .map(event => [event.diagnostic, event.assistance])).toEqual([["wrong-answer", "independent"], ["solved", "demonstrated"]]);
 });
 
+test("SQ-19 AC-03: the rook hint describes the pile without relying on its layout", async ({ page }) => {
+  await createExplorer(page);
+  await openCard(page, "The tower's pile");
+  await button(page, "Give me a hint").tap();
+  await expect(page.getByText("Look for the pile with five tokens.", { exact: true })).toBeVisible();
+  await button(page, "5 tokens").tap();
+  await expect(heading(page, "Treasure explored!")).toBeFocused();
+});
+
 test("SQ-19 AC-02: token outlines survive forced colors and Listen reads the current result", async ({ page }) => {
   await page.emulateMedia({ forcedColors: "active" });
   await page.addInitScript(() => {

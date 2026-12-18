@@ -11,6 +11,8 @@ Open **Practice → Explore worlds → Treasure Traders**, then look under **Pie
 
 These are approximate values, not scores for pieces and not Lark Stars. A material gain in the illustrated exchange does not mean winning the game or that a capture is safe from every other tactic.
 
+The rook hint points to the pile with five tokens, not to a particular row or arrangement.
+
 ## What the boards show
 
 The lesson shows the starting position with file and rank labels, marks the chosen capture before the learner reveals it, and shows the actual board after the selected legal reply. Choosing a wrong answer lets the learner retry from the starting position. **Listen** reads the current result and retry guidance aloud. Both colors get examples. Static comparisons never pretend to be chess positions; token piles keep visible outlines in forced-color themes.

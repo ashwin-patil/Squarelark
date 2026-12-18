@@ -14,7 +14,7 @@
   {
     "id": "treasure-match-rook", "kind": "match", "guided": false,
     "title": "The tower's pile", "piece": "rook",
-    "instruction": "Which pile usually matches a rook?", "hint": "Look for the row of five tokens."
+    "instruction": "Which pile usually matches a rook?", "hint": "Look for the pile with five tokens."
   },
   {
     "id": "treasure-match-queen", "kind": "match", "guided": false,
