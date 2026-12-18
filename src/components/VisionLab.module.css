@@ -1,0 +1,108 @@
+.lobby,
+.player {
+  display: grid;
+  justify-items: start;
+  gap: .75rem;
+  min-width: 0;
+}
+
+.lobby > section,
+.player > :global(.board-wrap) {
+  width: 100%;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: .65rem;
+}
+
+.orientation {
+  font-weight: 650;
+}
+
+.palette,
+.patterns {
+  display: grid;
+  gap: .65rem;
+  width: min(100%, 34rem);
+}
+
+.pieces {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: .3rem;
+}
+
+.pieces button,
+.patternChoice {
+  border: 2px solid currentColor;
+  background: #fffaf0;
+  color: #234b41;
+  border-radius: .55rem;
+  min-height: 44px;
+}
+
+.pieces button[aria-pressed="true"],
+.patternChoice[aria-pressed="true"] {
+  outline: 2px solid currentColor;
+  outline-offset: -5px;
+  background: #ffe3a2;
+}
+
+.pieces button:focus-visible,
+.patternChoice:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 2px;
+}
+
+.pieces svg {
+  display: block;
+  width: min(100%, 2.15rem);
+  margin: auto;
+}
+
+.reference {
+  width: min(100%, 13rem);
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
+  gap: .45rem;
+}
+
+.patternChoice {
+  padding: .35rem;
+}
+
+.patternDescription {
+  display: block;
+  margin-top: .35rem;
+  font-size: .875rem;
+  line-height: 1.4;
+  text-align: start;
+}
+
+.miniBoard {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  border: 1px solid currentColor;
+  margin-top: .25rem;
+}
+
+.miniBoard > span {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+}
+
+.miniBoard svg {
+  width: 100%;
+  height: 100%;
+}
+
+.light { background: #f5e4bd; }
+.dark { background: #a4bf9e; }
+.black { --piece-fill: #64596e; --piece-line: #261e30; }
+.black svg { filter: drop-shadow(0 0 1px #fffceb); }

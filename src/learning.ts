@@ -99,7 +99,7 @@ export type LearningEvent = z.infer<typeof eventSchema>;
 export type LearningState = z.infer<typeof stateSchema>;
 function supportsPractice(mission: Mission, value: PracticeDiagnostic) {
   switch (mission.kind) {
-    case "piece": case "coordinate": case "danger": case "treasure": return value === "wrong-answer";
+    case "piece": case "coordinate": case "danger": case "treasure": case "vision-lab": return value === "wrong-answer";
     case "movement": return value === (mission.objective === "trace" ? "bad-trace" : "wrong-answer");
     case "notation": return value === "illegal-move" || value === "wrong-answer" || (value === "progress" && notationTopic(mission).stage === "records");
     case "knight": case "rook": case "bishop": case "pawn":
@@ -573,7 +573,8 @@ function applyEvent(state: LearningState, profileId: string, input: RecordInput,
         ? { journeyPosition: input.journeyPosition, journeyRun: p.journey.run } : {}),
       ...(input.visionRoundId ? { vision: { roundId: input.visionRoundId, orientation: p.vision.orientation, mode: "round" as const } }
         : parentVision ? { vision: { orientation: p.vision.orientation, mode: "parent" as const } } : {}) };
-    const introducesKind = !input.puzzle && !isVision(mission.id) && (input.outcome !== "illegal-move" || mission.kind === "notation");
+    const introducesKind = !input.puzzle && !isVision(mission.id) && mission.kind !== "vision-lab" &&
+      (input.outcome !== "illegal-move" || mission.kind === "notation");
     const next = awards({ ...p, pendingHelp, history: [...p.history, event], ...(updatedPuzzles ? { puzzles: updatedPuzzles } : {}),
       introduced: introducesKind ? [...new Set([...p.introduced, mission.kind])] : p.introduced,
       completed: input.outcome === "completed" && !Object.hasOwn(p.completed, mission.id) ? { ...p.completed, [mission.id]: effectiveHelp } : p.completed,

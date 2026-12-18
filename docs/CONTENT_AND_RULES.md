@@ -79,6 +79,26 @@ Acceptance evidence: AC-14 and AC-15 are covered by `tests/app/engine.test.ts` (
 
 The broad diagram-to-practice/mini-game teaching structure is inspired by the publicly described [ChessKid curriculum](https://www.chesskid.com/learn/articles/chesskidcoms-curriculum). All scenarios, targets, wording, code and artwork here are original; no ChessKid lesson text, worksheets or exercises are copied. This is not an affiliation or a validated equivalent curriculum.
 
+## Chess Vision Lab (SQ-18)
+
+Open **Practice → Vision practice → Chess Vision Lab**. The [24 authored boards](../content/vision-lab.json) start with a single piece and build toward short patterns and relationships:
+
+| Game | What to notice |
+|---|---|
+| Camera Owl | Rebuild the same pieces, colors and squares after choosing to hide the board. |
+| Find the Change | Compare before and after to remember where the piece started, whether it moved or went missing. |
+| Pattern Twins | Match a relationship across different squares or a turned board. For a turned pawn pattern, side and direction must match the new position. Every pattern shows written piece names, sides and squares as well as a diagram. |
+| Ghost Moves | Predict a landing square from the piece, its route and the pieces already on the board. |
+| Missing Defender and Safe Square | Place a defender that guards the named piece, or move to a legal destination not attacked after the move. More than one answer can be correct. |
+
+These are small boards for learning a specific rule, not positions from a full game. A black-facing board changes the view, not how Black's pieces move. Nothing hides on a timer. Tap or use the keyboard; written instructions and board descriptions are available without sound. Hints and **Show me** count as help, including on an immediate replay. Unsubmitted placements are not saved.
+
+A due board may appear in the Lab lobby. Lab and Daily Puzzles revisits use the same rule at no higher difficulty: a pawn's diagonal guard does not send the learner to a rook guard. Unseen transfer needs independent evidence on the linked example, and a board already attempted with or without help can count as later recall, not unseen transfer. Lab results stay with the active explorer and do not move the Adventure or the four-marker round, or expose a parent-called target.
+
+- **AC-01:** [Independent answer fixtures](../tests/app/vision-lab.test.ts) cover occupancy, defined changes, equivalent answers, attacks, directional transforms and invalid distractors. [Integration fixtures](../tests/app/vision-lab-integration.test.ts) cover recall, unseen transfer and saved evidence.
+- **AC-02:** [Component tests](../tests/app/vision-lab-player.test.ts) cover phase/privacy and help state. [Browser specs](../tests/e2e/vision-lab.spec.ts) cover keyboard/silent play, help and replay, interruption, pause, offline and profile isolation. Use the originating PR for executed results on its current revision.
+- **AC-03:** Independently review an introductory board and a more demanding board. Observe whether a learner can explain what to look for, choose when to stop looking, tell which way the board faces, and solve the same relation through visual or text controls without relying on speed or color alone. Record the reviewer, full SHA and decision on the originating PR; tests do not establish learning effectiveness.
+
 ## Staged Read the Move curriculum
 
 | Selectable stage | Teaching sections and counts |

@@ -2,9 +2,10 @@ import { z } from "zod";
 import { foundationTopics, pieceTopics } from "./curriculum";
 import {
   catalog, challengeTopics, fluencyCatalog, isFluency, isGuided, isParentVision, isVision, missionById, parentVisionCatalog,
-  pieceTeachingOrder, registeredMissions, treasureMissions, visionCatalog, worldDefinitionFor, type Mission,
+  pieceTeachingOrder, registeredMissions, treasureMissions, visionCatalog, visionLabCatalog, worldDefinitionFor, type Mission,
 } from "./engine";
 import { notationGame, notationTopic, notationTopics } from "./notation";
+import type { VisionCard } from "./visionLab";
 
 const identity = z.strictObject({ activityId: z.string().min(1), contentVersion: z.literal(1) });
 const exercise = identity.extend({
@@ -29,11 +30,29 @@ const transfers = new Map(pieceTeachingOrder.map(piece => [`move-${piece}-04`, {
   kind: "transfer" as const, id: `${piece}-varied-trace`, from: { activityId: `move-${piece}-02`, contentVersion: 1 as const },
 }]));
 
+const labTransfers: Partial<Record<string, string>> = {
+  "vision-lab-rebuild-03": "vision-lab-rebuild-02",
+  "vision-lab-rebuild-04": "vision-lab-rebuild-02",
+  "vision-lab-change-04": "vision-lab-change-02",
+  "vision-lab-pattern-04": "vision-lab-pattern-03",
+  "vision-lab-defender-03": "vision-lab-defender-02",
+  "vision-lab-safe-04": "vision-lab-safe-02",
+};
+
 function describeExercise(m: Mission): Exercise {
   const ref = { activityId: m.id, contentVersion: 1 } as const;
   if (m.kind === "treasure") return m.example.guided
     ? { ...ref, stage: "introduce", difficulty: "introductory", variant: { kind: "guided" } }
     : { ...ref, stage: "fen" in m.example ? "apply" : "practice", difficulty: "standard", variant: { kind: "example" } };
+  if (m.kind === "vision-lab") {
+    const source = labTransfers[m.id];
+    if (source) return { ...ref, stage: "apply", difficulty: "challenge", variant: {
+      kind: "transfer", id: m.id, from: { activityId: source, contentVersion: 1 },
+    } };
+    const stage = m.card.stage === "start" ? "introduce" : m.card.stage === "transfer" ? "apply" : "practice";
+    return { ...ref, stage, difficulty: stage === "introduce" ? "introductory" : stage === "apply" ? "challenge" : "standard",
+      variant: { kind: "example" } };
+  }
   if (isFluency(m)) {
     if (m.stage === "transfer") {
       const source = fluencyCatalog.find(board => board.piece === m.piece && board.stage === "choose");
@@ -64,6 +83,15 @@ function describeExercise(m: Mission): Exercise {
 function group(id: string, prerequisites: string[], missions: Mission[]): Concept {
   return { id, prerequisites, exercises: missions.map(describeExercise) };
 }
+
+const labConcepts = {
+  rebuild: ["vision.memory", ["board.coordinates"]],
+  change: ["vision.changes", ["vision.memory"]],
+  pattern: ["vision.patterns", ["vision.memory"]],
+  ghost: ["vision.move-prediction", ["movement.rook", "movement.bishop", "movement.knight", "movement.pawn"]],
+  defender: ["vision.defenders", ["vision.move-prediction", "interaction.defend"]],
+  safe: ["vision.safe-squares", ["vision.move-prediction", "interaction.danger"]],
+} as const satisfies Record<VisionCard["kind"], readonly [string, readonly string[]]>;
 
 const prerequisites = {
   interaction: {
@@ -115,11 +143,23 @@ export const curriculumPlan: Concept[] = [
     treasureMissions.filter(({ example }) => example.kind === "free-cookie")),
   group("treasure.exchange", ["treasure.safe-capture"],
     treasureMissions.filter(({ example }) => example.kind === "poisoned-cookie" || example.kind === "good-deal")),
+  ...Object.entries(labConcepts).map(([kind, [id, requires]]) => group(id, [...requires],
+    visionLabCatalog.filter(m => m.card.kind === kind))),
 ];
 
 function side(m: Mission): "white" | "black" | "none" {
   if (m.kind === "treasure") {
     return "fen" in m.example ? m.example.fen.split(" ")[1] === "w" ? "white" : "black" : "none";
+  }
+  if (m.kind === "vision-lab") {
+    if (m.card.kind === "defender") return m.card.missing.color;
+    if (m.card.kind === "ghost" || m.card.kind === "safe") {
+      const { actor, board } = m.card;
+      const piece = board.find(piece => piece.square === actor);
+      if (!piece) throw new Error(`Missing Lab actor: ${m.id}`);
+      return piece.color;
+    }
+    return "none";
   }
   if (isFluency(m)) return m.side;
   if (m.kind === "notation") return notationGame(m).turn() === "w" ? "white" : "black";
@@ -131,8 +171,9 @@ function resolveExercise(item: Exercise, id: string, m: Mission) {
   if (isGuided(m) !== (item.variant.kind === "guided")) throw new Error(`Guidance mismatch: ${m.id}`);
   return {
     ...item, conceptId: id, worldId: worldDefinitionFor(m).id, side: side(m),
-    mode: isParentVision(m.id) ? "parent" : isVision(m.id) ? "round" : "world",
-    format: m.kind === "treasure" ? `treasure-${m.example.kind}` : isFluency(m) ? `fluency-${m.task.kind}` : m.kind === "movement" ? m.objective : m.kind,
+    mode: m.kind === "vision-lab" ? "lab" : isParentVision(m.id) ? "parent" : isVision(m.id) ? "round" : "world",
+    format: m.kind === "vision-lab" ? `vision-lab-${m.card.kind}` : m.kind === "treasure" ? `treasure-${m.example.kind}` :
+      isFluency(m) ? `fluency-${m.task.kind}` : m.kind === "movement" ? m.objective : m.kind,
   } as const;
 }
 
@@ -150,6 +191,28 @@ function orderConcepts(concepts: Map<string, Concept>) {
   }
   concepts.forEach(node => visit(node.id));
   return [...ordered];
+}
+
+function labRelation(card: VisionCard) {
+  if (card.kind === "change") return `change-${card.change}`;
+  if (card.kind === "pattern") return `pattern-${card.transform}`;
+  if (card.kind === "defender") return `defender-${card.missing.type}`;
+  if (card.kind === "ghost" || card.kind === "safe") {
+    const { actor, board } = card;
+    return `${card.kind}-${board.find(p => p.square === actor)?.type}`;
+  }
+  return card.kind;
+}
+
+export function isLabRevisit(source: Exercise, candidate: Exercise) {
+  const difficulty = { introductory: 0, standard: 1, challenge: 2 };
+  if (difficulty[candidate.difficulty] > difficulty[source.difficulty]) return false;
+  const previous = missionById(source.activityId), next = missionById(candidate.activityId);
+  return previous.kind === "vision-lab" && next.kind === "vision-lab" && labRelation(previous.card) === labRelation(next.card);
+}
+
+function labPosition(card: VisionCard) {
+  return card.board.map(piece => `${piece.square}:${piece.color}:${piece.type}`).sort().join("|");
 }
 
 export function buildCurriculum(plan: Concept[], available: readonly Mission[] = registeredMissions) {
@@ -187,8 +250,22 @@ export function buildCurriculum(plan: Concept[], available: readonly Mission[] =
     transferIds.add(item.variant.id);
     const source = lookup(item.variant.from);
     const example = missions.get(source.activityId)!, transfer = missions.get(item.activityId)!;
-    if (source.conceptId !== item.conceptId || source.variant.kind !== "example" ||
-        example.kind !== "movement" || transfer.kind !== "movement" || example.piece !== transfer.piece) {
+    if (source.conceptId !== item.conceptId || source.variant.kind !== "example") {
+      throw new Error(`Invalid transfer: ${item.activityId}`);
+    }
+    if (transfer.kind === "vision-lab") {
+      if (example.kind !== "vision-lab" || transfer.card.stage !== "transfer" ||
+          labRelation(example.card) !== labRelation(transfer.card)) {
+        throw new Error(`Invalid transfer: ${item.activityId}`);
+      }
+      const position = labPosition(transfer.card);
+      if (forConcept(item.conceptId).some(other => {
+        const peer = missions.get(other.activityId);
+        return peer?.kind === "vision-lab" && peer.id !== transfer.id && labPosition(peer.card) === position;
+      })) throw new Error(`Repeated transfer board: ${transfer.id}`);
+      continue;
+    }
+    if (example.kind !== "movement" || transfer.kind !== "movement" || example.piece !== transfer.piece) {
       throw new Error(`Invalid transfer: ${item.activityId}`);
     }
     if (isFluency(transfer)) {
