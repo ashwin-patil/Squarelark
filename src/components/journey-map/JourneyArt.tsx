@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 const landmarks = {
+  endgame: <><path d="M3 46 12 18l20 22 18-27 11 33" fill="#749c7b" /><path d="M6 46q13-13 26-5t26 5" fill="#d5b66f" /><path d="M23 35h18l-4-10a7 7 0 1 0-10 0zM21 40h22v-5H21z" fill="#fce8ad" stroke="#765030" /></>,
   playground: <><path d="M7 48h51v-7H7zm25-26v19M12 30l40 6M16 28v8m32-4v8" fill="#d08850" stroke="#794d37" /><path d="M7 25 15 9l8 16m24-1 6-14 7 15" fill="#52926b" /><circle cx="33" cy="15" r="6" fill="#f3bf52" /></>,
   lines: <><path d="M5 46 25 25l12 10 12-18 10 29" fill="#7fa997" /><path d="M16 48V29h5v5h5v-5h5v19m7 0V22h5v5h5v-5h5v26" fill="#cb9367" stroke="#754c3c" /><path d="M16 40h37m-30-2v5m24-12v5" stroke="#754c3c" /></>,
   jumps: <><path d="M4 45q13-8 26-3t29-2m-48 12q14-5 24-2t23-2" fill="none" stroke="#518ea8" strokeWidth="3" /><path d="M12 40q18-20 40 1l-9 5H20z" fill="#e1ae62" /><path d="M24 39h21l-4-10-10 2 7-10-8-7-9 11 2 5 5-1z" fill="#f8e6ab" stroke="#765c48" /><circle cx="30" cy="21" r="1.5" fill="#765c48" /></>,
@@ -41,6 +42,7 @@ const palettes: Record<LandmarkId, readonly [string, string, string, string]> = 
   patterns: ["#e0c3a9", "#c9ab91", "#d7bf96", "#e1cba5"],
   tactics: ["#cdc5db", "#aeadc5", "#c2bfd0", "#d4cdd1"],
   opening: ["#ecd7ad", "#c2cba0", "#dbd49e", "#d9c6a4"],
+  endgame: ["#c5dece", "#9abfa7", "#abc693", "#d9d49b"],
   garden: ["#d1d9a2", "#afc18f", "#c4cc97", "#d7d6a5"],
   paths: ["#c3d6c1", "#abc2ad", "#bbccaa", "#ced5a8"],
 };

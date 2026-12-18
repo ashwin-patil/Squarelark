@@ -35,7 +35,7 @@ export type JourneyCelebration = {
   nextTitle?: string; nextWorld?: string; lengthReached: boolean; outingProgress: number; outingLength: number; complete: boolean;
 };
 type Props = PlayerCallbacks & {
-  mission: Exclude<Mission, { kind: "notation" | "treasure" | "vision-lab" | "defense" | "opening" }>;
+  mission: Exclude<Mission, { kind: "notation" | "treasure" | "vision-lab" | "defense" | "opening" | "endgame" }>;
   trail: string;
   back: string;
   nextLabel?: string;

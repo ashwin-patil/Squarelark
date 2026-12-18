@@ -9,7 +9,7 @@ const square = (page: Page, name: string) => page.getByTestId(`square-${name}`);
 const recommended = (page: Page) => page.getByTestId("continue-adventure");
 const expectedWorlds = [
   "Chess Playground", "Straight & Diagonal Kingdom", "Jumping Island", "Royal Village", "Vision Valley",
-  "Treasure Traders", "Guardian Forest", "King Rescue", "Pattern Academy", "Tactics Mountain", "Opening Academy",
+  "Treasure Traders", "Guardian Forest", "King Rescue", "Pattern Academy", "Tactics Mountain", "Endgame Valley", "Opening Academy",
 ];
 async function createExplorer(page: Page, name: string) {
   await page.getByRole("textbox").fill(name);
@@ -38,8 +38,8 @@ test("all playable worlds expose their full activities without empty future dest
     const activities = page.getByRole("region", { name: `Activities in ${world}` });
     const missions = activities.locator(".mission-link");
     const cards = catalog.filter(m => m.kind !== "notation" && worldFor(m) === world);
+    if (world === "Endgame Valley" || world === "Opening Academy") expect(cards).toHaveLength(18);
     await expect(missions).toHaveCount(cards.length);
-    if (world === "Opening Academy") await expect(missions).toHaveCount(18);
     for (const [name, topics] of challenges[world] ?? []) {
       const group = activities.locator(".atlas-section").filter({ has: page.getByRole("heading", { level: 3, name, exact: true }) });
       await expect(group.getByRole("heading", { level: 4 })).toHaveText(topics);

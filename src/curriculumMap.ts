@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { foundationTopics, pieceTopics } from "./curriculum";
 import { defenseConcept } from "./defense";
+import { endgameConcept } from "./endgame";
 import {
-  catalog, challengeTopics, defenseMissions, fluencyCatalog, isFluency, isGuided, isParentVision, isVision, missionById, parentVisionCatalog,
+  catalog, challengeTopics, defenseMissions, endgameMissions, fluencyCatalog, isFluency, isGuided, isParentVision, isVision, missionById, parentVisionCatalog,
   openingMissions, pieceTeachingOrder, registeredMissions, treasureMissions, visionCatalog, visionLabCatalog, worldDefinitionFor, type Mission,
 } from "./engine";
 import { notationGame, notationTopic, notationTopics } from "./notation";
@@ -107,6 +108,14 @@ const prerequisites = {
     setup: ["board.shade"], principles: ["opening.setup", "movement.pawn", "movement.knight", "movement.bishop"],
     "adapt-to-reply": ["opening.principles"], "mate-defense": ["opening.principles", "tactic.checkmate"],
   },
+  endgame: {
+    "active-king": ["tactic.king-safety", "movement.pawn-race"],
+    "safe-promotion": ["endgame.active-king", "tactic.stalemate"],
+    "ladder-mate": ["movement.rook", "tactic.checkmate"],
+    "queen-and-king": ["movement.queen", "tactic.stalemate", "tactic.checkmate"],
+    opposition: ["endgame.active-king"],
+    "rook-mate": ["endgame.ladder-mate", "endgame.opposition"],
+  } satisfies Record<ReturnType<typeof endgameConcept>, string[]>,
   interaction: {
     attack: ["interaction.danger"], defend: ["interaction.attack"], trade: ["interaction.defend"],
     gambit: ["interaction.attack", "movement.pawn-race"],
@@ -160,6 +169,8 @@ export const curriculumPlan: Concept[] = [
     defenseMissions.filter(m => defenseConcept(m) === "protect-a-piece")),
   group("defense.escape-check", ["defense.protect-a-piece", "tactic.check"], defenseMissions.filter(m => m.goal === "escape")),
   group("defense.castling", ["defense.escape-check", "movement.rook"], defenseMissions.filter(m => m.goal === "castle")),
+  ...Object.entries(prerequisites.endgame).map(([id, requires]) => group(`endgame.${id}`, requires,
+    endgameMissions.filter(m => endgameConcept(m) === id))),
   ...Object.entries(prerequisites.opening).map(([topic, requires]) => group(`opening.${topic}`, requires,
     openingMissions.filter(m => openingRecallTopic(openingCardFor(m.id)) === topic))),
   ...Object.entries(labConcepts).map(([kind, [id, requires]]) => group(id, [...requires],
@@ -171,7 +182,7 @@ function side(m: Mission): "white" | "black" | "none" {
     const card = openingCardFor(m.id);
     return card.kind === "setup" ? "none" : card.side === "w" ? "white" : "black";
   }
-  if (m.kind === "defense") return m.fen.split(" ")[1] === "w" ? "white" : "black";
+  if (m.kind === "defense" || m.kind === "endgame") return m.fen.split(" ")[1] === "w" ? "white" : "black";
   if (m.kind === "treasure") {
     return "fen" in m.example ? m.example.fen.split(" ")[1] === "w" ? "white" : "black" : "none";
   }
@@ -196,7 +207,7 @@ function resolveExercise(item: Exercise, id: string, m: Mission) {
   return {
     ...item, conceptId: id, worldId: worldDefinitionFor(m).id, side: side(m),
     mode: m.kind === "vision-lab" ? "lab" : isParentVision(m.id) ? "parent" : isVision(m.id) ? "round" : "world",
-    format: m.kind === "defense" ? `defense-${m.goal}` :
+    format: m.kind === "defense" || m.kind === "endgame" ? `${m.kind}-${m.goal}` :
       m.kind === "opening" ? `opening-${openingCardFor(m.id).kind}` :
       m.kind === "vision-lab" ? `vision-lab-${m.card.kind}` : m.kind === "treasure" ? `treasure-${m.example.kind}` :
       isFluency(m) ? `fluency-${m.task.kind}` : m.kind === "movement" ? m.objective : m.kind,

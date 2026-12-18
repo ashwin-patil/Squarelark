@@ -103,7 +103,8 @@ test("AC-02 ordered route, bridge, reduced motion and keyboard return preserve t
   await region.locator("summary").filter({ hasText: "World landmarks" }).press("Enter");
   await expect(region.getByText("Pattern Academy", { exact: true })).toBeVisible();
   await expect(region.getByText("Opening Academy", { exact: true })).toBeVisible();
-  await expect(region.getByText("Endgame Valley", { exact: true })).toHaveCount(0);
+  await expect(region.getByText("Endgame Valley", { exact: true })).toBeVisible();
+  await expect(region.getByText("Thinking Island", { exact: true })).toHaveCount(0);
 
   await button(page, "All stops").press("Enter");
   await expect(region.getByRole("heading", { name: `All ${journeyStops.length} stops` })).toBeFocused();

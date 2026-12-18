@@ -19,6 +19,7 @@ import MissionPlayer, { type AttemptEvent, type RecordAcceptance } from "../comp
 import TreasureTradersPlayer from "../components/TreasureTradersPlayer";
 import DefensePlayer from "../components/DefensePlayer";
 import OpeningAcademyPlayer from "../components/OpeningAcademyPlayer";
+import EndgamePlayer from "../components/EndgamePlayer";
 import NotationPlayer, { NotationLobby } from "../components/NotationPlayer";
 import PracticePlayground from "../components/PracticePlayground";
 import { VisionLabLobby, VisionLabPlayer } from "../components/VisionLabPlayer";
@@ -451,6 +452,12 @@ export default function Home() {
             onDoneForNow={() => void doneForNow(lesson)} onReplayJourney={() => void replayTheJourney()} onExplore={() => show("worlds")} />
             : lesson.mission.kind === "opening" ? <OpeningAcademyPlayer key={lesson.key} mission={lesson.mission}
               card={openingCardFor(lesson.mission.id)} trail={lesson.title} replayAllowed={!lesson.practice}
+              initialHelp={active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
+              onPrizeViewed={(id, resetId) => acknowledgePrize(lesson.profileId, id, resetId)}
+              onBack={() => show(lesson.practice ? "practice" : "worlds")}
+              backLabel={lesson.practice ? "Back to Practice Playground" : "Back to worlds"}
+              onRecord={event => record(lesson, event)} onNext={() => continueOuting(lesson)} />
+            : lesson.mission.kind === "endgame" ? <EndgamePlayer key={lesson.key} mission={lesson.mission} trail={lesson.title}
               initialHelp={active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
               onPrizeViewed={(id, resetId) => acknowledgePrize(lesson.profileId, id, resetId)}
               onBack={() => show(lesson.practice ? "practice" : "worlds")}
