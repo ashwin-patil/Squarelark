@@ -286,7 +286,7 @@ test("SQ-15 AC-03: a failed sticker acknowledgement stays visible after Journey 
   const saved = (await page.evaluate(readProgress)).profiles[0];
   expect(saved.journey.outingProgress).toBe(0);
   expect(celebrationsFor(saved).unviewedPrizes).toHaveLength(1);
-  await expect(page.getByRole("alert")).toContainText("Test sticker write failure");
+  await expect(page.getByRole("alert").filter({ hasText: "Sticker change not saved." })).toContainText("Test sticker write failure");
   await treasure(page);
   await button(page, `Open sticker earned ${today}`).click();
   await close.click();
