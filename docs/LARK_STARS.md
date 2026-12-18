@@ -1,6 +1,6 @@
 # Lark Stars and explorer ranks
 
-Stars celebrate participation. They never buy access, measure ability, change a recommendation or expire after a break. Each explorer has a separate record. These rules need **human review before exposure**; this change adds no reward screen.
+Stars celebrate participation. They never buy access, measure ability, change a recommendation or expire after a break. Each explorer has a separate record. Treasure shows today's and lifetime Stars and progress to the next rank. Lessons show only newly saved awards. The child-facing presentation needs **human review before exposure**.
 
 ## What earns stars?
 
@@ -37,7 +37,9 @@ Retain the original `now` Date object for an attempt (or the same input object w
 
 [Daily Puzzles](DAILY_PUZZLES.md) already supplies `input.puzzle` with the pinned selection day and zero-based position. Its three validated solves earn 15 once for that selection day, counted on the final solve's actual local date. Two different sets can finish on the same date. All three solves must be post-upgrade; a set opened but not started before upgrade can still qualify. Do not supply a second `dailySet` tag. A retry must match the original puzzle, board, visit and outcome.
 
-The following optional `input.starEvidence` fields are hooks for other producers, **not** automatic claims from ordinary play:
+Live lesson saves opt in with `saveEvent(current, profileId, input, { earnRecall: true })`. The producer selects a qualifying miss using the same evidence rules as restore validation, not a recommendation. A retry preserves the original proof or decision not to claim; it cannot claim a different miss. Unscored replay and temporary play do not opt in.
+
+The following optional `input.starEvidence` fields are validated evidence, not instructions to award a bonus:
 
 - `recallOf: missEventId` on a solved independent return. Name the latest relevant attempt in the same concept: an independent `wrong-answer`, `bad-trace`, `illegal-move` or `unsolved` since upgrade. Ignore `progress` and parent targets. Require two distinct solves outside the concept since that miss, or a different session on a later local date. No visible piece matching, parent target or same-board help on the return date. This narrower bonus does not change the [recall queue](SPACED_RECALL.md). A suggestion alone is not proof.
 - `dailySet: { day, position }` on each of three distinct world solves, in order `1`, `2`, `3`. For this standalone hook, `day` is the first solve's captured `YYYY-MM-DD`; keep it across pauses, midnight and timezone changes. The third solve earns the bonus on its actual completion date. Both contracts share the same once-per-day bonus identity. Do not tag pinned Daily Puzzles, ordinary replays, Practice Playground sets, journey stops, Vision or the existing four/five-stop Daily adventure.
@@ -56,10 +58,24 @@ New Daily Puzzles sets record the history boundary at which they were opened, an
 
 Post-upgrade attempts cannot drop recorded help on a board until its completion, even across sessions or detours. Older saves without `helpRequests` retain pending strength, but cannot establish the date of an unrecorded request. Classified attempts and helped completions before upgrade still rule out same-board recall on their recorded day. Unclassified legacy practice alone cannot establish help. New badges must include the first qualifying sequence of independent evidence in order; omitting a badge and its stars together or moving both to a later replay is invalid. Historical badge links retain their earlier validation rules.
 
-## Acceptance evidence
+## Stickers and practice days
+
+[Celebrations](../src/celebrations.ts) project one predetermined sticker per recorded local day from the first qualifying child solve, helped or independent. Practice days and the best consecutive run are derived from child practice, not parent Vision or merely opening the app. Neither uses the Stars ledger or creates another award ledger.
+
+`savePrizeViewed` is a revision-checked acknowledgement of an earned sticker for one explorer. Closing an open sticker acknowledges it; leaving a lesson, opening Treasure or restoring a backup does not. A failed write leaves it available. A stale callback after reset or replacement cannot mark the new explorer's prize viewed. Backups preserve earned history and viewed markers. Older profiles without `viewedPrizeIds` fill the sticker book from dated solves with those stickers already marked viewed; an explicit empty array preserves genuinely unviewed prizes.
+
+## SQ-14 acceptance evidence
 
 | ID | Evidence |
 |---|---|
 | AC-01 | [Star identity tests](../tests/app/stars.test.ts): rank boundaries, stacking, help, replays and bonus proofs. [Learning tests](../tests/app/learning.test.ts): diagnostics, guided work and old practice pairs. |
 | AC-02 | [Saved reward tests](../tests/app/stars.test.ts): IndexedDB failure, retry, stale revision, reload, clock and timezone changes, isolation, reset, restore and invalid credit. [Compatibility tests](../tests/app/learning.test.ts) and [browser journey](../tests/e2e/journey.spec.ts): preserved routes and saved history. |
 | AC-03 | [Participation versus readiness](../tests/app/stars.test.ts) compares identical histories with and without stars. [Badge tests](../tests/app/learning.test.ts) retain the independent evidence thresholds. **Needs human review:** can a caregiver explain help, later independence, replay limits and why a rank is not mastery? Record decision and revision on the PR before exposing these rules. |
+
+## SQ-15 acceptance evidence
+
+| ID | Evidence |
+|---|---|
+| AC-01 | [Celebrations](../tests/app/celebrations.test.ts) covers helped and first solves, saved dates, midnight, repeat solves and breaks. [Learning storage](../tests/app/learning.test.ts) covers failed writes, duplicate acknowledgement, interruption, migration, restore, reset and explorer isolation. |
+| AC-02 | [Reward projection](../tests/app/reward-progress.test.ts), [Stars persistence](../tests/app/stars.test.ts) and [browser checks](../tests/e2e/rewards.spec.ts) cover actual committed changes, one Daily Puzzles and recall bonus each, rank, separate world progress and unchanged badge evidence. Browser attachments: `treasure-trophies-rank-worlds-and-stickers`, `accepted-daily-puzzle-bonus`, `accepted-recall-bonus`. |
+| AC-03 | [Browser checks](../tests/e2e/rewards.spec.ts) cover offline play, keyboard Done, static rewards and recovery of an interrupted sticker. Browser attachment: `saved-success-with-static-sticker`. **Needs human review:** check that trophies, mastery and participation are distinguishable and that a child can stop without pressure. |

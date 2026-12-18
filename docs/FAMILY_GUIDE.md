@@ -14,7 +14,7 @@
 | **Start small** | In **Adventure**, tap **Play** or **Continue**. The **Journey map** shows where you are. Find other worlds and Vision under **Practice**. |
 | **Notice, then try** | Read or listen to the instruction. Tap a square, or use arrow keys and Enter. |
 | **Ask for help** | Use a hint or demonstration. Help is part of learning, not a mistake. |
-| **Look back** | Open **Treasure** to see your keepsakes or visit the **Practice journal**. Try a familiar activity again when you want. |
+| **Look back** | Open **Treasure** for trophies, badge evidence, Stars and the sticker book, or visit the **Practice journal**. Try a familiar activity again when you want. |
 | **Take a break** | Finish a stop or leave and return. Earned practice milestones do not disappear. |
 
 **Practice Playground:** Under **Practice**, choose **Quick Play** or **Big Adventure** for an optional set. The times (about 5 or 10 minutes) are estimates and vary by learner; there is no timer, and smaller sets can finish sooner. A suggestion can revisit a concept after difficulty or bring back a skill for recall. A new explorer gets a gentle starter, not a judgment. A child can pick a favorite world, piece or skill instead.
@@ -70,6 +70,8 @@ Choose **Practice → Daily Puzzles** for three short boards at your own pace. T
 **Mastery badges:** require at least three distinct independent completions across two sessions for the relevant skill; combined badges also require both constituent skills. Open a badge's journal evidence to see what supports it. A badge is a curriculum milestone, not a rating or formal assessment.
 
 **Skill readiness:** Open **Grown-ups** for the selected explorer. **Recent skill examples** separates work with support, completions that did not count as independent recall (such as a quick correction), independent work, and remembering after a gap. Older records may not say enough; an empty history is not a judgment. Lark Stars are rewards, not evidence of readiness. Practice days show participation; badges are separate milestones. None of these is a competitive rank or clinical score.
+
+**Take breaks freely:** A first solve on a local day adds one sticker, even with a hint. Stickers can wait in Treasure, and the best run of consecutive practice days stays on display even after a break. Try asking “What did you discover?” rather than asking a child to play to keep a streak.
 
 **Choose a short revisit:** Read **Suggested next practice** or **Ready to revisit**. Open the journal reason to see the specific saved attempt behind it, or open Quick Play with the suggestion or a matching skill selected. An unfinished set is not replaced without confirmation. These practice sets do not move the Adventure stop; pausing still lets you read the journal.
 
