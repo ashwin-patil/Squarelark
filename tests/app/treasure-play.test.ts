@@ -49,6 +49,17 @@ describe("Treasure Traders player AC-02", () => {
     expect(markup).not.toContain("Predict capture: White queen on d2 takes the pawn on a2.<small>Try this one</small>");
   });
 
+  it("labels both axes on the starting board in the learner's orientation", () => {
+    const axes = (markup: string, label: string) => Array.from(
+      markup.matchAll(new RegExp(`<span class="${label}" aria-hidden="true">([a-h1-8])</span>`, "g")),
+      match => match[1],
+    ).join("");
+    const white = render(board("treasure-free-choices"));
+    const black = render(board("treasure-free-black"));
+    expect([axes(white, "file"), axes(white, "rank")]).toEqual(["abcdefgh", "87654321"]);
+    expect([axes(black, "file"), axes(black, "rank")]).toEqual(["hgfedcba", "12345678"]);
+  });
+
   it("shows each actual legal reply and compares the pieces that came off", () => {
     const [exchange] = treasureCaptureChoices(board("treasure-poison-queen"));
     const preview = treasurePreview(exchange);

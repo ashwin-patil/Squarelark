@@ -13,7 +13,7 @@ These are approximate values, not scores for pieces and not Lark Stars. A materi
 
 ## What the boards show
 
-The lesson shows the starting position, the chosen capture, and the actual board after the selected legal reply. Choosing a wrong answer lets the learner retry from the starting position. Both colors get examples. Static comparisons never pretend to be chess positions.
+The lesson shows the starting position with file and rank labels, marks the chosen capture before the learner reveals it, and shows the actual board after the selected legal reply. Choosing a wrong answer lets the learner retry from the starting position. **Listen** reads the current result and retry guidance aloud. Both colors get examples. Static comparisons never pretend to be chess positions; token piles keep visible outlines in forced-color themes.
 
 The pack uses ordinary captures in positions verified with `chess.js`. The illustrated line stops at one direct reply on the capture square. Authoring validation rejects an example if another capture on that square would extend that line, or if it needs a promotion reply. The activity does not rank unrelated moves, infer safety from the number of defenders, or calculate a best move for the whole game.
 

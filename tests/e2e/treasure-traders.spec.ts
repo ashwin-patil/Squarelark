@@ -33,6 +33,9 @@ test("SQ-19 AC-02: reveal a legal reply before judging and retry with retained a
   await button(page, /Predict capture: White queen on d2 takes the rook on d5/).tap();
   await expect(heading(page, "Your prediction")).toBeFocused();
   await expect(board(page)).toHaveAccessibleName(/d2 white queen/);
+  await expect(page.getByText("White queen on d2 takes the rook on d5.", { exact: true })).toBeVisible();
+  await expect(board(page).locator("[data-highlight] small")).toHaveText(["d5", "d2"]);
+  await expect(button(page, /^Show reply:/)).toHaveCount(0);
   await button(page, "Back to Treasure Traders").tap();
   await expect(card(page, title)).not.toContainText("Revisit");
   await page.reload();
@@ -81,6 +84,36 @@ test("SQ-19 AC-02: reveal a legal reply before judging and retry with retained a
   const [profile] = (await page.evaluate(readProgress)).profiles;
   expect(profile.history.filter(event => event.activityId === "treasure-poison-queen")
     .map(event => [event.diagnostic, event.assistance])).toEqual([["wrong-answer", "independent"], ["solved", "demonstrated"]]);
+});
+
+test("SQ-19 AC-02: token outlines survive forced colors and Listen reads the current result", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.addInitScript(() => {
+    Object.defineProperties(window, {
+      lastTreasureSpeech: { value: "", writable: true },
+      SpeechSynthesisUtterance: { value: class { constructor(public text: string) {} } },
+      speechSynthesis: { value: {
+        getVoices: () => [{ lang: "en-US", localService: true }],
+        speak: (utterance: SpeechSynthesisUtterance) => Reflect.set(window, "lastTreasureSpeech", utterance.text),
+        cancel: () => undefined,
+      } },
+    });
+  });
+  await createExplorer(page);
+  await openCard(page, "The tower's pile");
+  if (await page.evaluate(() => matchMedia("(forced-colors: active)").matches)) {
+    await expect(button(page, "5 tokens").locator('[aria-hidden="true"]').first()).toHaveCSS("border-top-style", "solid");
+  }
+  const spoken = () => page.evaluate(() => Reflect.get(window, "lastTreasureSpeech") as string);
+  await button(page, "3 tokens").tap();
+  await expect(heading(page, "Try again")).toBeFocused();
+  await button(page, "Listen").tap();
+  expect(await spoken()).toContain("Try again. Take another look at the token piles.");
+  await button(page, "Try another answer").tap();
+  await button(page, "5 tokens").tap();
+  await expect(heading(page, "Treasure explored!")).toBeFocused();
+  await button(page, "Listen").tap();
+  expect(await spoken()).toContain("Treasure explored!");
 });
 
 test("SQ-19 AC-02: an interrupted prediction does not advance Practice", async ({ page }) => {

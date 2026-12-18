@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Add [18 Treasure Traders activities](docs/TREASURE_TRADERS.md) for pictured piece values, safe captures and simple exchanges. Show the real legal reply before judging the trade; keep retries and help in saved progress without changing either Daily pool or moving the Journey marker.
+- Add [18 Treasure Traders activities](docs/TREASURE_TRADERS.md) for pictured piece values, safe captures and simple exchanges. Show oriented coordinates, the chosen prediction, and the real legal reply before judging the trade. Keep tokens visible in forced colors, read results with Listen, and retain saved retries and help without changing either Daily pool or moving the Journey marker.
 - Stream verification output with per-command timings and stop after failed prerequisites. Split CI into fast checks/build and four browser shards sharing the same static build, cache npm downloads, and retain a fail-closed `Verify` gate and separate browser evidence without skipping tests on any change.
 - Repair the capture-promotion browser test's saved-progress fixture: restore a fixed pre-stars save with a pending badge instead of deleting an earned badge from a current profile. Keep save validation, badge assertions and browser timeouts unchanged.
 - Show each explorer's skill readiness, supported and independent examples, and reasons for revisiting a skill in Grown-ups. Open the exact journal entry or a matching Quick Play choice without moving the Adventure stop. Older records are not treated as proof of recall.

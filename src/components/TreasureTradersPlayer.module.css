@@ -97,9 +97,24 @@
 
 .board small {
   position: absolute;
-  inset: auto .1rem .1rem auto;
+  inset: .1rem .1rem auto auto;
   padding-inline: .15rem;
   background: #fffdf8;
   color: #1e372f;
   font-size: .68rem;
+}
+
+@media (forced-colors: active) {
+  .tokens > span {
+    border: 1px solid CanvasText;
+  }
+
+  .board > span {
+    border: 1px solid CanvasText;
+  }
+
+  .board [data-highlight] {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
 }

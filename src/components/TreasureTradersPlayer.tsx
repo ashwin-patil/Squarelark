@@ -36,10 +36,12 @@ function ExchangeBoard({ fen, highlights, orientation }: { fen: string; highligh
   return <div className={styles.board} role="img" aria-label={`${titleCase(orientation)}-facing board: ${pieces.map(
     ({ square, color, type }) => `${square} ${color} ${type}`,
   ).join(", ")}`}>
-    {boardSquares(orientation).map(square => {
+    {boardSquares(orientation).map((square, index) => {
       const piece = pieces.find(item => item.square === square);
       return <span key={square} aria-hidden="true" className={`${isDark(square) ? styles.dark : styles.light}${piece?.color === "black" ? " black-piece" : ""}`}
         data-highlight={highlights.includes(square) || undefined}>
+        {index % 8 === 0 && <span className="rank" aria-hidden="true">{square[1]}</span>}
+        {index >= 56 && <span className="file" aria-hidden="true">{square[0]}</span>}
         {piece && <PieceArt piece={piece.type} />}
         {highlights.includes(square) && <small>{square}</small>}
       </span>;
@@ -78,6 +80,12 @@ function TreasureTurn({ example, initialHelp = "independent", onHelp, onRecord, 
   const reply = preview?.replies.find(item => item.id === inspection?.reply);
   const afterReply = Boolean(preview && (reply || !preview.replies.length));
   const frame = reply ?? preview?.capture;
+  const predictedCapture = prediction && !frame ? choices.find(({ code }) => code === prediction.choice)?.preview.capture : undefined;
+  const retryMessage = example.kind === "free-cookie" ? "That capture can be taken right back."
+    : example.kind === "poisoned-cookie" ? "That capture does not lose material in this exchange."
+    : example.kind === "good-deal" ? "Compare the pieces that came off the board."
+    : "Take another look at the token piles.";
+  const resultTitle = completed ? "Treasure explored!" : wrong ? "Try again" : undefined;
   const visibleAnswers = help === "demonstrated" || example.guided ? treasureAnswers(example) : [];
   const locked = Boolean(saving || pending || completed || wrong);
   const phase = completed ? "completed" : wrong ? "retry" : reply?.id ?? (preview ? "capture" : prediction ? "prediction" : "start");
@@ -151,8 +159,11 @@ function TreasureTurn({ example, initialHelp = "independent", onHelp, onRecord, 
     <h1 id="page-title" ref={title} tabIndex={-1}>{example.title}</h1>
     <p>{example.instruction}</p>
     <p className={styles.note}>{treasureLesson}</p>
-    <Listen text={[example.instruction, frame?.text, afterReply && preview?.material,
-      (help !== "independent" || example.guided) && example.hint].filter(Boolean).join(" ")} />
+    <Listen text={[
+      resultTitle === "Try again" ? `${resultTitle}.` : resultTitle ?? example.instruction,
+      predictedCapture?.text, frame?.text, afterReply && preview?.material,
+      wrong && retryMessage, !completed && (help !== "independent" || example.guided) && example.hint,
+    ].filter(Boolean).join(" ")} />
 
     {example.kind === "match" && <>
       <div className={styles.tile}><PieceArt piece={example.piece} /><strong>{titleCase(example.piece)}</strong></div>
@@ -168,11 +179,12 @@ function TreasureTurn({ example, initialHelp = "independent", onHelp, onRecord, 
       <div className={styles.options} role="group" aria-label="Compare the piles">{comparisons.map(([value, label]) => button(value, label))}</div>
     </>}
     {"fen" in example && <>
-      <ExchangeBoard fen={frame?.fen ?? example.fen} highlights={frame?.squares ?? []}
+      <ExchangeBoard fen={frame?.fen ?? example.fen} highlights={frame?.squares ?? predictedCapture?.squares ?? []}
         orientation={choices[0].color === "w" ? "white" : "black"} />
       {frame && (completed || wrong ? <p>{frame.text}</p> : <h2 ref={heading} tabIndex={-1}>{frame.text}</h2>)}
-      {prediction && !frame && <>
+      {predictedCapture && <>
         <h2 ref={heading} tabIndex={-1}>Your prediction</h2>
+        <p>{predictedCapture.text}</p>
         <button className={styles.button} type="button" disabled={locked} onClick={revealPrediction}>See what happens</button>
       </>}
       {!frame && !prediction && <div className={styles.options} role="group" aria-label="Capture choices">{choices.map(({ code, preview }) => {
@@ -222,15 +234,12 @@ function TreasureTurn({ example, initialHelp = "independent", onHelp, onRecord, 
       <button className={styles.button} type="button" disabled={saving} onClick={() => void save(pending)}>Retry saving this answer</button>
     </div>}
     {wrong && <div className={styles.result}>
-      <h2 ref={heading} tabIndex={-1}>Try again</h2>
-      <p>{example.kind === "free-cookie" ? "That capture can be taken right back."
-        : example.kind === "poisoned-cookie" ? "That capture does not lose material in this exchange."
-        : example.kind === "good-deal" ? "Compare the pieces that came off the board."
-        : "Take another look at the token piles."}</p>
+      <h2 ref={heading} tabIndex={-1}>{resultTitle}</h2>
+      <p>{retryMessage}</p>
       <button className={styles.button} type="button" onClick={() => { setWrong(false); setInspection(undefined); setPrediction(undefined); }}>Try another answer</button>
     </div>}
     {completed && <div className={styles.result}>
-      <h2 ref={heading} tabIndex={-1}>Treasure explored!</h2>
+      <h2 ref={heading} tabIndex={-1}>{resultTitle}</h2>
       {lessonAwardLabels(completed.awards).map(award => <p key={award.id}>{award.label}</p>)}
       <button className={styles.button} type="button" onClick={onNext}>{nextLabel}</button>
     </div>}
