@@ -6,6 +6,8 @@ import movement from "../content/movement.json";
 import movementFluency from "../content/movement-fluency.json";
 import deferred from "../content/deferred.json";
 import defense from "../content/defense.json";
+import mixed from "../content/mixed-tactics.json";
+import { mixedSchema, validateMixedPack, type MixedMission } from "./mixedTactics";
 import { defenseConcept, defenseSchema, validateDefensePack } from "./defense";
 import { fluencyActor, fluencyDrillSchema, fluencyObjectiveSchema, matchesFluencyAnswer, validateFluencyPack } from "./movementFluency";
 import { attacks, clearRay, illustratedMove, legalMoves, pieceNames, pieceSchema, squareSchema, xy, type Piece } from "./movementGeometry";
@@ -28,6 +30,7 @@ const fluencyMovement = fluencyDrillSchema.omit({ objective: true, pieces: true 
 });
 const visionLabMissionSchema = z.strictObject({ ...common, kind: z.literal("vision-lab"), card: visionCardSchema });
 export const missionSchema = z.discriminatedUnion("kind", [
+  mixedSchema,
   defenseSchema,
   visionLabMissionSchema,
   notationExampleSchema.extend({ ...common, kind: z.literal("notation") }),
@@ -97,6 +100,7 @@ export type Position = { pieces: Piece[]; actor: string; remaining: string[]; mo
 export type Action = { from: string; to: string } | { pass: true };
 
 export const lessons: Record<Kind, string> = {
+  mixed: "Look at both sides. What could they do next?",
   defense: "Look: is anything in danger? Choose a safe move. Imagine the reply.",
   "vision-lab": "Look closely and try the board at your own pace. Vision Lab boards use small groups of pieces, not a full chess game.",
   notation: "Read a move, play it on the board, then discover what each part of the notation says.",
@@ -137,14 +141,16 @@ export const treasureMissions: TreasureMission[] = treasureCatalog.map(example =
   introduction: treasureLesson, example,
 }));
 export const defenseMissions = z.array(defenseSchema).parse(defense);
+export const mixedMissions = mixedSchema.array().parse(mixed);
 export type VisionLabMission = z.infer<typeof visionLabMissionSchema>;
 export const visionLabCatalog: VisionLabMission[] = visionLab.map(card => ({
   id: card.id, title: card.title, instruction: card.instruction, hint: card.hint,
   kind: "vision-lab", card, introduction: lessons["vision-lab"],
 }));
-export const catalog: Mission[] = [...dailyCatalog, ...z.array(missionSchema).parse(foundations), ...z.array(missionSchema).parse(movement), ...z.array(missionSchema).parse(deferred), ...notationCatalog, ...fluencyCatalog, ...treasureMissions, ...defenseMissions];
+export const catalog: Mission[] = [...dailyCatalog, ...z.array(missionSchema).parse(foundations), ...z.array(missionSchema).parse(movement), ...z.array(missionSchema).parse(deferred), ...notationCatalog, ...fluencyCatalog, ...treasureMissions, ...defenseMissions, ...mixedMissions];
 export const movementActivities = (piece: Piece["type"]) => catalog.filter((m): m is MovementMission => m.kind === "movement" && !isFluency(m) && m.piece === piece);
 export const isGuided = (m: Mission) => m.kind === "treasure" ? m.example.guided :
+  m.kind === "mixed" ? m.stage === "guide" :
   (m.kind === "coordinate" || m.kind === "movement" || m.kind === "notation" || m.kind === "defense") && m.guided;
 export const visionTargets = ["a4", "b4", "h8", "f2", "h1", "c6", "a8", "e3", "a1", "g7", "d5", "f8"] as const;
 export const visionRoundSize = 4;
@@ -202,10 +208,11 @@ const visionLabSkillNames = {
   "vision-lab-defender": "Finding defenders",
   "vision-lab-safe": "Finding safe squares",
 } as const satisfies Record<`vision-lab-${VisionCard["kind"]}`, string>;
-export type SkillId = (typeof skills)[number]["id"] | "treasure" | `defense-${ReturnType<typeof defenseConcept>}` | `movement-${Piece["type"]}` |
+export type SkillId = (typeof skills)[number]["id"] | "treasure" | `mixed-${MixedMission["topic"]}` | `defense-${ReturnType<typeof defenseConcept>}` | `movement-${Piece["type"]}` |
   `interaction-${(typeof challengeTopics.interaction)[number]["id"]}` | `tactic-${(typeof challengeTopics.tactic)[number]["id"]}` |
   `notation-${(typeof notationCatalog)[number]["topic"]}` | keyof typeof visionLabSkillNames;
 export function skillName(id: string) {
+  if (id.startsWith("mixed-")) return `Tactics: ${id.slice(6)}`;
   if (id === "defense-protect-a-piece") return "Protect a piece";
   if (id === "defense-escape-check") return "Escape check";
   if (id === "defense-castling") return "Castling";
@@ -226,6 +233,7 @@ export function skillName(id: string) {
   return challenge ? `${challenge} practice` : skills.find(skill => skill.id === id)?.name ?? id;
 }
 export function missionSkills(m: Mission): SkillId[] {
+  if (m.kind === "mixed") return [`mixed-${m.topic}`];
   if (m.kind === "defense") return [`defense-${defenseConcept(m)}`];
   if (m.kind === "treasure") return ["treasure"];
   if (m.kind === "vision-lab") return [`vision-lab-${m.card.kind}`];
@@ -248,7 +256,7 @@ export const towerTrails = [
   { name: "Movement Forest", kinds: ["knight", "rook", "bishop"] },
   { name: "Pawn Paths", kinds: ["pawn"] },
   { name: "Interactions Garden", kinds: ["danger", "interaction", "treasure"] },
-  { name: "Tactics Trail", kinds: ["fork", "tactic", "defense"] },
+  { name: "Tactics Trail", kinds: ["fork", "tactic", "defense", "mixed"] },
 ] as const satisfies readonly { name: string; kinds: readonly Kind[] }[];
 export function towerFor(kind: Kind) {
   const trail = towerTrails.find(t => t.kinds.some(k => k === kind));
@@ -295,6 +303,7 @@ function worldId(m: Mission): WorldId {
     case "notation": case "vision-lab": return "vision";
     case "danger": case "treasure": return "treasure";
     case "defense": return defenseConcept(m) === "protect-a-piece" ? "guardian" : "rescue";
+    case "mixed": return m.stage === "move" ? "tactics" : "patterns";
     case "interaction": return ({ attack: "treasure", defend: "guardian", trade: "guardian", gambit: "tactics" } as const)[m.topic];
     case "fork": return "patterns";
     case "tactic": return ({
@@ -307,7 +316,7 @@ export const worldDefinitions = readinessLevels.flatMap(level => level.worlds.ma
   ...world, level: level.name, activities: catalog.filter(m => worldId(m) === world.id),
 }))).filter(world => world.activities.length > 0);
 export const dailyKinds: Kind[] = ["piece", "coordinate", "knight", "rook", "bishop", "danger", "fork", "pawn"];
-export const kinds: Kind[] = [...dailyKinds, "movement", "interaction", "tactic", "notation", "treasure", "vision-lab", "defense"];
+export const kinds: Kind[] = [...dailyKinds, "movement", "interaction", "tactic", "notation", "treasure", "vision-lab", "defense", "mixed"];
 export function playableWorld(id: WorldId) {
   const world = worldDefinitions.find(definition => definition.id === id);
   if (!world) throw new Error(`World has no playable activities: ${id}`);
@@ -515,6 +524,7 @@ export function validateCatalog(input: unknown): Mission[] {
   const missions = z.array(missionSchema).parse(input), ids = new Set<string>();
   validateFluencyPack(missions.filter(isFluency).map(fluencyDrill));
   validateDefensePack(missions.filter(m => m.kind === "defense"));
+  validateMixedPack(missions.filter(m => m.kind === "mixed"));
   const exchanges = missions.filter(m => m.kind === "treasure");
   if (exchanges.length) validateTreasurePack(exchanges.map(m => m.example));
   validateVisionPack(missions.flatMap(m => m.kind === "vision-lab" ? [m.card] : []));

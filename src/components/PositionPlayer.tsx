@@ -1,8 +1,9 @@
 import { Chess } from "chess.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { defenseAnswers, defenseResult, type DefenseMission } from "../defense";
-import { lessons } from "../engine";
+import { isGuided, lessons } from "../engine";
 import { legalPosition, opposite } from "../legalPosition";
+import { isMatch, mixedAnswers, mixedPrompts, mixedResult, type MixedMission } from "../mixedTactics";
 import { notationPosition } from "../notation";
 import { Board } from "./board/Board";
 import { LessonAction, LessonCompanion, LessonFeedback, LessonPrompt, LessonSaveRetry, LessonSuccess } from "./ChildLesson";
@@ -11,15 +12,16 @@ import { Icon, Listen, titleCase } from "./FieldGuide";
 import type { AttemptEvent, PlayerCallbacks, RecordAcceptance } from "./MissionPlayer";
 import { lessonAwardLabels, MoveFeedback, moveResultDescription, narrateMoveResult, RewardUpdates } from "./MoveFeedback";
 
-type Props = PlayerCallbacks & { mission: DefenseMission; trail: string; backLabel: string };
-type Submission = { event: AttemptEvent; result: ReturnType<typeof defenseResult> };
+type Props = PlayerCallbacks & { mission: DefenseMission | MixedMission; trail: string; backLabel: string; nextLabel?: string };
+type Submission = { event: AttemptEvent; result: ReturnType<typeof defenseResult | typeof mixedResult> };
 
-export default function DefensePlayer({ mission, trail, backLabel, initialHelp = "independent", onHelp, onRecord, onBack, onNext, onPrizeViewed }: Props) {
+export default function PositionPlayer({ mission, trail, backLabel, nextLabel, initialHelp = "independent", onHelp, onRecord, onBack, onNext, onPrizeViewed }: Props) {
   const start = useMemo(() => legalPosition(mission.fen), [mission]);
   const side = start.turn() === "w" ? "white" : "black";
   const [king] = start.findPiece({ type: "k", color: start.turn() });
   const [selected, setSelected] = useState<string>();
-  const [help, setHelp] = useState(mission.guided ? "demonstrated" : initialHelp);
+  const match = mission.kind === "mixed" && isMatch(mission);
+  const [help, setHelp] = useState(isGuided(mission) ? "demonstrated" : initialHelp);
   const [pending, setPending] = useState<Submission>();
   const [pendingClue, setPendingClue] = useState<Submission["result"]>();
   const [feedback, setFeedback] = useState<Submission["result"]>();
@@ -30,25 +32,35 @@ export default function DefensePlayer({ mission, trail, backLabel, initialHelp =
   const success = useRef<HTMLHeadingElement>(null);
   const done = feedback?.outcome === "completed";
   const locked = saving || !!pending || !!pendingClue || done;
-  const move = done ? feedback.move : undefined;
+  const move = done && "move" in feedback ? feedback.move : undefined;
   const position = useMemo(() => notationPosition(move ? new Chess(move.after) : start), [move, start]);
-  const focus = mission.target ?? king;
-  const attacked = feedback?.outcome === "illegal-move" ? feedback.attacked : undefined;
-  const marked = move ? [move.to] : attacked ? [] : [focus];
+  const example = useMemo(() => {
+    if (done || help !== "demonstrated") return;
+    return mission.kind === "mixed" ? mixedAnswers(mission)[0] : defenseAnswers(mission)[0];
+  }, [done, help, mission]);
+  const focus = mission.kind === "defense" ? mission.target ?? king : undefined;
+  const attacked = feedback?.outcome === "illegal-move" && "attacked" in feedback ? feedback.attacked : undefined;
+  const chosen = done && "square" in feedback ? feedback.square : match ? example : undefined;
+  const marked = move ? [move.to] : chosen ? [chosen] : focus && !attacked ? [focus] : [];
   if (move?.isKingsideCastle()) marked.push(`f${side === "white" ? "1" : "8"}`);
   if (move?.isQueensideCastle()) marked.push(`d${side === "white" ? "1" : "8"}`);
   const danger = attacked ?? focus;
-  const threats = !done && (attacked || help === "hinted") ? start.attackers(danger, opposite(start.turn())).map(from => [from, danger]) : [];
-  const example = useMemo(() => !done && help === "demonstrated" ? defenseAnswers(mission)[0] : undefined, [done, help, mission]);
-  const noMove = mission.goal === "castle" ? "Cannot castle" : "No escape";
+  const threats = mission.kind === "mixed" ? mission.paths : !done && danger && (attacked || help === "hinted")
+    ? start.attackers(danger, opposite(start.turn())).map(from => [from, danger]) : [];
+  const noMove = mission.kind === "mixed" ? "No trick" : mission.goal === "castle" ? "Cannot castle" : "No escape";
   const helpLabel = help === "independent" ? "Get a hint" : "Show me";
-  const cue = example ? `Try together: ${example === "none" ? noMove : `${example.slice(0, 2)} to ${example.slice(2)}`}.`
+  const cue = example ? `Try together: ${match ? `tap ${example}` : example === "none" ? noMove : `${example.slice(0, 2)} to ${example.slice(2)}`}.`
     : !done && help === "hinted" ? mission.hint : undefined;
   const awards = accepted?.awards ?? null;
   const labels = lessonAwardLabels(awards);
   const prize = awards?.prize;
-  const listen = done ? narrateMoveResult(feedback, awards)
-    : [titleCase(side), mission.introduction, mission.instruction, feedback?.text, cue].filter(Boolean).join(" ");
+  const instruction = mission.kind === "mixed" ? mixedPrompts[mission.goal] : mission.instruction;
+  const introduction = mission.kind === "defense" ? mission.introduction :
+    mission.goal === "gain" ? "Count a capture now or on your next turn. What if they take back?" :
+    mission.stage === "guide" ? mission.explanation : undefined;
+  const resultText = [mission.kind === "mixed" && done && mission.explanation, feedback?.text].filter(Boolean).join(" ");
+  const listen = done ? narrateMoveResult({ text: resultText }, awards)
+    : [titleCase(side), instruction, introduction, feedback?.text, cue].filter(Boolean).join(" ");
   useEffect(() => { if (done) success.current?.focus(); }, [done]);
 
   async function persistHelp(mode: "hinted" | "demonstrated") {
@@ -91,12 +103,16 @@ export default function DefensePlayer({ mission, trail, backLabel, initialHelp =
 
   function answer(code: string) {
     if (locked || busy.current) return;
-    const result = defenseResult(mission, code);
+    const result = mission.kind === "mixed" ? mixedResult(mission, code) : defenseResult(mission, code);
     void submit({ result, event: { id: crypto.randomUUID(), now: new Date(), outcome: result.outcome, assistance: help } });
   }
   const pieceAt = (square: string) => position.pieces.find(piece => piece.square === square);
   function choose(square: string) {
     if (locked || busy.current) return;
+    if (match) {
+      if (pieceAt(square)) answer(square);
+      return;
+    }
     if (selected === square) setSelected(undefined);
     else if (pieceAt(square)?.color === side) setSelected(square);
     else if (selected) answer(selected + square);
@@ -111,19 +127,19 @@ export default function DefensePlayer({ mission, trail, backLabel, initialHelp =
     <div className="board-stage">
       <div className="play play-stage">
         <Board mission={mission} position={position} orientation={side} done={locked} onSquare={choose}
-          selectionPuzzle={false} selected={selected ? [selected] : []}
+          selectionPuzzle={match} selected={selected ? [selected] : []}
           marked={marked} patterns={threats} attackedSquare={attacked}
-          answerPaths={example && example !== "none" ? [[example.slice(0, 2), example.slice(2)]] : []}
-          dragging={{ pieceAt, canDrag: square => !locked && pieceAt(square)?.color === side,
+          answerPaths={!match && example && example !== "none" ? [[example.slice(0, 2), example.slice(2)]] : []}
+          dragging={match ? undefined : { pieceAt, canDrag: square => !locked && pieceAt(square)?.color === side,
             onSelectStart: setSelected, onDrop: (from, to) => { if (pieceAt(to)?.color !== side) answer(from + to); } }} />
-        <p className="board-help" id="board-help">Tap a piece and its new square, or drag. Use arrow keys and Enter to play.</p>
+        <p className="board-help" id="board-help">{match ? "Tap one piece." : "Tap a piece and its new square, or drag."} Use arrow keys and Enter to play.</p>
       </div>
       <aside className="coach-panel paper">
         <LessonCompanion mood={done ? "celebrate" : feedback ? "error" : "calm"} />
         {!done && <>
-          <LessonPrompt title={`${titleCase(side)} to move`}>{mission.instruction}</LessonPrompt>
-          <p>{mission.introduction}</p>
-          {(mission.goal === "escape" || mission.goal === "castle") && <div className="actions-row">
+          <LessonPrompt title={`${titleCase(side)} to move`}>{instruction}</LessonPrompt>
+          {introduction && <p>{introduction}</p>}
+          {(mission.goal === "escape" || mission.goal === "castle" || mission.goal === "gain" || mission.goal === "mate") && <div className="actions-row">
             {mission.goal === "castle" && <>
               <button className="secondary" disabled={locked} onClick={() => answer(`${king}g${king[1]}`)}>Castle king side</button>
               <button className="secondary" disabled={locked} onClick={() => answer(`${king}c${king[1]}`)}>Castle queen side</button>
@@ -138,11 +154,11 @@ export default function DefensePlayer({ mission, trail, backLabel, initialHelp =
           </div>}
           {helpFailed && <p role="alert">Help did not save. {pendingClue ? "Your move is saved. Retry just the clue." : `Use ${helpLabel} to try again.`}</p>}
           {pending && <LessonSaveRetry onRetry={() => void submit(pending)} />}
-          <p className="play-note">{lessons.defense}</p>
+          <p className="play-note">{lessons[mission.kind]}</p>
         </>}
-        {done && <LessonSuccess title="Defense explored!" headingRef={success} headingDescription={moveResultDescription(labels)}>
-          <MoveFeedback result={{ art: "lantern", text: feedback.text }} awards={labels} />
-          <LessonAction onClick={onNext}>Continue</LessonAction>
+        {done && <LessonSuccess title={mission.kind === "defense" ? "Defense explored!" : match ? "Pattern spotted!" : "Puzzle solved!"} headingRef={success} headingDescription={moveResultDescription(labels)}>
+          <MoveFeedback result={{ art: "lantern", text: resultText }} awards={labels} />
+          <LessonAction onClick={onNext}>{nextLabel ?? "Continue"}</LessonAction>
           <RewardUpdates awards={awards} />
           {prize && <DailySticker prize={prize} openOnArrival onViewed={() => onPrizeViewed(prize.id, prize.resetId)} />}
         </LessonSuccess>}

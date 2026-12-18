@@ -80,7 +80,7 @@
     "fen":"k5r1/8/8/8/8/8/PPP5/1K6 b - - 0 1", "hint":"Their pawns block the way out.", "explanation":"Back-rank mate. The king is stuck behind its own pawns."
   },
   {
-    "id":"climb-moss", "kind":"mixed", "title":"Mossy steps", "stage":"move", "topic":"quiet", "goal":"gain",
+    "id":"climb-moss", "kind":"mixed", "title":"Mossy steps", "stage":"move", "topic":"calculation", "goal":"gain", "quiet":true,
     "fen":"rb2k3/8/8/3N4/8/8/7P/7K w - - 0 1", "hint":"Can the bishop catch your knight?", "explanation":"No trick here. The knight could fork king and rook, but the bishop can take it."
   },
   {
@@ -116,8 +116,12 @@
     "fen":"R4rk1/8/2N3K1/8/8/8/8/8 w - - 0 1", "hint":"Can a jump pull the king away from its rook?", "explanation":"Deflection! The check draws the king away, so it can no longer guard the rook."
   },
   {
-    "id":"climb-stream", "kind":"mixed", "title":"Skipping stones", "stage":"move", "topic":"quiet", "goal":"gain",
+    "id":"climb-stream", "kind":"mixed", "title":"Skipping stones", "stage":"move", "topic":"calculation", "goal":"gain", "quiet":true,
     "fen":"7k/5r2/8/8/8/5B2/4P3/7K b - - 0 1", "hint":"Imagine taking the bishop. Who can take back?", "explanation":"No trick here. Giving up a rook for a bishop would cost you more."
+  },
+  {
+    "id":"climb-snow", "kind":"mixed", "title":"A snowy ledge", "stage":"move", "topic":"calculation", "goal":"gain",
+    "fen":"7k/8/8/8/2p5/3R4/4P3/7K b - - 0 1", "hint":"What will each side give up in the trade?", "explanation":"The rook has a guard, but a rook for a pawn is still a gain."
   },
   {
     "id":"climb-dawn", "kind":"mixed", "title":"First light", "stage":"move", "topic":"mates", "goal":"mate",

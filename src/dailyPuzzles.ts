@@ -36,6 +36,7 @@ function eligible(exercise: Exercise, includeSavedPieceChoices = false) {
   if ((exercise.mode !== "world" && exercise.mode !== "lab") || exercise.variant.kind === "guided") return false;
   const mission = missionById(exercise.activityId);
   switch (mission.kind) {
+    case "mixed": return mission.stage === "move";
     case "piece": return includeSavedPieceChoices;
     case "movement": case "danger": case "fork": case "interaction": case "tactic": case "vision-lab": return true;
     case "coordinate": return mission.objective === "square";

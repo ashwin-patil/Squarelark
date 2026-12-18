@@ -7,7 +7,8 @@ const topics = ["hanging", "trapped", "forks", "pins", "skewers", "discoveries",
 const text = z.string().trim().min(1);
 export const mixedSchema = z.strictObject({
   id: z.string().regex(/^climb-[a-z-]+$/), kind: z.literal("mixed"), title: text, fen: text,
-  topic: z.enum([...topics, "rescue", "quiet"]), stage: z.enum(["guide", "match", "move"]),
+  topic: z.enum([...topics, "rescue", "calculation"]), stage: z.enum(["guide", "match", "move"]),
+  quiet: z.literal(true).optional(),
   goal: z.enum([...topics, "gain", "mate", "save"]), hint: text, explanation: text,
   paths: z.array(z.tuple([z.enum(SQUARES), z.enum(SQUARES)])).min(1).optional(),
 });
@@ -121,6 +122,9 @@ export function mixedResult(board: Board, code: string) {
     : { outcome: "wrong-answer", text: result.text } as const;
 }
 
+// A combined catalog audit may validate the same puzzles several times. Only
+// the legal search is reusable; guidance, placement and labels are checked anew.
+const validatedAnswers = new Map<string, string[]>();
 export function validateMixedPack(input: unknown) {
   const boards = z.array(mixedSchema).parse(input);
   const positions = new Set<string>();
@@ -137,8 +141,10 @@ export function validateMixedPack(input: unknown) {
       game.setTurn(opposite(game.turn()));
       if (!game.moves({ verbose: true }).some(mates)) throw new Error(`No mate threat: ${board.id}`);
     }
-    const answers = mixedAnswers(board);
-    if (!answers.length || answers.includes("none") !== (board.topic === "quiet")) throw new Error(`Check answers: ${board.id}`);
+    const key = `${board.fen}:${board.goal}`;
+    const answers = validatedAnswers.get(key) ?? mixedAnswers(board);
+    if (!answers.length || answers.includes("none") !== !!board.quiet) throw new Error(`Check answers: ${board.id}`);
+    validatedAnswers.set(key, answers);
   }
   return boards;
 }

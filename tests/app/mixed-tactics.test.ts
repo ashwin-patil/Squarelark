@@ -20,7 +20,7 @@ const matrix = [
   ["pine", "w", "f2f3 f2f4 g1f1 g2g3 g2g4 h2h3 h2h4"], ["pond", "b", "d5d4"], ["acorn", "w", "c2c6"],
   ["bend", "b", "a1a4"], ["rock", "b", "c3b2 d4a4 d4d1"], ["bells", "w", "e2b5"], ["moon", "w", "c6e7"],
   ["stream", "b", "none"], ["dawn", "w", "g4g7"], ["fir", "w", "g2g4"], ["cave", "w", "b4e7"],
-  ["dusk", "b", "a1a6 a1a7 a1f1 a1g1"], ["fern", "w", "d4f5"],
+  ["dusk", "b", "a1a6 a1a7 a1f1 a1g1"], ["fern", "w", "d4f5"], ["snow", "b", "c4d3"],
 ];
 
 describe("SQ-21 AC-01: independent tactical fixtures", () => {
