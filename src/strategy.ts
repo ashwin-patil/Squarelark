@@ -32,7 +32,14 @@ export type StrategyMission = z.infer<typeof strategySchema>;
 export type StrategyChoice = 0 | 1;
 export const strategyWorld = ({ idea }: StrategyMission) =>
   idea === "knight-room" || idea === "protect-a-friend" || idea === "room-to-grow" ? "thinking" : "strategy";
-type Objective = typeof objectives[StrategyMission["idea"]];
+function objectiveFor(board: StrategyMission) {
+  if (board.role === "apply") {
+    if (board.idea === "find-a-job") return "room";
+    if (board.idea === "knight-room") return "pawn-safe-room";
+  }
+  return objectives[board.idea];
+}
+type Objective = ReturnType<typeof objectiveFor>;
 
 function chooseMove(game: Chess, id: string, code: string, step: "plan" | "reply") {
   const move = !game.isGameOver() && game.moves({ verbose: true }).find(candidate => candidate.lan === code);
@@ -56,9 +63,11 @@ function observe(objective: Objective, move: Move, reply: Move, focus?: Square) 
     return piece?.type === "p" && piece.color === color;
   }
   if (objective === "safe") return Number(legalCapturesOn(new Chess(move.after), to).length === 0);
+  if (objective === "pawn-safe-room" && legalCapturesOn(new Chess(move.after), to).some(capture => capture.piece === "p")) return 0;
   if (after.get(to)?.color !== color) return 0;
   switch (objective) {
-    case "room": return after.isGameOver() ? 0 : new Set(after.moves({ square: to, verbose: true }).map(next => next.to)).size;
+    case "room": case "pawn-safe-room":
+      return after.isGameOver() ? 0 : new Set(after.moves({ square: to, verbose: true }).map(next => next.to)).size;
     case "open-file": return Number((["w", "b"] as const).every(color => !after.findPiece({ type: "p", color }).some(square => square[0] === to[0])));
     case "shelter": return Number(friendlyPawn(0, forward));
     case "neighbors": return Number(friendlyPawn(-1, 0) || friendlyPawn(1, 0));
@@ -68,14 +77,17 @@ function observe(objective: Objective, move: Move, reply: Move, focus?: Square) 
 
 export function strategyLines(board: StrategyMission) {
   const start = legalPosition(board.fen);
-  if (board.idea === "bishop-room") {
-    const bishop = board.focus && start.get(board.focus);
+  const stuckBishop = board.idea === "find-a-job" && board.role === "apply";
+  if (board.idea === "bishop-room" || stuckBishop) {
+    const focus = board.focus;
+    const bishop = focus && start.get(focus);
     if (!bishop || bishop.type !== "b" || bishop.color !== start.turn()) throw new Error(`${board.id}: expected a bishop to watch`);
+    if (stuckBishop && start.moves({ square: focus }).length) throw new Error(`${board.id}: expected a bishop with no legal moves`);
   } else if (board.focus) throw new Error(`${board.id}: unexpected focus square`);
+  const objective = objectiveFor(board);
   return board.plans.map(plan => {
     const move = chooseMove(start, board.id, plan.move, "plan");
     const reply = chooseMove(new Chess(move.after), board.id, plan.reply, "reply");
-    const objective = objectives[board.idea];
     const observed = observe(objective, move, reply, board.focus);
     if (objective === "safe" && !observed && !(reply.isCapture() && reply.to === move.to)) {
       throw new Error(`${board.id}: unsafe plan must show the capture`);
@@ -103,7 +115,7 @@ export function validateStrategyPack(input: unknown) {
     const [a, b] = board.plans;
     if (a.move === b.move || a.label === b.label) throw new Error(`${board.id}: expected two different plans`);
     const [left, right] = strategyLines(board);
-    if (objectives[board.idea] !== "explore" && left.observed === right.observed) {
+    if (objectiveFor(board) !== "explore" && left.observed === right.observed) {
       throw new Error(`${board.id}: plans must contrast the stated goal`);
     }
   }

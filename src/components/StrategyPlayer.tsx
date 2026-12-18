@@ -25,7 +25,6 @@ export default function StrategyPlayer({ mission, trail, backLabel, nextLabel = 
   const [help, setHelp] = useState(mission.role === "compare" ? "demonstrated" : initialHelp);
   const [feedback, setFeedback] = useState<Result>();
   const [pending, setPending] = useState<Submission>();
-  const [pendingClue, setPendingClue] = useState<Result>();
   const [accepted, setAccepted] = useState<Exclude<RecordAcceptance, false>>();
   const [saving, setSaving] = useState(false);
   const [helpFailed, setHelpFailed] = useState(false);
@@ -58,7 +57,7 @@ export default function StrategyPlayer({ mission, trail, backLabel, nextLabel = 
   }, [done, preview]);
 
   function choose(candidate: StrategyChoice) {
-    if (busy.current || pending || pendingClue) return;
+    if (busy.current || pending) return;
     setChoice(candidate);
     setPreview(undefined);
     setFeedback(undefined);
@@ -89,32 +88,17 @@ export default function StrategyPlayer({ mission, trail, backLabel, nextLabel = 
       if (!saved) { setPending(action); return; }
       setPending(undefined);
       setAccepted(saved);
-      if (action.result.outcome === "wrong-answer" && help === "independent" && !await onHelp("hinted")) {
-        setPendingClue(action.result);
-        return;
-      }
-      if (action.result.outcome === "wrong-answer" && help === "independent") setHelp("hinted");
+      setHelp(action.event.assistance);
       setFeedback(action.result);
-    } finally { busy.current = false; setSaving(false); }
-  }
-
-  async function retryClue() {
-    if (!pendingClue || busy.current) return;
-    busy.current = true;
-    setSaving(true);
-    try {
-      if (await onHelp("hinted")) {
-        setHelp("hinted");
-        setFeedback(pendingClue);
-        setPendingClue(undefined);
-      }
     } finally { busy.current = false; setSaving(false); }
   }
 
   function answer() {
     if (choice === undefined || busy.current || pending) return;
     const result = strategyResult(mission, choice);
-    void submit({ result, event: { id: crypto.randomUUID(), now: new Date(), outcome: result.outcome, assistance: help } });
+    // The miss reveals the other answer. Save its help with the attempt, before showing feedback.
+    const assistance = result.outcome === "wrong-answer" && help === "independent" ? "hinted" : help;
+    void submit({ result, event: { id: crypto.randomUUID(), now: new Date(), outcome: result.outcome, assistance } });
   }
 
   return <section className="activity board-activity">
@@ -138,7 +122,7 @@ export default function StrategyPlayer({ mission, trail, backLabel, nextLabel = 
           <RewardUpdates awards={awards} />
           {prize && <DailySticker prize={prize} openOnArrival onViewed={() => onPrizeViewed(prize.id, prize.resetId)} />}
         </LessonSuccess> : <>
-          <LessonPrompt title={`${titleCase(side)} to move`}>{mission.instruction}</LessonPrompt>
+          <LessonPrompt title={preview === "reply" ? "After their reply" : `${titleCase(position.turn)} to move`}>{mission.instruction}</LessonPrompt>
           {preview ? <>
             <p tabIndex={-1} ref={stage}>{stageText}</p>
             {trailText && <p>{trailText}</p>}
@@ -153,21 +137,17 @@ export default function StrategyPlayer({ mission, trail, backLabel, nextLabel = 
           </> : <>
             <div role="group" aria-label="Two plans" className="actions-row">
               {choices.map(i => <button key={i} type="button" className="secondary" aria-pressed={choice === i}
-                ref={i === 0 ? firstChoice : undefined} disabled={saving || !!pending || !!pendingClue} onClick={() => choose(i)}>
+                ref={i === 0 ? firstChoice : undefined} disabled={saving || !!pending} onClick={() => choose(i)}>
                 {mission.plans[i].label} ({lines[i].move.from} to {lines[i].move.to})
               </button>)}
             </div>
             <div className="actions-row lesson-controls">
-              <LessonAction disabled={choice === undefined || saving || !!pending || !!pendingClue || feedback?.outcome === "wrong-answer"} onClick={answer}>Choose this plan</LessonAction>
-              <button className="secondary" disabled={choice === undefined || saving || !!pending || !!pendingClue} onClick={() => void showPlan()}>Preview this plan</button>
+              <LessonAction disabled={choice === undefined || saving || !!pending || feedback?.outcome === "wrong-answer"} onClick={answer}>Choose this plan</LessonAction>
+              <button className="secondary" disabled={choice === undefined || saving || !!pending} onClick={() => void showPlan()}>Preview this plan</button>
             </div>
             <LessonFeedback message={feedback?.outcome === "wrong-answer" ? { text: "That move is legal, but it does not fit this board's goal as well. Choose the other plan, or preview this one.", retry: true } : null} />
             {helpFailed && <p role="alert">Help did not save. Try the preview again.</p>}
             {pending && <LessonSaveRetry onRetry={() => void submit(pending)} />}
-            {pendingClue && <div>
-              <p role="alert">Your choice saved, but help did not. Retry saving help to see the clue.</p>
-              <button className="secondary" disabled={saving} onClick={() => void retryClue()}>Retry saving help</button>
-            </div>}
           </>}
         </>}
       </aside>

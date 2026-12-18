@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openPractice } from "../fixtures/navigation";
 import { readProgress } from "../fixtures/progress";
+import type { LearningState } from "../../src/learning";
 
 test.use({ reducedMotion: "reduce", timezoneId: "UTC" });
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
@@ -35,8 +36,11 @@ test("SQ-23 AC-02: compare both plans, reveal one reply at a time, then choose o
   await button(page, "Preview this plan").press("Enter");
   await expect(square(page, "d5")).toHaveAccessibleName(/white knight/);
   await expect(square(page, "h7")).toHaveAccessibleName(/black pawn/);
+  await expect(page.getByRole("heading", { name: "Black to move" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Chessboard, White-facing" })).toBeVisible();
   await expect(page.getByText(/What might they do next/)).toBeFocused();
   await button(page, "See their reply").press("Enter");
+  await expect(page.getByRole("heading", { name: "After their reply" })).toBeVisible();
   await expect(square(page, "h6")).toHaveAccessibleName(/black pawn/);
   await expect(page.getByText(/seven places/)).toBeVisible();
   await button(page, "Choose again").press("Enter");
@@ -87,8 +91,10 @@ test("SQ-23 AC-02: pause blocks atlas entry; recall offers a new layout and a pr
   await button(page, "Start activity").tap();
   await expect(page.getByRole("heading", { name: "Find the other window" })).toBeVisible();
   await plan(page, "on e7").tap();
-  await button(page, "Preview this plan").tap();
-  await button(page, "See their reply").tap();
+  await button(page, "Preview this plan").press("Enter");
+  await expect(page.getByRole("heading", { name: "White to move" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Chessboard, Black-facing" })).toBeVisible();
+  await button(page, "See their reply").press("Enter");
   await expect(page.getByText(/bishop has a path/)).toBeVisible();
   await button(page, "Back to Practice Playground").tap();
   await button(page, "Start activity").tap();
@@ -99,4 +105,43 @@ test("SQ-23 AC-02: pause blocks atlas entry; recall offers a new layout and a pr
   const [learner] = (await page.evaluate(readProgress)).profiles;
   expect(learner.history.at(-1)).toMatchObject({ activityId: "strategy-bishop-room-apply", diagnostic: "solved", assistance: "demonstrated" });
   expect(learner.practice?.completedEventIds).toEqual([learner.history.at(-1)!.id]);
+});
+
+test("SQ-23 AC-02: a failed clue write reveals nothing; a retried miss stays assisted after reopening", async ({ page }) => {
+  await world(page, "Thinking Island");
+  await button(page, "Watch the middle Explore").tap();
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value: LearningState, key) {
+      const learner = value.profiles[0];
+      if (learner.pendingHelp["strategy-knight-room-apply"] === "hinted") {
+        IDBObjectStore.prototype.put = put;
+        document.body.dataset.failedId = learner.history.at(-1)!.id;
+        throw new DOMException("Storage full", "QuotaExceededError");
+      }
+      return put.call(this, value, key);
+    };
+  });
+  await plan(page, "toward the middle").tap();
+  await button(page, "Choose this plan").tap();
+  await expect(page.getByText("Your last action has not been saved. The board is waiting.")).toBeVisible();
+  await expect(page.getByText(/Choose the other plan/)).toHaveCount(0);
+  expect((await page.evaluate(readProgress)).profiles[0].history).toHaveLength(0);
+  await expect(button(page, "Back to worlds")).toBeEnabled();
+  const id = await page.locator("body").getAttribute("data-failed-id");
+  await button(page, "Retry saving this action").tap();
+  await expect(page.getByText(/Choose the other plan/)).toBeVisible();
+  expect((await page.evaluate(readProgress)).profiles[0].history).toMatchObject([{ id, diagnostic: "wrong-answer", assistance: "hinted" }]);
+  await button(page, "Back to worlds").tap();
+  await world(page, "Thinking Island");
+  await button(page, "Watch the middle Explore").tap();
+  await plan(page, "to the edge").tap();
+  await button(page, "Choose this plan").tap();
+  await expect(success(page)).toBeVisible();
+  const [learner] = (await page.evaluate(readProgress)).profiles;
+  expect(learner.history).toMatchObject([
+    { id, diagnostic: "wrong-answer", assistance: "hinted" },
+    { diagnostic: "solved", assistance: "hinted" },
+  ]);
+  expect(learner.stars.awards.filter(award => award.subject === "strategy-knight-room-apply@1").map(award => award.reason)).toEqual(["completion"]);
 });

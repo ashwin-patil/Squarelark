@@ -5,6 +5,7 @@ import { catalog, dailyCatalog, missionSkills, worldDefinitionFor } from "../../
 import { classicStops, journeyStops } from "../../src/journey";
 import { exportBackup, importBackup, retainHelp } from "../../src/learning";
 import { recallFor } from "../../src/recall";
+import { strategyResult } from "../../src/strategy";
 import { explorer, play, returning } from "../fixtures/recall";
 
 it("SQ-23 AC-02: each comparison points to its own unguided layout and stays outside Journey and Daily", () => {
@@ -39,4 +40,18 @@ it("SQ-23 AC-02: a shown reply stays assisted after leaving, backup and return",
   expect(learner.completed).toEqual({ "strategy-knight-room": "demonstrated", "strategy-knight-room-apply": "demonstrated" });
   expect(learner.journey).toEqual(state.profiles[0].journey);
   expect(learner.badges).toEqual([]);
+});
+
+it("SQ-23 AC-02: the due helper board only awards independent credit for a move that frees the bishop", () => {
+  const compared = play(explorer(), "strategy-find-a-job");
+  const [offer] = recallFor(compared.profiles[0], returning).queue;
+  expect(offer.activityId).toBe("strategy-find-a-job-apply");
+  const board = catalog.find(m => m.kind === "strategy" && m.id === offer.activityId);
+  if (!board || board.kind !== "strategy") throw new Error("Missing helper board");
+  const [miss] = play(compared, board.id, returning, { outcome: strategyResult(board, 0).outcome }).profiles;
+  const [solve] = play(compared, board.id, returning, { outcome: strategyResult(board, 1).outcome }).profiles;
+  expect(miss.completed[board.id]).toBeUndefined();
+  expect(miss.stars.awards.filter(award => award.subject === `${board.id}@1`)).toEqual([]);
+  expect(solve.completed[board.id]).toBe("independent");
+  expect(solve.stars.awards.filter(award => award.subject === `${board.id}@1`).map(award => award.reason)).toEqual(["completion", "independent"]);
 });
