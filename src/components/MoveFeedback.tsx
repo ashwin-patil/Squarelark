@@ -11,8 +11,8 @@ export function lessonAwardLabels(awards: LessonRewards | null) {
   ];
 }
 
-export function RewardUpdates({ awards }: { awards: LessonRewards | null }) {
-  const updates = [
+export function rewardUpdateLabels(awards: LessonRewards | null) {
+  return [
     ...(awards?.stars ? [{ id: "stars", icon: "spark" as const, label: `+${awards.stars} Lark Stars` }] : []),
     ...(awards?.bonuses.map(({ reason, points }) => ({ id: reason, icon: "spark" as const,
       label: `Includes ${points} ${reason === "daily-set" ? "Daily Puzzles" : "recall"} bonus stars` })) ?? []),
@@ -22,6 +22,10 @@ export function RewardUpdates({ awards }: { awards: LessonRewards | null }) {
     ...(awards?.bestStreak ? [{ id: "best", icon: "leaf" as const, label: `Personal best: ${awards.bestStreak} ${awards.bestStreak === 1 ? "day" : "days"} in a row` }] : []),
     ...(awards?.prize ? [{ id: "sticker", icon: "spark" as const, label: "New daily sticker" }] : []),
   ];
+}
+
+export function RewardUpdates({ awards }: { awards: LessonRewards | null }) {
+  const updates = rewardUpdateLabels(awards);
   return updates.length ? <div role="status"><ul className={styles.awards} aria-label="New explorer rewards">
     {updates.map(({ id, icon, label }) => <li key={id}><Icon name={icon} size={18} /> {label}</li>)}
   </ul></div> : null;
@@ -35,8 +39,8 @@ export function moveResultDescription(awards: AwardLabels) {
   return [resultDescriptionId, ...awards.map(({ id }) => awardDescriptionId(id))].join(" ");
 }
 
-export function narrateMoveResult(result: MoveResult, awards: AwardLabels) {
-  return [result.text, ...awards.map(({ label }) => `${label}.`)].join(" ");
+export function narrateMoveResult(result: MoveResult, awards: LessonRewards | null) {
+  return [result.text, ...[...lessonAwardLabels(awards), ...rewardUpdateLabels(awards)].map(({ label }) => `${label}.`)].join(" ");
 }
 
 export function MoveFeedback({ result, awards }: { result: MoveResult; awards: AwardLabels }) {

@@ -541,7 +541,7 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
   const nudgeHelp = showHelpButton && invalidStreak >= 3;
   const awardLabels = lessonAwardLabels(awards);
   const prize = awards?.prize;
-  const listenText = (result && narrateMoveResult(result, awardLabels)) || (!pending && (companionRetry || traceError || illegalMove || invalidStreak > 0) && message) ||
+  const listenText = (result && narrateMoveResult(result, awards)) || (!pending && (companionRetry || traceError || illegalMove || invalidStreak > 0) && message) ||
     [showIntroduction && introduction, m.instruction, companionPiece && companionCue(companionPiece),
     m.kind === "movement" && tracing && m.piece === "knight" && !m.guided && "The ribbon shows one jump, not extra moves.",
     help === 2 ? demonstration : help === 1 ? m.hint : ""].filter(Boolean).join(" ");

@@ -223,8 +223,8 @@ function CastleArt({ towers, pennant, lights }: { towers: number; pennant: boole
     <path d="M166 135v-13q11-20 23 0v13zm-42 15q14-12 42-16h23q-21 8-24 16z" fill="#b3976a" />
   </svg>;
 }
-export function Castle({ profile, onEvidence, onJournal, onPrizeViewed }: {
-  profile: Learner; onEvidence: (id: string) => void; onJournal: () => void; onPrizeViewed: (id: string) => Promise<boolean>;
+export function Castle({ profile, temporary, onEvidence, onJournal, onPrizeViewed }: {
+  profile: Learner; temporary: boolean; onEvidence: (id: string) => void; onJournal: () => void; onPrizeViewed: (id: string) => Promise<boolean>;
 }) {
   const { towers, worlds } = castleProgress(profile);
   const { bestStreak, dailyPrizes } = celebrationsFor(profile);
@@ -263,11 +263,13 @@ export function Castle({ profile, onEvidence, onJournal, onPrizeViewed }: {
       </li>)}</ul>
     </section>
     <section className="paper section-gap"><p className="eyebrow"><Icon name="book" size={16} /> Daily finds</p><h2>Sticker book</h2>
-      <p className="lede">Your first solve of a day adds a sticker, with or without help. There’s no hurry to look.</p>
-      {dailyPrizes.length ? <ul className={rewardStyles.stickers}>{dailyPrizes.toReversed().map(prize =>
-        <li key={`${profile.journey.resetId ?? ""}:${prize.id}`}><DailySticker prize={prize} viewed={viewed.has(prize.id)}
-          onViewed={() => onPrizeViewed(prize.id)} /></li>,
-      )}</ul> : <p>No stickers collected yet.</p>}
+      {temporary ? <p>Stickers are only collected in saved play.</p> : <>
+        <p className="lede">Your first solve of a day adds a sticker, with or without help. There’s no hurry to look.</p>
+        {dailyPrizes.length ? <ul className={rewardStyles.stickers}>{dailyPrizes.toReversed().map(prize =>
+          <li key={`${profile.journey.resetId ?? ""}:${prize.id}`}><DailySticker prize={prize} viewed={viewed.has(prize.id)}
+            onViewed={() => onPrizeViewed(prize.id)} /></li>,
+        )}</ul> : <p>No stickers collected yet.</p>}
+      </>}
     </section>
     <section className="paper section-gap"><p className="eyebrow"><Icon name="spark" size={16} /> Skills</p><h2>Mastery badges</h2>
       <p className="lede">Earn each badge by solving three different activities for its skill independently, across at least two sessions. Hints and demonstrations still count as practice.</p>

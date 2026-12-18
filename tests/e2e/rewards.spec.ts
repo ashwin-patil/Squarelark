@@ -1,5 +1,6 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { celebrationsFor } from "../../src/celebrations";
+import { journeyStops } from "../../src/journey";
 import { starsFor, type LearningState } from "../../src/learning";
 import { openPractice } from "../fixtures/navigation";
 import { beforePrizeReceipts, readProgress, seedProgress } from "../fixtures/progress";
@@ -243,15 +244,16 @@ for (const flow of ["movement Done", "notation Done", "notation Next", "journey 
         await done.press("Enter");
         await expect(close).toHaveCount(0);
         if (flow === "journey Done") {
-          await expect(button(page, "Pawn parcel path, Current stop, recommended next")).toBeDisabled();
-          await expect(page.getByRole("button", { name: /Switch profile:/ })).toBeDisabled();
+          await expect(button(page, "Pawn parcel path, Current stop, recommended next")).toBeVisible();
+          await treasure(page);
+          await button(page, "Practice journal").click();
+          await expect(page.getByRole("heading", { name: "Practice journal" })).toBeVisible();
           await expect(page.getByRole("status").filter({ hasText: "Saving your sticker" })).toBeVisible();
         } else if (flow === "movement Done") {
           await treasure(page);
           await button(page, "Practice journal").click();
           await expect(page.getByRole("heading", { name: "Practice journal" })).toBeVisible();
         }
-
       }
     } finally {
       await page.evaluate(() => window.dispatchEvent(new Event("release-sticker-write")));
@@ -263,11 +265,38 @@ for (const flow of ["movement Done", "notation Done", "notation Next", "journey 
     }).toBe(true);
     if (flow === "journey Done") {
       await expect.poll(async () => (await page.evaluate(readProgress)).profiles[0].journey.outingProgress).toBe(0);
+      await expect(page.getByRole("heading", { name: "Practice journal" })).toBeVisible();
+      await button(page, "Adventure").click();
+      await button(page, "Journey map").click();
       await button(page, "Pawn parcel path, Current stop, recommended next").click();
       await expect(page.getByRole("heading", { name: "Pawn parcel path" })).toBeVisible();
     }
   });
 }
+
+test("SQ-15 AC-03: Done overrides Keep going while a sticker saves at the outing limit", async ({ page }) => {
+  let state = explorer();
+  for (const [journeyPosition, stop] of journeyStops.slice(0, 3).entries()) {
+    state = play(state, stop.id, visit, { journeyPosition });
+  }
+  await open(page, state);
+  await page.getByTestId("continue-journey").click();
+  for (const name of ["b7", "b8"]) await square(page, name).press("Enter");
+  await button(page, "Check path").press("Enter");
+  await expect(updates(page)).toContainText("New daily sticker");
+  await holdStickerWrite(page);
+  await button(page, "Close sticker").click();
+  try {
+    await button(page, "Keep going").press("Enter");
+    await expect(button(page, "Back to journey")).toBeEnabled();
+    await button(page, "Done for now").press("Enter");
+    await expect(button(page, `${journeyStops[4].title}, Current stop, recommended next`)).toBeVisible();
+  } finally {
+    await page.evaluate(() => window.dispatchEvent(new Event("release-sticker-write")));
+  }
+  await expect.poll(async () => (await page.evaluate(readProgress)).profiles[0].journey.outingProgress).toBe(0);
+  await expect(button(page, `${journeyStops[4].title}, Current stop, recommended next`)).toBeVisible();
+});
 
 test("SQ-15 AC-03: a failed sticker acknowledgement stays visible after Journey Done saves", async ({ page }) => {
   await open(page);
@@ -278,13 +307,12 @@ test("SQ-15 AC-03: a failed sticker acknowledgement stays visible after Journey 
   await close.click();
   try {
     await button(page, "Done for now").press("Enter");
-    await expect(button(page, "Pawn parcel path, Current stop, recommended next")).toBeDisabled();
+    await expect(button(page, "Pawn parcel path, Current stop, recommended next")).toBeVisible();
   } finally {
     await page.evaluate(() => window.dispatchEvent(new Event("release-sticker-write")));
   }
-  await expect(button(page, "Pawn parcel path, Current stop, recommended next")).toBeEnabled();
+  await expect.poll(async () => (await page.evaluate(readProgress)).profiles[0].journey.outingProgress).toBe(0);
   const saved = (await page.evaluate(readProgress)).profiles[0];
-  expect(saved.journey.outingProgress).toBe(0);
   expect(celebrationsFor(saved).unviewedPrizes).toHaveLength(1);
   await expect(page.getByRole("alert").filter({ hasText: "Sticker change not saved." })).toContainText("Test sticker write failure");
   await treasure(page);

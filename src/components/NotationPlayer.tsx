@@ -297,7 +297,7 @@ export default function NotationPlayer({ mission: m, backLabel, practiceLabel, i
   const awardLabels = lessonAwardLabels(awards);
   const prize = awards?.prize;
   const firstMoveCue = `${topic.lesson} ${helpCue ?? `Play ${m.san}. ${instruction}`}`;
-  const listenText = result ? narrateMoveResult(result, awardLabels) : message?.retry ? message.text
+  const listenText = result ? narrateMoveResult(result, awards) : message?.retry ? message.text
     : moved && question && help === helpAtQuestionEntry ? question.prompt
       : !moved && (m.guided || help === 0) ? firstMoveCue : helpCue ?? `Play ${m.san}. ${instruction}`;
   return <section className="activity board-activity notation-activity">

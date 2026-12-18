@@ -156,7 +156,10 @@ test("AC-01/03: a knight capture lights up only after saving, and replay never r
   await expect(awards(page)).toContainText(keepsake);
   await expect(success(page).getByRole("heading", { name: "Your first knight trophy!" })).toHaveAccessibleDescription(`Your knight hopped to e6 and caught the pawn. ${keepsake}`);
   await button(page, "Listen").press("Enter");
-  expect(await lastSpeech(page)).toBe(`Your knight hopped to e6 and caught the pawn. ${keepsake}.`);
+  const speech = await lastSpeech(page);
+  expect(speech).toContain(`Your knight hopped to e6 and caught the pawn. ${keepsake}.`);
+  expect(speech).toContain("+5 Lark Stars.");
+  expect(speech).toContain("Jumping Island:");
   await evidence(page, info, "knight-result-and-new-keepsake");
   await button(page, "Back to Adventure").click();
   await trail();
@@ -203,6 +206,10 @@ test("AC-01: temporary play shows the move but never announces a durable keepsak
   await expect(page.getByText("Temporary play — not saved.", { exact: true })).toBeVisible();
   await expect(awards(page)).toHaveCount(0);
   await expect(success(page)).not.toContainText(/trophy|pennant|saved/i);
+  await button(page, "Done for now").click();
+  await button(page, "Treasure").click();
+  await expect(page.getByText("Stickers are only collected in saved play.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Open sticker|Close sticker/ })).toHaveCount(0);
 });
 
 test("AC-01: an independently earned mastery badge appears with the completed board result", async ({ page }) => {

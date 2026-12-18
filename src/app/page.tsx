@@ -56,14 +56,17 @@ export default function Home() {
   const [visit, setVisit] = useState<string>();
   const [saving, setSaving] = useState(false);
   const [savingSticker, setSavingSticker] = useState(false);
+  const [savingOuting, setSavingOuting] = useState(false);
   const busy = useRef(false);
-  const pendingPrizeWrite = useRef<Promise<unknown> | null>(null);
+  const pendingPrizeWrite = useRef<Promise<boolean> | null>(null);
+  const pendingOutingWrite = useRef<Promise<boolean> | null>(null);
   const savedFocus = useRef<HTMLElement | null>(null);
   const [temporary, setTemporary] = useState(false);
   const [storageError, setStorageError] = useState("");
   const [stickerError, setStickerError] = useState<{ profileId: string; prizeId: string; resetId: string | undefined; message: string }>();
   const [refreshKey, setRefreshKey] = useState(0);
   const focusMain = useRef(false);
+  const navigation = useRef(0);
   const active = activeLearner(state);
   const activeStickerError = active && stickerError?.profileId === active.id && stickerError.resetId === active.journey.resetId &&
     !active.viewedPrizeIds.includes(stickerError.prizeId) ? stickerError.message : undefined;
@@ -92,10 +95,21 @@ export default function Home() {
     if (node.isConnected && !node.matches(":disabled") && document.activeElement === document.body) node.focus({ preventScroll: true });
   }, [saving]);
   function show(next: Screen) {
+    navigation.current += 1;
     if (next !== "lesson") { ongoing.current = null; setOuting(null); }
     if (next !== "journal") setJournalEntry(undefined);
     if (next !== "practice") setPracticePick(undefined);
     focusMain.current = true; setScreen(next);
+  }
+  async function applyWrite<T extends { state: LearningState }>(write: (state: LearningState) => Promise<T>): Promise<T | false> {
+    if (!current.current) return false;
+    try {
+      const saved = await write(current.current);
+      current.current = saved.state; setState(saved.state); setStorageError(""); return saved;
+    } catch (error) {
+      setStorageError(error instanceof Error ? `Change not saved. ${error.message}` : "Change not saved. This device’s storage may be full or unavailable.");
+      return false;
+    }
   }
   async function commit<T extends { state: LearningState }>(write: (state: LearningState) => Promise<T>): Promise<T | false> {
     if (!current.current || busy.current) return false;
@@ -103,19 +117,28 @@ export default function Home() {
     savedFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setSaving(true);
     try {
-      if (pendingPrizeWrite.current) await pendingPrizeWrite.current;
-      const saved = await write(current.current);
-      current.current = saved.state; setState(saved.state); setStorageError(""); return saved;
-    } catch (error) {
-      setStorageError(error instanceof Error ? `Change not saved. ${error.message}` : "Change not saved. This device’s storage may be full or unavailable.");
-      return false;
+      const pending = pendingOutingWrite.current ?? pendingPrizeWrite.current;
+      if (pending) await pending;
+      return await applyWrite(write);
     } finally { busy.current = false; setSaving(false); }
   }
   async function persist(change: (s: LearningState) => LearningState, { replaceProfiles = false } = {}) {
     return !!await commit(async s => ({ state: await saveLearning(change(s), { replaceProfiles, temporary }) }));
   }
+  async function saveOuting(change: (s: LearningState) => LearningState) {
+    if (pendingOutingWrite.current) return pendingOutingWrite.current;
+    const sticker = pendingPrizeWrite.current;
+    if (!sticker) return persist(change);
+    if (busy.current) return false;
+    // At the outing limit, Keep going and Done both reset the count. One write serves both without locking navigation.
+    setSavingOuting(true);
+    const write = sticker.then(async () => !!await applyWrite(async s => ({ state: await saveLearning(change(s)) })));
+    pendingOutingWrite.current = write;
+    try { return await write; }
+    finally { pendingOutingWrite.current = null; setSavingOuting(false); }
+  }
   async function acknowledgePrize(profileId: string, prizeId: string, resetId: string | undefined) {
-    if (!current.current || temporary || busy.current || pendingPrizeWrite.current) return false;
+    if (!current.current || temporary || busy.current || pendingPrizeWrite.current || pendingOutingWrite.current) return false;
     setSavingSticker(true);
     const write = savePrizeViewed(current.current, profileId, prizeId, resetId).then(saved => {
       current.current = saved; setState(saved);
@@ -134,7 +157,8 @@ export default function Home() {
     if (busy.current) return;
     busy.current = true; setSaving(true);
     try {
-      if (pendingPrizeWrite.current) await pendingPrizeWrite.current;
+      const pending = pendingOutingWrite.current ?? pendingPrizeWrite.current;
+      if (pending) await pending;
       const saved = await loadLearning(), learner = activeLearner(saved);
       const previous = activeLearner(current.current);
       current.current = saved; setState(saved); setStorageError(""); setTemporary(false);
@@ -234,13 +258,18 @@ export default function Home() {
     if (!p || p.settings.paused || busy.current) return;
     const stop = stopsFor(p.journey)[p.journey.cursor];
     if (!stop) { show("journey"); return; }
-    if (p.journey.outingProgress >= p.settings.sessionLength &&
-      !await persist(s => continueJourney(s, p!.id))) return;
+    const origin = navigation.current, profileId = p.id;
+    const pending = pendingOutingWrite.current;
+    if (pending) {
+      if (!await pending) return;
+    } else if (p.journey.outingProgress >= p.settings.sessionLength &&
+      !await saveOuting(s => continueJourney(s, profileId))) return;
+    if (navigation.current !== origin) return;
     p = activeLearner(current.current);
-    if (!p) return;
+    if (!p || p.id !== profileId) return;
     if (isVisionJourneyStop(stop)) {
       if (!p.vision.round || p.vision.round.cursor === visionRoundSize) {
-        if (!await persist(s => beginVision(s, p!.id))) return;
+        if (!await persist(s => beginVision(s, profileId)) || navigation.current !== origin) return;
         p = activeLearner(current.current);
         if (!p?.vision.round) return;
       }
@@ -261,9 +290,9 @@ export default function Home() {
   async function doneForNow(a: Outing) {
     const p = activeLearner(current.current);
     if (!p || p.id !== a.profileId || ongoing.current?.key !== a.key) return;
-    const leavingDuringStickerWrite = !!pendingPrizeWrite.current;
-    if (leavingDuringStickerWrite) show("journey");
-    if (await persist(s => finishJourneyOuting(s, p.id)) && !leavingDuringStickerWrite) show("journey");
+    const leavingDuringSave = !!(pendingPrizeWrite.current || pendingOutingWrite.current);
+    if (leavingDuringSave) show("journey");
+    if (await saveOuting(s => finishJourneyOuting(s, p.id)) && !leavingDuringSave) show("journey");
   }
   async function replayTheJourney() {
     const p = activeLearner(current.current);
@@ -271,7 +300,7 @@ export default function Home() {
   }
   async function stopJourneyForNow() {
     const p = activeLearner(current.current);
-    if (p) await persist(s => finishJourneyOuting(s, p.id));
+    if (p) await saveOuting(s => finishJourneyOuting(s, p.id));
   }
   async function startVision() {
     const p = activeLearner(current.current);
@@ -368,7 +397,8 @@ export default function Home() {
         aria-current={screen === "grownups" ? "page" : undefined}><Icon name="device" size={16} /> Grown-ups</button>}</div>
     </div></header>
     <main className="frame main" id="main">
-      {savingSticker && <p className="play-note" role="status">Saving your sticker…{saving ? " Your next action is waiting for it to finish." : ""}</p>}
+      {savingSticker && <p className="play-note" role="status">Saving your sticker…{saving || savingOuting ? " Your next action is waiting for it to finish." : ""}</p>}
+      {savingOuting && !savingSticker && <p className="play-note" role="status">Saving your place in Adventure…</p>}
       {temporary && <p className="storage-warning" role="status"><strong>Temporary play — not saved.</strong> We couldn’t read this device’s explorers. Any play here will disappear on reload. Existing saved explorers are not being changed.</p>}
       {(storageError || activeStickerError) && <div className="storage-warning" role="alert">
         {storageError && <p>{storageError}</p>}
@@ -457,7 +487,7 @@ export default function Home() {
             : screen === "puzzles" ? <Puzzles set={viewedPuzzle} paused={active.settings.paused}
               onStart={replay => { if (viewedPuzzle) startPuzzle(viewedPuzzle, replay); }}
               onToday={() => void openDestination("puzzles")} onBack={() => show("practice")} />
-            : screen === "castle" ? <Castle key={active.id} profile={active} onJournal={() => void openDestination("journal")}
+            : screen === "castle" ? <Castle key={active.id} profile={active} temporary={temporary} onJournal={() => void openDestination("journal")}
               onPrizeViewed={id => acknowledgePrize(active.id, id, active.journey.resetId)}
               onEvidence={id => { setEvidence(id); show("journal"); }} />
             : screen === "journal" ? <Journal key={`${active.id}-${evidence}-${journalEventId ?? ""}`} profile={active} evidence={evidence}

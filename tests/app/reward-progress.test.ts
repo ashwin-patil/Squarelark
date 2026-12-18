@@ -4,10 +4,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { celebrationsFor } from "../../src/celebrations";
 import { DailySticker } from "../../src/components/DailySticker";
-import { ensureDailyPuzzles, saveEvent, saveLearning } from "../../src/learning";
+import { visionCatalog, worldDefinitions } from "../../src/engine";
+import { beginVision, ensureDailyPuzzles, saveEvent, saveLearning } from "../../src/learning";
 import { acceptedLessonAwards, castleProgress } from "../../src/rewardProgress";
 import { awardDetails, rankProgressFor } from "../../src/stars";
-import { explorer, play, returning, start } from "../fixtures/recall";
+import { explorer, play, returning, start, visit } from "../fixtures/recall";
 
 describe("SQ-15 AC-02: display saved reward changes", () => {
   it("reports the committed delta, and does not advertise an older prize on duplicate or later solves", async () => {
@@ -47,6 +48,21 @@ describe("SQ-15 AC-02: display saved reward changes", () => {
   it("uses the current rank floor and the next ledger threshold, with no next rank at the top", () => {
     expect(rankProgressFor(85)).toEqual({ rank: "Pawn Pioneer", floor: 50, next: { rank: "Rook Ranger", minimum: 150 } });
     expect(rankProgressFor(2500)).toEqual({ rank: "Squarelark Champion", floor: 2500, next: undefined });
+  });
+
+  it("adds child Vision boards to Vision Valley without adding adult targets or trail towers", () => {
+    let state = play(explorer(), "notation-pawns-01");
+    const profileId = state.activeId!;
+    const notationCount = worldDefinitions.find(w => w.id === "vision")!.activities.length;
+    state = beginVision(state, profileId);
+    const before = state.profiles[0];
+    state = play(state, "vision-a4", visit, { visionRoundId: state.profiles[0].vision.round!.id, visionMode: "round" });
+    const first = state.profiles[0], parent = play(state, "parent-vision-a4", visit, { visionMode: "parent" }).profiles[0];
+    expect(acceptedLessonAwards(before, first, first.history.at(-1)!.id, [])?.world).toMatchObject({ id: "vision", explored: 2 });
+    expect(acceptedLessonAwards(first, parent, parent.history.at(-1)!.id, [])).toBeNull();
+    const progress = castleProgress(parent);
+    expect(progress.worlds.find(w => w.id === "vision")).toMatchObject({ explored: 2, total: notationCount + visionCatalog.length });
+    expect(progress.towers).toEqual(castleProgress(before).towers);
   });
 
   it("shows the named daily bonus only on the accepted final puzzle", () => {

@@ -1,5 +1,5 @@
 import { celebrationsFor } from "./celebrations";
-import { catalog, isParentVision, towerFor, worldDefinitions } from "./engine";
+import { catalog, isParentVision, towerFor, visionCatalog, worldDefinitions } from "./engine";
 import type { Learner } from "./learning";
 import { acceptedAwards } from "./moveFeedback";
 import { starsFor, type StarAward } from "./stars";
@@ -13,9 +13,10 @@ export type LessonRewards = ReturnType<typeof acceptedAwards> & {
 
 export function castleProgress(profile: Learner): { towers: string[]; worlds: WorldProgress[] } {
   const towers = [...new Set(catalog.filter(m => profile.completed[m.id]).map(m => towerFor(m.kind)))];
-  const worlds = worldDefinitions.map(({ id, name, activities }) => ({
-    id, name, explored: activities.filter(m => profile.completed[m.id]).length, total: activities.length,
-  }));
+  const worlds = worldDefinitions.map(({ id, name, activities }) => {
+    const boards = id === "vision" ? [...activities, ...visionCatalog] : activities;
+    return { id, name, explored: boards.filter(m => profile.completed[m.id]).length, total: boards.length };
+  });
   return { towers, worlds };
 }
 

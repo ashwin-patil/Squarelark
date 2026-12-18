@@ -4,6 +4,7 @@
 
 - Expand Treasure with trophies, badge evidence, world progress, Lark Stars ranks, best-ever practice days and a sticker book. A first solve of the day earns a predetermined sticker, even with help. Leaving a lesson never requires viewing it. Lessons show newly saved rewards, including eligible recall and Daily Puzzles bonuses from the existing Stars ledger.
 - Refresh Treasure's daily Stars at local midnight and keep a failed sticker acknowledgement visible after leaving a lesson.
+- Keep Journey exits and the journal usable while stickers save, hide sticker controls in temporary play, narrate new rewards, and count child Vision boards in Vision Valley.
 - Stream verification output with per-command timings and stop after failed prerequisites. Split CI into fast checks/build and four browser shards sharing the same static build, cache npm downloads, and retain a fail-closed `Verify` gate and separate browser evidence without skipping tests on any change.
 - Repair the capture-promotion browser test's saved-progress fixture: restore a fixed pre-stars save with a pending badge instead of deleting an earned badge from a current profile. Keep save validation, badge assertions and browser timeouts unchanged.
 - Show each explorer's skill readiness, supported and independent examples, and reasons for revisiting a skill in Grown-ups. Open the exact journal entry or a matching Quick Play choice without moving the Adventure stop. Older records are not treated as proof of recall.
