@@ -10,7 +10,7 @@ describe("the published curriculum", () => {
       "Foundation garden", "Piece Parade", "Movement Forest", "Pawn Paths", "Interactions Garden", "Tactics Trail",
     ]);
     expect(towerTrails.flatMap(world => world.kinds).toSorted()).toEqual([
-      "bishop", "coordinate", "danger", "defense", "endgame", "fork", "interaction", "knight", "movement", "notation", "opening", "pawn", "piece", "rook", "tactic", "treasure",
+      "bishop", "coordinate", "danger", "defense", "endgame", "fork", "interaction", "knight", "mixed", "movement", "notation", "opening", "pawn", "piece", "rook", "tactic", "treasure",
     ]);
     expect(Object.fromEntries(towerTrails.map(world => [world.name, world.kinds]))).toEqual({
       "Foundation garden": ["coordinate", "notation"],
@@ -18,7 +18,7 @@ describe("the published curriculum", () => {
       "Movement Forest": ["knight", "rook", "bishop"],
       "Pawn Paths": ["pawn"],
       "Interactions Garden": ["danger", "interaction", "treasure"],
-      "Tactics Trail": ["fork", "tactic", "defense", "endgame", "opening"],
+      "Tactics Trail": ["fork", "tactic", "defense", "endgame", "mixed", "opening"],
     });
     const assigned = towerTrails.flatMap(world => world.kinds.flatMap(kind =>
       catalog.filter(mission => mission.kind === kind).map(mission => mission.id)));

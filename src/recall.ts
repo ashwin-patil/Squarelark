@@ -133,7 +133,7 @@ function nextSchedule(
   if (previousHelp) return { kind: "assisted", eventId: previousHelp };
 
   evidence.independent ??= eventId;
-  if (exercise.variant.kind === "transfer" && (exercise.mode === "lab" ? firstExposure : !repeated)) {
+  if (exercise.variant.kind === "transfer" && (needsFreshBoard(exercise) ? firstExposure : !repeated)) {
     const source = attempts.independent.get(key(exercise.variant.from));
     if (source) evidence.transfer ??= { source, target: eventId };
   }
@@ -152,8 +152,12 @@ function nextVisionTarget({ round }: Learner["vision"]) {
   return visionRoundIds(round ? round.index + 1 : 0)[0];
 }
 
-function canRecommendLabBoard(item: Exercise, exposed: boolean, independent: Attempts["independent"]) {
-  return item.mode !== "lab" || item.variant.kind !== "transfer" || exposed || independent.has(key(item.variant.from));
+function needsFreshBoard(item: Exercise) {
+  return item.mode === "lab" || item.format === "mixed-move";
+}
+
+function canRecommendBoard(item: Exercise, exposed: boolean, independent: Attempts["independent"]) {
+  return !needsFreshBoard(item) || item.variant.kind !== "transfer" || exposed || independent.has(key(item.variant.from));
 }
 
 function nextExercise(conceptId: string, last: LearningEvent, seen: Map<string, number>,
@@ -175,7 +179,7 @@ function nextExercise(conceptId: string, last: LearningEvent, seen: Map<string, 
       (item.mode === "world" || item.mode === "round" && item.activityId === nextVisionTarget(profile.vision) ||
         item.mode === "lab" && isLabRevisit(previous, item)))
     .map(item => ({ ...item, selection: selectionFor(item), seenAt: seen.get(key(item)) ?? -1 }))
-    .filter(item => canRecommendLabBoard(item, !item.selection.startsWith("unseen-"), independent))
+    .filter(item => canRecommendBoard(item, !item.selection.startsWith("unseen-"), independent))
     .sort((a, b) => preference.indexOf(a.selection) - preference.indexOf(b.selection) || a.seenAt - b.seenAt);
   const choice = candidates[0];
   if (!choice) throw new Error(`No recall exercise for ${conceptId}`);
@@ -214,7 +218,7 @@ export function visionLabRecommendation(profile: Learner, clock: Clock) {
     if (Object.hasOwn(profile.completed, activityId)) return false;
     const item = curriculum.lookup({ activityId, contentVersion: 1 });
     const exposed = seen.has(key(item)) || (profile.pendingHelp[activityId] ?? "independent") !== "independent";
-    return canRecommendLabBoard(item, exposed, independent);
+    return canRecommendBoard(item, exposed, independent);
   });
   if (next) return { kind: "next", activityId: next.id } as const;
 }

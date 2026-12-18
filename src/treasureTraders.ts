@@ -22,7 +22,7 @@ export type TreasureExample = z.infer<typeof treasureSchema>;
 export const treasureValue = (piece: keyof typeof pieceSymbol) => pieceValue[pieceSymbol[piece]];
 export const treasureLesson = "These are usual sizes, not fixed scores. Being ahead in this exchange does not mean winning the game. The king is priceless and never captured.";
 
-function capturedValue(piece: PieceSymbol | undefined) {
+export function capturedValue(piece: PieceSymbol | undefined) {
   if (!piece || piece === "k") throw new Error("Expected an ordinary capture of a tradable piece.");
   return pieceValue[piece];
 }

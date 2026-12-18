@@ -1,6 +1,6 @@
 # Squarelark content and mini-game rules
 
-The curriculum has **260 world activities**, 12 app-chosen Vision targets and 64 possible grown-up-selected Vision targets. The PDFs informed the learning sequence but none of their cards, text or artwork is republished. Existing activity IDs retain their original setups; `content/worlds.json`, `content/foundations.json`, `content/movement.json`, `content/movement-fluency.json`, `content/deferred.json`, `content/notation.json`, `content/treasure-traders.json`, `content/defense.json` and `content/endgame.json` hold authored activities beyond the first trail, with [Opening Academy](OPENING_ACADEMY.md) in `src/openingAcademy.ts`. Activity content version is 1. Asset/cache and storage versions are independent.
+The curriculum has **294 world activities**, 12 app-chosen Vision targets and 64 possible grown-up-selected Vision targets. The PDFs informed the learning sequence but none of their cards, text or artwork is republished. Existing activity IDs retain their original setups; `content/worlds.json`, `content/foundations.json`, `content/movement.json`, `content/movement-fluency.json`, `content/deferred.json`, `content/notation.json`, `content/treasure-traders.json`, `content/defense.json`, `content/endgame.json` and `content/mixed-tactics.json` hold authored activities beyond the first trail, with [Opening Academy](OPENING_ACADEMY.md) in `src/openingAcademy.ts`. Activity content version is 1. Asset/cache and storage versions are independent.
 
 | Source mechanic | Digital kind | IDs / count | Success rule |
 |---|---|---|---|
@@ -13,6 +13,7 @@ The curriculum has **260 world activities**, 12 app-chosen Vision targets and 64
 | Interaction games | `interaction` | attack/defend/trade/gambit / 12 | Three distinct positions per concept. Evaluate attacks, newly defended targets, equal-value captures with a safe recapture, and pawn offers that create a threat. |
 | [Treasure Traders](TREASURE_TRADERS.md) | `treasure` | `treasure-*` / 18 | Match or compare pictured token piles, find safe or tempting captures, or judge a trade after showing the legal reply. |
 | [Guardian Forest and King Rescue](#defense-and-king-safety-sq-20) | `defense` | `defense-*` / 18 | Protect a piece (6), escape check or recognize mate (5), or decide whether castling is legal (7). Both colors play. |
+| [Pattern Academy and Tactics Mountain](#mixed-tactics-sq-21) | `mixed` | `climb-*` / 34 | Find a relationship (8 guided, 8 independent); play 18 unnamed move puzzles, including defense and quiet choices. |
 | [Endgame Playground](ENDGAME_PLAYGROUND.md) | `endgame` | `endgame-*` / 18 | Help or catch pawns, promote safely, reduce king steps and distinguish mate from a draw. Six boards include a legal example reply and a second learner turn. |
 | Tactics and king safety | `tactic` | pin/skewer/battery/discovered/check/checkmate/stalemate/king-safety / 24 | Three distinct positions per concept. Solve by legal moves, with self-check prevention and local check, mate and stalemate evaluation. |
 | Free-board Vision | UI-only | one unscored board | Move a marker and flip orientation without creating learning or mastery evidence. |
@@ -54,6 +55,29 @@ If the move saves but its clue does not, **Retry saving help** saves just the he
 
 **Evidence:** [Move sets and registration](../tests/app/defense.test.ts) cover AC-01/02 and saved evidence; [production browser scenarios](../tests/e2e/defense.spec.ts) cover AC-03, including offline replay and failed saves. Human chess and caregiver review are still required: compare the legal escapes, check that a child can distinguish guarding from ending check, and review the castle paths, shelter advice, wording and visual cues on both sides.
 
+## Mixed tactics (SQ-21)
+
+These [original full positions](../content/mixed-tactics.json) start with a piece to spot, not a move to memorize. Pattern Academy shows arrows on the guide only. On a different board, tap the piece that fits the same description. Tactics Mountain gives a goal without naming a pattern. A demonstration shows one example; the [rules](../src/mixedTactics.ts) accept every qualifying move. No move by the opponent is played for the child.
+
+| Concept after `mixed.` | Guide, match (IDs after `climb-`) | Mountain and review focus |
+| --- | --- | --- |
+| hanging | pocket, leaf | acorn: a legal capture without a legal recapture |
+| trapped | nook, tent | rock: attack the knight and cover both jumps; either rook route or the king works |
+| forks | two, pair | brook, pond, fir: knight, pawn and queen forks; a rook can also block the queen check |
+| pins | still, string | cloud: a knight points at the rook but cannot leave its king exposed |
+| skewers | tail, line | bend: king in front, queen behind; contrast with a pin |
+| discoveries | hide, curtain | fern: uncover a check and attack the rook; bells: two checkers give mate |
+| guards | watch, buddy | moon: deflect the king; cave: take the knight that guards the rook |
+| mates | door, wings | rain, dawn: trapped on the back rank versus a protected queen |
+| rescue | No recognition prerequisite | pine, dusk: allow **no** mate on the opponent's next turn, including after an interposition or a counter-check |
+| calculation | No recognition prerequisite | moss, stream: no gain (the bishop catches the fork; the pawn takes back); snow: a guarded rook is worth the pawn |
+
+**Limits.** Use the Treasure Traders values, not a game score. A gain must be positive after every legal reply, or allow a capture on the learner's next turn that stays positive through the opponent's next reply. Test captures elsewhere and counter-checks, not just recaptures. Immediate mate counts; stalemate is not mate. **No trick** means no qualifying gain or mate for the stated goal within this window, not that all moves are equally good. No opening rights, en passant setup, learner promotion choices, deeper search or best-play claims. A trapped piece here is under legal attack with no safe move of its own; a teammate might still help.
+
+**Evidence.** Guides are demonstrated. Academy matches can supply independent recognition but never enter Daily Puzzles. New linked moves require that recognition for recommendations; manual world play stays open. Only an independent first attempt after the linked match can count as transfer. Repeats can support recall. Clues persist; neither the original Daily adventure nor Journey stops change.
+
+**AC-01:** [fixture matrix and legal reply checks](../tests/app/mixed-tactics.test.ts). **AC-02:** [browser scenarios](../tests/e2e/mixed-tactics.spec.ts). **AC-03 remains human review:** compare each theme, distractor and explanation against the board, try both orientations without clues, check repeated squares and color cues, and observe whether a beginning reader can explain the reply. Automation is not chess educator or caregiver approval.
+
 ## Recommended path and review
 
 Today starts new journeys with a pawn. Recognition and movement stops use one journey action. The separate board practice sequence suggests a lantern-guided activity and a less-guided example for each Board Explorer topic, then one short Vision round. All four activities per topic are immediately available in Chess Playground. Vision is also always reachable on its own; its four-prompt rounds rotate among three authored sets. The board turns 180° without renaming any square. A hint outlines the matching edge labels; **Show me** also marks the target square. Listen can only use an available local voice.
@@ -71,7 +95,7 @@ See the [readiness worlds](CONNECTED_JOURNEY.md) for current destinations. The s
 | Movement Forest | Hungry Knight, Rook Treasure Hunt and Bishop Maze | `knight`, `rook`, `bishop` |
 | Pawn Paths | Pawn Race | `pawn` |
 | Interactions Garden | Danger Detective; Attack, Defend, Trade and Gambit; Treasure Traders | `danger`, `interaction`, `treasure` |
-| Tactics Trail | Double Trouble; Pin, Skewer, Battery, Discovered Attack, Check, Checkmate, Stalemate, King Safety, Defense, Endgame Playground and Opening Academy | `fork`, `tactic`, `defense`, `endgame`, `opening` |
+| Tactics Trail | Double Trouble; Pin, Skewer, Battery, Discovered Attack, Check, Checkmate, Stalemate, King Safety, Defense, Endgame Playground, Mixed tactics and Opening Academy | `fork`, `tactic`, `defense`, `endgame`, `mixed`, `opening` |
 
 Every world remains available without a gate. The original activities keep their IDs and objectives; 24 movement and 36 challenge activities add distinct practice. The bounded check/mate/stalemate and king-safety evaluator applies only to the new challenge positions; it is not a complete chess rules engine. The parent chooses a canonical target before handing over and verbally calls it; the board does not display the coordinate or highlight its answer before placement. Parent-target placements are stored per explorer with orientation and a parent-mode marker; they do not advance the app-chosen round. The free board is unscored and ephemeral.
 
