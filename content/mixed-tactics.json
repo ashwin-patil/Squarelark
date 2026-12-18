@@ -46,7 +46,7 @@
   },
   {
     "id":"climb-hide", "kind":"mixed", "title":"Look together: a hidden check", "stage":"guide", "topic":"discoveries", "goal":"discoveries",
-    "paths":[["e4","f6"],["e1","e8"]],
+    "paths":[["e4","c5"],["e1","e8"]],
     "fen":"4k3/7p/8/8/4N3/8/P7/4R2K w - - 0 1", "hint":"Look between the rook and their king.", "explanation":"When the knight jumps away, the rook gives check. This is a discovered check."
   },
   {

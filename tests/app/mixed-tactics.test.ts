@@ -62,6 +62,16 @@ describe("SQ-21 AC-01: independent tactical fixtures", () => {
     expect(mixedResult(board("pine"), "g1h1").text).toMatch(/e8.*e1.*mate/);
   });
 
+  it("shows only the rook giving check after the discovery guide's knight jump", () => {
+    const guide = board("hide");
+    const game = new Chess(guide.fen);
+    const [[from, to], [rook, king]] = guide.paths!;
+    expect(game.move({ from, to }).piece).toBe("n");
+    expect(game.get(rook)).toMatchObject({ type: "r", color: "w" });
+    expect(game.get(king)).toMatchObject({ type: "k", color: "b" });
+    expect(game.attackers(king, "w")).toEqual([rook]);
+  });
+
   it("distinguishes an uncovered check, two checkers and supported mate", () => {
     for (const [id, code, checkers] of [
       ["fern", "d4f5", ["d1"]], ["bells", "e2b5", ["b5", "e1"]], ["dawn", "g4g7", ["g7"]],
