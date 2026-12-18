@@ -1,5 +1,11 @@
 import { originalDaily, originalWorlds, rounds } from "./curriculum";
-import type { LearningState } from "../../src/learning";
+import type { Learner, LearningState } from "../../src/learning";
+
+export function beforePrizeReceipts(profile: Learner): Omit<Learner, "viewedPrizeIds"> {
+  const legacy: Omit<Learner, "viewedPrizeIds"> & { viewedPrizeIds?: string[] } = { ...profile };
+  delete legacy.viewedPrizeIds;
+  return legacy;
+}
 
 // Raw wire records, not exports made with today's profile, award or migration code.
 const fern = { id: "fern", name: "Fern", avatar: "owl" };

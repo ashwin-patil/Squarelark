@@ -4,7 +4,7 @@ import { beginVision, continueJourney, createProfile, deleteProfile, emptyState,
 import { catalog, dailyCatalog, dailyKinds, kinds, missionById, movementActivities, pieceTeachingOrder, skills, visionRoundIds, worldDefinitions } from "../../src/engine";
 import { foundationTopics, pieceTopics, recommend } from "../../src/curriculum";
 import { classicPositionFor, classicStops, isVisionJourneyStop, journeyStops, journeyWorld, stopsFor } from "../../src/journey";
-import { classicStart, dailyHistory, pendingRookBadge, saves, seedProgress, v4Route } from "../fixtures/progress";
+import { beforePrizeReceipts, classicStart, dailyHistory, pendingRookBadge, saves, seedProgress, v4Route } from "../fixtures/progress";
 
 const scout = () => createProfile(emptyState(), "Scout", "owl");
 const event = (activityId: string, sessionId = "session-one", more: Partial<RecordInput> = {}): RecordInput => ({
@@ -360,7 +360,7 @@ describe("foundation and vision progress", () => {
       state = recordEvent(state, state.activeId!, event(id, `visit-${i}`));
     }
     expect(learner(state).badges).toEqual([]);
-    const { vision, notationStage, journey: _journey, stars, viewedPrizeIds: _viewed, ...legacy } = learner(state);
+    const { vision, notationStage, journey: _journey, stars, ...legacy } = beforePrizeReceipts(learner(state));
     expect(_journey.cursor).toBe(0);
     expect(stars.start).toBe(0);
     const old = structuredClone(legacy);
@@ -518,7 +518,7 @@ describe("new curriculum progress without legacy mastery inflation", () => {
     let state = scout();
     const id = state.activeId!;
     state = recordEvent(state, id, event("file-01", "old-session"));
-    const { journey: _journey, stars, viewedPrizeIds: _viewed, ...oldProfile } = learner(state);
+    const { journey: _journey, stars, ...oldProfile } = beforePrizeReceipts(learner(state));
     delete oldProfile.history[0].diagnostic;
     expect(_journey.cursor).toBe(0);
     const oldState = { version: 3, revision: state.revision, activeId: id, profiles: [oldProfile] };

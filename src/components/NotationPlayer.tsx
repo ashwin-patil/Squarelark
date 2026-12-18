@@ -6,12 +6,14 @@ import {
   notationStageNames, notationStages, notationTopic, notationTopics, type NotationStage,
 } from "../notation";
 import type { Learner } from "../learning";
-import { describeNotation, notationPieceNames, type LessonAwards } from "../moveFeedback";
+import { describeNotation, notationPieceNames } from "../moveFeedback";
+import type { LessonRewards } from "../rewardProgress";
+import { DailySticker } from "./DailySticker";
 import { type AttemptEvent, type JourneyCelebration, type PlayerCallbacks } from "./MissionPlayer";
 import { Board, type IllegalMoveVisual, type MoveAnimation } from "./board/Board";
 import { pieceRuleCues, type BoardPoint } from "./board/geometry";
 import { Icon, Listen, titleCase } from "./FieldGuide";
-import { lessonAwardLabels, moveResultDescription, MoveFeedback, narrateMoveResult } from "./MoveFeedback";
+import { lessonAwardLabels, moveResultDescription, MoveFeedback, narrateMoveResult, RewardUpdates } from "./MoveFeedback";
 import { LessonAction, LessonCompanion, LessonFeedback, LessonProgress, LessonPrompt, LessonSaveRetry, LessonSuccess, type LessonMessage } from "./ChildLesson";
 import { PageTitle } from "./ExplorerPages";
 
@@ -77,14 +79,14 @@ export function NotationLobby({ profile, onStage, onStart }: {
   </>;
 }
 
-export default function NotationPlayer({ mission: m, backLabel, practiceLabel, initialHelp, onHelp, onRecord, onNext, onBack, journey, onDoneForNow, onReplayJourney, onExplore }: PlayerCallbacks & {
+export default function NotationPlayer({ mission: m, backLabel, practiceLabel, initialHelp, onHelp, onRecord, onPrizeViewed, onNext, onBack, journey, onDoneForNow, onReplayJourney, onExplore }: PlayerCallbacks & {
   mission: NotationMission; backLabel?: string; practiceLabel?: string; journey?: JourneyCelebration; onDoneForNow?: () => void; onReplayJourney?: () => void; onExplore?: () => void;
 }) {
   const [game, setGame] = useState(() => notationGame(m));
   const [selected, setSelected] = useState<string[]>([]);
   const [promotions, setPromotions] = useState<Move[]>([]);
   const [moved, setMoved] = useState(false), [done, setDone] = useState(false);
-  const [awards, setAwards] = useState<LessonAwards | null>(null);
+  const [awards, setAwards] = useState<LessonRewards | null>(null);
   const [help, setHelp] = useState(initialHelp === "demonstrated" ? 2 : initialHelp === "hinted" ? 1 : 0);
   const [helpAtQuestionEntry, setHelpAtQuestionEntry] = useState(help);
   const [message, setMessage] = useState<LessonMessage | null>(null);
@@ -293,6 +295,7 @@ export default function NotationPlayer({ mission: m, backLabel, practiceLabel, i
     ? `Try together: ${solution.from} to ${solution.to}${solution.promotion ? `, promote to ${titleCase(notationPieceNames[solution.promotion])}` : ""}.${question ? ` Then choose: ${question.answer}.` : ""}`
     : help === 1 ? `Look at the ${solution.piece === "p" ? "pawn's file" : "piece letter"}, then find the destination at the end of the move. ${m.hint}` : null;
   const awardLabels = lessonAwardLabels(awards);
+  const prize = awards?.prize;
   const firstMoveCue = `${topic.lesson} ${helpCue ?? `Play ${m.san}. ${instruction}`}`;
   const listenText = result ? narrateMoveResult(result, awardLabels) : message?.retry ? message.text
     : moved && question && help === helpAtQuestionEntry ? question.prompt
@@ -356,7 +359,8 @@ export default function NotationPlayer({ mission: m, backLabel, practiceLabel, i
           {journey ? journey.complete
             ? <><p className="journey-crossing">You’ve completed the recommended adventure.</p>
               <div className="actions-row"><LessonAction onClick={onReplayJourney}>Replay adventure</LessonAction>
-                <button className="secondary" onClick={onExplore}>Explore worlds <Icon name="arrow" size={16} /></button></div></>
+                <button className="secondary" onClick={onExplore}>Explore worlds <Icon name="arrow" size={16} /></button>
+                <button className="text-action" onClick={onDoneForNow}>Done for now</button></div></>
             : <><p className="journey-crossing">{journey.nextWorld && journey.nextWorld !== "Foundation garden"
               ? `The path now winds into ${journey.nextWorld}.` : `Next on your journey: ${journey.nextTitle}.`}</p>
               {journey.nextWorld && journey.nextWorld !== "Foundation garden" && <p>Next activity: {journey.nextTitle}.</p>}
@@ -368,6 +372,8 @@ export default function NotationPlayer({ mission: m, backLabel, practiceLabel, i
               <LessonAction onClick={onNext}>{practiceLabel ? "Continue" : index < examples.length - 1 ? "Next example" : "Finish section"}</LessonAction>
               <button className="text-action" onClick={onBack}>Done for now</button>
             </div>}
+          <RewardUpdates awards={awards} />
+          {prize && <DailySticker prize={prize} openOnArrival onViewed={() => onPrizeViewed(prize.id, prize.resetId)} />}
         </LessonSuccess>}
         {m.setup.length > 0 && <details className="rule-book" open={m.topic === "en-passant"}><summary>Moves already played</summary><p>{m.setup.join(" · ")}</p>
           {m.topic === "en-passant" && <p>Last move: {m.setup.at(-1)}. The capture is available only on this turn.</p>}</details>}

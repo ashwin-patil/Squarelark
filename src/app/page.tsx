@@ -5,11 +5,11 @@ import { activities, type Orientation } from "../game";
 import { isParentVision, isVision, missionById, notationCatalog, parentVisionMission, visionRoundIds, visionRoundSize, worldDefinitions, worldFor, type Mission } from "../engine";
 import type { NotationStage } from "../notation";
 import {
-  beginPractice, beginVision, continueJourney, createProfile, emptyState, ensureAdventure, ensureDailyPuzzles, finishJourneyOuting, loadLearning, localDate, puzzleHelp, recordEvent, replayJourney, retainHelp, saveLearning, setNotationStage, setVisionCoordinates, setVisionOrientation,
-  type Assistance, type Learner, type LearningState,
+  beginPractice, beginVision, continueJourney, createProfile, emptyState, ensureAdventure, ensureDailyPuzzles, finishJourneyOuting, loadLearning, localDate, puzzleHelp, recordEvent, replayJourney, retainHelp, saveEvent, saveLearning, savePrizeViewed, setNotationStage, setVisionCoordinates, setVisionOrientation,
+  type Assistance, type Learner, type LearningState, type RecordInput,
 } from "../learning";
 import { isVisionJourneyStop, stopsFor, journeyWorld, type JourneyStop } from "../journey";
-import { acceptedAwards } from "../moveFeedback";
+import { acceptedLessonAwards } from "../rewardProgress";
 import { Avatar, Hero, Icon, ProfilePicker, SidePractice, Today, displayName } from "../components/FieldGuide";
 import { Castle, Daily, Journal, JourneyMap, Puzzles, Vision, Worlds } from "../components/ExplorerPages";
 import { savedPuzzleSetFor, type DailyPuzzleSet, type PuzzleProvenance } from "../dailyPuzzles";
@@ -92,18 +92,24 @@ export default function Home() {
     if (next !== "practice") setPracticePick(undefined);
     focusMain.current = true; setScreen(next);
   }
-  async function persist(change: (s: LearningState) => LearningState, { replaceProfiles = false } = {}) {
+  async function commit<T extends { state: LearningState }>(write: (state: LearningState) => Promise<T>): Promise<T | false> {
     if (!current.current || busy.current) return false;
     savedFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     busy.current = true; setSaving(true);
     try {
-      const next = change(current.current);
-      const saved = await saveLearning(next, { replaceProfiles, temporary });
-      current.current = saved; setState(saved); setStorageError(""); return true;
+      const saved = await write(current.current);
+      current.current = saved.state; setState(saved.state); setStorageError(""); return saved;
     } catch (error) {
       setStorageError(error instanceof Error ? `Change not saved. ${error.message}` : "Change not saved. This device’s storage may be full or unavailable.");
       return false;
     } finally { busy.current = false; setSaving(false); }
+  }
+  async function persist(change: (s: LearningState) => LearningState, { replaceProfiles = false } = {}) {
+    return !!await commit(async s => ({ state: await saveLearning(change(s), { replaceProfiles, temporary }) }));
+  }
+  async function acknowledgePrize(profileId: string, prizeId: string, resetId: string | undefined) {
+    if (temporary) return false;
+    return !!await commit(async s => ({ state: await savePrizeViewed(s, profileId, prizeId, resetId) }));
   }
   async function readLatest() {
     if (busy.current) return;
@@ -278,18 +284,19 @@ export default function Home() {
     const before = activeLearner(current.current);
     if (ongoing.current?.key !== a.key || before?.id !== a.profileId) return false;
     if (a.puzzle?.replay) return { awards: null };
-    const accepted = await persist(s => recordEvent(s, a.profileId, {
+    const input: RecordInput = {
       ...event, activityId: a.mission.id, sessionId: a.sessionId, adventureId: a.adventureId, visionRoundId: a.visionRoundId,
       practice: a.practice,
       ...(a.puzzle ? { puzzle: { day: a.puzzle.day, position: a.puzzle.position }, puzzleResetId: a.puzzle.resetId } : {}),
       visionMode: a.source === "parentVision" ? "parent" : a.source === "vision" ? "round" : undefined,
       ...(a.source === "journey" && a.journeyPosition !== undefined && event.outcome === "completed" &&
         (!isVision(a.mission.id) || a.visionCursor === visionRoundSize - 1) ? { journeyPosition: a.journeyPosition } : {}),
-    }));
-    if (!accepted) return false;
-    const after = activeLearner(current.current);
-    return { awards: !temporary && event.outcome === "completed" && after?.id === before.id
-      ? acceptedAwards(before, after, a.mission.id) : null };
+    };
+    if (temporary) return await persist(s => recordEvent(s, a.profileId, input)) ? { awards: null } : false;
+    const saved = await commit(s => saveEvent(s, a.profileId, input));
+    if (!saved) return false;
+    const after = activeLearner(saved.state);
+    return { awards: after ? acceptedLessonAwards(before, after, event.id, saved.newAwards) : null };
   }
   function continueOuting(a: Outing) {
     const p = activeLearner(current.current);
@@ -353,6 +360,7 @@ export default function Home() {
             initialHelp={active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
             onBack={() => show(lesson.source === "journey" ? "journey" : lesson.practice ? "practice" : "notation")}
             onRecord={event => record(lesson, event)} onNext={() => continueOuting(lesson)}
+            onPrizeViewed={(id, resetId) => acknowledgePrize(lesson.profileId, id, resetId)}
             backLabel={lesson.source === "journey" ? "Back to journey" : lesson.practice ? "Back to Practice Playground" : undefined}
             practiceLabel={lesson.practice ? lesson.title : undefined}
             journey={lesson.source === "journey" ? {
@@ -386,7 +394,8 @@ export default function Home() {
             } : undefined}
             onBack={() => show(lesson.source === "journey" ? "journey" : lesson.source === "trail" ? "today" :
               lesson.source === "parentVision" ? "vision" : lesson.source === "playground" ? "practice" : lesson.source)}
-            onRecord={event => record(lesson, event)} onNext={() => continueOuting(lesson)} />
+            onRecord={event => record(lesson, event)} onNext={() => continueOuting(lesson)}
+            onPrizeViewed={(id, resetId) => acknowledgePrize(lesson.profileId, id, resetId)} />
             : screen === "grownups" ? <><GrownUps key={`${active?.id}-${refreshKey}`} state={state} temporary={temporary} profile={active} onStore={persist} onProfiles={() => show("profiles")}
               clock={visit ? { sessionId: visit, today: localDate() } : undefined} onSkillEvidence={openSkillEvidence} onSkillPractice={openSkillPractice}
               onJournal={() => void openDestination("journal")} onCastle={() => show("castle")} onReplaced={() => { setVisit(crypto.randomUUID()); show("profiles"); }} />
@@ -422,7 +431,8 @@ export default function Home() {
             : screen === "puzzles" ? <Puzzles set={viewedPuzzle} paused={active.settings.paused}
               onStart={replay => { if (viewedPuzzle) startPuzzle(viewedPuzzle, replay); }}
               onToday={() => void openDestination("puzzles")} onBack={() => show("practice")} />
-            : screen === "castle" ? <Castle profile={active} onJournal={() => void openDestination("journal")}
+            : screen === "castle" ? <Castle key={active.id} profile={active} onJournal={() => void openDestination("journal")}
+              onPrizeViewed={id => acknowledgePrize(active.id, id, active.journey.resetId)}
               onEvidence={id => { setEvidence(id); show("journal"); }} />
             : screen === "journal" ? <Journal key={`${active.id}-${evidence}-${journalEventId ?? ""}`} profile={active} evidence={evidence}
               eventId={journalEventId} onClear={() => { setEvidence(null); setJournalEntry(undefined); }} onCastle={() => show("castle")} /> : null}
