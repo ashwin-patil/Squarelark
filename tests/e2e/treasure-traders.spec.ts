@@ -3,7 +3,7 @@ import { beginPractice, createProfile, emptyState, type LearningState } from "..
 import { openPractice } from "../fixtures/navigation";
 import { readProgress, seedProgress } from "../fixtures/progress";
 
-test.use({ reducedMotion: "reduce" });
+test.use({ reducedMotion: "reduce", timezoneId: "UTC" });
 
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true });
 const heading = (page: Page, name: string) => page.getByRole("heading", { name, exact: true });
@@ -130,6 +130,43 @@ test("SQ-19 AC-02: token outlines survive forced colors and Listen reads the cur
   expect(await spoken()).toContain("New daily sticker");
 });
 
+async function failNextAnswerSave(page: Page) {
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value: LearningState) {
+      IDBObjectStore.prototype.put = put;
+      document.body.dataset.failedId = value.profiles[0].history.at(-1)!.id;
+      throw new DOMException("Storage full", "QuotaExceededError");
+    };
+  });
+}
+
+test("SQ-19 AC-02: a midnight exchange earns rewards on Finish, not prediction or retry day", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2028-03-01T23:59:00Z"));
+  await createExplorer(page);
+  await openCard(page, "The tower's pile");
+  await button(page, "5 tokens").tap();
+  await expect(page.getByText("New daily sticker")).toBeVisible();
+  await button(page, "Continue").tap();
+  await card(page, "Free Cookie: pick either").tap();
+  await button(page, /Predict capture: White rook on a2 takes the pawn on a5/).tap();
+  await button(page, "See what happens").tap();
+  const finish = "2028-03-02T00:01:00.000Z";
+  await page.clock.setFixedTime(new Date(finish));
+  await failNextAnswerSave(page);
+  await button(page, "Finish exchange").tap();
+  await expect(page.getByText("Your last answer has not been saved.")).toBeVisible();
+  const id = await page.locator("body").getAttribute("data-failed-id");
+  await page.clock.setFixedTime(new Date("2028-03-03T00:01:00Z"));
+  await button(page, "Retry saving this answer").tap();
+  await expect(heading(page, "Treasure explored!")).toBeFocused();
+  const [profile] = (await page.evaluate(readProgress)).profiles;
+  expect(profile.history).toHaveLength(2);
+  expect(profile.history[1]).toMatchObject({ id, timestamp: finish, localDate: "2028-03-02", activityId: "treasure-free-choices" });
+  await expect(page.getByText("New daily sticker")).toBeVisible();
+  await expect(page.locator("time")).toHaveAttribute("datetime", "2028-03-02");
+});
+
 test("SQ-19 AC-02: an interrupted prediction does not advance Practice", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("create-profile")).toBeVisible();
@@ -155,14 +192,7 @@ test("SQ-19 AC-02: an interrupted prediction does not advance Practice", async (
   await button(page, "Show reply: e6 to d5").tap();
   await expect(page.getByText("White took a rook. Black took a queen back.")).toBeVisible();
   expect((await page.evaluate(readProgress)).profiles[0].practice).toEqual(before.practice);
-  await page.evaluate(() => {
-    const put = IDBObjectStore.prototype.put;
-    IDBObjectStore.prototype.put = function (value: LearningState) {
-      IDBObjectStore.prototype.put = put;
-      document.body.dataset.failedId = value.profiles[0].history.at(-1)!.id;
-      throw new DOMException("Storage full", "QuotaExceededError");
-    };
-  });
+  await failNextAnswerSave(page);
   await button(page, "Finish exchange").tap();
   await expect(page.getByText("Your last answer has not been saved.")).toBeVisible();
   const failedId = await page.locator("body").getAttribute("data-failed-id");

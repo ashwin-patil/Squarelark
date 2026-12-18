@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Add [18 Treasure Traders activities](docs/TREASURE_TRADERS.md) for pictured piece values, safe captures and simple exchanges. The rook hint points to the five-token pile regardless of layout. Show oriented coordinates, the chosen prediction, and the real legal reply before judging the trade. Keep tokens visible in forced colors, read results with Listen, and retain saved retries and help without changing either Daily pool or moving the Journey marker.
+- Add [18 Treasure Traders activities](docs/TREASURE_TRADERS.md) for pictured piece values, safe captures and simple exchanges. The rook hint points to the five-token pile regardless of layout. Show oriented coordinates, the chosen prediction, and the real legal reply before judging the trade. Keep tokens visible in forced colors, read results and rewards with Listen, and retain saved retries and help without changing either Daily pool or moving the Journey marker. Credit correct predictions on the day the learner selects **Finish exchange**, even across midnight or a save retry.
 - Expand Treasure with trophies, badge evidence, world progress, Lark Stars ranks, best-ever practice days and a sticker book. A first solve of the day earns a predetermined sticker, even with help. Leaving a lesson never requires viewing it. Lessons show newly saved rewards, including eligible recall and Daily Puzzles bonuses from the existing Stars ledger.
 - Refresh Treasure's daily Stars at local midnight and keep a failed sticker acknowledgement visible after leaving a lesson.
 - Keep Journey exits and the journal usable while stickers save, hide sticker controls in temporary play, narrate new rewards, and count child Vision boards in Vision Valley.

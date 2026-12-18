@@ -216,7 +216,7 @@ function TreasureTurn({ example, initialHelp = "independent", onHelp, onRecord, 
         {example.kind === "good-deal"
           ? <div className={styles.options} role="group" aria-label="Judge the exchange">{verdicts.map(([value, label]) => button(value, label))}</div>
           : prediction && <button className={styles.button} type="button" disabled={locked} onClick={() => {
-            if (prediction.event.outcome === "completed") void save({ event: prediction.event });
+            if (prediction.event.outcome === "completed") void save({ event: { ...prediction.event, now: new Date() } });
             else setWrong(true);
           }}>Finish exchange</button>}
       </>}
