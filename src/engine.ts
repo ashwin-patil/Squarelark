@@ -8,7 +8,7 @@ import deferred from "../content/deferred.json";
 import { fluencyActor, fluencyDrillSchema, fluencyObjectiveSchema, matchesFluencyAnswer, validateFluencyPack } from "./movementFluency";
 import { attacks, clearRay, illustratedMove, legalMoves, pieceNames, pieceSchema, squareSchema, xy, type Piece } from "./movementGeometry";
 import { notationExamples, notationExampleSchema, notationTopic, validateNotation } from "./notation";
-import { treasureCatalog, type TreasureExample } from "./treasureTraders";
+import { treasureCatalog, treasureLesson, treasureSchema, validateTreasurePack } from "./treasureTraders";
 
 export { attacks, legalMoves, pieceNames, type Piece } from "./movementGeometry";
 const common = {
@@ -25,6 +25,7 @@ const fluencyMovement = fluencyDrillSchema.omit({ objective: true, pieces: true 
 });
 export const missionSchema = z.discriminatedUnion("kind", [
   notationExampleSchema.extend({ ...common, kind: z.literal("notation") }),
+  z.strictObject({ ...common, kind: z.literal("treasure"), example: treasureSchema }),
   z.strictObject({ ...common, kind: z.literal("piece"), answer: z.enum(pieceNames) }),
   z.discriminatedUnion("objective", [legacyMovement, fluencyMovement]),
   z.strictObject({
@@ -50,8 +51,7 @@ export const missionSchema = z.discriminatedUnion("kind", [
   z.strictObject({ ...common, kind: z.literal("pawn"), pieces: z.array(pieceSchema).min(2), maxTurns: z.number().int().min(2).max(40) }),
 ]);
 export type Mission = z.infer<typeof missionSchema>;
-type TreasureMission = { kind: "treasure"; id: string; example: TreasureExample };
-export type RegisteredMission = Mission | TreasureMission;
+export type TreasureMission = Extract<Mission, { kind: "treasure" }>;
 export type Kind = Mission["kind"];
 export type MovementMission = z.infer<typeof legacyMovement>;
 export type FluencyMission = z.infer<typeof fluencyMovement>;
@@ -92,6 +92,7 @@ export type Action = { from: string; to: string } | { pass: true };
 
 export const lessons: Record<Kind, string> = {
   notation: "Read a move, play it on the board, then discover what each part of the notation says.",
+  treasure: treasureLesson,
   piece: "Pieces have their own shapes. Either color can be any of the six pieces.",
   movement: "Trace a movement pattern, or choose reachable stars. These games use a single white piece on an otherwise empty board.",
   interaction: "Move one piece to make an attack, protect a partner, make a fair exchange or offer a gambit.",
@@ -123,10 +124,13 @@ export const fluencyCatalog: FluencyMission[] = validateFluencyPack(movementFlue
   ...drill, task, occupants, kind: "movement", objective: "fluency", guided: drill.stage === "copy",
   introduction: "Look at how the pieces move and what blocks them. This movement drill does not test check.",
 }));
-export const catalog: Mission[] = [...dailyCatalog, ...z.array(missionSchema).parse(foundations), ...z.array(missionSchema).parse(movement), ...z.array(missionSchema).parse(deferred), ...notationCatalog, ...fluencyCatalog];
-export const treasureMissions: TreasureMission[] = treasureCatalog.map(example => ({ kind: "treasure", id: example.id, example }));
+export const treasureMissions: TreasureMission[] = treasureCatalog.map(example => ({
+  kind: "treasure", id: example.id, title: example.title, instruction: example.instruction, hint: example.hint,
+  introduction: treasureLesson, example,
+}));
+export const catalog: Mission[] = [...dailyCatalog, ...z.array(missionSchema).parse(foundations), ...z.array(missionSchema).parse(movement), ...z.array(missionSchema).parse(deferred), ...notationCatalog, ...fluencyCatalog, ...treasureMissions];
 export const movementActivities = (piece: Piece["type"]) => catalog.filter((m): m is MovementMission => m.kind === "movement" && !isFluency(m) && m.piece === piece);
-export const isGuided = (m: RegisteredMission) => m.kind === "treasure" ? m.example.guided :
+export const isGuided = (m: Mission) => m.kind === "treasure" ? m.example.guided :
   (m.kind === "coordinate" || m.kind === "movement" || m.kind === "notation") && m.guided;
 export const visionTargets = ["a4", "b4", "h8", "f2", "h1", "c6", "a8", "e3", "a1", "g7", "d5", "f8"] as const;
 export const visionRoundSize = 4;
@@ -157,10 +161,8 @@ export function visionRoundIds(round: number) {
   const start = (round % (visionTargets.length / visionRoundSize)) * visionRoundSize;
   return visionCatalog.slice(start, start + visionRoundSize).map(m => m.id);
 }
-// Only lessons with a wired player may be launched or restored from a save.
-const playableMissions = [...catalog, ...visionCatalog, ...parentVisionCatalog];
-export const registeredMissions: RegisteredMission[] = [...playableMissions, ...treasureMissions];
-const missions = new Map(playableMissions.map(m => [m.id, m]));
+export const registeredMissions = [...catalog, ...visionCatalog, ...parentVisionCatalog];
+const missions = new Map(registeredMissions.map(m => [m.id, m]));
 export const missionById = (id: string): Mission => {
   const mission = missions.get(id);
   if (!mission) throw new Error(`Unknown activity: ${id}`);
@@ -178,9 +180,10 @@ export const skills = [
   { id: "route-planner", name: "Castle route planner", kind: "rook" },
   { id: "threat-reader", name: "Tactical explorer", kind: "danger" },
 ] as const;
-export type SkillId = (typeof skills)[number]["id"] | `movement-${Piece["type"]}` |
+export type SkillId = (typeof skills)[number]["id"] | "treasure" | `movement-${Piece["type"]}` |
   `interaction-${(typeof challengeTopics.interaction)[number]["id"]}` | `tactic-${(typeof challengeTopics.tactic)[number]["id"]}` | `notation-${(typeof notationCatalog)[number]["topic"]}`;
 export function skillName(id: string) {
+  if (id === "treasure") return "Treasure Traders";
   if (id.startsWith("notation-")) {
     const example = notationCatalog.find(example => id === `notation-${example.topic}`);
     if (example) return `${notationTopic(example).name} notation`;
@@ -193,6 +196,7 @@ export function skillName(id: string) {
   return challenge ? `${challenge} practice` : skills.find(skill => skill.id === id)?.name ?? id;
 }
 export function missionSkills(m: Mission): SkillId[] {
+  if (m.kind === "treasure") return ["treasure"];
   if (m.kind === "notation") return [`notation-${m.topic}`];
   if (m.kind === "movement") return [`movement-${m.piece}`];
   if (m.kind === "interaction") return [`interaction-${m.topic}`];
@@ -211,7 +215,7 @@ export const towerTrails = [
   { name: "Piece Parade", kinds: ["piece", "movement"] },
   { name: "Movement Forest", kinds: ["knight", "rook", "bishop"] },
   { name: "Pawn Paths", kinds: ["pawn"] },
-  { name: "Interactions Garden", kinds: ["danger", "interaction"] },
+  { name: "Interactions Garden", kinds: ["danger", "interaction", "treasure"] },
   { name: "Tactics Trail", kinds: ["fork", "tactic"] },
 ] as const satisfies readonly { name: string; kinds: readonly Kind[] }[];
 export function towerFor(kind: Kind) {
@@ -250,7 +254,7 @@ type WorldId = typeof readinessLevels[number]["worlds"][number]["id"];
 const pieceWorld = {
   pawn: "playground", rook: "lines", bishop: "lines", knight: "jumps", queen: "royals", king: "royals",
 } as const satisfies Record<Piece["type"], WorldId>;
-function worldId(m: RegisteredMission): WorldId {
+function worldId(m: Mission): WorldId {
   switch (m.kind) {
     case "piece": return pieceWorld[m.answer];
     case "movement": return pieceWorld[m.piece];
@@ -268,16 +272,15 @@ function worldId(m: RegisteredMission): WorldId {
 }
 export const worldDefinitions = readinessLevels.flatMap(level => level.worlds.map(world => ({
   ...world, level: level.name, activities: catalog.filter(m => worldId(m) === world.id),
-  stagedActivities: treasureMissions.filter(m => worldId(m) === world.id),
 }))).filter(world => world.activities.length > 0);
 export const dailyKinds: Kind[] = ["piece", "coordinate", "knight", "rook", "bishop", "danger", "fork", "pawn"];
-export const kinds: Kind[] = [...dailyKinds, "movement", "interaction", "tactic", "notation"];
+export const kinds: Kind[] = [...dailyKinds, "movement", "interaction", "tactic", "notation", "treasure"];
 export function playableWorld(id: WorldId) {
   const world = worldDefinitions.find(definition => definition.id === id);
   if (!world) throw new Error(`World has no playable activities: ${id}`);
   return world;
 }
-export const worldDefinitionFor = (mission: RegisteredMission) => playableWorld(worldId(mission));
+export const worldDefinitionFor = (mission: Mission) => playableWorld(worldId(mission));
 export const worldFor = (mission: Mission) => worldDefinitionFor(mission).name;
 
 const material: Record<Piece["type"], number> = { pawn: 1, knight: 3, bishop: 3, rook: 5, queen: 9, king: 100 };
@@ -478,9 +481,13 @@ export function solution(m: Mission, start = initialPosition(m), limit = 30_000)
 export function validateCatalog(input: unknown): Mission[] {
   const missions = z.array(missionSchema).parse(input), ids = new Set<string>();
   validateFluencyPack(missions.filter(isFluency).map(fluencyDrill));
+  const exchanges = missions.filter(m => m.kind === "treasure");
+  if (exchanges.length) validateTreasurePack(exchanges.map(m => m.example));
   for (const m of missions) {
     if (ids.has(m.id)) throw new Error(`Duplicate activity: ${m.id}`);
     ids.add(m.id);
+    if (m.kind === "treasure" && (m.id !== m.example.id || m.title !== m.example.title ||
+      m.instruction !== m.example.instruction || m.hint !== m.example.hint)) throw new Error(`Treasure activity identity or copy mismatch: ${m.id}`);
     if (isFluency(m)) {
       if (m.guided !== (m.stage === "copy")) throw new Error(`Wrong fluency guidance: ${m.id}`);
       continue;

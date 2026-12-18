@@ -119,7 +119,7 @@ function TreasureTurn({ example, initialHelp = "independent", onHelp, onRecord, 
 
   return <section className={styles.player} aria-label="Treasure Traders">
     <button className={styles.button} type="button" disabled={saving} onClick={onBack}>{backLabel}</button>
-    <h2 ref={title} tabIndex={-1}>{example.title}</h2>
+    <h1 id="page-title" ref={title} tabIndex={-1}>{example.title}</h1>
     <p>{example.instruction}</p>
     <p className={styles.note}>{treasureLesson}</p>
     <Listen text={[example.instruction, frame?.text, afterReply && preview?.material,
@@ -141,7 +141,7 @@ function TreasureTurn({ example, initialHelp = "independent", onHelp, onRecord, 
     {"fen" in example && <>
       <ExchangeBoard fen={frame?.fen ?? example.fen} highlights={frame?.squares ?? []}
         orientation={choices[0].color === "w" ? "white" : "black"} />
-      {frame && (completed || wrong ? <p>{frame.text}</p> : <h3 ref={heading} tabIndex={-1}>{frame.text}</h3>)}
+      {frame && (completed || wrong ? <p>{frame.text}</p> : <h2 ref={heading} tabIndex={-1}>{frame.text}</h2>)}
       {!frame && <div className={styles.options} role="group" aria-label="Capture choices">{choices.map(({ code, preview }) => {
         const guided = visibleAnswers.includes(code);
         return <button type="button" className={styles.button} key={code} disabled={locked} data-guide={guided || undefined}
@@ -180,7 +180,7 @@ function TreasureTurn({ example, initialHelp = "independent", onHelp, onRecord, 
       <button className={styles.button} type="button" disabled={saving} onClick={() => void save(pending)}>Retry saving this answer</button>
     </div>}
     {wrong && <div className={styles.result}>
-      <h3 ref={heading} tabIndex={-1}>Try again</h3>
+      <h2 ref={heading} tabIndex={-1}>Try again</h2>
       <p>{example.kind === "free-cookie" ? "That capture can be taken right back."
         : example.kind === "poisoned-cookie" ? "That capture does not lose material in this exchange."
         : example.kind === "good-deal" ? "Compare the pieces that came off the board."
@@ -188,7 +188,7 @@ function TreasureTurn({ example, initialHelp = "independent", onHelp, onRecord, 
       <button className={styles.button} type="button" onClick={() => { setWrong(false); setInspection(undefined); }}>Try another answer</button>
     </div>}
     {completed && <div className={styles.result}>
-      <h3 ref={heading} tabIndex={-1}>Treasure explored!</h3>
+      <h2 ref={heading} tabIndex={-1}>Treasure explored!</h2>
       {lessonAwardLabels(completed.awards).map(award => <p key={award.id}>{award.label}</p>)}
       <button className={styles.button} type="button" onClick={onNext}>{nextLabel}</button>
     </div>}

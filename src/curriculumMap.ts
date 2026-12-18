@@ -2,7 +2,7 @@ import { z } from "zod";
 import { foundationTopics, pieceTopics } from "./curriculum";
 import {
   catalog, challengeTopics, fluencyCatalog, isFluency, isGuided, isParentVision, isVision, missionById, parentVisionCatalog,
-  pieceTeachingOrder, registeredMissions, treasureMissions, visionCatalog, worldDefinitionFor, type RegisteredMission,
+  pieceTeachingOrder, registeredMissions, treasureMissions, visionCatalog, worldDefinitionFor, type Mission,
 } from "./engine";
 import { notationGame, notationTopic, notationTopics } from "./notation";
 
@@ -29,7 +29,7 @@ const transfers = new Map(pieceTeachingOrder.map(piece => [`move-${piece}-04`, {
   kind: "transfer" as const, id: `${piece}-varied-trace`, from: { activityId: `move-${piece}-02`, contentVersion: 1 as const },
 }]));
 
-function describeExercise(m: RegisteredMission): Exercise {
+function describeExercise(m: Mission): Exercise {
   const ref = { activityId: m.id, contentVersion: 1 } as const;
   if (m.kind === "treasure") return m.example.guided
     ? { ...ref, stage: "introduce", difficulty: "introductory", variant: { kind: "guided" } }
@@ -61,7 +61,7 @@ function describeExercise(m: RegisteredMission): Exercise {
   return { ...ref, variant, stage: "apply", difficulty: challenge ? "challenge" : "standard" };
 }
 
-function group(id: string, prerequisites: string[], missions: RegisteredMission[]): Concept {
+function group(id: string, prerequisites: string[], missions: Mission[]): Concept {
   return { id, prerequisites, exercises: missions.map(describeExercise) };
 }
 
@@ -117,7 +117,7 @@ export const curriculumPlan: Concept[] = [
     treasureMissions.filter(({ example }) => example.kind === "poisoned-cookie" || example.kind === "good-deal")),
 ];
 
-function side(m: RegisteredMission): "white" | "black" | "none" {
+function side(m: Mission): "white" | "black" | "none" {
   if (m.kind === "treasure") {
     return "fen" in m.example ? m.example.fen.split(" ")[1] === "w" ? "white" : "black" : "none";
   }
@@ -127,11 +127,11 @@ function side(m: RegisteredMission): "white" | "black" | "none" {
   return "white";
 }
 
-function resolveExercise(item: Exercise, id: string, m: RegisteredMission) {
+function resolveExercise(item: Exercise, id: string, m: Mission) {
   if (isGuided(m) !== (item.variant.kind === "guided")) throw new Error(`Guidance mismatch: ${m.id}`);
   return {
     ...item, conceptId: id, worldId: worldDefinitionFor(m).id, side: side(m),
-    mode: m.kind === "treasure" ? "staged" : isParentVision(m.id) ? "parent" : isVision(m.id) ? "round" : "world",
+    mode: isParentVision(m.id) ? "parent" : isVision(m.id) ? "round" : "world",
     format: m.kind === "treasure" ? `treasure-${m.example.kind}` : isFluency(m) ? `fluency-${m.task.kind}` : m.kind === "movement" ? m.objective : m.kind,
   } as const;
 }
@@ -152,7 +152,7 @@ function orderConcepts(concepts: Map<string, Concept>) {
   return [...ordered];
 }
 
-export function buildCurriculum(plan: Concept[], available: readonly RegisteredMission[] = registeredMissions) {
+export function buildCurriculum(plan: Concept[], available: readonly Mission[] = registeredMissions) {
   const missions = new Map(available.map(m => [m.id, m]));
   if (missions.size !== available.length) throw new Error("Duplicate registered activity");
   const concepts = new Map<string, Concept>();

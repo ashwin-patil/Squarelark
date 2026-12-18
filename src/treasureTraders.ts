@@ -12,7 +12,7 @@ const common = {
   id: z.string().regex(/^treasure-[a-z0-9-]+$/),
   title: text, instruction: text, hint: text, guided: z.boolean(),
 };
-const treasureSchema = z.discriminatedUnion("kind", [
+export const treasureSchema = z.discriminatedUnion("kind", [
   z.strictObject({ ...common, kind: z.literal("match"), piece: z.enum(["pawn", "knight", "bishop", "rook", "queen", "king"]) }),
   z.strictObject({ ...common, kind: z.literal("balance"), left: pile, right: pile }),
   z.strictObject({ ...common, kind: z.enum(["free-cookie", "poisoned-cookie"]), fen: text, choices: z.array(captureCode).min(1).max(4) }),
