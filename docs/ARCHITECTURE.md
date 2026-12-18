@@ -50,10 +50,10 @@ Learning state v5 adds one optional `diagnostic` code to a history row. New subm
 
 | `diagnostic` | `outcome` | Recorded action |
 |---|---|---|
-| `wrong-answer` | `practice` | Submitted choice, set or placement, legal move answering a different notation prompt, or incorrect record answer. |
+| `wrong-answer` | `practice` | Submitted choice, set or placement, legal move missing an endgame goal or notation prompt, or incorrect record answer. |
 | `bad-trace` | `practice` | Checked ribbon did not match a valid path. |
 | `illegal-move` | `practice` | A committed destination failed the applicable move rules. |
-| `progress` | `practice` | Legal intermediate action, including a correct notation move awaiting its record answer. Not a mistake or a solve. |
+| `progress` | `practice` | Legal intermediate action, including a correct notation move awaiting its record answer or the first move on an endgame board with a reply. Not a mistake or a solve. |
 | `unsolved` | `practice` | Legal play ended without achieving the objective, including a draw. Not a rule error. |
 | `solved` | `completed` | One completed example. Count the completion once, never add the diagnostic as another win. |
 | absent | either | Unknown diagnostic. Preserve old completions and assistance; never infer an error from old practice, even beside a completion. |
@@ -75,6 +75,8 @@ Notation adds 44 authored `notation` activities, with a pinned `chess.js` depend
 The additive v3 `notationStage` preference defaults to `basics` for older saves/backups. Existing completion records derive section/stage continuation; no transient in-puzzle state is saved. `notation-<topic>` practice cannot earn existing badges or enter the original Daily pool. Guided content always records demonstrated work; explicit help is saved before reveal, and pending attempt retries retain event IDs. Record tasks save completion only after both the board move and metadata answer succeed.
 
 The [defense pack](CONTENT_AND_RULES.md#defense-and-king-safety-sq-20) and [mixed tactics](CONTENT_AND_RULES.md#mixed-tactics-sq-21) use [legalPosition](../src/legalPosition.ts) for authored full FENs. [Defense](../src/defense.ts) checks protective moves; [mixed tactics](../src/mixedTactics.ts) checks relationships, mates and bounded exchanges. Their [position player](../src/components/PositionPlayer.tsx) shares Board input and the saved help, attempt and reward callbacks. It keeps the original position until a successful move is saved, then displays the rules library's resulting position (including both castling pieces). A recognition tap never moves a piece. No new storage fields or opponent are needed.
+
+[Endgame Playground](ENDGAME_PLAYGROUND.md) uses the same legal boundary. The [evaluator](../src/endgame.ts) tests the goal on resulting positions, including all four promotion choices. The [player](../src/components/EndgamePlayer.tsx) shows a legal example reply on request only after the first learner move is saved. The reply is not an attempt, a general opponent or a guaranteed line. An interrupted exercise restarts its board with saved assistance; no position history is added to storage.
 
 ## 4. Offline and update lifecycle
 

@@ -1,6 +1,6 @@
 # Squarelark content and mini-game rules
 
-The curriculum has **258 world activities**, 12 app-chosen Vision targets and 64 possible grown-up-selected Vision targets. The PDFs informed the learning sequence but none of their cards, text or artwork is republished. Existing activity IDs retain their original setups; `content/worlds.json`, `content/foundations.json`, `content/movement.json`, `content/movement-fluency.json`, `content/deferred.json`, `content/notation.json`, `content/treasure-traders.json`, `content/defense.json` and `content/mixed-tactics.json` hold authored activities beyond the first trail. Activity content version is 1. Asset/cache and storage versions are independent.
+The curriculum has **276 world activities**, 12 app-chosen Vision targets and 64 possible grown-up-selected Vision targets. The PDFs informed the learning sequence but none of their cards, text or artwork is republished. Existing activity IDs retain their original setups; `content/worlds.json`, `content/foundations.json`, `content/movement.json`, `content/movement-fluency.json`, `content/deferred.json`, `content/notation.json`, `content/treasure-traders.json`, `content/defense.json`, `content/endgame.json` and `content/mixed-tactics.json` hold authored activities beyond the first trail. Activity content version is 1. Asset/cache and storage versions are independent.
 
 | Source mechanic | Digital kind | IDs / count | Success rule |
 |---|---|---|---|
@@ -14,6 +14,7 @@ The curriculum has **258 world activities**, 12 app-chosen Vision targets and 64
 | [Treasure Traders](TREASURE_TRADERS.md) | `treasure` | `treasure-*` / 18 | Match or compare pictured token piles, find safe or tempting captures, or judge a trade after showing the legal reply. |
 | [Guardian Forest and King Rescue](#defense-and-king-safety-sq-20) | `defense` | `defense-*` / 18 | Protect a piece (6), escape check or recognize mate (5), or decide whether castling is legal (7). Both colors play. |
 | [Pattern Academy and Tactics Mountain](#mixed-tactics-sq-21) | `mixed` | `climb-*` / 34 | Find a relationship (8 guided, 8 independent); play 18 unnamed move puzzles, including defense and quiet choices. |
+| [Endgame Playground](ENDGAME_PLAYGROUND.md) | `endgame` | `endgame-*` / 18 | Help or catch pawns, promote safely, reduce king steps and distinguish mate from a draw. Six boards include a legal example reply and a second learner turn. |
 | Tactics and king safety | `tactic` | pin/skewer/battery/discovered/check/checkmate/stalemate/king-safety / 24 | Three distinct positions per concept. Solve by legal moves, with self-check prevention and local check, mate and stalemate evaluation. |
 | Free-board Vision | UI-only | one unscored board | Move a marker and flip orientation without creating learning or mastery evidence. |
 | Read the Move | `notation` | `notation-<topic>-<number>` / 44 | Play the exact legal SAN move, including any promotion choice, then identify record metadata where requested. Four open stages; 3-5 tasks per teaching section. |
@@ -94,7 +95,7 @@ See the [readiness worlds](CONNECTED_JOURNEY.md) for current destinations. The s
 | Movement Forest | Hungry Knight, Rook Treasure Hunt and Bishop Maze | `knight`, `rook`, `bishop` |
 | Pawn Paths | Pawn Race | `pawn` |
 | Interactions Garden | Danger Detective; Attack, Defend, Trade and Gambit; Treasure Traders | `danger`, `interaction`, `treasure` |
-| Tactics Trail | Double Trouble; Pin, Skewer, Battery, Discovered Attack, Check, Checkmate, Stalemate, King Safety, Defense and Mixed tactics | `fork`, `tactic`, `defense`, `mixed` |
+| Tactics Trail | Double Trouble; Pin, Skewer, Battery, Discovered Attack, Check, Checkmate, Stalemate, King Safety, Defense, Endgame Playground and Mixed tactics | `fork`, `tactic`, `defense`, `endgame`, `mixed` |
 
 Every world remains available without a gate. The original activities keep their IDs and objectives; 24 movement and 36 challenge activities add distinct practice. The bounded check/mate/stalemate and king-safety evaluator applies only to the new challenge positions; it is not a complete chess rules engine. The parent chooses a canonical target before handing over and verbally calls it; the board does not display the coordinate or highlight its answer before placement. Parent-target placements are stored per explorer with orientation and a parent-mode marker; they do not advance the app-chosen round. The free board is unscored and ephemeral.
 
