@@ -42,6 +42,8 @@ The [piece player](../src/components/MissionPlayer.tsx) shows the target and lab
 
 Prefer an unseen exercise of the same format, then an unseen alternative in the concept, then the least recently tried different exercise. Break ties in curriculum order. A single-example pool can repeat the last exercise when due. A board with pending help comes last; the player still retains that help. “Unseen” means no recorded exposure or completion here, not that the child has never encountered the board.
 
+An unseen Vision Lab transfer board is suggested for recall or as the lobby's next board only after a qualifying independent solve on its linked source. Earlier misses or supported plays can still lead to a related revisit or repeat, and all Lab boards remain available for manual selection in the lobby.
+
 | Highest evidence reached | Required event links |
 |---|---|
 | Discovered | First qualifying attempt |
@@ -50,9 +52,11 @@ Prefer an unseen exercise of the same format, then an unseen alternative in the 
 | Remembered | An independent solve due after a prior independent solve |
 | Mastered | At least two such delayed recalls and an independent solve of an authored transfer **after** its linked independent source |
 
-For example, solving `move-knight-02` and then `move-knight-04` independently today can show a change of board, but not delayed recall. Only the **first completion** of the target on that local date can qualify. Finishing `-04` first, even as an uncredited correction, rules out a transfer claim for replaying it later today after `-02`. Repeating `-02` tomorrow can show delayed recall, but not transfer.
+For movement traces, solving `move-knight-02` and then `move-knight-04` independently today can show a change of board, but not delayed recall. Only the **first completion** of the target on that local date can qualify. Finishing `-04` first, even as an uncredited correction, rules out a transfer claim for replaying it later today after `-02`. Repeating `-02` tomorrow can show delayed recall, but not transfer.
 
-Never infer transfer from a new ID, orientation, title or points. Only the six movement concepts currently have authored source/target pairs. Other concepts need an unguided exercise to reach Remembered and cannot reach Mastered. A recorded solve cannot establish real-world understanding or rule out help outside the app.
+Vision Lab transfer instead requires the target's **first recorded exposure** to be an independent solve after its linked source. A prior recorded miss or supported attempt disqualifies that target for transfer even on another day; it can still count for delayed recall when due.
+
+Never infer transfer from a new ID, orientation, title or points. The six movement concepts and selected Vision Lab boards have authored source/target pairs. Concepts without a pair need an unguided exercise to reach Remembered and cannot reach Mastered. A recorded solve cannot establish real-world understanding or rule out help outside the app.
 
 ## Acceptance evidence
 

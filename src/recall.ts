@@ -1,7 +1,8 @@
 import { z } from "zod";
-import { curriculum } from "./curriculumMap";
+import { curriculum, isLabRevisit } from "./curriculumMap";
 import { dailyCatalog, visionRoundIds, visionRoundSize } from "./engine";
 import type { Learner, LearningEvent } from "./learning";
+import { visionLab } from "./visionLab";
 
 const intervals = [1, 3, 7, 14, 30];
 const dailyIds = new Set(dailyCatalog.map(mission => mission.id));
@@ -106,7 +107,7 @@ function interval(event: LearningEvent, days: number): Schedule {
 
 function nextSchedule(
   event: LearningEvent, exercise: Exercise, prior: Track | undefined, evidence: Evidence,
-  attempts: Attempts, groups: ReadonlySet<string>,
+  attempts: Attempts, groups: ReadonlySet<string>, firstExposure: boolean,
 ): Schedule {
   const { id: eventId, diagnostic, assistance, localDate } = event;
   const board = key(event);
@@ -132,7 +133,7 @@ function nextSchedule(
   if (previousHelp) return { kind: "assisted", eventId: previousHelp };
 
   evidence.independent ??= eventId;
-  if (exercise.variant.kind === "transfer" && !repeated) {
+  if (exercise.variant.kind === "transfer" && (exercise.mode === "lab" ? firstExposure : !repeated)) {
     const source = attempts.independent.get(key(exercise.variant.from));
     if (source) evidence.transfer ??= { source, target: eventId };
   }
@@ -151,7 +152,12 @@ function nextVisionTarget({ round }: Learner["vision"]) {
   return visionRoundIds(round ? round.index + 1 : 0)[0];
 }
 
-function nextExercise(conceptId: string, last: LearningEvent, seen: Map<string, number>, profile: Learner) {
+function canRecommendLabBoard(item: Exercise, exposed: boolean, independent: Attempts["independent"]) {
+  return item.mode !== "lab" || item.variant.kind !== "transfer" || exposed || independent.has(key(item.variant.from));
+}
+
+function nextExercise(conceptId: string, last: LearningEvent, seen: Map<string, number>,
+  independent: Attempts["independent"], profile: Learner) {
   const previous = curriculum.lookup(last);
   const exercises = curriculum.forConcept(conceptId);
   const hasTriedFluency = exercises.some(item => item.format.startsWith("fluency-") &&
@@ -166,8 +172,10 @@ function nextExercise(conceptId: string, last: LearningEvent, seen: Map<string, 
   const candidates = exercises
     .filter(item => item.variant.kind !== "guided" &&
       (hasTriedFluency || !item.format.startsWith("fluency-")) &&
-      (item.mode === "world" || item.mode === "round" && item.activityId === nextVisionTarget(profile.vision)))
+      (item.mode === "world" || item.mode === "round" && item.activityId === nextVisionTarget(profile.vision) ||
+        item.mode === "lab" && isLabRevisit(previous, item)))
     .map(item => ({ ...item, selection: selectionFor(item), seenAt: seen.get(key(item)) ?? -1 }))
+    .filter(item => canRecommendLabBoard(item, !item.selection.startsWith("unseen-"), independent))
     .sort((a, b) => preference.indexOf(a.selection) - preference.indexOf(b.selection) || a.seenAt - b.seenAt);
   const choice = candidates[0];
   if (!choice) throw new Error(`No recall exercise for ${conceptId}`);
@@ -194,6 +202,24 @@ export function recallFor(profile: Learner, clock: Clock) {
 }
 
 export function recallWithEvidence(profile: Learner, clock: Clock) {
+  const { concepts, queue, independentEvents } = projectRecall(profile, clock);
+  return { concepts, queue, independentEvents };
+}
+
+export function visionLabRecommendation(profile: Learner, clock: Clock) {
+  const { queue, seen, independent } = projectRecall(profile, clock);
+  const revisit = queue.find(item => curriculum.lookup(item).mode === "lab");
+  if (revisit) return { kind: "revisit", activityId: revisit.activityId } as const;
+  const next = visionLab.find(({ id: activityId }) => {
+    if (Object.hasOwn(profile.completed, activityId)) return false;
+    const item = curriculum.lookup({ activityId, contentVersion: 1 });
+    const exposed = seen.has(key(item)) || (profile.pendingHelp[activityId] ?? "independent") !== "independent";
+    return canRecommendLabBoard(item, exposed, independent);
+  });
+  if (next) return { kind: "next", activityId: next.id } as const;
+}
+
+function projectRecall(profile: Learner, clock: Clock) {
   clockSchema.parse(clock);
   const groups = dailyGroups(profile);
   const tracks = new Map<string, Track>();
@@ -202,7 +228,9 @@ export function recallWithEvidence(profile: Learner, clock: Clock) {
   for (const [position, event] of profile.history.entries()) {
     const exercise = curriculum.lookup(event);
     if (exercise.mode === "parent") continue;
-    seen.set(key(event), position);
+    const board = key(event);
+    const firstExposure = !seen.has(board);
+    seen.set(board, position);
     if (event.diagnostic === "progress" || (!event.diagnostic && event.outcome === "practice")) continue;
 
     const { conceptId } = exercise;
@@ -215,10 +243,9 @@ export function recallWithEvidence(profile: Learner, clock: Clock) {
     }
     const prior = tracks.get(conceptId);
     const evidence = prior?.evidence ?? { discovered: event.id, delayed: [] };
-    const schedule = nextSchedule(event, exercise, prior, evidence, attempts, groups);
+    const schedule = nextSchedule(event, exercise, prior, evidence, attempts, groups, firstExposure);
     const unspaced = prior && prior.intervening.size < 2 ? prior : undefined;
     const retryDays = unspaced?.retryDays ?? new Map<string, Set<string>>();
-    const board = key(event);
     if (schedule.kind === "retry") {
       const dates = retryDays.get(board) ?? new Set<string>();
       dates.add(event.localDate);
@@ -249,9 +276,16 @@ export function recallWithEvidence(profile: Learner, clock: Clock) {
   const queue = ordered.flatMap(([conceptId, track]) => {
     const reason = dueReason(track, clock, groups);
     if (!reason) return [];
+    let source = track.last;
+    if (curriculum.lookup(source).mode === "lab" && reason.eventId !== source.id) {
+      const event = profile.history.find(item => item.id === reason.eventId);
+      if (!event) throw new Error(`Missing Lab recall event: ${reason.eventId}`);
+      source = event;
+    }
     return [{
-      conceptId, reason, explanation: explain(reason, track, clock), ...nextExercise(conceptId, track.last, seen, profile),
+      conceptId, reason, explanation: explain(reason, track, clock),
+      ...nextExercise(conceptId, source, seen, attempts.independent, profile),
     }];
   });
-  return { concepts, queue, independentEvents: attempts.independentEvents };
+  return { concepts, queue, seen, independent: attempts.independent, independentEvents: attempts.independentEvents };
 }

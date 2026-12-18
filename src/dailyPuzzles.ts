@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { curriculum } from "./curriculumMap";
+import { curriculum, isLabRevisit } from "./curriculumMap";
 import { missionById } from "./engine";
 import type { Assistance, Learner } from "./learning";
 import { recallWithEvidence } from "./recall";
@@ -33,11 +33,11 @@ function dangerAttackers(mission: ReturnType<typeof missionById>) {
 }
 
 function eligible(exercise: Exercise, includeSavedPieceChoices = false) {
-  if (exercise.mode !== "world" || exercise.variant.kind === "guided") return false;
+  if ((exercise.mode !== "world" && exercise.mode !== "lab") || exercise.variant.kind === "guided") return false;
   const mission = missionById(exercise.activityId);
   switch (mission.kind) {
     case "piece": return includeSavedPieceChoices;
-    case "movement": case "danger": case "fork": case "interaction": case "tactic": return true;
+    case "movement": case "danger": case "fork": case "interaction": case "tactic": case "vision-lab": return true;
     case "coordinate": return mission.objective === "square";
     case "knight": case "rook": case "bishop": return mission.maxMoves === 1;
     default: return false;
@@ -94,7 +94,7 @@ function select(profile: Learner, today: string, id: string): DailyPuzzleSet["st
   function findRevisit(excludedId: string | undefined) {
     for (const event of recent) {
       const source = curriculum.lookup(event);
-      if (event.localDate < earliest || source.mode !== "world") continue;
+      if (event.localDate < earliest) continue;
       if (!eligible(source) || (event.outcome === "completed" && event.assistance !== "hinted")) continue;
       const due = dueByEvent.get(event.id);
       if (due?.reason.kind !== "retry" && due?.reason.kind !== "assisted") continue;
@@ -104,6 +104,7 @@ function select(profile: Learner, today: string, id: string): DailyPuzzleSet["st
       const familiarRepeats = familiarAttackers.length ? equivalents.filter(exercise => seen.has(exercise.activityId)) : [];
       const revisit = [curriculum.lookup(due), ...equivalents.filter(exercise => !seen.has(exercise.activityId)), source, ...familiarRepeats]
         .find(exercise => exercise.activityId !== excludedId && available(exercise) &&
+          (source.mode !== "lab" || isLabRevisit(source, exercise)) &&
           dangerAttackers(missionById(exercise.activityId)).every(piece => familiarAttackers.includes(piece) || knownAttackers.has(piece)));
       if (revisit) return revisit;
     }

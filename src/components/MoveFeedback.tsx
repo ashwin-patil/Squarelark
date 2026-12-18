@@ -39,7 +39,7 @@ export function moveResultDescription(awards: AwardLabels) {
   return [resultDescriptionId, ...awards.map(({ id }) => awardDescriptionId(id))].join(" ");
 }
 
-export function narrateMoveResult(result: MoveResult, awards: LessonRewards | null) {
+export function narrateMoveResult(result: Pick<MoveResult, "text">, awards: LessonRewards | null) {
   return [result.text, ...[...lessonAwardLabels(awards), ...rewardUpdateLabels(awards)].map(({ label }) => `${label}.`)].join(" ");
 }
 

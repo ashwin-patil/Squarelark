@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { activities, canJump, isDark, squares, validateActivities } from "../../src/game";
 import { buildCurriculum, curriculum, curriculumPlan, type Concept } from "../../src/curriculumMap";
-import { catalog, dailyCatalog, isGuided, missionById, missionSkills, pieceTeachingOrder, readinessLevels, registeredMissions, validateCatalog, worldDefinitions, type Mission } from "../../src/engine";
+import { dailyPuzzleCatalog } from "../../src/dailyPuzzles";
+import { catalog, dailyCatalog, isGuided, isVision, missionById, missionSkills, pieceTeachingOrder, readinessLevels, registeredMissions, skillName, validateCatalog, visionLabCatalog, visionRoundIds, worldDefinitions, type Mission } from "../../src/engine";
 import { isVisionJourneyStop, journeyStops } from "../../src/journey";
+import { practiceSkills } from "../../src/practice";
 import { originalDaily, originalWorlds, recognition, rounds } from "../fixtures/curriculum";
 
 const extra: Mission = {
@@ -39,6 +41,66 @@ describe("published activity identities", () => {
   });
 
   const ref = (activityId: string) => ({ activityId, contentVersion: 1 } as const);
+
+  describe("SQ-18 Vision Lab registration", () => {
+    it("maps stable Lab ids to dedicated concepts, formats and a verified transfer source", () => {
+      expect(curriculum.forConcept("vision.memory").map(e => e.activityId)).toEqual([
+        "vision-lab-rebuild-01", "vision-lab-rebuild-02", "vision-lab-rebuild-03", "vision-lab-rebuild-04",
+      ]);
+      expect(curriculum.lookup(ref("vision-lab-rebuild-01"))).toMatchObject({
+        conceptId: "vision.memory", mode: "lab", worldId: "vision", side: "none", stage: "introduce",
+        format: "vision-lab-rebuild", variant: { kind: "example" },
+      });
+      expect(curriculum.lookup(ref("vision-lab-pattern-04"))).toMatchObject({
+        conceptId: "vision.patterns", mode: "lab", stage: "apply", difficulty: "challenge",
+        variant: { kind: "transfer", from: ref("vision-lab-pattern-03") },
+      });
+      expect(curriculum.lookup(ref("vision-lab-ghost-04"))).toMatchObject({
+        conceptId: "vision.move-prediction", side: "black", variant: { kind: "example" },
+      });
+      expect(skillName("vision-lab-rebuild")).toBe("Board memory");
+      for (const mission of visionLabCatalog) {
+        expect(missionSkills(mission)).toEqual([`vision-lab-${mission.card.kind}`]);
+        expect(mission.id).toBe(mission.card.id);
+      }
+    });
+
+    it("registers all 24 Lab cards for dedicated play and daily puzzles without changing legacy launch pools", () => {
+      const lab = curriculum.recommendedOrder.flatMap(curriculum.forConcept).filter(entry => entry.mode === "lab");
+      expect(lab.map(entry => entry.activityId).sort()).toEqual(visionLabCatalog.map(m => m.id).sort());
+      expect(lab).toHaveLength(24);
+      const legacy = [...catalog, ...dailyCatalog, ...worldDefinitions.flatMap(world => world.activities)];
+      const ids = new Set(legacy.map(mission => mission.id));
+      const puzzles = new Set(dailyPuzzleCatalog.map(mission => mission.id));
+      const practiceConcepts = new Set(practiceSkills.map(skill => skill.id));
+      for (const entry of lab) {
+        expect(ids.has(entry.activityId)).toBe(false);
+        expect(isVision(entry.activityId)).toBe(false);
+        expect(puzzles.has(entry.activityId)).toBe(true);
+        expect(missionById(entry.activityId).kind).toBe("vision-lab");
+      }
+      expect(lab.every(entry => !practiceConcepts.has(entry.conceptId))).toBe(true);
+      expect(rounds.map((_, index) => visionRoundIds(index))).toEqual(rounds.map(round => round.map(square => `vision-${square}`)));
+      expect(curriculum.lookup(ref("parent-vision-a4"))).toMatchObject({ mode: "parent", conceptId: "vision.coordinates" });
+    });
+
+    it("rejects a supposed transfer whose source teaches a different pattern transformation", () => {
+      const plan = structuredClone(curriculumPlan);
+      const item = plan.flatMap(concept => concept.exercises).find(e => e.activityId === "vision-lab-pattern-04");
+      if (!item) throw new Error("Missing Vision Lab pattern transfer fixture");
+      item.variant = { kind: "transfer", id: item.activityId, from: ref("vision-lab-pattern-02") };
+      expect(() => buildCurriculum(plan)).toThrow("Invalid transfer: vision-lab-pattern-04");
+    });
+
+    it("rejects a transfer that reuses another Lab board even when the piece list order differs", () => {
+      const reused = visionLabCatalog.find(m => m.id === "vision-lab-rebuild-04");
+      if (!reused) throw new Error("Missing Vision Lab repeated board fixture");
+      const lab = visionLabCatalog.map(m => m.id === "vision-lab-rebuild-03"
+        ? { ...m, card: { ...m.card, board: reused.card.board.toReversed() } } : m);
+      expect(() => buildCurriculum(curriculumPlan, [...registeredMissions.filter(m => m.kind !== "vision-lab"), ...lab]))
+        .toThrow("Repeated transfer board: vision-lab-rebuild-03");
+    });
+  });
 
   describe("curriculum inventory (SQ-03 AC-01)", () => {
     it("maps each registered identity once, keeping saved skills and authored guidance separate from concepts", () => {
@@ -141,7 +203,8 @@ describe("published activity identities", () => {
         expect(() => buildCurriculum(plan)).toThrow(/Unavailable activity|Invalid transfer/);
       }
       trace.variant = { kind: "transfer", id: "new-trace", from: ref("move-knight-02") };
-      const repeated = registeredMissions.map(m => m.id === trace.activityId ? { ...missionById("move-knight-02"), id: m.id } : m);
+      const repeated = registeredMissions.map(m =>
+        m.id === trace.activityId ? { ...missionById("move-knight-02"), id: m.id } : m);
       expect(() => buildCurriculum(plan, repeated)).toThrow("Repeated transfer board");
       trace.variant.id = "bishop-varied-trace";
       expect(() => buildCurriculum(plan)).toThrow("Duplicate transfer");
