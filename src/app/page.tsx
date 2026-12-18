@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { activities, type Orientation } from "../game";
 import { isParentVision, isVision, missionById, mixedMissions, notationCatalog, parentVisionMission, visionRoundIds, visionRoundSize, worldDefinitions, worldFor, type Mission } from "../engine";
 import type { NotationStage } from "../notation";
+import { openingCardFor } from "../openingAcademy";
 import {
   beginPractice, beginVision, continueJourney, createProfile, emptyState, ensureAdventure, ensureDailyPuzzles, finishJourneyOuting, loadLearning, localDate, puzzleHelp, recordEvent, replayJourney, retainHelp, saveEvent, saveLearning, savePrizeViewed, setNotationStage, setVisionCoordinates, setVisionOrientation,
   type Assistance, type Learner, type LearningState, type RecordInput,
@@ -17,6 +18,7 @@ import GrownUps from "../components/GrownUps";
 import MissionPlayer, { type AttemptEvent, type RecordAcceptance } from "../components/MissionPlayer";
 import TreasureTradersPlayer from "../components/TreasureTradersPlayer";
 import PositionPlayer from "../components/PositionPlayer";
+import OpeningAcademyPlayer from "../components/OpeningAcademyPlayer";
 import EndgamePlayer from "../components/EndgamePlayer";
 import NotationPlayer, { NotationLobby } from "../components/NotationPlayer";
 import PracticePlayground from "../components/PracticePlayground";
@@ -455,6 +457,13 @@ export default function Home() {
               outingLength: active.settings.sessionLength, complete: !!journeyAtEnd,
             } : undefined}
             onDoneForNow={() => void doneForNow(lesson)} onReplayJourney={() => void replayTheJourney()} onExplore={() => show("worlds")} />
+            : lesson.mission.kind === "opening" ? <OpeningAcademyPlayer key={lesson.key} mission={lesson.mission}
+              card={openingCardFor(lesson.mission.id)} trail={lesson.title} replayAllowed={!lesson.practice}
+              initialHelp={active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
+              onPrizeViewed={(id, resetId) => acknowledgePrize(lesson.profileId, id, resetId)}
+              onBack={() => show(lesson.practice ? "practice" : "worlds")}
+              backLabel={lesson.practice ? "Back to Practice Playground" : "Back to worlds"}
+              onRecord={event => record(lesson, event)} onNext={() => continueOuting(lesson)} />
             : lesson.mission.kind === "endgame" ? <EndgamePlayer key={lesson.key} mission={lesson.mission} trail={lesson.title}
               initialHelp={active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
               onPrizeViewed={(id, resetId) => acknowledgePrize(lesson.profileId, id, resetId)}
