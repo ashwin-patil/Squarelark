@@ -125,7 +125,7 @@ export default function GrownUps({ profile: p, state, temporary, onStore, onProf
         </section></div>
         <section className="paper section-gap"><p className="eyebrow"><Icon name="trail" size={16} /> Familiar paths</p><h2>Skip familiar introductions</h2>
           <p className="lede">Mark topics this explorer already knows. This opens them for daily review and skips their introductions. It doesn’t award badges or completions.</p>
-          <fieldset className="skip-topics"><legend className="visually-hidden">Familiar topics</legend>{kinds.filter(k => k !== "vision-lab" && k !== "defense" && k !== "endgame").map(k => <label key={k}>
+          <fieldset className="skip-topics"><legend className="visually-hidden">Familiar topics</legend>{kinds.filter(k => k !== "vision-lab" && k !== "defense" && k !== "endgame" && k !== "strategy").map(k => <label key={k}>
             <input type="checkbox" checked={p.introduced.includes(k) || skips.includes(k)} disabled={p.introduced.includes(k)} onChange={e => setSkips(list => e.target.checked ? [...list, k] : list.filter(x => x !== k))} />
             {kindNames[k]}{p.introduced.includes(k) && <small>Introduced</small>}
           </label>)}</fieldset>

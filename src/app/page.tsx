@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { activities, type Orientation } from "../game";
-import { isParentVision, isVision, missionById, notationCatalog, parentVisionMission, visionRoundIds, visionRoundSize, worldDefinitions, worldFor, type Mission } from "../engine";
+import { isParentVision, isVision, missionById, notationCatalog, parentVisionMission, strategyMissions, visionRoundIds, visionRoundSize, worldDefinitions, worldFor, type Mission } from "../engine";
 import type { NotationStage } from "../notation";
 import {
   beginPractice, beginVision, continueJourney, createProfile, emptyState, ensureAdventure, ensureDailyPuzzles, finishJourneyOuting, loadLearning, localDate, puzzleHelp, recordEvent, replayJourney, retainHelp, saveEvent, saveLearning, savePrizeViewed, setNotationStage, setVisionCoordinates, setVisionOrientation,
@@ -18,6 +18,7 @@ import MissionPlayer, { type AttemptEvent, type RecordAcceptance } from "../comp
 import TreasureTradersPlayer from "../components/TreasureTradersPlayer";
 import DefensePlayer from "../components/DefensePlayer";
 import EndgamePlayer from "../components/EndgamePlayer";
+import StrategyPlayer from "../components/StrategyPlayer";
 import NotationPlayer, { NotationLobby } from "../components/NotationPlayer";
 import PracticePlayground from "../components/PracticePlayground";
 import { VisionLabLobby, VisionLabPlayer } from "../components/VisionLabPlayer";
@@ -392,6 +393,8 @@ export default function Home() {
     show(a.source === "trail" ? "today" : a.source);
   }
   const lesson = active && screen === "lesson" && outing?.profileId === active.id ? outing : null;
+  const compare = lesson?.source === "worlds" && lesson.mission.kind === "strategy" && lesson.mission.role === "compare" ? lesson.mission : undefined;
+  const strategyNext = compare && strategyMissions.find(board => board.idea === compare.idea && board.role === "apply");
   const viewedPuzzle = puzzleDay ? active?.puzzles?.[puzzleDay] : undefined;
   const journeyNext = active && lesson?.source === "journey" && lesson.journeyPosition !== undefined
     ? stopsFor(active.journey)[lesson.journeyPosition + 1] : undefined;
@@ -448,6 +451,16 @@ export default function Home() {
               outingLength: active.settings.sessionLength, complete: !!journeyAtEnd,
             } : undefined}
             onDoneForNow={() => void doneForNow(lesson)} onReplayJourney={() => void replayTheJourney()} onExplore={() => show("worlds")} />
+            : lesson.mission.kind === "strategy" ? <StrategyPlayer key={lesson.key} mission={lesson.mission} trail={lesson.title}
+              initialHelp={active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
+              onPrizeViewed={(id, resetId) => acknowledgePrize(lesson.profileId, id, resetId)}
+              onBack={() => show(lesson.practice ? "practice" : "worlds")}
+              backLabel={lesson.practice ? "Back to Practice Playground" : "Back to worlds"}
+              nextLabel={strategyNext ? "Try a new board" : undefined}
+              onRecord={event => record(lesson, event)} onNext={() => {
+                if (strategyNext) start(strategyNext, "worlds");
+                else continueOuting(lesson);
+              }} />
             : lesson.mission.kind === "endgame" ? <EndgamePlayer key={lesson.key} mission={lesson.mission} trail={lesson.title}
               initialHelp={active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
               onPrizeViewed={(id, resetId) => acknowledgePrize(lesson.profileId, id, resetId)}

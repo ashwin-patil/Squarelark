@@ -4,9 +4,10 @@ import { defenseConcept } from "./defense";
 import { endgameConcept } from "./endgame";
 import {
   catalog, challengeTopics, defenseMissions, endgameMissions, fluencyCatalog, isFluency, isGuided, isParentVision, isVision, missionById, parentVisionCatalog,
-  pieceTeachingOrder, registeredMissions, treasureMissions, visionCatalog, visionLabCatalog, worldDefinitionFor, type Mission,
+  pieceTeachingOrder, registeredMissions, strategyMissions, treasureMissions, visionCatalog, visionLabCatalog, worldDefinitionFor, type Mission,
 } from "./engine";
 import { notationGame, notationTopic, notationTopics } from "./notation";
+import { strategyIdeas, type StrategyMission } from "./strategy";
 import type { VisionCard } from "./visionLab";
 
 const identity = z.strictObject({ activityId: z.string().min(1), contentVersion: z.literal(1) });
@@ -43,6 +44,10 @@ const labTransfers: Partial<Record<string, string>> = {
 
 function describeExercise(m: Mission): Exercise {
   const ref = { activityId: m.id, contentVersion: 1 } as const;
+  if (m.kind === "strategy") {
+    if (m.role === "compare") return { ...ref, stage: "introduce", difficulty: "introductory", variant: { kind: "guided" } };
+    return { ...ref, stage: "apply", difficulty: "standard", variant: { kind: "example" } };
+  }
   if (m.kind === "treasure") return m.example.guided
     ? { ...ref, stage: "introduce", difficulty: "introductory", variant: { kind: "guided" } }
     : { ...ref, stage: "fen" in m.example ? "apply" : "practice", difficulty: "standard", variant: { kind: "example" } };
@@ -96,6 +101,17 @@ const labConcepts = {
 } as const satisfies Record<VisionCard["kind"], readonly [string, readonly string[]]>;
 
 const prerequisites = {
+  strategy: {
+    "knight-room": ["movement.knight", "interaction.danger"],
+    "bishop-room": ["movement.bishop", "movement.pawn"],
+    "open-file": ["movement.rook", "board.files"],
+    "find-a-job": ["movement.bishop", "movement.rook"],
+    "protect-a-friend": ["defense.protect-a-piece"],
+    "king-shelter": ["tactic.king-safety", "movement.pawn"],
+    "pawn-neighbors": ["movement.pawn"],
+    "pawn-chain": ["movement.pawn", "interaction.defend"],
+    "room-to-grow": ["movement.pawn"],
+  } satisfies Record<StrategyMission["idea"], string[]>,
   endgame: {
     "active-king": ["tactic.king-safety", "movement.pawn-race"],
     "safe-promotion": ["endgame.active-king", "tactic.stalemate"],
@@ -159,12 +175,14 @@ export const curriculumPlan: Concept[] = [
   group("defense.castling", ["defense.escape-check", "movement.rook"], defenseMissions.filter(m => m.goal === "castle")),
   ...Object.entries(prerequisites.endgame).map(([id, requires]) => group(`endgame.${id}`, requires,
     endgameMissions.filter(m => endgameConcept(m) === id))),
+  ...strategyIdeas.map(idea => group(`strategy.${idea}`, prerequisites.strategy[idea],
+    strategyMissions.filter(m => m.idea === idea))),
   ...Object.entries(labConcepts).map(([kind, [id, requires]]) => group(id, [...requires],
     visionLabCatalog.filter(m => m.card.kind === kind))),
 ];
 
 function side(m: Mission): "white" | "black" | "none" {
-  if (m.kind === "defense" || m.kind === "endgame") return m.fen.split(" ")[1] === "w" ? "white" : "black";
+  if (m.kind === "defense" || m.kind === "endgame" || m.kind === "strategy") return m.fen.split(" ")[1] === "w" ? "white" : "black";
   if (m.kind === "treasure") {
     return "fen" in m.example ? m.example.fen.split(" ")[1] === "w" ? "white" : "black" : "none";
   }
@@ -190,6 +208,7 @@ function resolveExercise(item: Exercise, id: string, m: Mission) {
     ...item, conceptId: id, worldId: worldDefinitionFor(m).id, side: side(m),
     mode: m.kind === "vision-lab" ? "lab" : isParentVision(m.id) ? "parent" : isVision(m.id) ? "round" : "world",
     format: m.kind === "defense" || m.kind === "endgame" ? `${m.kind}-${m.goal}` :
+      m.kind === "strategy" ? `strategy-${m.idea}` :
       m.kind === "vision-lab" ? `vision-lab-${m.card.kind}` : m.kind === "treasure" ? `treasure-${m.example.kind}` :
       isFluency(m) ? `fluency-${m.task.kind}` : m.kind === "movement" ? m.objective : m.kind,
   } as const;

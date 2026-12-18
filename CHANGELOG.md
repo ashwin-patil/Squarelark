@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Open [Thinking Island and Strategy Kingdom](docs/STRATEGY_KINGDOM.md) with 18 paired boards. Compare two plans, predict and reveal one legal reply, then revisit the idea on a different board. Previewing a reply stays assisted; open-ended plans get explanations instead of a best-move score. Journey and Daily pools stay unchanged.
+
 - Open [Endgame Playground](docs/ENDGAME_PLAYGROUND.md) in Endgame Valley, including on browsers without `Map.groupBy`. Try 18 paired boards for active kings, catching and escorting pawns, promotion choices, smaller boxes, checkmate and stalemate. Stop narration with a button or board input, and resume keyboard play after canceling a promotion or viewing an example reply. Practice and recall remember help without changing the journey, Daily pools, Pawn Race or Read the Move.
 - Add a [PR Policy startup runbook](docs/setup-and-configuration.md#pr-policy-startup-on-public-repositories) and a tested, single-workflow Actions policy example. No repository settings change; recovery still needs administrator approval and fresh hosted evidence.
 - Schedule Verify on pull requests and `main` pushes without creating skipped feature-push runs. Document [local checks, review and Copilot app guidance](docs/setup-and-configuration.md#when-verification-runs).

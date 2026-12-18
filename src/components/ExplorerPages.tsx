@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useState } from "react";
 import { endgameConcept } from "../endgame";
+import { strategyIdeas, strategyIdeaNames } from "../strategy";
 import { badgeCriteria, challengeTopics, isFluency, missionById, skillName, skills, towerTrails, visionRoundSize, worldDefinitions, type Kind, type Mission } from "../engine";
 import { foundationTopics, pieceTopics } from "../curriculum";
 import { boardSquares, isDark, squares, type Orientation } from "../game";
@@ -14,6 +15,7 @@ import rewardStyles from "./Rewards.module.css";
 export { JourneyMap } from "./journey-map/JourneyMap";
 
 export const kindNames: Record<Kind, string> = {
+  strategy: "Compare plans",
   endgame: "Endgame Playground",
   defense: "Defense and king safety",
   notation: "Read the Move",
@@ -66,6 +68,12 @@ export function Worlds({ profile, world, onWorld, onStart, onVision, onNotation 
           {[...new Set(endgames.map(endgameConcept))].map(topic => <section key={topic} className="piece-topic">
             <h4>{skillName(`endgame-${topic}`)}{(topic === "opposition" || topic === "rook-mate") && " (optional)"}</h4>
             {links(endgames.filter(m => endgameConcept(m) === topic))}
+          </section>)}
+        </> : kind === "strategy" ? <>
+          <p className="lede">Look at two plans and one possible reply. Then try the idea on another board.</p>
+          {strategyIdeas.filter(idea => missions.some(m => m.kind === "strategy" && m.idea === idea)).map(idea => <section key={idea} className="piece-topic">
+            <h4>{strategyIdeaNames[idea]}</h4>
+            {links(missions.filter(m => m.kind === "strategy" && m.idea === idea))}
           </section>)}
         </> : kind === "coordinate" ? foundationTopics.map(topic => <section key={topic.title} className="board-topic"><h4>{topic.title}</h4>
           {links(topic.activities.map(missionById))}</section>)
