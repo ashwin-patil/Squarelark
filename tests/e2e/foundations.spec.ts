@@ -13,6 +13,20 @@ async function createExplorer(page: Page, name: string) {
   await expect(heading(page, "Your next stop")).toBeVisible();
 }
 
+test("SQ-23: Journey keeps 40 stops and shows both new atlas landmarks", async ({ page }) => {
+  await page.goto("/");
+  await createExplorer(page, "Map scout");
+  await button(page, "Journey map").tap();
+  await expect(heading(page, "Your learning journey")).toBeVisible();
+  await button(page, "All stops").tap();
+  const stops = page.getByRole("list", { name: "Recommended journey stops" }).getByRole("button");
+  await expect(stops).toHaveCount(40);
+  await expect(stops.first()).toHaveAccessibleName("Meet the pawn, Current stop, recommended next");
+  await page.getByText("World landmarks", { exact: true }).tap();
+  await expect(page.getByText("Thinking Island", { exact: true })).toBeVisible();
+  await expect(page.getByText("Strategy Kingdom", { exact: true })).toBeVisible();
+});
+
 test("all thirteen playable worlds expose their full activities without empty future destinations", async ({ page }) => {
   test.setTimeout(60_000);
   await page.goto("/");
