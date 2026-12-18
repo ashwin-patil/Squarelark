@@ -32,10 +32,19 @@ describe("published activity identities", () => {
     recognition.forEach((answer, i) => expect(missionById(`piece-0${i + 1}`)).toMatchObject({ kind: "piece", answer }));
   });
 
-  it("allows a new solvable board but not a same-size substitution, duplicate or impossible addition", () => {
+  it("allows a new solvable board", () => {
     checkWorlds([...catalog, extra]);
+  });
+
+  it("rejects a same-size substitution for a published board", () => {
     expect(() => checkWorlds([...catalog.filter(m => m.id !== "knight-08"), extra])).toThrow("Missing activity: knight-08");
+  });
+
+  it("rejects duplicate activity IDs", () => {
     expect(() => checkWorlds([extra, extra, ...catalog])).toThrow("Duplicate activity: extra-jump");
+  });
+
+  it("rejects an impossible new board", () => {
     const unreachable = { ...extra, from: "h8", pieces: [{ ...extra.pieces[0], square: "h8" }, extra.pieces[1]] };
     expect(() => checkWorlds([unreachable, ...catalog])).toThrow("Unsolvable activity: extra-jump");
   });
@@ -160,7 +169,7 @@ describe("published activity identities", () => {
       const registered = readinessLevels.flatMap(level => level.worlds.map(world => world.id));
       expect(new Set(registered).size).toBe(16);
       expect(readinessLevels.map(level => level.worlds.length)).toEqual([4, 4, 4, 4]);
-      expect(worldDefinitions.map(world => world.id)).toEqual([...registered.slice(0, 10), "thinking", "endgame", "strategy"]);
+      expect(worldDefinitions.map(world => world.id)).toEqual([...registered.slice(0, 10), "thinking", "endgame", "opening", "strategy"]);
       const exposed = worldDefinitions.flatMap(world => world.activities.map(m => m.id));
       expect(exposed.sort()).toEqual(catalog.map(m => m.id).sort());
       expect(worldDefinitions.every(world => world.activities.length > 0)).toBe(true);

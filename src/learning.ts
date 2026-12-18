@@ -101,7 +101,7 @@ function supportsPractice(mission: Mission, value: PracticeDiagnostic) {
   switch (mission.kind) {
     case "mixed": return value === "wrong-answer" || (mission.stage === "move" && value === "illegal-move");
     case "endgame": return value === "illegal-move" || value === "wrong-answer" || (value === "progress" && !!mission.reply);
-    case "defense": return value === "illegal-move" || value === "wrong-answer";
+    case "defense": case "opening": return value === "illegal-move" || value === "wrong-answer";
     case "piece": case "coordinate": case "danger": case "treasure": case "vision-lab": case "strategy": return value === "wrong-answer";
     case "movement": return value === (mission.objective === "trace" ? "bad-trace" : "wrong-answer");
     case "notation": return value === "illegal-move" || value === "wrong-answer" || (value === "progress" && notationTopic(mission).stage === "records");
