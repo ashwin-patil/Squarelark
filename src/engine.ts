@@ -8,6 +8,7 @@ import deferred from "../content/deferred.json";
 import { fluencyActor, fluencyDrillSchema, fluencyObjectiveSchema, matchesFluencyAnswer, validateFluencyPack } from "./movementFluency";
 import { attacks, clearRay, illustratedMove, legalMoves, pieceNames, pieceSchema, squareSchema, xy, type Piece } from "./movementGeometry";
 import { notationExamples, notationExampleSchema, notationTopic, validateNotation } from "./notation";
+import { treasureCatalog, type TreasureExample } from "./treasureTraders";
 
 export { attacks, legalMoves, pieceNames, type Piece } from "./movementGeometry";
 const common = {
@@ -49,6 +50,8 @@ export const missionSchema = z.discriminatedUnion("kind", [
   z.strictObject({ ...common, kind: z.literal("pawn"), pieces: z.array(pieceSchema).min(2), maxTurns: z.number().int().min(2).max(40) }),
 ]);
 export type Mission = z.infer<typeof missionSchema>;
+type TreasureMission = { kind: "treasure"; id: string; example: TreasureExample };
+export type RegisteredMission = Mission | TreasureMission;
 export type Kind = Mission["kind"];
 export type MovementMission = z.infer<typeof legacyMovement>;
 export type FluencyMission = z.infer<typeof fluencyMovement>;
@@ -121,8 +124,10 @@ export const fluencyCatalog: FluencyMission[] = validateFluencyPack(movementFlue
   introduction: "Look at how the pieces move and what blocks them. This movement drill does not test check.",
 }));
 export const catalog: Mission[] = [...dailyCatalog, ...z.array(missionSchema).parse(foundations), ...z.array(missionSchema).parse(movement), ...z.array(missionSchema).parse(deferred), ...notationCatalog, ...fluencyCatalog];
+export const treasureMissions: TreasureMission[] = treasureCatalog.map(example => ({ kind: "treasure", id: example.id, example }));
 export const movementActivities = (piece: Piece["type"]) => catalog.filter((m): m is MovementMission => m.kind === "movement" && !isFluency(m) && m.piece === piece);
-export const isGuided = (m: Mission) => (m.kind === "coordinate" || m.kind === "movement" || m.kind === "notation") && m.guided;
+export const isGuided = (m: RegisteredMission) => m.kind === "treasure" ? m.example.guided :
+  (m.kind === "coordinate" || m.kind === "movement" || m.kind === "notation") && m.guided;
 export const visionTargets = ["a4", "b4", "h8", "f2", "h1", "c6", "a8", "e3", "a1", "g7", "d5", "f8"] as const;
 export const visionRoundSize = 4;
 export const visionCatalog: Mission[] = visionTargets.map(value => ({
@@ -152,8 +157,10 @@ export function visionRoundIds(round: number) {
   const start = (round % (visionTargets.length / visionRoundSize)) * visionRoundSize;
   return visionCatalog.slice(start, start + visionRoundSize).map(m => m.id);
 }
-export const registeredMissions = [...catalog, ...visionCatalog, ...parentVisionCatalog];
-const missions = new Map(registeredMissions.map(m => [m.id, m]));
+// Only lessons with a wired player may be launched or restored from a save.
+const playableMissions = [...catalog, ...visionCatalog, ...parentVisionCatalog];
+export const registeredMissions: RegisteredMission[] = [...playableMissions, ...treasureMissions];
+const missions = new Map(playableMissions.map(m => [m.id, m]));
 export const missionById = (id: string): Mission => {
   const mission = missions.get(id);
   if (!mission) throw new Error(`Unknown activity: ${id}`);
@@ -243,14 +250,14 @@ type WorldId = typeof readinessLevels[number]["worlds"][number]["id"];
 const pieceWorld = {
   pawn: "playground", rook: "lines", bishop: "lines", knight: "jumps", queen: "royals", king: "royals",
 } as const satisfies Record<Piece["type"], WorldId>;
-function worldId(m: Mission): WorldId {
+function worldId(m: RegisteredMission): WorldId {
   switch (m.kind) {
     case "piece": return pieceWorld[m.answer];
     case "movement": return pieceWorld[m.piece];
     case "knight": case "rook": case "bishop": case "pawn": return pieceWorld[m.kind];
     case "coordinate": return isVision(m.id) ? "vision" : "playground";
     case "notation": return "vision";
-    case "danger": return "treasure";
+    case "danger": case "treasure": return "treasure";
     case "interaction": return ({ attack: "treasure", defend: "guardian", trade: "guardian", gambit: "tactics" } as const)[m.topic];
     case "fork": return "patterns";
     case "tactic": return ({
@@ -261,6 +268,7 @@ function worldId(m: Mission): WorldId {
 }
 export const worldDefinitions = readinessLevels.flatMap(level => level.worlds.map(world => ({
   ...world, level: level.name, activities: catalog.filter(m => worldId(m) === world.id),
+  stagedActivities: treasureMissions.filter(m => worldId(m) === world.id),
 }))).filter(world => world.activities.length > 0);
 export const dailyKinds: Kind[] = ["piece", "coordinate", "knight", "rook", "bishop", "danger", "fork", "pawn"];
 export const kinds: Kind[] = [...dailyKinds, "movement", "interaction", "tactic", "notation"];
@@ -269,7 +277,7 @@ export function playableWorld(id: WorldId) {
   if (!world) throw new Error(`World has no playable activities: ${id}`);
   return world;
 }
-export const worldDefinitionFor = (mission: Mission) => playableWorld(worldId(mission));
+export const worldDefinitionFor = (mission: RegisteredMission) => playableWorld(worldId(mission));
 export const worldFor = (mission: Mission) => worldDefinitionFor(mission).name;
 
 const material: Record<Piece["type"], number> = { pawn: 1, knight: 3, bishop: 3, rook: 5, queen: 9, king: 100 };

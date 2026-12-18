@@ -79,7 +79,9 @@ describe("published activity identities", () => {
     const available = [...registeredMissions, extra];
 
     it("accepts a solvable extension even if registered first, without changing previous identities", () => {
-      const extended = buildCurriculum([pack, ...curriculumPlan], validateCatalog(available));
+      const playable = validateCatalog(available.filter(m => m.kind !== "treasure"));
+      const staged = available.filter(m => m.kind === "treasure");
+      const extended = buildCurriculum([pack, ...curriculumPlan], [...playable, ...staged]);
       expect(extended.lookup(ref(extra.id))).toMatchObject({ conceptId: pack.id, worldId: "jumps" });
       expect(extended.recommendedOrder.indexOf(pack.id)).toBeGreaterThan(extended.recommendedOrder.indexOf("movement.knight"));
       for (const m of registeredMissions) expect(extended.lookup(ref(m.id))).toEqual(curriculum.lookup(ref(m.id)));

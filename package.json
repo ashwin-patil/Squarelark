@@ -11,7 +11,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "validate:content": "vitest run tests/app/content.test.ts tests/app/engine.test.ts tests/app/daily-puzzles.test.ts tests/app/movement-fluency.test.ts",
+    "validate:content": "vitest run tests/app/content.test.ts tests/app/engine.test.ts tests/app/daily-puzzles.test.ts tests/app/movement-fluency.test.ts tests/app/treasure-traders.test.ts tests/app/treasure-registration.test.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {
