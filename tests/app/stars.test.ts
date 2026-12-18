@@ -758,13 +758,13 @@ describe("AC-02: saved rewards", () => {
 
   it("does not convert a quick correction or a helped return into a recall claim", async () => {
     const missed = play(explorer(), "move-bishop-02", visit, { id: "miss", outcome: "bad-trace" });
-    let state = await saveLearning(missed), id = state.activeId!;
+    const state = await saveLearning(missed), id = state.activeId!;
     const capture = { earnRecall: true };
     const quick = await saveEvent(state, id, solve("quick", returnBoard), capture);
     expect(quick.state.profiles[0].history.at(-1)?.starEvidence).toBeUndefined();
     const missedAgain = play(quick.state, "move-bishop-02", visit, { id: "miss-again", outcome: "bad-trace" });
-    state = await saveLearning(requestHelp(play(play(missedAgain, "knight-01"), "knight-02")));
-    const helped = await saveEvent(state, id, solve("helped", returnBoard), capture);
+    const withHelp = await saveLearning(requestHelp(play(play(missedAgain, "knight-01"), "knight-02")));
+    const helped = await saveEvent(withHelp, id, solve("helped", returnBoard), capture);
     expect(helped.state.profiles[0].history.at(-1)).toMatchObject({ assistance: "hinted" });
     expect(helped.state.profiles[0].history.at(-1)?.starEvidence).toBeUndefined();
     expect(helped.newAwards.some(a => a.reason === "recall")).toBe(false);

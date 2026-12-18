@@ -2,7 +2,7 @@ import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { starsFor, type LearningState } from "../../src/learning";
 import { openPractice } from "../fixtures/navigation";
 import { beforePrizeReceipts, readProgress, seedProgress } from "../fixtures/progress";
-import { explorer, play, start, visit } from "../fixtures/recall";
+import { explorer, play, visit } from "../fixtures/recall";
 
 test.use({ reducedMotion: "reduce", timezoneId: "UTC" });
 
