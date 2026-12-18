@@ -1,6 +1,6 @@
 import { Chess, DEFAULT_POSITION, type Move } from "chess.js";
 import type { Orientation } from "./game";
-import { legalPosition, opposite } from "./legalPosition";
+import { legalCapturesOn, legalPosition, opposite } from "./legalPosition";
 import { develops, type Level } from "./localOpponent";
 import { notationPieceNames as names } from "./moveFeedback";
 import { notationPosition } from "./notation";
@@ -64,7 +64,9 @@ function advance(match: Match, move: Move) {
 function idea(match: Match) {
   if (match.check) return "Your king is in check. Can you move it, block the check or take the attacker?";
   const game = new Chess(match.moves[0].before);
-  const threat = game.board().flat().find(p => p?.color === game.turn() && game.isAttacked(p.square, opposite(p.color)));
+  const learner = game.turn();
+  game.setTurn(opposite(learner));
+  const threat = game.board().flat().find(p => p?.color === learner && legalCapturesOn(game, p.square).length);
   if (threat) return `Your ${names[threat.type]} on ${threat.square} is under attack. Can you guard it or move it?`;
   if (match.history.length < 2) return "Watch the center. Can a pawn reach one of the four middle squares?";
   if (match.history.length < 6 && match.moves.some(develops)) return "Can you bring a knight or bishop off the back row?";

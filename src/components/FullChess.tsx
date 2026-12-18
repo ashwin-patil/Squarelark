@@ -64,6 +64,7 @@ function useOpponent(match: Match, dispatch: Dispatch<Action>) {
     let worker: Worker;
     let timer: number;
     let active = true;
+    let started = false;
     function stop() {
       active = false;
       window.clearTimeout(timer);
@@ -87,6 +88,8 @@ function useOpponent(match: Match, dispatch: Dispatch<Action>) {
     worker.onmessage = ({ data }: MessageEvent<"ready" | (Turn & { code: string })>) => {
       if (!active) return;
       if (data === "ready") {
+        if (started) return;
+        started = true;
         window.clearTimeout(timer);
         // Also bound a stalled search from outside the worker, using a known legal move.
         timer = window.setTimeout(() => finish(match.moves[0].lan), searchBudget);
@@ -117,7 +120,8 @@ function Game({ setup, onLeave, exitGuard, replay }: Omit<Props, "stage"> & { se
   const locked = !canPlay(match) || !!promotion || position.turn !== side;
   const opponent = opponents[match.level];
   const { text, example } = coaching(match);
-  const summary = match.assisted ? "Guidance used." : "No guidance used.";
+  const summary = stage === 8 && side === "black" && !last ? "Guided game. No tip shown yet." :
+    match.assisted ? "Guidance used." : "No guidance used.";
   const status = result ? "" : `${titleCase(position.turn)} to move. ${match.check ? "Check! " : ""}${
     !canPlay(match) ? "" : position.turn === side ? "Your turn." : `${opponent.name} is thinking.`}`;
   const recent = last ? `Last move: ${names[last.piece]} from ${last.from} to ${last.to}${last.promotion ? ` (${names[last.promotion]})` : ""}.` : "";
@@ -158,6 +162,10 @@ function Game({ setup, onLeave, exitGuard, replay }: Omit<Props, "stage"> & { se
     } else setMessage(match.check ? "Get your king out of check first." : "That move isn’t allowed. Try another square.");
     setSelected(undefined);
   }
+  function done() {
+    leave.current = onLeave;
+    dispatch({ type: "leave" });
+  }
   function choose(square: string) {
     if (own(square)) {
       setMessage("");
@@ -171,7 +179,7 @@ function Game({ setup, onLeave, exitGuard, replay }: Omit<Props, "stage"> & { se
     <div className={styles.tools}>
       {!result && <>
         <button className="secondary" disabled={paused || leaving} onClick={() => dispatch({ type: "pause" })}>Pause</button>
-        <button className="secondary" disabled={leaving} onClick={() => { leave.current = onLeave; dispatch({ type: "leave" }); }}>Done</button>
+        <button className="secondary" disabled={leaving} onClick={done}>Done</button>
       </>}
       <Listen text={read} interruptKey={speech} />
     </div>
@@ -201,13 +209,16 @@ function Game({ setup, onLeave, exitGuard, replay }: Omit<Props, "stage"> & { se
               : failed ? <button className="primary" onClick={() => dispatch({ type: "retry" })}>Retry</button>
               : openingStop ? <>
                 <button className="primary" onClick={() => dispatch({ type: "continue" })}>Continue with help</button>
-                <button className="secondary" onClick={onLeave}>Done for now</button>
+                <button className="secondary" onClick={done}>Done for now</button>
               </> : <div className="pieces" role="group" aria-label="Choose promotion">
                 {(["q", "r", "b", "n"] as const).map(p => <button key={p} className={`piece-choice ${side === "black" ? "black-piece" : ""}`}
                   onClick={() => dispatch({ type: "move", code: `${promotion}${p}` })}>
                   <PieceArt piece={names[p]} />{titleCase(names[p])}
                 </button>)}
-                <button className="secondary" onClick={() => dispatch({ type: "cancelPromotion" })}>Cancel</button>
+                <button className="secondary" onClick={() => {
+                  dispatch({ type: "cancelPromotion" });
+                  board.current?.querySelector<HTMLButtonElement>(`[data-square="${promotion?.slice(0, 2)}"]`)?.focus();
+                }}>Cancel</button>
               </div>}
           </div>
         </> : <>

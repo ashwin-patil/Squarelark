@@ -26,6 +26,8 @@ self.addEventListener("fetch", event => {
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const cached = await cache.match(event.request, { ignoreSearch: true });
+    // A cached response URL drops the bootstrap fragment read by the dedicated worker.
+    if (cached && event.request.destination === "worker") return new Response(cached.body, cached);
     if (cached) return cached;
     if (event.request.mode === "navigate" && url.pathname === "/") return await cache.match("/") || fetch(event.request);
     return fetch(event.request);

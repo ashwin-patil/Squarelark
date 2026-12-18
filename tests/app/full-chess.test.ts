@@ -82,6 +82,12 @@ describe("SQ-27 AC-02: standard chess, independent of the bounded League drills"
   });
 
   describe("voluntary guidance", () => {
+    it("does not warn about an impossible capture by an absolutely pinned knight", () => {
+      const guided = startGame({ ...setup, stage: 8 });
+      const pinned = line(guided, "e2e4 d7d5 f1b5 b8c6 e4e5 d5d4");
+      expect(coaching(pinned).text).toMatch(/Protect your king/);
+    });
+
     it("responds to check and attacked pieces before giving opening ideas", () => {
       const guided = startGame({ ...setup, stage: 8, side: "black" });
       expect(coaching(line(guided, "e2e4")).text).toMatch(/center/);

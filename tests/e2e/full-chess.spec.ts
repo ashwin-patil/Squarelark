@@ -49,6 +49,11 @@ for (const side of ["White", "Black"]) {
     for (const file of "abcd") await move(page, file + from, file + to);
     await expect(button(page, "Continue with help")).toBeFocused();
     await expect(page.getByText(/not a win/)).toBeVisible();
+    await button(page, "Done for now").tap();
+    await expect(button(page, "Keep playing")).toBeFocused();
+    await button(page, "Keep playing").tap();
+    await expect(button(page, "Continue with help")).toBeFocused();
+    await expect(square(page, "d" + to)).toHaveAccessibleName(/pawn/);
     await button(page, "Continue with help").tap();
     await expect(yourTurn(page)).toBeVisible();
     await expect(square(page, "a" + to)).toHaveAccessibleName(/pawn/);
@@ -147,8 +152,12 @@ test("SQ-27 AC-03: temporary play, worker startup failure, retry and pause durin
   await page.goto("/");
   await page.getByTestId("create-profile").tap();
   await openPractice(page, league, "tap");
-  await start(page, 9, "Black");
+  await start(page, 8, "Black");
   await expect(page.getByText("Temporary play — not saved.", { exact: true })).toBeVisible();
+  await expect(button(page, "Retry")).toBeVisible();
+  await button(page, "Done").tap();
+  await expect(page.getByText("Guided game. No tip shown yet.")).toBeVisible();
+  await button(page, "Keep playing").tap();
   await button(page, "Retry").tap();
   await expect(page.locator("body")).toHaveAttribute("data-waiting", "true");
   await button(page, "Pause").tap();
@@ -168,15 +177,19 @@ test("SQ-27 AC-03: temporary play, worker startup failure, retry and pause durin
   await expect(page.getByRole("heading", { name: "Mini Chess League" })).toBeVisible();
 });
 
-test("SQ-27 AC-03: mate, duplicate delivery and unscored replay", async ({ page }) => {
-  await page.addInitScript(() => {
+async function scriptedReplies(page: Page, replies: string[]) {
+  await page.addInitScript(codes => {
     window.Worker = class extends Worker {
       postMessage({ turn }: { turn: { revision: number } }) {
-        const code = turn.revision === 1 ? "e7e5" : "d8h4";
+        const code = codes[(turn.revision - 1) / 2];
         for (let i = 0; i < 2; i++) this.dispatchEvent(new MessageEvent("message", { data: { ...turn, code } }));
       }
     };
-  });
+  }, replies);
+}
+
+test("SQ-27 AC-03: mate, duplicate delivery and unscored replay", async ({ page }) => {
+  await scriptedReplies(page, ["e7e5", "d8h4"]);
   await open(page);
   const before = await page.evaluate(readProgress);
   await start(page, 9, "White");
@@ -193,18 +206,79 @@ test("SQ-27 AC-03: mate, duplicate delivery and unscored replay", async ({ page 
   expect(await page.evaluate(readProgress)).toEqual(before);
 });
 
-test("SQ-27 AC-03: desktop layout, dragging and a stalled search use a legal reply", async ({ page }) => {
+test("SQ-27 AC-03: promotion survives pause and Cancel returns focus to the pawn", async ({ page }) => {
+  await scriptedReplies(page, ["b8c6", "h7h6", "h6h5", "h5h4", "g8f6"]);
+  await open(page);
+  await start(page, 10, "White");
+  for (const code of ["a2a4", "a4a5", "a5a6", "a6b7"]) await move(page, code.slice(0, 2), code.slice(2));
+  await expect(yourTurn(page)).toBeVisible();
+  await square(page, "b7").press("Enter");
+  await square(page, "a8").press("Enter");
+  await expect(button(page, "Queen")).toBeFocused();
+  await button(page, "Pause").tap();
+  await button(page, "Resume").tap();
+  await expect(button(page, "Queen")).toBeFocused();
+  await button(page, "Cancel").press("Enter");
+  await expect(square(page, "b7")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await square(page, "a8").press("Enter");
+  await button(page, "Knight").press("Enter");
+  await expect(square(page, "a8")).toHaveAccessibleName(/white knight/);
+  await expect(yourTurn(page)).toBeVisible();
+});
+
+test("SQ-27 AC-03: leaving during a pending reply cancels the job and discards late delivery", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.Worker = class extends Worker {
+      postMessage({ turn }: { turn: object }) {
+        document.body.dataset.search = "waiting";
+        setTimeout(() => this.dispatchEvent(new MessageEvent("message", { data: { ...turn, code: "d2d4" } })), 600);
+      }
+      terminate() {
+        document.body.dataset.search = "cancelled";
+        super.terminate();
+      }
+    };
+  });
+  await open(page);
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 1000));
+  await start(page, 8, "Black");
+  await expect(page.locator("body")).toHaveAttribute("data-search", "waiting");
+  await button(page, "Done").tap();
+  await expect(page.locator("body")).toHaveAttribute("data-search", "cancelled");
+  await expect(page.getByText("Guided game. No tip shown yet.")).toBeVisible();
+  await button(page, "Leave without saving").tap();
+  await start(page, 10, "White");
+  await page.clock.runFor(650);
+  await expect(square(page, "d2")).toHaveAccessibleName(/white pawn/);
+  await expect(yourTurn(page)).toBeVisible();
+});
+
+test("SQ-27 AC-03: desktop drag, duplicate ready cannot extend a stalled search", async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 900 });
   await page.addInitScript(() => {
     window.Worker = class extends Worker {
-      postMessage() { document.body.dataset.search = "stalled"; }
+      postMessage() {
+        if (document.body.dataset.search) document.body.dataset.search = "duplicate";
+        else {
+          document.body.dataset.search = "stalled";
+          setTimeout(() => this.dispatchEvent(new MessageEvent("message", { data: "ready" })), 450);
+        }
+      }
     };
   });
   await open(page);
   await start(page, 10, "White");
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 1000));
   await square(page, "e2").dragTo(square(page, "e4"));
   await expect(page.locator("body")).toHaveAttribute("data-search", "stalled");
   await expect(square(page, "e4")).toHaveAccessibleName(/white pawn/);
+  await page.clock.runFor(499);
+  await expect(page.locator("body")).toHaveAttribute("data-search", "stalled");
+  await expect(yourTurn(page)).toHaveCount(0);
+  await page.clock.runFor(1);
   await expect(yourTurn(page)).toBeVisible();
   await expect(square(page, "c6")).toHaveAccessibleName(/black knight.*last move to/);
   await expect(page.locator(".board")).toBeInViewport({ ratio: 1 });
