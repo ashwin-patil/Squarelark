@@ -89,7 +89,7 @@ test("SQ-15 AC-02/03: Treasure keeps legacy and interrupted stickers; keyboard D
 test("SQ-15 AC-02: the pinned final puzzle shows one bonus and replay never pays", async ({ page }, info) => {
   await open(page);
   await openPractice(page, "Daily Puzzles");
-  await button(page, "Start puzzles").press("Enter");
+  await button(page, "Start puzzles").click();
   const solve = async () => {
     await square(page, "d4").click();
     await button(page, "Next puzzle").click();
