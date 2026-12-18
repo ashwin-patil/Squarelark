@@ -1,12 +1,14 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import CaregiverSkills from "../../src/components/CaregiverSkills";
 import { VisionLabBoard, VisionLabPlayer } from "../../src/components/VisionLabPlayer";
 import { missionById } from "../../src/engine";
 import { visionLab, type VisionCard } from "../../src/visionLab";
 import {
   beginVisionLab, evaluateVisionLab, visionLabView, visionLabTransition,
 } from "../../src/visionLabPlay";
+import { explorer, play, returning } from "../fixtures/recall";
 
 const card = (suffix: string) => {
   const found = visionLab.find(candidate => candidate.id === `vision-lab-${suffix}`);
@@ -21,6 +23,18 @@ const preview = (card: VisionCard, state: ReturnType<typeof beginVisionLab>) => 
 ));
 
 describe("SQ-18 AC-02: isolated Vision Lab player", () => {
+  it("shows readable caregiver labels for all six Lab concepts", () => {
+    const state = ["rebuild", "change", "pattern", "ghost", "defender", "safe"]
+      .reduce((current, family) => play(current, `vision-lab-${family}-01`), explorer());
+    const html = renderToStaticMarkup(createElement(CaregiverSkills, {
+      profile: state.profiles[0], clock: returning, onEvidence: () => undefined, onPractice: () => undefined,
+    }));
+    for (const label of ["Board memory", "Board scanning", "Pattern matching", "Move prediction", "Finding defenders", "Finding safe squares"]) {
+      expect(html).toContain(`<strong>${label}</strong>`);
+    }
+    expect(html).not.toMatch(/<strong>vision\./);
+  });
+
   it("only reveals and hides the memory board on explicit actions and does not render its answer while hidden", () => {
     const ready = beginVisionLab(rookCard);
     expect(visionLabTransition(rookCard, ready, { type: "hide" })).toBe(ready);

@@ -42,6 +42,15 @@ const safe = {
 } satisfies VisionCard;
 
 describe("SQ-18 AC-01: isolated Vision Lab", () => {
+  it.each([
+    ["vision-lab-rebuild-03", /behind|file/i],
+    ["vision-lab-rebuild-04", /shared row|bishop|queen/i],
+    ["vision-lab-change-03", /gap|row|bishop/i],
+  ] as const)("keeps the gated spatial clue out of the always-visible title for %s", (id, clue) => {
+    expect(visionLab.find(card => card.id === id)?.title).toEqual(expect.any(String));
+    expect(visionLab.find(card => card.id === id)?.title).not.toMatch(clue);
+  });
+
   it("recalls the exact piece, side and square without requiring placement order", () => {
     expect(visionBoard(rebuild, "observe")).toEqual(rebuild.board);
     expect(visionBoard(rebuild, "answer")).toEqual([]);

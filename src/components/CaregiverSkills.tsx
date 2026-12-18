@@ -10,7 +10,16 @@ type Props = {
 };
 
 const skillNames = new Map(practiceSkills.map(({ id, name }) => [id, name]));
-const skillLabel = (id: string) => skillNames.get(id) ?? (id === "vision.coordinates" ? "Vision coordinates" : id);
+const visionNames = new Map([
+  ["vision.coordinates", "Vision coordinates"],
+  ["vision.memory", "Board memory"],
+  ["vision.changes", "Board scanning"],
+  ["vision.patterns", "Pattern matching"],
+  ["vision.move-prediction", "Move prediction"],
+  ["vision.defenders", "Finding defenders"],
+  ["vision.safe-squares", "Finding safe squares"],
+]);
+const skillLabel = (id: string) => skillNames.get(id) ?? visionNames.get(id) ?? id;
 const readinessLabels = {
   Discovered: "Just getting started",
   Learning: "Practising the skill",

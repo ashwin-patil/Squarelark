@@ -6,7 +6,7 @@ import { boardSquares, isDark } from "../game";
 import { pieceNames, type Piece } from "../movementGeometry";
 import type { LessonAwards } from "../moveFeedback";
 import { visionLab, type VisionCard } from "../visionLab";
-import { beginVisionLab, evaluateVisionLab, visionLabTransition, visionLabView } from "../visionLabPlay";
+import { beginVisionLab, evaluateVisionLab, strongerVisionHelp, visionLabTransition, visionLabView } from "../visionLabPlay";
 import { Board } from "./board/Board";
 import { LessonSaveRetry } from "./ChildLesson";
 import { Listen, PieceArt, titleCase } from "./FieldGuide";
@@ -130,9 +130,11 @@ export function VisionLabPlayer(props: PlayerProps) {
   </section> : <VisionLabRound key={JSON.stringify([props.attemptKey, props.card.id])} {...props} />;
 }
 
-function VisionLabRound({ card, boardMission, initialHelp, onHelp, onRecord, onNext, onBack,
+function VisionLabRound({ card, boardMission, initialHelp = "independent", onHelp, onRecord, onNext, onBack,
   showCoordinates, backLabel = "Back to Vision Lab", nextLabel = "Continue", replayAllowed = true }: PlayerProps) {
   const [state, setState] = useState(() => beginVisionLab(card, initialHelp));
+  const savedHelp = strongerVisionHelp(state.help, initialHelp);
+  if (savedHelp !== state.help) setState({ ...state, help: savedHelp });
   const [piece, setPiece] = useState<PieceChoice>();
   const [pending, setPending] = useState<AttemptEvent | null>(null);
   const [saving, setSaving] = useState(false);
@@ -146,8 +148,7 @@ function VisionLabRound({ card, boardMission, initialHelp, onHelp, onRecord, onN
   const focus = card.kind === "defender" ? `Place a ${card.missing.color} ${card.missing.type} to guard the piece on ${card.target}.`
     : card.kind === "ghost" || card.kind === "safe" ? `Move the piece on ${card.actor}.` : "";
   const open = state.phase === "answer" && !saving && !pending;
-  const hint = state.phase === "answer" && (state.help === "hinted" || initialHelp === "hinted") &&
-    state.help !== "demonstrated" && initialHelp !== "demonstrated" ? card.hint : "";
+  const hint = state.phase === "answer" && state.help === "hinted" ? card.hint : "";
   const shown = state.phase !== "show" ? ""
     : card.kind === "rebuild" ? placements(view.board)
       : card.kind === "pattern" ? `Twin: Pattern ${view.shownPatterns.join(", ").toUpperCase()}.`

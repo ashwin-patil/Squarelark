@@ -151,7 +151,8 @@ function nextVisionTarget({ round }: Learner["vision"]) {
   return visionRoundIds(round ? round.index + 1 : 0)[0];
 }
 
-function nextExercise(conceptId: string, last: LearningEvent, seen: Map<string, number>, profile: Learner) {
+function nextExercise(conceptId: string, last: LearningEvent, seen: Map<string, number>,
+  independent: Attempts["independent"], profile: Learner) {
   const previous = curriculum.lookup(last);
   const exercises = curriculum.forConcept(conceptId);
   const hasTriedFluency = exercises.some(item => item.format.startsWith("fluency-") &&
@@ -169,6 +170,8 @@ function nextExercise(conceptId: string, last: LearningEvent, seen: Map<string, 
       (item.mode === "world" || item.mode === "round" && item.activityId === nextVisionTarget(profile.vision) ||
         item.mode === "lab" && isLabRevisit(previous, item)))
     .map(item => ({ ...item, selection: selectionFor(item), seenAt: seen.get(key(item)) ?? -1 }))
+    .filter(item => item.mode !== "lab" || item.variant.kind !== "transfer" ||
+      !item.selection.startsWith("unseen-") || independent.has(key(item.variant.from)))
     .sort((a, b) => preference.indexOf(a.selection) - preference.indexOf(b.selection) || a.seenAt - b.seenAt);
   const choice = candidates[0];
   if (!choice) throw new Error(`No recall exercise for ${conceptId}`);
@@ -258,7 +261,8 @@ export function recallWithEvidence(profile: Learner, clock: Clock) {
       source = event;
     }
     return [{
-      conceptId, reason, explanation: explain(reason, track, clock), ...nextExercise(conceptId, source, seen, profile),
+      conceptId, reason, explanation: explain(reason, track, clock),
+      ...nextExercise(conceptId, source, seen, attempts.independent, profile),
     }];
   });
   return { concepts, queue, independentEvents: attempts.independentEvents };

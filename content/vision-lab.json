@@ -13,13 +13,13 @@
   },
   {
     "id": "vision-lab-rebuild-03", "kind": "rebuild", "stage": "transfer", "orientation": "black",
-    "title": "Camera Owl: A rook behind its pawn", "instruction": "Look at the three pieces. Hide them when you're ready, then put all three back.",
+    "title": "Camera Owl: Moonlight", "instruction": "Look at the three pieces. Hide them when you're ready, then put all three back.",
     "hint": "The rook and pawn share a file. Find their file first.",
     "board": [{"type":"pawn","color":"black","square":"e5"},{"type":"rook","color":"black","square":"e6"},{"type":"knight","color":"white","square":"c4"}]
   },
   {
     "id": "vision-lab-rebuild-04", "kind": "rebuild", "stage": "transfer", "orientation": "white",
-    "title": "Camera Owl: A shared row", "instruction": "Look at the three pieces. Hide them when you're ready, then put all three back.",
+    "title": "Camera Owl: Starlight", "instruction": "Look at the three pieces. Hide them when you're ready, then put all three back.",
     "hint": "The bishop and queen share a row. Look for the king under the queen.",
     "board": [{"type":"king","color":"white","square":"f3"},{"type":"bishop","color":"black","square":"d5"},{"type":"queen","color":"white","square":"f5"}]
   },
@@ -39,7 +39,7 @@
   },
   {
     "id": "vision-lab-change-03", "kind": "change", "stage": "transfer", "orientation": "white",
-    "title": "Find the change: A gap in the row", "instruction": "Pick the square where the missing piece was.",
+    "title": "Find the change: The blinking lantern", "instruction": "Pick the square where the missing piece was.",
     "hint": "Two pieces started in the same row.",
     "board": [{"type":"bishop","color":"black","square":"b4"},{"type":"rook","color":"white","square":"d4"},{"type":"knight","color":"black","square":"c6"}],
     "change": "missing", "after": [{"type":"rook","color":"white","square":"d4"},{"type":"knight","color":"black","square":"c6"}]

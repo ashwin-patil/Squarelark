@@ -93,6 +93,18 @@ describe("SQ-18: Vision Lab registry, saved evidence and recommendations", () =>
       .toEqual({ source: state.profiles[0].history[0].id, target: state.profiles[0].history[1].id });
   });
 
+  it("reserves an unseen Lab pattern until its linked example has independent evidence", () => {
+    const source = "vision-lab-pattern-03", target = "vision-lab-pattern-04";
+    for (const profile of [
+      play(explorer(), source, visit, { outcome: "wrong-answer" }).profiles[0],
+      play(explorer(), source, visit, { assistance: "hinted" }).profiles[0],
+    ]) {
+      expect(recallFor(profile, returning).queue).toMatchObject([{ activityId: source }]);
+    }
+    expect(recallFor(play(explorer(), source).profiles[0], returning).queue)
+      .toMatchObject([{ activityId: target }]);
+  });
+
   it("pins an unseen Lab board for daily transfer only after independent evidence and validates the saved set", () => {
     const initial = explorer();
     expect(dailyPuzzleSetFor(initial.profiles[0], {}, returning.today).steps.every(step => step.purpose === "starter")).toBe(true);

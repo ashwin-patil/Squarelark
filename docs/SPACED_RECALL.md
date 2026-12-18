@@ -42,6 +42,8 @@ The [piece player](../src/components/MissionPlayer.tsx) shows the target and lab
 
 Prefer an unseen exercise of the same format, then an unseen alternative in the concept, then the least recently tried different exercise. Break ties in curriculum order. A single-example pool can repeat the last exercise when due. A board with pending help comes last; the player still retains that help. “Unseen” means no recorded exposure or completion here, not that the child has never encountered the board.
 
+An unseen Vision Lab transfer board is suggested for recall only after a qualifying independent solve on its linked source. Earlier misses or supported plays can still lead to a related revisit or repeat, and all Lab boards remain available in the lobby.
+
 | Highest evidence reached | Required event links |
 |---|---|
 | Discovered | First qualifying attempt |

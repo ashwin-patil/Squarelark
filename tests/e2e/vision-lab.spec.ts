@@ -33,6 +33,40 @@ async function hideRook(page: Page) {
 
 test.use({ reducedMotion: "reduce" });
 
+test("SQ-18 AC-02: refreshing after a save conflict keeps newly saved help through replay", async ({ page, context }) => {
+  await page.goto("/");
+  await createExplorer(page, "Refresh scout");
+  await openLab(page);
+  await labCard(page, rookCard).click();
+  await hideRook(page);
+  const other = await context.newPage();
+  await other.goto("/");
+  await openLab(other);
+  await labCard(other, rookCard).click();
+  await hideRook(other);
+  await button(other, "Show me").click();
+  await expect(heading(other, "Look together")).toBeVisible();
+  await other.close();
+
+  const solve = async () => {
+    await button(page, "White rook").click();
+    await square(page, "b2").click();
+    await button(page, "Check answer").click();
+  };
+  await solve();
+  await expect(page.getByText(/Change not saved\. Another tab/)).toBeVisible();
+  await button(page, "Read latest saved progress").click();
+  await button(page, "Retry saving this action").click();
+  await expect(heading(page, "Nicely explored!")).toBeVisible();
+  await button(page, "Replay board").click();
+  await hideRook(page);
+  await solve();
+  await expect(heading(page, "Nicely explored!")).toBeVisible();
+  const [profile] = (await page.evaluate(readProgress)).profiles;
+  expect(profile.history.filter(event => event.activityId === rookId).map(event => event.assistance))
+    .toEqual(["demonstrated", "demonstrated"]);
+});
+
 test("SQ-18 AC-02: the visible moved rook is not the answer", async ({ page }) => {
   await page.goto("/");
   await createExplorer(page, "Change scout");
@@ -137,6 +171,9 @@ test("SQ-18 AC-02: play is blocked while paused and a changed board works offlin
   await button(page, "Grown-ups").click();
   await page.getByLabel("What is 3 plus 4?").fill("7");
   await button(page, "Open grown-up settings").click();
+  const topics = page.getByRole("group", { name: "Familiar topics" });
+  await expect(topics.getByRole("checkbox", { name: "Read the Move" })).toBeVisible();
+  await expect(topics.getByRole("checkbox", { name: "Chess Vision Lab" })).toHaveCount(0);
   await button(page, "Pause play").click();
   await expect(page.getByText("Play paused.", { exact: true })).toBeVisible();
   await openLab(page);
@@ -149,7 +186,7 @@ test("SQ-18 AC-02: play is blocked while paused and a changed board works offlin
   await context.setOffline(true);
   await page.reload();
   await openLab(page);
-  await labCard(page, "Find the change: A gap in the row").click();
+  await labCard(page, "Find the change: The blinking lantern").click();
   await button(page, "Look at the board").click();
   await expect(square(page, "b4")).toHaveAccessibleName(/black bishop/);
   await button(page, "Change the board").click();
