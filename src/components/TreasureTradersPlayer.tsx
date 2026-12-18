@@ -8,7 +8,8 @@ import { notationPosition } from "../notation";
 import { treasureAttempt, treasureCaptureAction, treasureCaptureChoices, treasureMoveCode, treasurePreview, treasureReviewHelp } from "../treasurePlay";
 import { treasureAnswers, treasureLesson, treasureValue, type TreasureExample } from "../treasureTraders";
 import { Listen, PieceArt, titleCase } from "./FieldGuide";
-import { lessonAwardLabels } from "./MoveFeedback";
+import { DailySticker } from "./DailySticker";
+import { lessonAwardLabels, narrateMoveResult, RewardUpdates } from "./MoveFeedback";
 import type { AttemptEvent, PlayerCallbacks, RecordAcceptance } from "./MissionPlayer";
 import styles from "./TreasureTradersPlayer.module.css";
 
@@ -61,7 +62,7 @@ export default function TreasureTradersPlayer(props: Props) {
   return <TreasureTurn key={props.example.id} {...props} />;
 }
 
-function TreasureTurn({ example, initialHelp = "independent", onHelp, onRecord, onNext, onBack, backLabel = "Back to Treasure Traders", nextLabel = "Continue" }: Props) {
+function TreasureTurn({ example, initialHelp = "independent", onHelp, onRecord, onPrizeViewed, onNext, onBack, backLabel = "Back to Treasure Traders", nextLabel = "Continue" }: Props) {
   const choices = useMemo(() => "fen" in example ? treasureCaptureChoices(example).map(exchange => ({
     code: treasureMoveCode(exchange.capture), color: exchange.capture.color, preview: treasurePreview(exchange),
   })) : [], [example]);
@@ -86,6 +87,12 @@ function TreasureTurn({ example, initialHelp = "independent", onHelp, onRecord, 
     : example.kind === "good-deal" ? "Compare the pieces that came off the board."
     : "Take another look at the token piles.";
   const resultTitle = completed ? "Treasure explored!" : wrong ? "Try again" : undefined;
+  const prize = completed?.awards?.prize;
+  const listenText = [
+    resultTitle === "Try again" ? `${resultTitle}.` : resultTitle ?? example.instruction,
+    predictedCapture?.text, frame?.text, afterReply && preview?.material,
+    wrong && retryMessage, !completed && (help !== "independent" || example.guided) && example.hint,
+  ].filter(Boolean).join(" ");
   const visibleAnswers = help === "demonstrated" || example.guided ? treasureAnswers(example) : [];
   const locked = Boolean(saving || pending || completed || wrong);
   const phase = completed ? "completed" : wrong ? "retry" : reply?.id ?? (preview ? "capture" : prediction ? "prediction" : "start");
@@ -159,11 +166,7 @@ function TreasureTurn({ example, initialHelp = "independent", onHelp, onRecord, 
     <h1 id="page-title" ref={title} tabIndex={-1}>{example.title}</h1>
     <p>{example.instruction}</p>
     <p className={styles.note}>{treasureLesson}</p>
-    <Listen text={[
-      resultTitle === "Try again" ? `${resultTitle}.` : resultTitle ?? example.instruction,
-      predictedCapture?.text, frame?.text, afterReply && preview?.material,
-      wrong && retryMessage, !completed && (help !== "independent" || example.guided) && example.hint,
-    ].filter(Boolean).join(" ")} />
+    <Listen text={completed ? narrateMoveResult({ text: listenText }, completed.awards) : listenText} />
 
     {example.kind === "match" && <>
       <div className={styles.tile}><PieceArt piece={example.piece} /><strong>{titleCase(example.piece)}</strong></div>
@@ -242,6 +245,8 @@ function TreasureTurn({ example, initialHelp = "independent", onHelp, onRecord, 
       <h2 ref={heading} tabIndex={-1}>{resultTitle}</h2>
       {lessonAwardLabels(completed.awards).map(award => <p key={award.id}>{award.label}</p>)}
       <button className={styles.button} type="button" onClick={onNext}>{nextLabel}</button>
+      <RewardUpdates awards={completed.awards} />
+      {prize && <DailySticker prize={prize} openOnArrival onViewed={() => onPrizeViewed(prize.id, prize.resetId)} />}
     </div>}
   </section>;
 }

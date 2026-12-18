@@ -23,6 +23,8 @@ The pack uses ordinary captures in positions verified with `chess.js`. The illus
 
 The curriculum maps these cards to `treasure.piece-value`, `treasure.safe-capture`, and `treasure.exchange`. Poisoned Cookie and Good Deal or Bad Deal share the exchange concept.
 
+After a saved solve, the result shows newly earned rewards and **Listen** reads them aloud. You can close a new daily sticker or continue and find it later in Treasure.
+
 Guided cards record demonstrated practice. Free Cookie and Poisoned Cookie lock the chosen capture locally. Leaving before **See what happens** does not change progress for either choice. Selecting **See what happens** records a miss, if any, before revealing the board. Reviewing an independent miss saves hint-level help before showing what happened, so retrying or reloading after that feedback does not count as a fresh independent answer. A correct prediction counts as complete only after the learner sees a legal reply or the no-recapture explanation and selects **Finish exchange**. Leaving before then does not award Stars or advance Practice. Requested hints and demonstrations also persist until completion. Good Deal shows the reply and the pieces taken before asking for a verdict. Treasure Traders is available in Practice and concept recall, but does not change either Daily pool. Replaying a card does not duplicate its existing completion or independent Lark Star award.
 
 | Criterion | Evidence |

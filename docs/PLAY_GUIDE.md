@@ -22,7 +22,7 @@
 | **Treasure Traders** | In **Explore worlds**, open **Treasure Traders → Piece values and exchanges**. Match piece pictures to token piles, or pick a capture and then **Show reply** when the other side can take back. Compare the pieces that came off before judging the trade. |
 | **On the board** | Drag a piece to a destination square, tap the piece and its destination, or use arrow keys to focus and Enter to choose. An illegal move shows a brief on-board visual cue and returns the piece to its square; after three misses, **Get a hint** gently pulses to offer help. Follow each mission's objective. |
 | **Help** | Use hints, demonstrations or Listen where available. Text remains available without speech. |
-| **Treasure** | See your castle and keepsakes or open the **Practice journal** to review activities. |
+| **Treasure** | See your castle, trophies, badges, Lark Stars rank, world progress and sticker book, or open the **Practice journal**. |
 | **Grown-ups** | Use the header button, including from the explorer picker. The small arithmetic challenge for settings and recovery prevents accidental taps, not unauthorized access. |
 
 Reload opens **Adventure** for the selected explorer. The recommended journey place, unfinished Knight Trail, Daily adventure stop and Vision round are saved per explorer. The unfinished activity board itself is not restored: transient moves/selections start fresh, while requested help and recorded progress remain. Journey stops advance only when completed through the journey; exploring another activity does not move its place. Turning the Vision board changes where a square appears, not its name: `a4` stays `a4`. For a parent prompt, choose the coordinate before handing over, then say it aloud; the learner-facing board keeps the answer hidden until placement. Free-board markers are temporary and do not enter the journal. Listen is optional.
@@ -35,7 +35,7 @@ Use **File and rank labels: on/off** in Vision to hide or restore the small lett
 
 The grown-up **Daily adventure and journey length** setting controls when the route offers a stopping point (four or five stops); it never blocks an intentional continuation. The route has a clear ending with replay or open-world exploration.
 
-Planned destinations only appear when playable: Practice Playground sets ([SQ-12](https://github.com/ashwin-patil/Squarelark/issues/31)) belong under **Practice**; Daily Puzzles ([SQ-13](https://github.com/ashwin-patil/Squarelark/issues/29)) get a distinct **Puzzles** entry without moving Daily adventure; the expanded trophy shelf ([SQ-15](https://github.com/ashwin-patil/Squarelark/issues/34)) belongs under **Treasure**; Mini Chess League ([SQ-26](https://github.com/ashwin-patil/Squarelark/issues/44)) will introduce its own **Play** destination for bounded games, not replace Adventure's start/resume action.
+Planned destinations only appear when playable: Mini Chess League ([SQ-26](https://github.com/ashwin-patil/Squarelark/issues/44)) will introduce its own **Play** destination for bounded games, not replace Adventure's start/resume action.
 
 ## Read the Move at your pace
 
@@ -53,7 +53,9 @@ Ten badges cover eight core skills and two combined-skill achievements. Combined
 
 Movement ribbons have their own journal labels and participation records; they do not earn existing recognition, route or pawn-race mastery badges. Guided arrows and **Show me** count as demonstrated work even after restarting or reloading.
 
-**Practice is not a streak:** active days and weeks accumulate; breaks do not take them away. Opening the app alone does not count as practice.
+**Trophies and castle towers** mark trail milestones. **Badge windows** link to mastery evidence in the Practice journal. **World progress** counts activities explored in each world, not trail towers. [Lark Stars and ranks](LARK_STARS.md) celebrate progress and do not unlock activities or measure chess ability.
+
+**Practice days and stickers:** Treasure shows your best-ever run of consecutive practice days. Opening the app alone does not count, and breaks never take away that best run or an earned prize. Your first solve on a local day earns one sticker, even with help. Use **Done for now** whenever you want; a sticker you haven't closed will be waiting in Treasure. Older qualifying solves fill the sticker book without replaying old surprise screens.
 
 ## 🔒 Keep progress safe
 

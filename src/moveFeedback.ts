@@ -18,8 +18,6 @@ export function acceptedAwards(before: AwardState, after: AwardState, activityId
   };
 }
 
-export type LessonAwards = ReturnType<typeof acceptedAwards>;
-
 export const notationPieceNames: Record<PieceSymbol, Piece["type"]> = {
   p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king",
 };

@@ -1,13 +1,34 @@
 import { skillName } from "../engine";
-import type { LessonAwards, MoveResult } from "../moveFeedback";
+import type { MoveResult } from "../moveFeedback";
+import type { LessonRewards } from "../rewardProgress";
 import { Icon, PieceArt } from "./FieldGuide";
 import styles from "./MoveFeedback.module.css";
 
-export function lessonAwardLabels(awards: LessonAwards | null) {
+export function lessonAwardLabels(awards: LessonRewards | null) {
   return [
     ...(awards?.knightKeepsake ? [{ id: "knight-keepsake", icon: "trophy" as const, label: "First knight trophy and golden castle pennant" }] : []),
     ...(awards?.badgeIds.map(id => ({ id: `badge-${id}`, icon: "flag" as const, label: `New badge: ${skillName(id)}` })) ?? []),
   ];
+}
+
+export function rewardUpdateLabels(awards: LessonRewards | null) {
+  return [
+    ...(awards?.stars ? [{ id: "stars", icon: "spark" as const, label: `+${awards.stars} Lark Stars` }] : []),
+    ...(awards?.bonuses.map(({ reason, points }) => ({ id: reason, icon: "spark" as const,
+      label: `Includes ${points} ${reason === "daily-set" ? "Daily Puzzles" : "recall"} bonus stars` })) ?? []),
+    ...(awards?.newRank ? [{ id: "rank", icon: "spark" as const, label: `New Lark Star rank: ${awards.newRank}` }] : []),
+    ...(awards?.newTower ? [{ id: "tower", icon: "castle" as const, label: `New castle tower: ${awards.newTower}` }] : []),
+    ...(awards?.world ? [{ id: "world", icon: "flag" as const, label: `${awards.world.name}: ${awards.world.explored} of ${awards.world.total} activities explored` }] : []),
+    ...(awards?.bestStreak ? [{ id: "best", icon: "leaf" as const, label: `Personal best: ${awards.bestStreak} ${awards.bestStreak === 1 ? "day" : "days"} in a row` }] : []),
+    ...(awards?.prize ? [{ id: "sticker", icon: "spark" as const, label: "New daily sticker" }] : []),
+  ];
+}
+
+export function RewardUpdates({ awards }: { awards: LessonRewards | null }) {
+  const updates = rewardUpdateLabels(awards);
+  return updates.length ? <div role="status"><ul className={styles.awards} aria-label="New explorer rewards">
+    {updates.map(({ id, icon, label }) => <li key={id}><Icon name={icon} size={18} /> {label}</li>)}
+  </ul></div> : null;
 }
 
 type AwardLabels = ReturnType<typeof lessonAwardLabels>;
@@ -18,8 +39,8 @@ export function moveResultDescription(awards: AwardLabels) {
   return [resultDescriptionId, ...awards.map(({ id }) => awardDescriptionId(id))].join(" ");
 }
 
-export function narrateMoveResult(result: MoveResult, awards: AwardLabels) {
-  return [result.text, ...awards.map(({ label }) => `${label}.`)].join(" ");
+export function narrateMoveResult(result: Pick<MoveResult, "text">, awards: LessonRewards | null) {
+  return [result.text, ...[...lessonAwardLabels(awards), ...rewardUpdateLabels(awards)].map(({ label }) => `${label}.`)].join(" ");
 }
 
 export function MoveFeedback({ result, awards }: { result: MoveResult; awards: AwardLabels }) {

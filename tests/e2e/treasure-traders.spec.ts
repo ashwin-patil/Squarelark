@@ -93,6 +93,10 @@ test("SQ-19 AC-03: the rook hint describes the pile without relying on its layou
   await expect(page.getByText("Look for the pile with five tokens.", { exact: true })).toBeVisible();
   await button(page, "5 tokens").tap();
   await expect(heading(page, "Treasure explored!")).toBeFocused();
+  await expect(page.getByRole("list", { name: "New explorer rewards" })).toContainText("+5 Lark Stars");
+  await button(page, "Close sticker").tap();
+  await expect(page.getByText("In your sticker book")).toBeVisible();
+  expect((await page.evaluate(readProgress)).profiles[0].viewedPrizeIds).toHaveLength(1);
 });
 
 test("SQ-19 AC-02: token outlines survive forced colors and Listen reads the current result", async ({ page }) => {
@@ -123,6 +127,7 @@ test("SQ-19 AC-02: token outlines survive forced colors and Listen reads the cur
   await expect(heading(page, "Treasure explored!")).toBeFocused();
   await button(page, "Listen").tap();
   expect(await spoken()).toContain("Treasure explored!");
+  expect(await spoken()).toContain("New daily sticker");
 });
 
 test("SQ-19 AC-02: an interrupted prediction does not advance Practice", async ({ page }) => {

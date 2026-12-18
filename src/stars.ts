@@ -11,9 +11,14 @@ const ranks = [
 ] as const;
 
 export function rankFor(lifetime: number) {
-  const rank = ranks.findLast(([minimum]) => lifetime >= minimum);
-  if (!rank) throw new Error("Invalid Lark Star total.");
-  return rank[1];
+  return rankProgressFor(lifetime).rank;
+}
+
+export function rankProgressFor(lifetime: number) {
+  const index = ranks.findLastIndex(([minimum]) => lifetime >= minimum);
+  if (index < 0) throw new Error("Invalid Lark Star total.");
+  const [floor, rank] = ranks[index], next = ranks[index + 1];
+  return { floor, rank, next: next && { minimum: next[0], rank: next[1] } };
 }
 
 export const starEvidenceSchema = z.strictObject({
@@ -38,9 +43,15 @@ export const starsSchema = z.strictObject({
 });
 export const emptyStars = (start = 0): z.infer<typeof starsSchema> => ({ start, awards: [] });
 
+type RecallAttempt = Pick<LearningEvent, "activityId" | "contentVersion" | "localDate" | "sessionId" | "diagnostic" | "assistance">;
+const boardOnDay = ({ activityId, contentVersion, localDate }: Pick<RecallAttempt, "activityId" | "contentVersion" | "localDate">) =>
+  `${activityId}@${contentVersion}:${localDate}`;
+const recordsHelp = (event: LearningEvent, legacy: boolean) =>
+  event.assistance !== "independent" && (!legacy || !!event.diagnostic || event.outcome === "completed");
+
 // A reward needs a specific miss and an independent return, not just a queue suggestion.
-function checkRecall(history: LearningEvent[], index: number, missId: string, helpedToday: boolean) {
-  const event = history[index], exercise = curriculum.lookup(event);
+function recallMiss(history: LearningEvent[], index: number, event: RecallAttempt, helpedToday: boolean) {
+  const exercise = curriculum.lookup(event);
   const outside = new Set<string>();
   if (!helpedToday && event.diagnostic === "solved" && event.assistance === "independent" &&
       exercise.mode !== "parent" && exercise.format !== "piece") {
@@ -51,12 +62,20 @@ function checkRecall(history: LearningEvent[], index: number, missId: string, he
         if (prior.diagnostic === "solved") outside.add(prior.activityId);
         continue;
       }
-      if (prior.id === missId && prior.outcome === "practice" && prior.assistance === "independent" &&
-          (outside.size >= 2 || (event.localDate > prior.localDate && event.sessionId !== prior.sessionId))) return;
+      if (prior.outcome === "practice" && prior.assistance === "independent" &&
+          (outside.size >= 2 || (event.localDate > prior.localDate && event.sessionId !== prior.sessionId))) return prior.id;
       break;
     }
   }
-  throw new Error("Invalid recall evidence.");
+}
+
+export function recallEvidenceFor(profile: Learner, event: RecallAttempt) {
+  const { start, helpRequests = [] } = profile.stars;
+  const boardDay = boardOnDay(event);
+  const helpedToday = helpRequests.some(help => boardOnDay(help) === boardDay) ||
+    profile.history.some((prior, index) => recordsHelp(prior, index < start) && boardOnDay(prior) === boardDay);
+  const history = profile.history.slice(start);
+  return recallMiss(history, history.length, event, helpedToday);
 }
 
 // The same deterministic projection creates the ledger and verifies it on import.
@@ -73,9 +92,7 @@ export function earnedStars(profile: Learner): Award[] {
   const seen = new Set<string>();
   const helped = new Set<string>();
   for (const event of legacy) {
-    if (event.assistance !== "independent" && (event.diagnostic || event.outcome === "completed")) {
-      helped.add(`${event.activityId}@${event.contentVersion}:${event.localDate}`);
-    }
+    if (recordsHelp(event, true)) helped.add(boardOnDay(event));
   }
   const daily = new Map<string, Set<string>>();
   const puzzleSolves = new Map<string, number>();
@@ -84,15 +101,17 @@ export function earnedStars(profile: Learner): Award[] {
     // Journal order, not the device clock, decides which requests preceded this solve.
     while (helpRequests[request]?.after === start + index) {
       const help = helpRequests[request++];
-      helped.add(`${help.activityId}@${help.contentVersion}:${help.localDate}`);
+      helped.add(boardOnDay(help));
     }
     if (!event.diagnostic) throw new Error("Missing Lark Star attempt diagnostic.");
     const { recallOf, dailySet } = event.starEvidence ?? {};
     const exercise = curriculum.lookup(event);
     const board = `${event.activityId}@${event.contentVersion}`;
-    const boardDay = `${board}:${event.localDate}`;
-    if (event.assistance !== "independent") helped.add(boardDay);
-    if (recallOf) checkRecall(history, index, recallOf, helped.has(boardDay));
+    const boardDay = boardOnDay(event);
+    if (recordsHelp(event, false)) helped.add(boardDay);
+    if (recallOf && recallMiss(history, index, event, helped.has(boardDay)) !== recallOf) {
+      throw new Error("Invalid recall evidence.");
+    }
     if (dailySet) {
       const { day, position } = dailySet;
       const solved = daily.get(day) ?? new Set<string>();

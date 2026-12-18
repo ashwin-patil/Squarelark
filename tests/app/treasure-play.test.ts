@@ -21,6 +21,7 @@ function board(id: string) {
 function render(card: ReturnType<typeof example>) {
   return renderToStaticMarkup(createElement(TreasureTradersPlayer, {
     example: card, onHelp: async () => true, onRecord: async () => ({ awards: null }),
+    onPrizeViewed: async () => true,
     onNext: () => undefined, onBack: () => undefined,
   }));
 }
@@ -43,6 +44,7 @@ describe("Treasure Traders player AC-02", () => {
     const markup = renderToStaticMarkup(createElement(TreasureTradersPlayer, {
       example: board("treasure-poison-queen"), initialHelp: "demonstrated",
       onHelp: async () => true, onRecord: async () => ({ awards: null }),
+      onPrizeViewed: async () => true,
       onNext: () => undefined, onBack: () => undefined,
     }));
     expect(markup).toContain("Predict capture: White queen on d2 takes the rook on d5.<small>Try this one</small>");

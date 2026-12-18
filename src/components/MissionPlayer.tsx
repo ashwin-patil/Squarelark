@@ -6,10 +6,12 @@ import {
 import { type Orientation } from "../game";
 import type { Assistance, RecordInput } from "../learning";
 import { fluencyAnswers, matchesFluencyAnswer, relocateFluencyPiece } from "../movementFluency";
-import { describeMove, recognitionRetry, type LessonAwards, type MoveResult } from "../moveFeedback";
+import { describeMove, recognitionRetry, type MoveResult } from "../moveFeedback";
+import type { LessonRewards } from "../rewardProgress";
+import { DailySticker } from "./DailySticker";
 import { ChessCompanion, companionCue } from "./ChessCompanion";
 import { CoordinateLabelsToggle, Icon, Listen, MeadowScene, OrientationPicker, PieceArt, pieceClues, titleCase } from "./FieldGuide";
-import { lessonAwardLabels, moveResultDescription, MoveFeedback, narrateMoveResult } from "./MoveFeedback";
+import { lessonAwardLabels, moveResultDescription, MoveFeedback, narrateMoveResult, RewardUpdates } from "./MoveFeedback";
 import {
   Board,
   type IllegalMoveVisual,
@@ -25,6 +27,7 @@ export type PlayerCallbacks = {
   initialHelp?: Assistance;
   onHelp: (mode: Assistance) => Promise<boolean>;
   onRecord: (event: AttemptEvent) => Promise<RecordAcceptance>;
+  onPrizeViewed: (prizeId: string, resetId: string | undefined) => Promise<boolean>;
   onNext: () => void;
   onBack: () => void;
 };
@@ -44,7 +47,7 @@ type Props = PlayerCallbacks & {
   vision?: { orientation: Orientation; onOrient: (orientation: Orientation) => void; showCoordinates: boolean; onCoordinates: (shown: boolean) => void; last: boolean; mode: "round" | "parent" };
 };
 export type AttemptEvent = Pick<RecordInput, "id" | "assistance" | "outcome" | "now">;
-export type RecordAcceptance = false | { awards: LessonAwards | null };
+export type RecordAcceptance = false | { awards: LessonRewards | null };
 type Move = Extract<Action, { from: string }>;
 
 function PieceChoices({ mission, demonstrated, locked, onPick }: {
@@ -71,7 +74,7 @@ const fluencyHeadings = {
   open: "Open the door", paint: "Paint the reachable squares", route: "Find a two-move route",
 };
 
-export default function MissionPlayer({ mission: m, trail, back, nextLabel, introduced, initialHelp, onHelp, onRecord, onNext, onBack, vision,
+export default function MissionPlayer({ mission: m, trail, back, nextLabel, introduced, initialHelp, onHelp, onRecord, onPrizeViewed, onNext, onBack, vision,
   journey, onDoneForNow, onReplayJourney, onExplore }: Props) {
   const [position, setPosition] = useState(() => initialPosition(m));
   const [orientation, setOrientation] = useState<Orientation>("white");
@@ -80,7 +83,7 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
   const [message, setMessage] = useState("");
   const [done, setDone] = useState(false);
   const [result, setResult] = useState<MoveResult | null>(null);
-  const [awards, setAwards] = useState<LessonAwards | null>(null);
+  const [awards, setAwards] = useState<LessonRewards | null>(null);
   const [pending, setPending] = useState<{ event: AttemptEvent; accept: () => void } | null>(null);
   const [traceError, setTraceError] = useState<TraceErrorVisual | null>(null);
   const [illegalMove, setIllegalMove] = useState<IllegalMoveVisual | null>(null);
@@ -537,7 +540,8 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
   const showHelpButton = open && help < 2 && !(m.kind === "movement" && m.guided);
   const nudgeHelp = showHelpButton && invalidStreak >= 3;
   const awardLabels = lessonAwardLabels(awards);
-  const listenText = (result && narrateMoveResult(result, awardLabels)) || (!pending && (companionRetry || traceError || illegalMove || invalidStreak > 0) && message) ||
+  const prize = awards?.prize;
+  const listenText = (result && narrateMoveResult(result, awards)) || (!pending && (companionRetry || traceError || illegalMove || invalidStreak > 0) && message) ||
     [showIntroduction && introduction, m.instruction, companionPiece && companionCue(companionPiece),
     m.kind === "movement" && tracing && m.piece === "knight" && !m.guided && "The ribbon shows one jump, not extra moves.",
     help === 2 ? demonstration : help === 1 ? m.hint : ""].filter(Boolean).join(" ");
@@ -560,7 +564,8 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
     {journey ? journey.complete
       ? <><p className="journey-crossing">You’ve completed the recommended adventure.</p>
         <div className="actions-row"><button className="primary" onClick={onReplayJourney}><Icon name="replay" size={16} /> Replay adventure</button>
-          <button className="secondary" onClick={onExplore}>Explore worlds <Icon name="arrow" size={16} /></button></div></>
+          <button className="secondary" onClick={onExplore}>Explore worlds <Icon name="arrow" size={16} /></button>
+          <button className="text-action" onClick={onDoneForNow}>Done for now</button></div></>
       : <><p className="journey-crossing">{journey.insideStop ? `Next in this round: ${journey.nextTitle}.` : journey.nextWorld && journey.nextWorld !== journey.currentWorld
         ? `The path now winds into ${journey.nextWorld}.` : `Next on your journey: ${journey.nextTitle}.`}</p>
         {journey.nextWorld && journey.nextWorld !== journey.currentWorld && <p>Next activity: {journey.nextTitle}.</p>}
@@ -568,7 +573,10 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
         <div className="actions-row"><button className="primary" onClick={onNext}>{journey.lengthReached ? "Keep going" : `Next: ${journey.nextTitle}`} <Icon name="arrow" size={16} /></button>
           <button className="text-action" onClick={onDoneForNow}>Done for now</button></div>
         <p className="play-note">You can also swipe left here to go next. The Next button works with keyboard and touch.</p></>
-      : <button className="primary" onClick={onNext}>{vision ? vision.mode === "parent" ? "Back to Vision practice" : vision.last ? "Finish round" : "Next marker" : nextLabel ?? "Continue"} <Icon name="arrow" size={16} /></button>}
+      : <div className="actions-row"><button className="primary" onClick={onNext}>{vision ? vision.mode === "parent" ? "Back to Vision practice" : vision.last ? "Finish round" : "Next marker" : nextLabel ?? "Continue"} <Icon name="arrow" size={16} /></button>
+        {vision?.mode !== "parent" && <button className="text-action" onClick={onBack}>Done for now</button>}</div>}
+    <RewardUpdates awards={awards} />
+    {prize && <DailySticker prize={prize} openOnArrival onViewed={() => onPrizeViewed(prize.id, prize.resetId)} />}
   </div>;
 
   const feedbackBox = <div className="feedback" aria-live="polite" aria-atomic="true">{!done && <>
