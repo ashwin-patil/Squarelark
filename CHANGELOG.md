@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add [Mini Chess League](docs/MINI_CHESS_LEAGUE.md) under Practice. Take turns on one device through four simplified drills and three legal chess positions. Hints, replay and turn limits work without a timer, saved match, awards or changes to Adventure.
 - Add [34 tactical boards](docs/CONTENT_AND_RULES.md#mixed-tactics-sq-21). Match a relationship in Pattern Academy, then try unnamed moves, defenses and quiet positions on Tactics Mountain. See a real reply when a move fails. Recall and Daily Puzzles distinguish saved help, recognition and a first independent transfer.
 - Open [Endgame Playground](docs/ENDGAME_PLAYGROUND.md) in Endgame Valley, including on browsers without `Map.groupBy`. Try 18 paired boards for active kings, catching and escorting pawns, promotion choices, smaller boxes, checkmate and stalemate. Stop narration with a button or board input, and resume keyboard play after canceling a promotion or viewing an example reply. Practice and recall remember help without changing the journey, Daily pools, Pawn Race or Read the Move.
 - Add a [PR Policy startup runbook](docs/setup-and-configuration.md#pr-policy-startup-on-public-repositories) and a tested, single-workflow Actions policy example. No repository settings change; recovery still needs administrator approval and fresh hosted evidence.
