@@ -222,16 +222,19 @@ describe("AC-01: spaced recall", () => {
   it("offers every eligible concept once and rotates a repeatedly missed item behind unserved ones", () => {
     let state = explorer();
     state = beginVision(state, state.activeId!);
-    for (const id of curriculum.recommendedOrder) {
-      const example = curriculum.forConcept(id).find(item => item.mode !== "parent")!;
+    const eligible = curriculum.recommendedOrder.flatMap(id => {
+      const example = curriculum.forConcept(id).find(item => item.mode === "world" || item.mode === "round");
+      return example ? [example] : [];
+    });
+    for (const example of eligible) {
       const visionRoundId = example.mode === "round" ? state.profiles[0].vision.round!.id : undefined;
       state = play(state, example.activityId, visit, { visionRoundId });
     }
     const queue = recall(state, returning).queue;
-    expect(queue.map(item => item.conceptId)).toEqual(curriculum.recommendedOrder);
+    expect(queue.map(item => item.conceptId)).toEqual(eligible.map(item => item.conceptId));
     for (const item of queue) {
       const exercise = curriculum.lookup(item);
-      expect(exercise.mode).not.toBe("parent");
+      expect(["world", "round"]).toContain(exercise.mode);
       expect(exercise.variant.kind).not.toBe("guided");
     }
     state = play(state, queue[0].activityId, returning, { outcome: "wrong-answer" });
