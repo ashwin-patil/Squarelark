@@ -1,0 +1,157 @@
+[
+  {
+    "id":"masters-01", "title":"Two paths home", "goal":"mate",
+    "fen":"7k/5ppp/8/8/8/8/5PPP/R3R1K1 w - - 0 1",
+    "hint":"The pawns form a wall. Which rook can reach the back row?"
+  },
+  {
+    "id":"masters-02", "title":"A close call", "goal":"rescue", "target":"d4",
+    "fen":"6k1/5pp1/8/2p5/3B4/8/5PPP/6K1 w - - 0 1",
+    "hint":"The pawn on c5 bites sideways. Follow a diagonal out of reach."
+  },
+  {
+    "id":"masters-03", "title":"Across the stream", "goal":"take",
+    "fen":"2k5/pp6/5r2/8/3B4/8/PP6/1K6 w - - 0 1",
+    "hint":"Look up the diagonal from your bishop toward the rook."
+  },
+  {
+    "id":"masters-04", "title":"The green patch", "goal":"knight",
+    "fen":"6k1/pp3ppp/2n5/8/8/4P3/PP4PP/6K1 b - - 0 1",
+    "hint":"A white pawn covers d4. Can you land on a different middle square?"
+  },
+  {
+    "id":"masters-05", "title":"A small doorway", "goal":"mate",
+    "fen":"8/8/8/8/8/5k2/4q3/7K b - - 0 1",
+    "hint":"Bring the queen beside the king only if she has a guard."
+  },
+  {
+    "id":"masters-06", "title":"Look behind you", "goal":"rescue", "target":"a6",
+    "fen":"4k3/5ppp/r7/2N5/8/8/PP4PP/4K3 b - - 0 1",
+    "hint":"Spot the knight's jumps before sliding your rook."
+  },
+  {
+    "id":"masters-07", "title":"The crooked trail", "goal":"take",
+    "fen":"1k6/pp4pp/8/3n4/8/2N1B3/PP4PP/6K1 b - - 0 1",
+    "hint":"Look at both jumps. One landing is guarded by a pawn."
+  },
+  {
+    "id":"masters-08", "title":"A clear view", "goal":"file",
+    "fen":"6k1/pp3ppp/8/3p4/8/8/PP3PPP/R5K1 w - - 0 1",
+    "hint":"Look all the way up each column. The d-file still has a pawn."
+  },
+  {
+    "id":"masters-09", "title":"Moon gate", "goal":"mate", "from":"masters-01",
+    "fen":"5rk1/5ppp/8/8/4q3/8/5PPP/4R1K1 b - - 0 1",
+    "hint":"The white rook is the last guard on the bottom row."
+  },
+  {
+    "id":"masters-10", "title":"Thread the trees", "goal":"rescue", "target":"e5", "from":"masters-02",
+    "fen":"2r3k1/p4ppp/3p4/4N3/8/8/PP3PPP/6K1 w - - 0 1",
+    "hint":"The pawn on d6 attacks you. The rook watches the c-file."
+  },
+  {
+    "id":"masters-11", "title":"A bright pebble", "goal":"take", "from":"masters-03",
+    "fen":"6k1/p4ppp/8/2b1n3/8/8/PP3PPP/2R3K1 w - - 0 1",
+    "hint":"Look straight ahead of your rook. Can the knight jump there?"
+  },
+  {
+    "id":"masters-12", "title":"Where paths meet", "goal":"knight", "from":"masters-04",
+    "fen":"2r3k1/pp3ppp/2p5/8/8/2N5/PP3PPP/6K1 w - - 0 1",
+    "hint":"Avoid the square watched by the pawn on c6."
+  },
+  {
+    "id":"masters-13", "title":"The last lantern", "goal":"mate", "from":"masters-05",
+    "fen":"7k/6pp/5N2/8/8/8/5PPP/3Q2K1 w - - 0 1",
+    "hint":"The knight covers the corner's open door. Look along the top row."
+  },
+  {
+    "id":"masters-14", "title":"Past the reeds", "goal":"rescue", "target":"b5", "from":"masters-06",
+    "fen":"3r2k1/pp3ppp/8/1q6/2P5/5N2/P4PPP/6K1 b - - 0 1",
+    "hint":"The white pawn points at your queen. Check where the knight can jump too."
+  },
+  {
+    "id":"masters-15", "title":"One step across", "goal":"take", "from":"masters-07",
+    "fen":"6k1/pp3ppp/8/8/4p3/3B1N2/PPP4P/6K1 b - - 0 1",
+    "hint":"Trace both pawn captures. The white c-pawn guards only one landing."
+  },
+  {
+    "id":"masters-16", "title":"Long windows", "goal":"file", "from":"masters-08",
+    "fen":"1k5r/pp3ppp/8/4p3/2P5/8/PP3PPP/1K6 b - - 0 1",
+    "hint":"Scan for a clear lane between the two middle pawns."
+  },
+  {
+    "id":"masters-17", "title":"In the hollow", "goal":"mate", "from":"masters-01",
+    "fen":"6k1/pp3ppp/8/8/8/3b3r/PP3PP1/K7 b - - 0 1",
+    "hint":"The king is behind its own pawns. Bring your rook to its row."
+  },
+  {
+    "id":"masters-18", "title":"A narrow bridge", "goal":"rescue", "target":"c4", "from":"masters-02",
+    "fen":"2r3k1/pp3ppp/8/5n2/2B5/8/PP3PPP/R5K1 w - - 0 1",
+    "hint":"The rook sees your bishop. Check the knight's reach before landing."
+  },
+  {
+    "id":"masters-19", "title":"Hillside path", "goal":"take", "from":"masters-03",
+    "fen":"1k5r/pp3ppp/8/3b4/8/1N3R2/PP3P1P/6K1 b - - 0 1",
+    "hint":"Look along both diagonals of the bishop. Check each landing for a pawn."
+  },
+  {
+    "id":"masters-20", "title":"Footprints", "goal":"knight", "from":"masters-04",
+    "fen":"r5k1/p4ppp/2p2n2/8/8/3P4/PP3PPP/2R3K1 b - - 0 1",
+    "hint":"Trace the white pawn's reach. Find a landing beyond it."
+  },
+  {
+    "id":"masters-21", "title":"Twin beacons", "goal":"mate-two", "stretch":true, "from":"masters-01",
+    "fen":"6k1/5ppp/8/8/8/8/4rPPP/R3R1K1 w - - 0 1",
+    "hint":"Use the clear outside lane. What could block your check?",
+    "replies":{"a1a8":"e2e8"}
+  },
+  {
+    "id":"masters-22", "title":"A thicket of paths", "goal":"rescue", "target":"f5", "stretch":true, "from":"masters-06",
+    "fen":"r4rk1/pp3ppp/2p5/5n2/4P3/2B2N2/PP3PPP/3R2K1 b - - 0 1",
+    "hint":"The e-pawn attacks. Check the rook's file and the bishop's diagonal before jumping."
+  },
+  {
+    "id":"masters-23", "title":"A bend ahead", "goal":"combination", "stretch":true, "from":"masters-07",
+    "fen":"4k3/pp3ppp/8/1q1N4/8/8/PP3PPP/6K1 w - - 0 1",
+    "hint":"Look for a knight landing near the king and queen.",
+    "replies":{"d5c7":"e8d7"}
+  },
+  {
+    "id":"masters-24", "title":"Through the bustle", "goal":"file", "stretch":true, "from":"masters-08",
+    "fen":"r4rk1/pp3ppp/2p1b3/8/4P3/2N5/PP3PPP/R4RK1 w - - 0 1",
+    "hint":"Which lane has no pawns of either color? Look for both rooks."
+  },
+  {
+    "id":"masters-25", "title":"Shadow steps", "goal":"mate-two", "stretch":true, "from":"masters-05",
+    "fen":"8/6q1/8/3P4/8/2k5/8/K7 b - - 0 1",
+    "hint":"A quiet first step can shrink the box. Remember the white pawn can move too.",
+    "replies":{"g7g2":"a1b1","g7b7":"d5d6","c3c2":"a1a2","c3b3":"a1b1"}
+  },
+  {
+    "id":"masters-26", "title":"Among tall pines", "goal":"rescue", "target":"e4", "stretch":true, "from":"masters-02",
+    "fen":"2r2rk1/pp3ppp/2n5/3p4/4R3/1B3N2/PP3PPP/6K1 w - - 0 1",
+    "hint":"Watch the pawn beside your rook and both dark rooks before deciding."
+  },
+  {
+    "id":"masters-27", "title":"Under the arch", "goal":"combination", "stretch":true, "from":"masters-03",
+    "fen":"r5k1/pp3ppp/8/8/8/4K3/PP3PPP/4Q3 b - - 0 1",
+    "hint":"Line your rook up with the king. Look behind the king too.",
+    "replies":{"a8e8":"e3d4"}
+  },
+  {
+    "id":"masters-28", "title":"In the clearing", "goal":"knight", "stretch":true, "from":"masters-04",
+    "fen":"r2q1rk1/pp3ppp/2p1b3/8/8/2N2N2/PP3PPP/R4RK1 w - - 0 1",
+    "hint":"Compare both knights. Keep away from the queen's file and the c-pawn."
+  },
+  {
+    "id":"masters-29", "title":"Firefly watch", "goal":"mate-two", "stretch":true, "from":"masters-01",
+    "fen":"7k/8/5K2/8/1p6/8/2Q5/8 w - - 0 1",
+    "hint":"Leave a threat even if the black pawn moves. Try a step with your king or queen.",
+    "replies":{"f6f7":"b4b3","f6g6":"h8g8","c2c7":"b4b3","c2g6":"b4b3","c2g2":"h8h7"}
+  },
+  {
+    "id":"masters-30", "title":"A crowded crossing", "goal":"take", "stretch":true, "from":"masters-07",
+    "fen":"r4rk1/pp3ppp/2n5/3q4/5B2/2N1P3/PP3PPP/R4RK1 w - - 0 1",
+    "hint":"Trace the knight jumps. Can anyone take your knight after it lands?"
+  }
+]
