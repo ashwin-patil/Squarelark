@@ -32,10 +32,19 @@ describe("published activity identities", () => {
     recognition.forEach((answer, i) => expect(missionById(`piece-0${i + 1}`)).toMatchObject({ kind: "piece", answer }));
   });
 
-  it("allows a new solvable board but not a same-size substitution, duplicate or impossible addition", () => {
+  it("allows a new solvable board", () => {
     checkWorlds([...catalog, extra]);
+  });
+
+  it("rejects a same-size substitution for a published board", () => {
     expect(() => checkWorlds([...catalog.filter(m => m.id !== "knight-08"), extra])).toThrow("Missing activity: knight-08");
+  });
+
+  it("rejects duplicate activity IDs", () => {
     expect(() => checkWorlds([extra, extra, ...catalog])).toThrow("Duplicate activity: extra-jump");
+  });
+
+  it("rejects an impossible new board", () => {
     const unreachable = { ...extra, from: "h8", pieces: [{ ...extra.pieces[0], square: "h8" }, extra.pieces[1]] };
     expect(() => checkWorlds([unreachable, ...catalog])).toThrow("Unsolvable activity: extra-jump");
   });
