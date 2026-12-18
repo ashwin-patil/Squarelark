@@ -5,7 +5,7 @@ Opening Academy is a world for ages 5–7 under **Practice → Explore worlds**.
 - **Set up the army:** Point to the light corner on the right, find the queen on her color, and let White start.
 - **Try a plan:** Practice the center, development, opening lines, castling, connected rooks and noticing threats. Several moves can serve the same purpose. Accepted choices are examples, not rankings or a complete list of good moves. A legal move that doesn't fit the card's goal is not an illegal move.
 - **Copy an example:** The Italian, Queen's Pawn and Scotch show a few legal moves, not a script to follow against every reply. The board shows both sides' moves; the move names are optional.
-- **Look again:** When Black answers with a different pawn, choose a useful move for the new board. Against the early queen and bishop, protect against Scholar's Mate instead of following a development plan blindly.
+- **Look again:** When Black answers with a different pawn, choose a useful move for the new board. Against the early queen and bishop, guard the pawn or block an attack instead of following a development plan blindly. Spaced recall keeps these goals separate: developing after an unfamiliar reply doesn't count as recovering from a missed mate threat.
 
 Use the board highlights and Listen before reading move names. Ask, “What did your piece do for your team?” Let the child point, move a piece or explain in their own words. After a copied example, try an open card without the arrows or Show me. Highlights that teach a named example are part of copying, not evidence that the child independently chose a strategic move.
 

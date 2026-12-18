@@ -44,6 +44,12 @@ describe("Opening Academy", () => {
     expect(evaluateOpeningMove(scholar, 0, game, "a7a6").outcome).toBe("danger");
     expect(evaluateOpeningMove(scholar, 0, game, "g7g6").outcome).toBe("accepted");
     expect(evaluateOpeningMove(scholar, 0, game, "d8e7").outcome).toBe("accepted");
+    const afterQueenDefense = academyGame([...scholar.history, "d8f6", "h5f7", "f6f7"]);
+    expect(afterQueenDefense.history().slice(-3)).toEqual(["Qf6", "Qxf7+", "Qxf7"]);
+    for (const move of ["d8f6", "g8h6", "d7d5"]) {
+      expect(evaluateOpeningMove(scholar, 0, game, move).outcome, move).toBe("accepted");
+    }
+    expect(evaluateOpeningMove(scholar, 0, game, "d8g5").outcome).toBe("try-again");
     expect(() => validateOpeningAcademy([{ ...scholar, turns: [
       { ...scholar.turns[0], choices: [{ move: "a7a6", purpose: "Ignore the threat." }] },
     ] }])).toThrow(/mate/i);
@@ -99,5 +105,17 @@ describe("Opening Academy", () => {
     expect(offer?.conceptId).toBe("opening.principles");
     expect(offer?.activityId).not.toBe("opening-white-center");
     expect(planPractice(practiced, returning, "quick").activityIds[0]).toBe(offer?.activityId);
+  });
+
+  it("revisits a mate-defense miss and cannot award recovery for adapting to a quiet reply", () => {
+    const missed = play(explorer(), "opening-scholar", visit, { outcome: "wrong-answer" });
+    const [learner] = missed.profiles;
+    const missId = learner.history[0].id;
+    const evidence = { starEvidence: { recallOf: missId } };
+    expect(recallFor(learner, returning).queue[0]?.activityId).toBe("opening-scholar");
+    expect(planPractice(learner, returning, "quick").activityIds[0]).toBe("opening-scholar");
+    expect(() => play(missed, "opening-different-reply", returning, evidence)).toThrow(/recall/i);
+    const recovered = play(missed, "opening-scholar", returning, evidence).profiles[0];
+    expect(recovered.stars.awards).toContainEqual({ reason: "recall", subject: "opening.mate-defense", eventId: recovered.history.at(-1)?.id });
   });
 });

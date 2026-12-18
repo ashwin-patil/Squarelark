@@ -14,12 +14,18 @@ export type OpeningTurn = {
 export type MoveCard = CardCopy & {
   side: Color; history: readonly MoveKey[]; turns: readonly OpeningTurn[];
   introReply?: MoveKey; marks?: readonly Square[]; threat?: Square;
-} & ({ kind: "copy" } | { kind: "plan"; topic: "principles" | "look-again" });
+} & (
+  | { kind: "copy" }
+  | { kind: "plan"; topic: "principles" }
+  | { kind: "plan"; topic: "look-again"; goal: "adapt-to-reply" | "mate-defense" }
+);
 export type OpeningCard = SetupCard | MoveCard;
 export const openingTopicNames = {
   setup: "Set up the army", principles: "Try a plan", copy: "Copy a short example", "look-again": "Look again",
 };
 export const openingTopic = (card: OpeningCard): keyof typeof openingTopicNames => card.kind === "plan" ? card.topic : card.kind;
+export const openingRecallTopic = (card: OpeningCard) =>
+  card.kind === "plan" ? card.topic === "look-again" ? card.goal : card.topic : card.kind === "copy" ? "principles" : "setup";
 
 const choice = (move: MoveKey, purpose: string) => ({ move, purpose });
 const turn = (move: MoveKey, purpose: string, reply?: MoveKey): OpeningTurn => ({ choices: [choice(move, purpose)], reply });
@@ -35,7 +41,7 @@ export const openingAcademy: readonly OpeningCard[] = [
   },
   {
     id: "opening-queen-home", kind: "setup", task: "queen", title: "Queen on her color",
-    prompt: "Where does the white queen go?", hint: "The queen wears white. Find the light square beside the king.",
+    prompt: "Tap one of the two empty home squares for the white queen.", hint: "The queen wears white. Look for the light square.",
     squares: ["d1", "e1"], answer: "d1", takeaway: "The white queen starts on light. The black queen starts on dark.",
   },
   {
@@ -131,19 +137,27 @@ export const openingAcademy: readonly OpeningCard[] = [
     ],
   },
   {
-    id: "opening-different-reply", kind: "plan", topic: "look-again", side: "w", title: "Black picks a different pawn", history: ["e2e4"], introReply: "c7c5",
+    id: "opening-different-reply", kind: "plan", topic: "look-again", goal: "adapt-to-reply", side: "w", title: "Black picks a different pawn",
+    history: ["e2e4"], introReply: "c7c5",
     prompt: "That wasn't the Italian reply! Choose a useful move for this board.",
     hint: "Look for a knight that can jump toward the middle.",
     takeaway: "A different reply is a chance to look again and make your own plan.",
     turns: [{ choices: [choice("g1f3", "The knight comes out and can help the middle."), choice("b1c3", "The knight comes out and helps guard your pawn.")] }],
   },
   {
-    id: "opening-scholar", kind: "plan", topic: "look-again", side: "b", title: "Stop the queen and bishop", history: ["e2e4", "e7e5", "d1h5", "b8c6", "f1c4"],
-    prompt: "The white queen and bishop aim at the same pawn. Stop mate first.",
-    hint: "Block the queen's slant with a pawn, or send your queen to guard the target.",
+    id: "opening-scholar", kind: "plan", topic: "look-again", goal: "mate-defense", side: "b", title: "Stop the queen and bishop",
+    history: ["e2e4", "e7e5", "d1h5", "b8c6", "f1c4"],
+    prompt: "Two white pieces aim at your pawn. Guard it or block one attack.",
+    hint: "Block an attack, or move a piece to guard the pawn.",
     marks: ["h5", "c4", "f7"], threat: "f7",
     takeaway: "Check what the other team threatens before you follow a plan.",
-    turns: [{ choices: [choice("g7g6", "The pawn blocks the queen's path to the threatened pawn."), choice("d8e7", "Your queen guards the threatened pawn.")] }],
+    turns: [{ choices: [
+      choice("g7g6", "Your pawn blocks the queen's path to the threatened pawn."),
+      choice("d8e7", "Your queen guards the threatened pawn."),
+      choice("d8f6", "Your queen guards the threatened pawn."),
+      choice("g8h6", "Your knight guards the threatened pawn."),
+      choice("d7d5", "Your pawn blocks the bishop, so your king can take back if the queen grabs the pawn."),
+    ] }],
   },
 ];
 

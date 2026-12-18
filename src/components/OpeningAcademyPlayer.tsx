@@ -44,7 +44,8 @@ export default function OpeningAcademyPlayer({ card, mission, trail, backLabel, 
   const moveNames = game.history().map((san, index) => index % 2 ? san : `${index / 2 + 1}. ${san}`).join(" ");
   const position = notationPosition(game);
   if (card.kind === "setup" && card.task === "queen" && phase !== "complete") {
-    position.pieces = position.pieces.filter(piece => piece.square !== "d1");
+    const emptyHomes: readonly string[] = card.squares;
+    position.pieces = position.pieces.filter(piece => !emptyHomes.includes(piece.square));
   }
   const facing = card.kind !== "setup" && card.side === "b" ? "black" : "white";
   const done = phase === "complete";
@@ -58,9 +59,8 @@ export default function OpeningAcademyPlayer({ card, mission, trail, backLabel, 
     ? route(previous) : undefined;
   const threat = turnOpen && card.kind !== "setup" ? card.threat : undefined;
   const threatPaths = threat ? game.attackers(threat, facing === "black" ? "w" : "b").map(from => [from, threat]) : [];
-  const marked = phase === "turn" ? card.kind === "setup"
-    ? card.task === "first" ? [] : setupAnswer ? [setupAnswer] : [...card.squares]
-    : answerMove ? [route(answerMove)[1]] : (card.marks ?? []).filter(square => square !== threat) : [];
+  const marked = phase !== "turn" || card.kind === "setup" ? []
+    : answerMove ? [route(answerMove)[1]] : (card.marks ?? []).filter(square => square !== threat);
   const hint = phase === "turn" && help !== "independent" && card.kind !== "copy" ? card.hint : "";
   const headline = phase === "intro" || phase === "reply" ? `${titleCase(position.turn)} replies`
     : card.kind === "setup" ? "Set up the army" : card.kind === "copy" ? "Copy the example" : `${titleCase(facing)} to move`;
@@ -126,7 +126,8 @@ export default function OpeningAcademyPlayer({ card, mission, trail, backLabel, 
     } else if (result.outcome === "try-again") {
       record("wrong-answer", undefined, card.kind === "copy"
         ? "That move is legal, but this example follows the arrow."
-        : "That move is legal. Look for one that does this card's job.");
+        : threat ? "That avoids mate for now. Can you guard the pawn or block an attack?"
+          : "That move is legal. Look for one that does this card's job.");
     } else {
       const next: Round = { ...round, history: [...round.history, result.answer.move],
         phase: step?.reply ? "reply" : "complete", purpose: result.answer.purpose };

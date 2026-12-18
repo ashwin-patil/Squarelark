@@ -70,6 +70,27 @@ test("SQ-22 AC-02: setup cues and copied moves need no notation; review and repl
     .map(e => [e.diagnostic, e.assistance])).toEqual([["wrong-answer", "demonstrated"], ["solved", "demonstrated"]]);
 });
 
+test("SQ-22 AC-02: setup preserves real colors and only reveals the queen's answer after Show me", async ({ page }) => {
+  await openWorld(page);
+  await openCard(page, "Light on the right");
+  await expect(square(page, "h1")).toHaveCSS("background-color", "rgb(239, 240, 205)");
+  await expect(square(page, "a1")).toHaveCSS("background-color", "rgb(121, 166, 138)");
+  await square(page, "h1").tap();
+  await button(page, "Continue").tap();
+  await openCard(page, "Queen on her color");
+  for (const choice of ["d1", "e1"]) {
+    await expect(square(page, choice)).not.toHaveAccessibleName(/white|highlighted goal|selected/);
+    await expect(square(page, choice).locator(".square-star, .piece-slot")).toHaveCount(0);
+  }
+  await button(page, "Get a hint").tap();
+  await expect(square(page, "d1")).not.toHaveAccessibleName(/highlighted goal|selected/);
+  await button(page, "Show me").tap();
+  await expect(square(page, "d1")).toHaveAccessibleName(/selected/);
+  await expect(square(page, "e1")).not.toHaveAccessibleName(/highlighted goal|selected/);
+  await square(page, "d1").tap();
+  await expect(success(page)).toBeFocused();
+});
+
 test("SQ-22 AC-02: an unexpected reply calls for a new independent decision", async ({ page }) => {
   await openWorld(page);
   await openCard(page, "Black picks a different pawn");
@@ -98,13 +119,47 @@ test("SQ-22 AC-02: Black sees the mate threat, gets saved help, and defends", as
   await expect(square(page, "a7")).toHaveAccessibleName(/black pawn/);
   await expect(success(page)).toHaveCount(0);
   await button(page, "Get a hint").tap();
-  await expect(page.getByText(/Block the queen's slant/)).toBeVisible();
+  await expect(page.getByText(/Block an attack, or move a piece to guard the pawn/)).toBeVisible();
   await button(page, "Show me").tap();
   await expect(page.getByTestId("answer-arrow")).toHaveCount(1);
   await move(page, "d8", "e7");
   await expect(success(page)).toBeFocused();
   expect((await page.evaluate(readProgress)).profiles[0].history.map(e => [e.diagnostic, e.assistance]))
     .toEqual([["wrong-answer", "independent"], ["solved", "demonstrated"]]);
+});
+
+test("SQ-22 AC-02: a new visit revisits the mate threat instead of rewarding unrelated development", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2028-02-28T12:00:00Z"));
+  await openWorld(page);
+  await openCard(page, "Stop the queen and bishop");
+  await move(page, "a7", "a6");
+  await expect(page.getByText(/still team up for mate/)).toBeVisible();
+  await button(page, "Back to worlds").tap();
+  await page.clock.setFixedTime(new Date("2028-02-29T12:00:00Z"));
+  await page.reload();
+  await openWorld(page);
+  await openCard(page, "Black picks a different pawn");
+  await button(page, "Watch Black reply").tap();
+  await move(page, "b1", "c3");
+  await expect(success(page)).toBeFocused();
+  const [unrelated] = (await page.evaluate(readProgress)).profiles;
+  expect(unrelated.history.at(-1)?.starEvidence?.recallOf).toBeUndefined();
+  expect(unrelated.stars.awards.some(award => award.reason === "recall")).toBe(false);
+  await button(page, "Continue").tap();
+  await button(page, "Practice").tap();
+  await expect(page.getByText(/Try Stop the queen and bishop/)).toBeVisible();
+  await button(page, "Quick Play").tap();
+  await button(page, "Start activity").tap();
+  await expect(page.getByRole("heading", { name: "Stop the queen and bishop" })).toBeVisible();
+  await move(page, "d8", "f6");
+  await expect(success(page)).toBeFocused();
+  const [recovered] = (await page.evaluate(readProgress)).profiles;
+  expect(recovered.history.at(-1)).toMatchObject({
+    activityId: "opening-scholar", assistance: "independent", starEvidence: { recallOf: unrelated.history[0].id },
+  });
+  expect(recovered.stars.awards.filter(award => award.reason === "recall")).toEqual([
+    { reason: "recall", subject: "opening.mate-defense", eventId: recovered.history.at(-1)?.id },
+  ]);
 });
 
 test("SQ-22 AC-02: an uncued Black castle works offline; Read the Move remains separate", async ({ page, context }) => {

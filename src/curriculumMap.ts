@@ -6,7 +6,7 @@ import {
   openingMissions, pieceTeachingOrder, registeredMissions, treasureMissions, visionCatalog, visionLabCatalog, worldDefinitionFor, type Mission,
 } from "./engine";
 import { notationGame, notationTopic, notationTopics } from "./notation";
-import { openingCardFor, openingTopic } from "./openingAcademy";
+import { openingCardFor, openingRecallTopic } from "./openingAcademy";
 import type { VisionCard } from "./visionLab";
 
 const identity = z.strictObject({ activityId: z.string().min(1), contentVersion: z.literal(1) });
@@ -105,7 +105,7 @@ const labConcepts = {
 const prerequisites = {
   opening: {
     setup: ["board.shade"], principles: ["opening.setup", "movement.pawn", "movement.knight", "movement.bishop"],
-    "look-again": ["opening.principles", "tactic.checkmate"],
+    "adapt-to-reply": ["opening.principles"], "mate-defense": ["opening.principles", "tactic.checkmate"],
   },
   interaction: {
     attack: ["interaction.danger"], defend: ["interaction.attack"], trade: ["interaction.defend"],
@@ -161,10 +161,7 @@ export const curriculumPlan: Concept[] = [
   group("defense.escape-check", ["defense.protect-a-piece", "tactic.check"], defenseMissions.filter(m => m.goal === "escape")),
   group("defense.castling", ["defense.escape-check", "movement.rook"], defenseMissions.filter(m => m.goal === "castle")),
   ...Object.entries(prerequisites.opening).map(([topic, requires]) => group(`opening.${topic}`, requires,
-    openingMissions.filter(m => {
-      const cardTopic = openingTopic(openingCardFor(m.id));
-      return cardTopic === topic || cardTopic === "copy" && topic === "principles";
-    }))),
+    openingMissions.filter(m => openingRecallTopic(openingCardFor(m.id)) === topic))),
   ...Object.entries(labConcepts).map(([kind, [id, requires]]) => group(id, [...requires],
     visionLabCatalog.filter(m => m.card.kind === kind))),
 ];
