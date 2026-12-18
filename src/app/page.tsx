@@ -15,6 +15,7 @@ import { Castle, Daily, Journal, JourneyMap, Puzzles, Vision, Worlds } from "../
 import { savedPuzzleSetFor, type DailyPuzzleSet, type PuzzleProvenance } from "../dailyPuzzles";
 import GrownUps from "../components/GrownUps";
 import MissionPlayer, { type AttemptEvent, type RecordAcceptance } from "../components/MissionPlayer";
+import TreasureTradersPlayer from "../components/TreasureTradersPlayer";
 import NotationPlayer, { NotationLobby } from "../components/NotationPlayer";
 import PracticePlayground from "../components/PracticePlayground";
 import { VisionLabLobby, VisionLabPlayer } from "../components/VisionLabPlayer";
@@ -445,6 +446,12 @@ export default function Home() {
               outingLength: active.settings.sessionLength, complete: !!journeyAtEnd,
             } : undefined}
             onDoneForNow={() => void doneForNow(lesson)} onReplayJourney={() => void replayTheJourney()} onExplore={() => show("worlds")} />
+            : lesson.mission.kind === "treasure" ? <TreasureTradersPlayer key={lesson.key} example={lesson.mission.example}
+              initialHelp={active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
+              onPrizeViewed={(id, resetId) => acknowledgePrize(lesson.profileId, id, resetId)}
+              onBack={() => show(lesson.practice ? "practice" : "worlds")}
+              backLabel={lesson.practice ? "Back to Practice Playground" : undefined}
+              onRecord={event => record(lesson, event)} onNext={() => continueOuting(lesson)} />
             : <MissionPlayer key={lesson.key} mission={lesson.mission} trail={lesson.title} introduced={lesson.introduced}
             initialHelp={lesson.puzzle ? lesson.puzzle.replay ? undefined : puzzleHelp(active, lesson.mission.id, lesson.puzzle)
               : active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}

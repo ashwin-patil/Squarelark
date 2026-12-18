@@ -14,6 +14,7 @@ export { JourneyMap } from "./journey-map/JourneyMap";
 
 export const kindNames: Record<Kind, string> = {
   notation: "Read the Move",
+  treasure: "Piece values and exchanges",
   "vision-lab": "Chess Vision Lab",
   piece: "Meet the Pieces", movement: "Piece movement patterns", coordinate: "Board Explorer", knight: "Hungry Knight", rook: "Rook Treasure Hunt",
   bishop: "Bishop Maze", danger: "Danger Detective", fork: "Double Trouble", pawn: "Pawn Race",

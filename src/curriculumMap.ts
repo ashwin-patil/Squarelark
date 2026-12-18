@@ -2,7 +2,7 @@ import { z } from "zod";
 import { foundationTopics, pieceTopics } from "./curriculum";
 import {
   catalog, challengeTopics, fluencyCatalog, isFluency, isGuided, isParentVision, isVision, missionById, parentVisionCatalog,
-  pieceTeachingOrder, registeredMissions, visionCatalog, visionLabCatalog, worldDefinitionFor, type Mission,
+  pieceTeachingOrder, registeredMissions, treasureMissions, visionCatalog, visionLabCatalog, worldDefinitionFor, type Mission,
 } from "./engine";
 import { notationGame, notationTopic, notationTopics } from "./notation";
 import type { VisionCard } from "./visionLab";
@@ -41,6 +41,9 @@ const labTransfers: Partial<Record<string, string>> = {
 
 function describeExercise(m: Mission): Exercise {
   const ref = { activityId: m.id, contentVersion: 1 } as const;
+  if (m.kind === "treasure") return m.example.guided
+    ? { ...ref, stage: "introduce", difficulty: "introductory", variant: { kind: "guided" } }
+    : { ...ref, stage: "fen" in m.example ? "apply" : "practice", difficulty: "standard", variant: { kind: "example" } };
   if (m.kind === "vision-lab") {
     const source = labTransfers[m.id];
     if (source) return { ...ref, stage: "apply", difficulty: "challenge", variant: {
@@ -134,11 +137,20 @@ export const curriculumPlan: Concept[] = [
     catalog.filter(m => m.kind === "tactic" && m.topic === id))),
   ...notationTopics.map(({ id }) => group(`notation.${id}`, prerequisites.notation[id],
     catalog.filter(m => m.kind === "notation" && m.topic === id))),
+  group("treasure.piece-value", pieceTeachingOrder.map(piece => `recognition.${piece}`),
+    treasureMissions.filter(({ example }) => example.kind === "match" || example.kind === "balance")),
+  group("treasure.safe-capture", ["treasure.piece-value", "interaction.attack", "tactic.king-safety"],
+    treasureMissions.filter(({ example }) => example.kind === "free-cookie")),
+  group("treasure.exchange", ["treasure.safe-capture"],
+    treasureMissions.filter(({ example }) => example.kind === "poisoned-cookie" || example.kind === "good-deal")),
   ...Object.entries(labConcepts).map(([kind, [id, requires]]) => group(id, [...requires],
     visionLabCatalog.filter(m => m.card.kind === kind))),
 ];
 
 function side(m: Mission): "white" | "black" | "none" {
+  if (m.kind === "treasure") {
+    return "fen" in m.example ? m.example.fen.split(" ")[1] === "w" ? "white" : "black" : "none";
+  }
   if (m.kind === "vision-lab") {
     if (m.card.kind === "defender") return m.card.missing.color;
     if (m.card.kind === "ghost" || m.card.kind === "safe") {
@@ -160,7 +172,7 @@ function resolveExercise(item: Exercise, id: string, m: Mission) {
   return {
     ...item, conceptId: id, worldId: worldDefinitionFor(m).id, side: side(m),
     mode: m.kind === "vision-lab" ? "lab" : isParentVision(m.id) ? "parent" : isVision(m.id) ? "round" : "world",
-    format: m.kind === "vision-lab" ? `vision-lab-${m.card.kind}` :
+    format: m.kind === "vision-lab" ? `vision-lab-${m.card.kind}` : m.kind === "treasure" ? `treasure-${m.example.kind}` :
       isFluency(m) ? `fluency-${m.task.kind}` : m.kind === "movement" ? m.objective : m.kind,
   } as const;
 }

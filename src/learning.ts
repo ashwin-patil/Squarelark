@@ -99,7 +99,7 @@ export type LearningEvent = z.infer<typeof eventSchema>;
 export type LearningState = z.infer<typeof stateSchema>;
 function supportsPractice(mission: Mission, value: PracticeDiagnostic) {
   switch (mission.kind) {
-    case "piece": case "coordinate": case "danger": case "vision-lab": return value === "wrong-answer";
+    case "piece": case "coordinate": case "danger": case "treasure": case "vision-lab": return value === "wrong-answer";
     case "movement": return value === (mission.objective === "trace" ? "bad-trace" : "wrong-answer");
     case "notation": return value === "illegal-move" || value === "wrong-answer" || (value === "progress" && notationTopic(mission).stage === "records");
     case "knight": case "rook": case "bishop": case "pawn":

@@ -1,0 +1,119 @@
+[
+  {
+    "id": "treasure-match-pawn", "kind": "match", "guided": true,
+    "title": "One little pawn", "piece": "pawn",
+    "instruction": "Match the pawn picture to its usual treasure pile.",
+    "hint": "Start with the pile with one token."
+  },
+  {
+    "id": "treasure-match-minors", "kind": "match", "guided": true,
+    "title": "The knight's pile", "piece": "knight",
+    "instruction": "Match the knight picture to its usual pile. A bishop gets the same size pile.",
+    "hint": "Look for three tokens together."
+  },
+  {
+    "id": "treasure-match-rook", "kind": "match", "guided": false,
+    "title": "The tower's pile", "piece": "rook",
+    "instruction": "Which pile usually matches a rook?", "hint": "Look for the pile with five tokens."
+  },
+  {
+    "id": "treasure-match-queen", "kind": "match", "guided": false,
+    "title": "The queen's pile", "piece": "queen",
+    "instruction": "Which pile usually matches a queen?", "hint": "Look for the biggest token pile."
+  },
+  {
+    "id": "treasure-match-king", "kind": "match", "guided": true,
+    "title": "Keep the king safe", "piece": "king",
+    "instruction": "Which card belongs with the king instead of a pile?",
+    "hint": "The king is priceless. It stays on the board, not in a trade."
+  },
+  {
+    "id": "treasure-balance-minors", "kind": "balance", "guided": true,
+    "title": "Side by side", "left": ["bishop"], "right": ["pawn", "pawn"],
+    "instruction": "Match the tokens side by side. Which pile has a token left over?",
+    "hint": "The bishop gets the same token pile as a knight."
+  },
+  {
+    "id": "treasure-balance-rook", "kind": "balance", "guided": false,
+    "title": "Two piles, one size", "left": ["rook"], "right": ["knight", "pawn", "pawn"],
+    "instruction": "Do the usual piles balance, or does one side have tokens left over?",
+    "hint": "Line up one token from each side at a time."
+  },
+  {
+    "id": "treasure-free-blocked", "kind": "free-cookie", "guided": true,
+    "title": "Free Cookie: roadblock", "fen": "r6k/p7/8/p7/8/8/R7/7K w - - 0 1",
+    "choices": ["a2a5"],
+    "instruction": "Try taking the pawn. Is there a move that takes your rook right back?",
+    "hint": "The other rook cannot jump its own pawn."
+  },
+  {
+    "id": "treasure-free-pinned", "kind": "free-cookie", "guided": true,
+    "title": "Free Cookie: stay in line", "fen": "4k3/4n3/8/3p4/2B5/8/8/4R2K w - - 0 1",
+    "choices": ["c4d5"],
+    "instruction": "Try the bishop capture. Can the knight legally take the bishop right back?",
+    "hint": "If the knight jumps away, what happens to its king?"
+  },
+  {
+    "id": "treasure-free-black", "kind": "free-cookie", "guided": false,
+    "title": "Free Cookie: the other side", "fen": "6k1/8/8/2b5/1P1P1P1R/P7/8/7K b - - 0 1",
+    "choices": ["c5d4", "c5b4"],
+    "instruction": "Play a black capture that White cannot take right back.",
+    "hint": "Look along the row from the white rook to the pawn you want to take."
+  },
+  {
+    "id": "treasure-free-choices", "kind": "free-cookie", "guided": false,
+    "title": "Free Cookie: pick either", "fen": "7k/8/8/p3p1p1/7p/5N2/R7/7K w - - 0 1",
+    "choices": ["a2a5", "f3e5", "f3h4"],
+    "instruction": "Find a capture the other side cannot take right back.",
+    "hint": "After each try, look for a pawn that can answer diagonally."
+  },
+  {
+    "id": "treasure-poison-rook", "kind": "poisoned-cookie", "guided": true,
+    "title": "Poisoned Cookie: look behind it", "fen": "7k/8/1p6/b7/8/8/R7/7K w - - 0 1",
+    "choices": ["a2a5"],
+    "instruction": "Try the rook capture. Which side gives up the bigger pile after the reply?",
+    "hint": "Look at the black pawn on the next row."
+  },
+  {
+    "id": "treasure-poison-queen", "kind": "poisoned-cookie", "guided": false,
+    "title": "Poisoned Cookie: two replies", "fen": "7k/8/2p1p3/3r4/8/8/p2Q4/7K w - - 0 1",
+    "choices": ["d2d5", "d2a2"],
+    "instruction": "Which capture lets Black win the bigger pile back?",
+    "hint": "Check both black pawns before judging the queen's capture."
+  },
+  {
+    "id": "treasure-poison-black", "kind": "poisoned-cookie", "guided": false,
+    "title": "Poisoned Cookie: tiny trap", "fen": "7k/8/8/2b5/1R1P4/4P3/8/7K b - - 0 1",
+    "choices": ["c5d4", "c5b4"],
+    "instruction": "Which black capture loses material after White's reply?",
+    "hint": "Look for another white pawn one row behind it."
+  },
+  {
+    "id": "treasure-deal-minors", "kind": "good-deal", "guided": true,
+    "title": "Good Deal or Bad Deal: swap friends", "fen": "7k/8/4p3/3n4/2B5/8/8/7K w - - 0 1",
+    "capture": "c4d5",
+    "instruction": "Watch the bishop take the knight, then watch the reply. Do the piles match?",
+    "hint": "The pawn stays on the board. Compare the bishop and knight that came off."
+  },
+  {
+    "id": "treasure-deal-rooks", "kind": "good-deal", "guided": false,
+    "title": "Good Deal or Bad Deal: tower swap", "fen": "7k/r7/8/8/R7/1P6/8/7K b - - 0 1",
+    "capture": "a7a4",
+    "instruction": "After the reply, did Black gain, lose, or trade evenly in material?",
+    "hint": "Look at which piece each side took off the board."
+  },
+  {
+    "id": "treasure-deal-pawn", "kind": "good-deal", "guided": false,
+    "title": "Good Deal or Bad Deal: small for big", "fen": "7k/8/4p3/3r4/2P5/8/8/7K w - - 0 1",
+    "capture": "c4d5",
+    "instruction": "After the reply, did White gain, lose, or trade evenly in material?",
+    "hint": "The rook pile and the pawn pile are different sizes."
+  },
+  {
+    "id": "treasure-deal-black", "kind": "good-deal", "guided": false,
+    "title": "Good Deal or Bad Deal: black pawn", "fen": "6k1/8/8/2p5/3B4/4P3/8/7K b - - 0 1",
+    "capture": "c5d4",
+    "instruction": "After the reply, did Black gain, lose, or trade evenly in material?",
+    "hint": "Compare what Black took with what White took back on that square."
+  }
+]
