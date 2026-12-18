@@ -165,15 +165,15 @@ test("SQ-15 AC-02: Read latest and retry save the original solve without stale r
   expect(solves[0].starEvidence).toBeUndefined();
 });
 
-for (const player of ["movement", "notation", "journey"] as const) {
-  test(`SQ-15 AC-03: ${player} Done leaves during a pending sticker acknowledgement`, async ({ page }) => {
-    if (player === "notation") {
+for (const flow of ["movement Done", "notation Done", "notation Next", "journey Next", "journey Done"] as const) {
+  test(`SQ-15 AC-03: ${flow} navigates during a pending sticker acknowledgement`, async ({ page }) => {
+    if (flow.startsWith("notation")) {
       await open(page);
       await openPractice(page, "Read the Move");
       await button(page, "Continue: A pawn called e4").click();
       await square(page, "e2").click();
       await square(page, "e4").click();
-    } else if (player === "movement") {
+    } else if (flow === "movement Done") {
       await open(page, play(play(explorer(), "piece-01"), "square-01"));
       await page.locator("summary").filter({ hasText: "The Knight Trail" }).click();
       await page.getByTestId("continue-knight-trail").click();
@@ -218,10 +218,24 @@ for (const player of ["movement", "notation", "journey"] as const) {
     try {
       const done = button(page, "Done for now");
       await expect(done).toBeEnabled();
-      await done.press("Enter");
-      await expect(close).toHaveCount(0);
-      if (player === "journey") {
-        await expect(button(page, "Pawn parcel path, Current stop, recommended next")).toBeVisible();
+      if (flow === "notation Next") {
+        await button(page, "Next example").click();
+        await expect(page.getByRole("heading", { name: "The d-file start" })).toBeVisible();
+      } else if (flow === "journey Next") {
+        await button(page, "Next: Pawn parcel path").click();
+        await expect(page.getByRole("heading", { name: "Pawn parcel path" })).toBeVisible();
+      } else {
+        await done.press("Enter");
+        await expect(close).toHaveCount(0);
+        if (flow === "journey Done") {
+          await expect(button(page, "Pawn parcel path, Current stop, recommended next")).toBeDisabled();
+          await expect(page.getByRole("button", { name: /Switch profile:/ })).toBeDisabled();
+          await expect(page.getByRole("status").filter({ hasText: "Saving your sticker" })).toBeVisible();
+        } else if (flow === "movement Done") {
+          await treasure(page);
+          await button(page, "Practice journal").click();
+          await expect(page.getByRole("heading", { name: "Practice journal" })).toBeVisible();
+        }
       }
     } finally {
       await page.evaluate(() => window.dispatchEvent(new Event("release-sticker-write")));
@@ -231,8 +245,10 @@ for (const player of ["movement", "notation", "journey"] as const) {
       const sticker = celebrationsFor(profile).dailyPrizes.find(prize => prize.localDate === today);
       return !!sticker && profile.viewedPrizeIds.includes(sticker.id);
     }).toBe(true);
-    if (player === "journey") {
+    if (flow === "journey Done") {
       await expect.poll(async () => (await page.evaluate(readProgress)).profiles[0].journey.outingProgress).toBe(0);
+      await button(page, "Pawn parcel path, Current stop, recommended next").click();
+      await expect(page.getByRole("heading", { name: "Pawn parcel path" })).toBeVisible();
     }
   });
 }
