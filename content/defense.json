@@ -1,0 +1,128 @@
+[
+  {
+    "kind": "defense", "id": "defense-hop", "goal": "retreat", "guided": true,
+    "title": "A safer branch", "fen": "3r3k/8/8/8/3N4/8/8/7K w - - 0 1", "target": "d4",
+    "introduction": "Look up the line. A rook is staring at the knight!",
+    "instruction": "Move the marked knight where it cannot be taken next turn.",
+    "hint": "Jump away from the rook's file. Imagine where it can go next."
+  },
+  {
+    "kind": "defense", "id": "defense-leaves", "goal": "retreat", "guided": false,
+    "title": "Under the leaves", "fen": "6k1/8/2r5/8/8/5B2/1P6/6K1 b - - 0 1", "target": "c6",
+    "introduction": "A bishop looks along a slant. Pawns watch slanting squares too.",
+    "instruction": "Move the marked rook where White cannot take it next turn.",
+    "hint": "Imagine both the bishop's reply and the little pawn's reply."
+  },
+  {
+    "kind": "defense", "id": "defense-helper", "goal": "guard", "guided": false,
+    "title": "A nearby friend", "fen": "r6k/8/2n5/8/8/8/8/2R4K b - - 0 1", "target": "c6",
+    "introduction": "A helper may take back after a capture. That does not save the first piece.",
+    "instruction": "Leave the marked knight under attack. Add a helper that can take back.",
+    "hint": "Line up your rook with the knight. Keep the path between them clear."
+  },
+  {
+    "kind": "defense", "id": "defense-pin", "goal": "guard", "guided": false,
+    "title": "A friend on the line", "fen": "2r1r2k/8/8/8/8/8/2N1R3/R3K3 w - - 0 1", "target": "c2",
+    "introduction": "A helper must be free to move without exposing its king.",
+    "instruction": "Leave the marked knight under attack. Make sure a friend can take back.",
+    "hint": "The rook in front of your king is pinned. Free it or bring the other rook."
+  },
+  {
+    "kind": "defense", "id": "defense-shield", "goal": "block", "guided": false,
+    "title": "A leafy shield", "fen": "3r3k/8/8/8/3NP3/8/B7/7K w - - 0 1", "target": "d4",
+    "introduction": "A rook cannot jump over a shield. Think about who guards the shield too.",
+    "instruction": "Block the rook's line to your marked knight with another piece.",
+    "hint": "Slide your bishop between the rook and the knight. Your pawn watches the crossing."
+  },
+  {
+    "kind": "defense", "id": "defense-hunter", "goal": "capture", "guided": false,
+    "title": "Turn the tables", "fen": "7k/8/8/3n4/6b1/8/7K/r2R4 b - - 0 1", "target": "d5",
+    "introduction": "Look from the marked knight down to the rook hunting it.",
+    "instruction": "Take the attacker without letting White take you right back.",
+    "hint": "Look for a straight path or a slanting one to the white rook."
+  },
+  {
+    "kind": "defense", "id": "defense-step", "goal": "escape", "guided": true,
+    "title": "A royal sidestep", "fen": "4k3/8/8/8/8/8/8/4R2K b - - 0 1",
+    "introduction": "Check means your king is attacked. Unlike a knight, it cannot wait for a friend to take back.",
+    "instruction": "End check now. Try a safe king step.",
+    "hint": "Step away from the rook's long line."
+  },
+  {
+    "kind": "defense", "id": "defense-crossroads", "goal": "escape", "guided": false,
+    "title": "Rescue at the crossroads", "fen": "R3r3/8/6k1/8/8/2B5/8/4K3 w - - 0 1",
+    "introduction": "Guarding a king is not enough. The attack must stop now.",
+    "instruction": "End check any way you can, or choose No escape.",
+    "hint": "Look for a king step, a rook capture or a bishop shield."
+  },
+  {
+    "kind": "defense", "id": "defense-knight", "goal": "escape", "guided": false,
+    "title": "The jumping visitor", "fen": "7k/8/8/8/8/5n2/4B3/4K3 w - - 0 1",
+    "introduction": "Find the piece giving check. How does it move?",
+    "instruction": "End check any way you can, or choose No escape.",
+    "hint": "Look for a safe king step or a bishop capture."
+  },
+  {
+    "kind": "defense", "id": "defense-double", "goal": "escape", "guided": false,
+    "title": "Two paths meet", "fen": "r3k3/8/8/1B6/8/8/8/4R2K b - - 0 1",
+    "introduction": "Scan the straight lines and the slanting ones.",
+    "instruction": "End check any way you can, or choose No escape.",
+    "hint": "Both the rook and bishop give check. Only the king can move out of both."
+  },
+  {
+    "kind": "defense", "id": "defense-corner", "goal": "escape", "guided": false,
+    "title": "In the corner", "fen": "8/8/8/8/8/5k2/6q1/7K w - - 0 1",
+    "introduction": "Look at every neighbor of your king. Which squares does the queen watch?",
+    "instruction": "End check any way you can, or choose No escape.",
+    "hint": "The other king guards the queen. Kings must stay apart."
+  },
+  {
+    "kind": "defense", "id": "defense-rook", "goal": "castle", "guided": true,
+    "title": "The rook's leap", "fen": "4k2r/8/8/8/8/8/5PP1/4K2R w K - 0 1",
+    "introduction": "Castle by moving the king two squares toward its rook. The rook jumps beside it. Neither has moved.",
+    "instruction": "Try castling. Look at the king's path, even when the rook is attacked.",
+    "hint": "The rook may be attacked. The king must start, cross and land safely."
+  },
+  {
+    "kind": "defense", "id": "defense-doors", "goal": "castle", "guided": false,
+    "title": "Two doorways", "fen": "r3k2r/ppp5/8/8/8/8/8/6K1 b kq - 0 1",
+    "introduction": "The king and both rooks have stayed home. Which side has more pawns to hide behind?",
+    "instruction": "Castle any legal way, or choose Cannot castle.",
+    "hint": "Check each path. A move can be allowed even with less shelter."
+  },
+  {
+    "kind": "defense", "id": "defense-crowded", "goal": "castle", "guided": false,
+    "title": "A crowded path", "fen": "4k3/8/8/8/8/8/8/RN2K2R w KQ - 0 1",
+    "introduction": "The king and both rooks have stayed home. Look all the way to each corner.",
+    "instruction": "Castle if allowed, or choose Cannot castle.",
+    "hint": "Even the square beside the rook must be empty."
+  },
+  {
+    "kind": "defense", "id": "defense-start", "goal": "castle", "guided": false,
+    "title": "Home square", "fen": "4k2r/8/8/8/8/8/8/4R1K1 b k - 0 1",
+    "introduction": "The king and rook have never moved. Is anything in danger now?",
+    "instruction": "Castle if allowed, or choose Cannot castle.",
+    "hint": "A king in check must escape without castling."
+  },
+  {
+    "kind": "defense", "id": "defense-cross", "goal": "castle", "guided": false,
+    "title": "Across the river", "fen": "k4r2/8/8/8/8/8/8/4K2R w K - 0 1",
+    "introduction": "The king and rook have never moved. Look at every square the king would touch.",
+    "instruction": "Castle if allowed, or choose Cannot castle.",
+    "hint": "Follow the black rook's line to the king's crossing square."
+  },
+  {
+    "kind": "defense", "id": "defense-land", "goal": "castle", "guided": false,
+    "title": "The landing place", "fen": "r3k3/8/8/8/8/8/8/2R4K b q - 0 1",
+    "introduction": "The king and rook have never moved. Imagine the board after castling.",
+    "instruction": "Castle if allowed, or choose Cannot castle.",
+    "hint": "Is the square two steps toward the rook safe?"
+  },
+  {
+    "kind": "defense", "id": "defense-return", "goal": "castle", "guided": false,
+    "title": "Back from a walk", "fen": "4k3/8/8/8/8/8/5PPP/4K2R w - - 4 12",
+    "introduction": "The white king stayed home. The rook went for a walk and came back.",
+    "instruction": "Castle if allowed, or choose Cannot castle.",
+    "hint": "Remember the rook's trip. Returning home does not erase a move."
+  }
+]

@@ -42,6 +42,15 @@ describe("published activity identities", () => {
 
   const ref = (activityId: string) => ({ activityId, contentVersion: 1 } as const);
 
+  it("offers safe choices, escaping check and castling for recall, not just notation or simplified drills", () => {
+    for (const id of ["defense.protect-a-piece", "defense.escape-check", "defense.castling"]) {
+      expect(practiceSkills.map(skill => skill.id)).toContain(id);
+      const boards = curriculum.forConcept(id);
+      expect(boards.some(board => board.variant.kind === "guided")).toBe(true);
+      expect(boards.filter(board => board.variant.kind === "example").length).toBeGreaterThan(1);
+    }
+  });
+
   describe("SQ-18 Vision Lab registration", () => {
     it("maps stable Lab ids to dedicated concepts, formats and a verified transfer source", () => {
       expect(curriculum.forConcept("vision.memory").map(e => e.activityId)).toEqual([

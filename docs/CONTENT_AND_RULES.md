@@ -1,6 +1,6 @@
 # Squarelark content and mini-game rules
 
-The curriculum has **206 world activities**, 12 app-chosen Vision targets and 64 possible grown-up-selected Vision targets. The PDFs informed the learning sequence but none of their cards, text or artwork is republished. Existing activity IDs retain their original setups; `content/worlds.json`, `content/foundations.json`, `content/movement.json`, `content/movement-fluency.json`, `content/deferred.json`, `content/notation.json` and `content/treasure-traders.json` hold authored activities beyond the first trail. Activity content version is 1. Asset/cache and storage versions are independent.
+The curriculum has **224 world activities**, 12 app-chosen Vision targets and 64 possible grown-up-selected Vision targets. The PDFs informed the learning sequence but none of their cards, text or artwork is republished. Existing activity IDs retain their original setups; `content/worlds.json`, `content/foundations.json`, `content/movement.json`, `content/movement-fluency.json`, `content/deferred.json`, `content/notation.json`, `content/treasure-traders.json` and `content/defense.json` hold authored activities beyond the first trail. Activity content version is 1. Asset/cache and storage versions are independent.
 
 | Source mechanic | Digital kind | IDs / count | Success rule |
 |---|---|---|---|
@@ -12,6 +12,7 @@ The curriculum has **206 world activities**, 12 app-chosen Vision targets and 64
 | Grown-up Vision prompt | `coordinate` | `parent-vision-<square>` / 64 | A grown-up selects and says a coordinate; the learner sees only a generic prompt, then places a marker. A successful placement reveals the square. |
 | Interaction games | `interaction` | attack/defend/trade/gambit / 12 | Three distinct positions per concept. Evaluate attacks, newly defended targets, equal-value captures with a safe recapture, and pawn offers that create a threat. |
 | [Treasure Traders](TREASURE_TRADERS.md) | `treasure` | `treasure-*` / 18 | Match or compare pictured token piles, find safe or tempting captures, or judge a trade after showing the legal reply. |
+| [Guardian Forest and King Rescue](#defense-and-king-safety-sq-20) | `defense` | `defense-*` / 18 | Protect a piece (6), escape check or recognize mate (5), or decide whether castling is legal (7). Both colors play. |
 | Tactics and king safety | `tactic` | pin/skewer/battery/discovered/check/checkmate/stalemate/king-safety / 24 | Three distinct positions per concept. Solve by legal moves, with self-check prevention and local check, mate and stalemate evaluation. |
 | Free-board Vision | UI-only | one unscored board | Move a marker and flip orientation without creating learning or mastery evidence. |
 | Read the Move | `notation` | `notation-<topic>-<number>` / 44 | Play the exact legal SAN move, including any promotion choice, then identify record metadata where requested. Four open stages; 3-5 tasks per teaching section. |
@@ -24,13 +25,33 @@ The curriculum has **206 world activities**, 12 app-chosen Vision targets and 64
 
 ## Explicit simplified rules
 
-Original catalog missions and pawn races retain their documented simplified rules. New challenge positions require both kings and use a bounded local legal-move evaluator: the learner cannot move a king into check, leave their king in check, capture a king, or move a pinned piece so its king is exposed. Checkmate means the black king is in check with no safe legal move; stalemate means it is not in check and has no safe legal move. These calculations do not include castling, en passant, promotion choice, repetition, fifty-move rules or a full-game opponent. The app does not play an opponent response in these single-move challenges.
+Original catalog missions and pawn races retain their documented simplified rules. The `interaction` and `tactic` challenges require both kings and use a bounded local legal-move evaluator: the learner cannot move a king into check, leave their king in check, capture a king, or move a pinned piece so its king is exposed. Checkmate means the black king is in check with no safe legal move; stalemate means it is not in check and has no safe legal move. These calculations do not include castling, en passant, promotion choice, repetition, fifty-move rules or a full-game opponent. The app does not play an opponent response in these single-move challenges.
 
 Attack and defense objectives are checked against the resulting position. A trade is a same-value capture that can safely be recaptured; a gambit offers a pawn that is attacked while a white piece creates pressure on a valuable target. Pin, skewer, battery and discovered-attack tasks test their line geometry, not merely a visual alignment. All authored challenge attempts preserve help provenance; independent mastery labels remain separate from the existing badges.
 
 White pawns move toward rank 8, black toward rank 1. An initial two-square move is permitted only from rank 2/7 with both squares empty. Captures are one square diagonally. Reaching the last rank immediately ends the exercise; no promoted piece selection is needed. White starts. Black prioritizes promotion, then capture, then the most advanced destination; lexical from/to ordering resolves ties. A side passes only if it has no move. Two consecutive passes or the declared half-turn cap is a draw, never a win.
 
 The solver establishes a winning route against **this deterministic opponent**, not a forced win against every legal opponent. Its 30,000-state bound is explicit: exceeding it fails validation rather than accepting unchecked content. Tests also check rule geometry and known alternatives independently of solver output.
+
+## Defense and king safety (SQ-20)
+
+These [18 original positions](../content/defense.json) use bundled `chess.js`, not the simplified evaluator. Ask **What is in danger? What could you do? What could they do next?** Players can use the board without reading notation. A demonstration shows one example, not the only solution.
+
+| World and concept | IDs after `defense-` | What counts |
+|---|---|---|
+| Guardian Forest · `defense.protect-a-piece` | `hop`, `leaves` | Move the marked piece where the opponent has no legal immediate capture of it. |
+| Same | `helper`, `pin` | Keep the piece in place and under attack. Every legal capture of it must allow a legal recapture. Freeing a pinned helper counts. Trading can still cost material. |
+| Same | `shield`, `hunter` | Interpose another piece to stop the sliding attack, or, on the capture card, take the attacker without an immediate recapture. A shield can itself be attacked. |
+| King Rescue · `defense.escape-check` | `step`, `crossroads`, `knight`, `double`, `corner` | Any legal reply to check: move the king, take the checker or interpose. A jump cannot be blocked. Double check requires a king move. **No escape** means checkmate, not stalemate. |
+| King Rescue · `defense.castling` | `rook`, `doors`, `crowded`, `start`, `cross`, `land`, `return` | Either legal castle counts. **Cannot castle** means neither works. Neither king nor chosen rook may have moved. Every square between them must be empty. Only the king's start, crossing and landing squares must be free of attack. Compare pawn shelter; legal is not necessarily best. |
+
+These are one-move decisions, not a best-move search. The player never captures a king or plays an opponent. [Legal position boundaries for authors](learnings/legal-replies.md) explain how to preserve rights and distinguish attacked squares from legal replies.
+
+The three concepts have separate Practice and recall evidence. Guided examples (`hop`, `step`, `rook`) and **Show me** are demonstrated. An illegal move or a legal move missing the goal records a different diagnostic; selection alone records neither. Rule-specific coaching after a miss saves hint-level support before revealing the clue. A new board can be tried without that help. No changes to either Daily pool, published Journey routes, or legacy badge criteria. Backups containing new IDs require a build that knows these activities.
+
+If the move saves but its clue does not, **Retry saving help** saves just the help, without counting the move twice. The explanation and board cues wait for that save. For an attacked castling route, follow the dashed line from the attacker to the cross on the unsafe square. The square's accessible name also identifies the attack.
+
+**Evidence:** [Move sets and registration](../tests/app/defense.test.ts) cover AC-01/02 and saved evidence; [production browser scenarios](../tests/e2e/defense.spec.ts) cover AC-03, including offline replay and failed saves. Human chess and caregiver review are still required: compare the legal escapes, check that a child can distinguish guarding from ending check, and review the castle paths, shelter advice, wording and visual cues on both sides.
 
 ## Recommended path and review
 
@@ -49,7 +70,7 @@ See the [readiness worlds](CONNECTED_JOURNEY.md) for current destinations. The s
 | Movement Forest | Hungry Knight, Rook Treasure Hunt and Bishop Maze | `knight`, `rook`, `bishop` |
 | Pawn Paths | Pawn Race | `pawn` |
 | Interactions Garden | Danger Detective; Attack, Defend, Trade and Gambit; Treasure Traders | `danger`, `interaction`, `treasure` |
-| Tactics Trail | Double Trouble; Pin, Skewer, Battery, Discovered Attack, Check, Checkmate, Stalemate and King Safety | `fork`, `tactic` |
+| Tactics Trail | Double Trouble; Pin, Skewer, Battery, Discovered Attack, Check, Checkmate, Stalemate, King Safety and Defense | `fork`, `tactic`, `defense` |
 
 Every world remains available without a gate. The original activities keep their IDs and objectives; 24 movement and 36 challenge activities add distinct practice. The bounded check/mate/stalemate and king-safety evaluator applies only to the new challenge positions; it is not a complete chess rules engine. The parent chooses a canonical target before handing over and verbally calls it; the board does not display the coordinate or highlight its answer before placement. Parent-target placements are stored per explorer with orientation and a parent-mode marker; they do not advance the app-chosen round. The free board is unscored and ephemeral.
 

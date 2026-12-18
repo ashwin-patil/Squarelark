@@ -33,6 +33,7 @@ export function Board({
   patterns = [],
   answerPaths = [],
   traceError,
+  attackedSquare,
   illegalMove,
   moveAnimation,
   onMoveAnimationDone,
@@ -58,6 +59,7 @@ export function Board({
   patterns?: string[][];
   answerPaths?: string[][];
   traceError?: TraceErrorVisual | null;
+  attackedSquare?: string;
   illegalMove?: IllegalMoveVisual | null;
   moveAnimation?: MoveAnimation | null;
   onMoveAnimationDone?: (id: number) => void;
@@ -67,6 +69,7 @@ export function Board({
   onInteract?: () => void;
 }) {
   const effectiveOrientation: Orientation = orientation ?? "white";
+  const errorSquare = traceError?.badSquare ?? illegalMove?.to ?? attackedSquare;
   const order = boardSquares(effectiveOrientation);
   const [focusSquare, setFocusSquare] = useState(
     orientation ? "" : position.actor || (mission.kind === "coordinate" ? mission.region[0] : squares[0]),
@@ -159,15 +162,13 @@ export function Board({
           const isDragHover = Boolean(activeDrag && activeDrag.hoverSquare === s && activeDrag.from !== s);
           const isHoverCapture = isDragHover && Boolean(piece || target || position.remaining.includes(s));
           const isAnimatingLanding = Boolean(moveAnimation && moveAnimation.to === s);
-          const isErrorTarget = Boolean(
-            (traceError && traceError.badSquare === s) || (illegalMove && illegalMove.to === s),
-          );
           const label = [
             s,
             isDark(s) ? "dark square" : "light square",
             piece && `${piece.color} ${piece.type}`,
             outside && "outside the patch",
             target && "highlighted goal",
+            attackedSquare === s && "attacked square",
             chosen && "selected",
             fileClue && "highlighted file label",
             rankClue && "highlighted rank label",
@@ -194,7 +195,7 @@ export function Board({
               outside && "outside",
               isDragOrigin && "drag-origin",
               isDragHover && (isHoverCapture ? "drag-hover-capture" : "drag-hover-empty"),
-              isErrorTarget && "error-square",
+              errorSquare === s && "error-square",
             ].filter(Boolean).join(" ")}
             onFocus={() => setFocusSquare(s)}
             onKeyDown={e => moveFocus(e, s)}
@@ -221,6 +222,7 @@ export function Board({
           answerPaths={answerPaths}
           drawnPath={drawing ? selected : []}
           traceError={traceError}
+          errorSquare={errorSquare}
           illegalMove={illegalMove}
           moveAnimation={moveAnimation}
           onMoveAnimationDone={onMoveAnimationDone}

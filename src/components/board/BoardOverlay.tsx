@@ -54,6 +54,7 @@ export function BoardOverlay({
   answerPaths,
   drawnPath,
   traceError,
+  errorSquare,
   illegalMove,
   moveAnimation,
   onMoveAnimationDone,
@@ -69,6 +70,7 @@ export function BoardOverlay({
   answerPaths: string[][];
   drawnPath: string[];
   traceError?: TraceErrorVisual | null;
+  errorSquare?: string;
   illegalMove?: IllegalMoveVisual | null;
   moveAnimation?: MoveAnimation | null;
   onMoveAnimationDone?: (id: number) => void;
@@ -203,8 +205,7 @@ export function BoardOverlay({
   const primaryAnswerKey = answerPaths[0]?.join("-") ?? "";
   const hasPrimaryAnswer = answerPaths.length > 0;
   const drawnIsError = Boolean(traceError && traceError.path.length >= 2);
-  const badPoint = traceError ? squareCenter(traceError.badSquare, orientation)
-    : illegalMove ? squareCenter(illegalMove.to, orientation) : null;
+  const badPoint = errorSquare ? squareCenter(errorSquare, orientation) : null;
   const capturedPoint = moveAnimation?.captured && moveAnimation.capturedSquare
     ? squareCenter(moveAnimation.capturedSquare, orientation) : null;
 

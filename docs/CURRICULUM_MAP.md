@@ -32,6 +32,7 @@ For `movement.knight`, `move-knight-01` traces from d4 with guidance, `-02` star
 | Recognition and movement | Recognize each piece before tracing its moves. Apply the pattern in a route or pawn race. Empty-board king steps do not teach safety. |
 | Interaction | Use movement patterns to spot danger, then create threats, defend and trade. A gambit uses a pawn offer to open a threat. |
 | Tactics | Combine king steps and danger recognition before king safety. Teach safety before forks, checks and advanced line tactics. Contrast mate and stalemate after check. |
+| [Defense](CONTENT_AND_RULES.md#defense-and-king-safety-sq-20) | Combine defending and safe captures before protecting a piece. Contrast this with ending check. Add castling after check escapes and rook movement, without requiring notation. |
 | Notation | Play a pawn move and find a coordinate before reading a pawn destination. Learn the other pieces' movements before piece letters; use check/mate before reading their symbols and safety before castling. |
 
 ## Add an approved pack
