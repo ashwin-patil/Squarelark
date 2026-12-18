@@ -157,10 +157,7 @@ export function Daily({ profile, onStart, onWorlds }: { profile: Learner; onStar
       </aside></div>}</>;
 }
 
-export function Puzzles({ set, paused, onStart, onToday, onBack }: {
-  set: DailyPuzzleSet | undefined; paused: boolean;
-  onStart: (replay: boolean) => void; onToday: () => void; onBack: () => void;
-}) {
+function useLocalDay() {
   const [today, setToday] = useState(localDate);
   useEffect(() => {
     const refresh = () => setToday(localDate());
@@ -173,6 +170,14 @@ export function Puzzles({ set, paused, onStart, onToday, onBack }: {
       document.removeEventListener("visibilitychange", refresh);
     };
   }, []);
+  return today;
+}
+
+export function Puzzles({ set, paused, onStart, onToday, onBack }: {
+  set: DailyPuzzleSet | undefined; paused: boolean;
+  onStart: (replay: boolean) => void; onToday: () => void; onBack: () => void;
+}) {
+  const today = useLocalDay();
   const complete = set?.cursor === 3;
   const labels = { starter: "Board practice", "warm-up": "Warm-up", detective: "Detective revisit", transfer: "Try it on a new board" };
   return <><PageTitle eyebrow="Three little challenges" title="Daily Puzzles">
@@ -223,7 +228,8 @@ export function Castle({ profile, onEvidence, onJournal, onPrizeViewed }: {
 }) {
   const { towers, worlds } = castleProgress(profile);
   const { bestStreak, dailyPrizes } = celebrationsFor(profile);
-  const { daily, lifetime, rank } = starsFor(profile, localDate());
+  const today = useLocalDay();
+  const { daily, lifetime, rank } = starsFor(profile, today);
   const rankProgress = rankProgressFor(lifetime);
   const viewed = new Set(profile.viewedPrizeIds);
   const pennant = !!firstKnight && !!profile.completed[firstKnight.id];

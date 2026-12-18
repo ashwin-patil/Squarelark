@@ -61,9 +61,12 @@ export default function Home() {
   const savedFocus = useRef<HTMLElement | null>(null);
   const [temporary, setTemporary] = useState(false);
   const [storageError, setStorageError] = useState("");
+  const [stickerError, setStickerError] = useState<{ profileId: string; prizeId: string; resetId: string | undefined; message: string }>();
   const [refreshKey, setRefreshKey] = useState(0);
   const focusMain = useRef(false);
   const active = activeLearner(state);
+  const activeStickerError = active && stickerError?.profileId === active.id && stickerError.resetId === active.journey.resetId &&
+    !active.viewedPrizeIds.includes(stickerError.prizeId) ? stickerError.message : undefined;
   const journalEventId = journalEntry?.profileId === active?.id ? journalEntry?.eventId : undefined;
   const initialPracticePick = practicePick?.profileId === active?.id ? practicePick : undefined;
   useEffect(() => {
@@ -94,31 +97,37 @@ export default function Home() {
     if (next !== "practice") setPracticePick(undefined);
     focusMain.current = true; setScreen(next);
   }
-  async function commit<T extends { state: LearningState }>(write: (state: LearningState) => Promise<T>, lockControls = true): Promise<T | false> {
+  async function commit<T extends { state: LearningState }>(write: (state: LearningState) => Promise<T>): Promise<T | false> {
     if (!current.current || busy.current) return false;
-    if (lockControls) {
-      busy.current = true;
-      savedFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      setSaving(true);
-    }
+    busy.current = true;
+    savedFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setSaving(true);
     try {
-      if (lockControls && pendingPrizeWrite.current) await pendingPrizeWrite.current;
+      if (pendingPrizeWrite.current) await pendingPrizeWrite.current;
       const saved = await write(current.current);
       current.current = saved.state; setState(saved.state); setStorageError(""); return saved;
     } catch (error) {
       setStorageError(error instanceof Error ? `Change not saved. ${error.message}` : "Change not saved. This device’s storage may be full or unavailable.");
       return false;
-    } finally { if (lockControls) { busy.current = false; setSaving(false); } }
+    } finally { busy.current = false; setSaving(false); }
   }
   async function persist(change: (s: LearningState) => LearningState, { replaceProfiles = false } = {}) {
     return !!await commit(async s => ({ state: await saveLearning(change(s), { replaceProfiles, temporary }) }));
   }
   async function acknowledgePrize(profileId: string, prizeId: string, resetId: string | undefined) {
-    if (temporary || busy.current || pendingPrizeWrite.current) return false;
+    if (!current.current || temporary || busy.current || pendingPrizeWrite.current) return false;
     setSavingSticker(true);
-    const write = commit(async s => ({ state: await savePrizeViewed(s, profileId, prizeId, resetId) }), false);
+    const write = savePrizeViewed(current.current, profileId, prizeId, resetId).then(saved => {
+      current.current = saved; setState(saved);
+      setStickerError(error => error?.profileId === profileId && error.prizeId === prizeId && error.resetId === resetId ? undefined : error);
+      return true;
+    }, error => {
+      setStickerError({ profileId, prizeId, resetId,
+        message: error instanceof Error ? error.message : "This device’s storage may be full or unavailable." });
+      return false;
+    });
     pendingPrizeWrite.current = write;
-    try { return !!await write; }
+    try { return await write; }
     finally { pendingPrizeWrite.current = null; setSavingSticker(false); }
   }
   async function readLatest() {
@@ -361,7 +370,10 @@ export default function Home() {
     <main className="frame main" id="main">
       {savingSticker && <p className="play-note" role="status">Saving your sticker…{saving ? " Your next action is waiting for it to finish." : ""}</p>}
       {temporary && <p className="storage-warning" role="status"><strong>Temporary play — not saved.</strong> We couldn’t read this device’s explorers. Any play here will disappear on reload. Existing saved explorers are not being changed.</p>}
-      {storageError && <div className="storage-warning" role="alert"><p>{storageError}</p><p>Try your action again. If another tab changed your explorers, read the latest progress first.</p>
+      {(storageError || activeStickerError) && <div className="storage-warning" role="alert">
+        {storageError && <p>{storageError}</p>}
+        {activeStickerError && <p>Sticker change not saved. {activeStickerError} You can open your sticker again in Treasure.</p>}
+        <p>Try your action again. If another tab changed your explorers, read the latest progress first.</p>
         <button className="secondary" disabled={saving} onClick={() => void readLatest()}>Read latest saved progress</button></div>}
       <fieldset className="save-guard" disabled={saving} aria-label="Adventure" aria-busy={saving}>
         {!state ? <p className="loading" role="status">Opening your field guide…</p> : <>

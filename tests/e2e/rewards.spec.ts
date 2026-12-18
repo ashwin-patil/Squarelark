@@ -30,6 +30,36 @@ async function screenshot(page: Page, info: TestInfo, name: string) {
   await info.attach(name, { path, contentType: "image/png" });
 }
 
+async function holdStickerWrite(page: Page, fail = false) {
+  await page.evaluate(fail => {
+    const { open } = IDBFactory.prototype;
+    IDBFactory.prototype.open = function (...args) {
+      IDBFactory.prototype.open = open;
+      const request = open.apply(this, args);
+      const ready = new Promise<void>(resolve => {
+        window.addEventListener("release-sticker-write", () => resolve(), { once: true });
+      });
+      Object.defineProperty(request, "onsuccess", {
+        set(callback: (event: Event) => void) {
+          request.addEventListener("success", event => {
+            void ready.then(() => {
+              if (fail) {
+                const { put } = IDBObjectStore.prototype;
+                IDBObjectStore.prototype.put = function () {
+                  IDBObjectStore.prototype.put = put;
+                  throw new DOMException("Test sticker write failure", "QuotaExceededError");
+                };
+              }
+              callback(event);
+            });
+          }, { once: true });
+        },
+      });
+      return request;
+    };
+  }, fail);
+}
+
 test("SQ-15 AC-02/03: Treasure keeps legacy and interrupted stickers; keyboard Done works offline", async ({ page, context }, info) => {
   let state = explorer();
   for (const id of ["piece-01", "square-01", "rook-01", "rook-02"]) state = play(state, id);
@@ -194,25 +224,10 @@ for (const flow of ["movement Done", "notation Done", "notation Next", "journey 
       };
     });
     await close.click();
-    await expect(page.getByText(/Change not saved.*Test sticker write failure/)).toBeVisible();
+    await expect(page.getByText(/Sticker change not saved.*Test sticker write failure/)).toBeVisible();
     await expect(page.getByText(/Could not mark this sticker viewed/)).toBeVisible();
     await expect(close).toBeEnabled();
-    await page.evaluate(() => {
-      const { open } = IDBFactory.prototype;
-      IDBFactory.prototype.open = function (...args) {
-        IDBFactory.prototype.open = open;
-        const request = open.apply(this, args);
-        const ready = new Promise<void>(resolve => {
-          window.addEventListener("release-sticker-write", () => resolve(), { once: true });
-        });
-        Object.defineProperty(request, "onsuccess", {
-          set(callback: (event: Event) => void) {
-            request.addEventListener("success", event => { void ready.then(() => callback(event)); }, { once: true });
-          },
-        });
-        return request;
-      };
-    });
+    await holdStickerWrite(page);
     await close.click();
     await expect(close).toBeDisabled();
     try {
@@ -236,6 +251,7 @@ for (const flow of ["movement Done", "notation Done", "notation Next", "journey 
           await button(page, "Practice journal").click();
           await expect(page.getByRole("heading", { name: "Practice journal" })).toBeVisible();
         }
+
       }
     } finally {
       await page.evaluate(() => window.dispatchEvent(new Event("release-sticker-write")));
@@ -252,3 +268,38 @@ for (const flow of ["movement Done", "notation Done", "notation Next", "journey 
     }
   });
 }
+
+test("SQ-15 AC-03: a failed sticker acknowledgement stays visible after Journey Done saves", async ({ page }) => {
+  await open(page);
+  await page.getByTestId("continue-journey").click();
+  await button(page, "Pawn").click();
+  const close = button(page, "Close sticker");
+  await holdStickerWrite(page, true);
+  await close.click();
+  try {
+    await button(page, "Done for now").press("Enter");
+    await expect(button(page, "Pawn parcel path, Current stop, recommended next")).toBeDisabled();
+  } finally {
+    await page.evaluate(() => window.dispatchEvent(new Event("release-sticker-write")));
+  }
+  await expect(button(page, "Pawn parcel path, Current stop, recommended next")).toBeEnabled();
+  const saved = (await page.evaluate(readProgress)).profiles[0];
+  expect(saved.journey.outingProgress).toBe(0);
+  expect(celebrationsFor(saved).unviewedPrizes).toHaveLength(1);
+  await expect(page.getByRole("alert")).toContainText("Test sticker write failure");
+  await treasure(page);
+  await button(page, `Open sticker earned ${today}`).click();
+  await close.click();
+  await expect(page.getByText("In your sticker book")).toBeVisible();
+  await expect(page.getByText("Test sticker write failure", { exact: false })).toHaveCount(0);
+});
+
+test("SQ-15 AC-02: Treasure rolls over today's Stars without leaving or rewriting progress", async ({ page }) => {
+  await open(page, play(explorer(), "knight-01", { ...visit, today }));
+  await treasure(page);
+  const before = await page.evaluate(readProgress);
+  await expect(page.getByText(/10 total Lark Stars · 10 today/)).toBeVisible();
+  await page.clock.setFixedTime(new Date("2028-03-02T00:00:00Z"));
+  await expect(page.getByText(/10 total Lark Stars · 0 today/)).toBeVisible();
+  expect(await page.evaluate(readProgress)).toEqual(before);
+});

@@ -1,6 +1,6 @@
 # Lark Stars and explorer ranks
 
-Stars celebrate participation. They never buy access, measure ability, change a recommendation or expire after a break. Each explorer has a separate record. Treasure shows today's and lifetime Stars and progress to the next rank. Lessons show only newly saved awards. The child-facing presentation needs **human review before exposure**.
+Stars celebrate participation. They never buy access, measure ability, change a recommendation or expire after a break. Each explorer has a separate record. Treasure shows today's and lifetime Stars and progress to the next rank; today's count refreshes at local midnight without changing saved awards. Lessons show only newly saved awards. The child-facing presentation needs **human review before exposure**.
 
 ## What earns stars?
 
@@ -62,7 +62,7 @@ Post-upgrade attempts cannot drop recorded help on a board until its completion,
 
 [Celebrations](../src/celebrations.ts) project one predetermined sticker per recorded local day from the first qualifying child solve, helped or independent. Practice days and the best consecutive run are derived from child practice, not parent Vision or merely opening the app. Neither uses the Stars ledger or creates another award ledger.
 
-`savePrizeViewed` is a revision-checked acknowledgement of an earned sticker for one explorer. Closing an open sticker acknowledges it; leaving a lesson, opening Treasure or restoring a backup does not. A failed write leaves it available. A stale callback after reset or replacement cannot mark the new explorer's prize viewed. Backups preserve earned history and viewed markers. Older profiles without `viewedPrizeIds` fill the sticker book from dated solves with those stickers already marked viewed; an explicit empty array preserves genuinely unviewed prizes.
+`savePrizeViewed` is a revision-checked acknowledgement of an earned sticker for one explorer. Closing an open sticker acknowledges it; leaving a lesson, opening Treasure or restoring a backup does not. A failed write leaves it available and keeps the failed sticker acknowledgement visible even if the outing itself saves. A stale callback after reset or replacement cannot mark the new explorer's prize viewed. Backups preserve earned history and viewed markers. Older profiles without `viewedPrizeIds` fill the sticker book from dated solves with those stickers already marked viewed; an explicit empty array preserves genuinely unviewed prizes.
 
 ## SQ-14 acceptance evidence
 
