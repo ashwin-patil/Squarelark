@@ -29,10 +29,12 @@ test.beforeEach(async ({ page }) => {
 
 test("SQ-20 AC-03: a jump cannot be blocked; retry, remember help, then recall another board", async ({ page }) => {
   await openBoard(page, "King Rescue", "The jumping visitor");
+  await expect(page.getByTestId("pattern-arrow")).toHaveCount(0);
   await square(page, "d5").tap();
   await square(page, "e2").press("Enter");
   await square(page, "d3").press("Enter");
   await expect(page.getByText(/knight jumps/i)).toBeVisible();
+  await expect(page.getByTestId("pattern-arrow")).toHaveCount(1);
   await expect(square(page, "e2")).toHaveAccessibleName(/white bishop/);
   await page.reload();
   await openBoard(page, "King Rescue", "The jumping visitor");
@@ -80,7 +82,23 @@ test("SQ-20 AC-03: explain the king's crossing square and distinguish a legal ca
   await expect(success(page)).toBeVisible();
   await expect(square(page, "c8")).toHaveAccessibleName(/black king/);
   await expect(square(page, "d8")).toHaveAccessibleName(/black rook/);
+  await expect(square(page, "d8")).toHaveAccessibleName(/highlighted goal/);
   await expect(page.getByText(/pawn shelter/i)).toBeVisible();
+});
+
+test("SQ-20 AC-03: guided play and recognizing mate do not require reading moves", async ({ page }) => {
+  await openBoard(page, "King Rescue", "The rook's leap");
+  await expect(page.getByTestId("answer-arrow")).toHaveCount(1);
+  await button(page, "Castle king side").tap();
+  await expect(success(page)).toBeVisible();
+  await expect(square(page, "f1")).toHaveAccessibleName(/white rook/);
+  await button(page, "Continue").tap();
+  await button(page, "In the corner Explore").tap();
+  await button(page, "No escape").tap();
+  await expect(success(page)).toBeVisible();
+  await expect(page.getByText(/Checkmate. There is no safe step/)).toBeVisible();
+  await expect(square(page, "h1")).toHaveAccessibleName(/white king/);
+  expect((await page.evaluate(readProgress)).profiles[0].history.map(e => e.assistance)).toEqual(["demonstrated", "independent"]);
 });
 
 test("SQ-20 AC-03: offline replay accepts a different escape without duplicating Stars", async ({ page, context }) => {
@@ -103,4 +121,33 @@ test("SQ-20 AC-03: offline replay accepts a different escape without duplicating
   expect(after.history.map(e => e.assistance)).toEqual(["independent", "independent"]);
   expect(after.stars.awards).toEqual(before.stars.awards);
   expect(after.stars.awards.filter(a => a.subject === "defense-crossroads@1").map(a => a.reason)).toEqual(["completion", "independent"]);
+});
+
+test("SQ-20 AC-03: a failed save does not reveal the answer or award an unsaved castle", async ({ page }) => {
+  await openBoard(page, "King Rescue", "Two doorways");
+  await button(page, "Get a hint").tap();
+  await expect(button(page, "Show me")).toBeVisible();
+  const failOneWrite = () => page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function () {
+      IDBObjectStore.prototype.put = put;
+      throw new DOMException("Storage full", "QuotaExceededError");
+    };
+  });
+  await failOneWrite();
+  await button(page, "Show me").tap();
+  await expect(page.getByText(/Help did not save.*Show me/)).toBeVisible();
+  await expect(page.getByTestId("answer-arrow")).toHaveCount(0);
+  await button(page, "Show me").tap();
+  await expect(page.getByTestId("answer-arrow")).toHaveCount(1);
+  await failOneWrite();
+  await button(page, "Castle king side").tap();
+  await expect(button(page, "Retry saving this action")).toBeVisible();
+  await expect(square(page, "e8")).toHaveAccessibleName(/black king/);
+  expect((await page.evaluate(readProgress)).profiles[0].history).toHaveLength(0);
+  await button(page, "Retry saving this action").tap();
+  await expect(success(page)).toBeFocused();
+  await expect(square(page, "g8")).toHaveAccessibleName(/black king/);
+  await expect(square(page, "f8")).toHaveAccessibleName(/black rook/);
+  expect((await page.evaluate(readProgress)).profiles[0].history).toMatchObject([{ diagnostic: "solved", assistance: "demonstrated" }]);
 });

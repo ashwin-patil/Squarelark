@@ -1,0 +1,7 @@
+# Distinguish attacked squares from legal replies
+
+For full-position packs, start with [`legalPosition(fen)`](../../src/legalPosition.ts). It checks six FEN fields, the previous king's safety and the king and rook behind each declared castling right. It does not prove the entire game history. Preserve the turn and rights in the authored FEN; a king or rook back home is not proof that it never moved. For later plies use `game.move` or the legal move's `after` FEN. This entry point excludes en passant; a pack needing it must establish the preceding move as [notation](../../src/notation.ts) does.
+
+Use `chess.js` legal moves for king safety and castling. An absolutely pinned piece still attacks squares a king cannot enter. For a trade, however, test an actual legal reply: `legalCapturesOn(game, square)` returns ordinary legal captures by the side to move, not geometric defenders. Test again **after** each capture. In `defense-pin`, moving the king off the file releases a rook, creating four correct answers in addition to moving the other rook.
+
+Filter all legal moves by the stated goal. Compare the **whole** answer set with [independently enumerated fixtures](../../tests/app/defense.test.ts), not with the first move shown by a hint. A two-square input cannot distinguish promotions: this pack rejects learner positions requiring promotion choices. Do not silently extend the simplified movement or pawn-race evaluators.

@@ -56,6 +56,11 @@ describe("SQ-20 AC-01: full positions, not simplified movement", () => {
     expect(defenseResult(capture, "a8d8").outcome).toBe("wrong-answer");
     expect(defenseAnswers({ ...capture, fen: "R2r4/7k/8/8/3N4/8/8/7K w - - 0 1" })).toEqual(["a8d8"]);
   });
+
+  it("does not describe a king escaping by taking a different piece as removing the checker", () => {
+    const goal = { goal: "escape", fen: "4r2k/8/8/8/8/8/8/3bK3 w - - 0 1" } as const;
+    expect(defenseResult(goal, "e1d1")).toMatchObject({ outcome: "completed", text: expect.stringContaining("stepped") });
+  });
 });
 
 const white = "4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1";
@@ -86,6 +91,45 @@ describe("SQ-20 AC-02: castling is a legal king move, not just a clear lane", ()
     expect(castles(game.fen())).toEqual(["none"]);
     expect(() => legalPosition("4k3/8/8/8/8/8/8/4K3 w K - 0 1")).toThrow(/rights/);
     expect(() => legalPosition("4k3/8/8/8/8/8/8/3K3R w K - 0 1")).toThrow(/rights/);
+    expect(() => legalPosition("4k3/8/8/8/8/8/8/4K2R w KK - 0 1")).toThrow(/rights/);
+    expect(() => legalPosition("4k3/8/8/8/8/8/8/4K2R w K")).toThrow(/FEN/);
+  });
+});
+
+describe("SQ-20 AC-01/02: independently enumerated answers on the published boards", () => {
+  it.each([
+    ["hop", "d4b3 d4b5 d4c2 d4c6 d4e2 d4e6 d4f3 d4f5"],
+    ["leaves", "c6a6 c6b6 c6c1 c6c2 c6c4 c6c5 c6c7 c6c8 c6d6 c6e6 c6f6 c6g6 c6h6"],
+    ["helper", "a8a6 a8c8"],
+    ["pin", "a1a2 a1c1 e1d1 e1d2 e1f1 e1f2"],
+    ["shield", "a2d5"],
+    ["hunter", "a1d1 g4d1"],
+    ["step", "e8d7 e8d8 e8f7 e8f8"],
+    ["crossroads", "a8e8 c3e5 e1d1 e1d2 e1f1 e1f2"],
+    ["knight", "e1d1 e1f1 e1f2 e2f3"],
+    ["double", "e8d8 e8f7 e8f8"],
+    ["corner", "none"],
+    ["rook", "e1g1"],
+    ["doors", "e8c8 e8g8"],
+    ["crowded", "e1g1"],
+    ["start", "none"],
+    ["cross", "none"],
+    ["land", "none"],
+    ["return", "none"],
+  ])("%s accepts every answer and no others", (id, expected) => {
+    const board = defenseMissions.find(m => m.id === `defense-${id}`)!;
+    expect(defenseAnswers(board).sort()).toEqual(expected.split(" "));
+  });
+
+  it.each([
+    ["crowded", "e1c1", /between/],
+    ["start", "e8g8", /out of check/],
+    ["cross", "e1g1", /cross f1/],
+    ["land", "e8c8", /land on c8/],
+    ["return", "e1g1", /lost the right/],
+  ] as const)("explains the actual obstacle on %s", (id, code, reason) => {
+    const board = defenseMissions.find(m => m.id === `defense-${id}`)!;
+    expect(defenseResult(board, code)).toMatchObject({ outcome: "illegal-move", text: expect.stringMatching(reason) });
   });
 });
 
@@ -102,6 +146,7 @@ describe("SQ-20 AC-03: open practice and recall", () => {
     expect(profile.journey).toEqual(state.profiles[0].journey);
     expect(profile.badges).toEqual([]);
     expect(() => play(state, id, undefined, { outcome: "progress" })).toThrow(/diagnostic/);
+    expect(play(state, "defense-rook").profiles[0].history[0].assistance).toBe("demonstrated");
   });
 
   it("registers two-color boards with distinct practice goals outside both routes and Daily pools", () => {

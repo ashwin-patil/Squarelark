@@ -92,8 +92,8 @@
   },
   {
     "kind": "defense", "id": "defense-crowded", "goal": "castle", "guided": false,
-    "title": "A crowded path", "fen": "4k3/8/8/8/8/8/8/RN2K3 w Q - 0 1",
-    "introduction": "The king and rook have not moved. Look all the way to the corner.",
+    "title": "A crowded path", "fen": "4k3/8/8/8/8/8/8/RN2K2R w KQ - 0 1",
+    "introduction": "The king and both rooks have stayed home. Look all the way to each corner.",
     "instruction": "Castle if allowed, or choose Cannot castle.",
     "hint": "Even the square beside the rook must be empty."
   },

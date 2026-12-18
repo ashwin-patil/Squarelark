@@ -74,6 +74,8 @@ Notation adds 44 authored `notation` activities, with a pinned `chess.js` depend
 
 The additive v3 `notationStage` preference defaults to `basics` for older saves/backups. Existing completion records derive section/stage continuation; no transient in-puzzle state is saved. `notation-<topic>` practice cannot earn existing badges or enter the original Daily pool. Guided content always records demonstrated work; explicit help is saved before reveal, and pending attempt retries retain event IDs. Record tasks save completion only after both the board move and metadata answer succeed.
 
+The [defense pack](CONTENT_AND_RULES.md#defense-and-king-safety-sq-20) uses [legalPosition](../src/legalPosition.ts) for authored full FENs and [defense](../src/defense.ts) for goal-specific legal move sets. Its [player](../src/components/DefensePlayer.tsx) shares Board input and the saved help, attempt and reward callbacks. It uses the original position until a successful move is saved, then displays the rules library's resulting position (including both castling pieces). No new storage fields or opponent are needed.
+
 ## 4. Offline and update lifecycle
 
 ![Offline lifecycle: build and version app files, precache and confirm readiness, then play offline. A new worker waits until all old windows close before activating; learning records are retained. Credit: GitHub @ashwin-patil.](images/offline-flow.svg)

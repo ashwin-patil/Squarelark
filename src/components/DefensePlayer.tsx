@@ -2,7 +2,7 @@ import { Chess } from "chess.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { defenseAnswers, defenseResult, type DefenseMission } from "../defense";
 import { lessons } from "../engine";
-import { legalPosition } from "../legalPosition";
+import { legalPosition, opposite } from "../legalPosition";
 import { notationPosition } from "../notation";
 import { Board } from "./board/Board";
 import { LessonAction, LessonCompanion, LessonFeedback, LessonPrompt, LessonSaveRetry, LessonSuccess } from "./ChildLesson";
@@ -31,8 +31,14 @@ export default function DefensePlayer({ mission, trail, backLabel, initialHelp =
   const locked = saving || !!pending || done;
   const move = done ? feedback.move : undefined;
   const position = useMemo(() => notationPosition(move ? new Chess(move.after) : start), [move, start]);
+  const focus = mission.target ?? king;
+  const marked = move ? [move.to] : [focus];
+  if (move?.isKingsideCastle()) marked.push(`f${side === "white" ? "1" : "8"}`);
+  if (move?.isQueensideCastle()) marked.push(`d${side === "white" ? "1" : "8"}`);
+  const threats = !done && help === "hinted" ? start.attackers(focus, opposite(start.turn())).map(from => [from, focus]) : [];
   const example = useMemo(() => !done && help === "demonstrated" ? defenseAnswers(mission)[0] : undefined, [done, help, mission]);
   const noMove = mission.goal === "castle" ? "Cannot castle" : "No escape";
+  const helpLabel = help === "independent" ? "Get a hint" : "Show me";
   const cue = example ? `Try together: ${example === "none" ? noMove : `${example.slice(0, 2)} to ${example.slice(2)}`}.`
     : !done && help === "hinted" ? mission.hint : undefined;
   const awards = accepted?.awards ?? null;
@@ -97,11 +103,11 @@ export default function DefensePlayer({ mission, trail, backLabel, initialHelp =
       <div className="play play-stage">
         <Board mission={mission} position={position} orientation={side} done={locked} onSquare={choose}
           selectionPuzzle={false} selected={selected ? [selected] : []}
-          marked={move ? [move.to] : [mission.target ?? king]}
+          marked={marked} patterns={threats}
           answerPaths={example && example !== "none" ? [[example.slice(0, 2), example.slice(2)]] : []}
           dragging={{ pieceAt, canDrag: square => !locked && pieceAt(square)?.color === side,
             onSelectStart: setSelected, onDrop: (from, to) => { if (pieceAt(to)?.color !== side) answer(from + to); } }} />
-        <p className="play-note" id="board-help">Tap a piece and its new square, or drag. Use arrow keys and Enter to play.</p>
+        <p className="board-help" id="board-help">Tap a piece and its new square, or drag. Use arrow keys and Enter to play.</p>
       </div>
       <aside className="coach-panel paper">
         <LessonCompanion mood={done ? "celebrate" : feedback ? "error" : "calm"} />
@@ -115,13 +121,13 @@ export default function DefensePlayer({ mission, trail, backLabel, initialHelp =
             </>}
             <button className="secondary" disabled={locked} onClick={() => answer("none")}>{noMove}</button>
           </div>}
-          <LessonFeedback message={feedback && { text: feedback.text, retry: true } || null}>
+          <LessonFeedback message={feedback ? { text: feedback.text, retry: true } : null}>
             {cue && <p className="hint-message">{cue}</p>}
           </LessonFeedback>
           {help !== "demonstrated" && <div className="actions-row lesson-controls">
-            <button className="secondary" disabled={locked} onClick={() => void askHelp()}><Icon name="spark" size={17} /> {help === "independent" ? "Get a hint" : "Show me"}</button>
+            <button className="secondary" disabled={locked} onClick={() => void askHelp()}><Icon name="spark" size={17} /> {helpLabel}</button>
           </div>}
-          {helpFailed && <p role="alert">Help did not save. Use Get a hint to try again.</p>}
+          {helpFailed && <p role="alert">Help did not save. Use {helpLabel} to try again.</p>}
           {pending && <LessonSaveRetry onRetry={() => void submit(pending)} />}
           <p className="play-note">{lessons.defense}</p>
         </>}

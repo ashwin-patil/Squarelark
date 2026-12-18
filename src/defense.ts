@@ -19,8 +19,7 @@ function threat(game: Chess, target: Square) {
   reply.setTurn(opposite(game.turn()));
   const captures = legalCapturesOn(reply, target);
   if (captures.length !== 1) throw new Error(`Expected one legal attack on ${target}.`);
-  const [capture] = captures;
-  return capture;
+  return captures[0];
 }
 
 function protects(board: Board, move: Move, attacker: Move) {
@@ -42,17 +41,19 @@ function protects(board: Board, move: Move, attacker: Move) {
 }
 
 function solutions(board: Board, game: Chess, moves: Move[]) {
-  if (board.goal === "escape") return moves;
-  if (board.goal === "castle") return moves.filter(move => move.isKingsideCastle() || move.isQueensideCastle());
+  if (board.goal === "escape") return game.isCheckmate() ? ["none"] : moves.map(move => move.lan);
+  if (board.goal === "castle") {
+    const castles = moves.filter(move => move.isKingsideCastle() || move.isQueensideCastle());
+    return castles.length ? castles.map(move => move.lan) : ["none"];
+  }
   if (!board.target) throw new Error("Missing defense target.");
   const attacker = threat(game, board.target);
-  return moves.filter(move => protects(board, move, attacker));
+  return moves.filter(move => protects(board, move, attacker)).map(move => move.lan);
 }
 
 export function defenseAnswers(board: Board) {
   const game = legalPosition(board.fen);
-  const answers = solutions(board, game, game.moves({ verbose: true })).map(move => move.lan);
-  return !answers.length && (board.goal === "castle" || game.isCheckmate()) ? ["none"] : answers;
+  return solutions(board, game, game.moves({ verbose: true }));
 }
 
 function castleObstacle(game: Chess, wing: "k" | "q") {
@@ -77,7 +78,7 @@ function illegalCue(game: Chess, code: string) {
   if (/^e([18])[cg]\1$/.test(code) && code.startsWith(king)) return castleObstacle(game, code[2] === "g" ? "k" : "q");
   const checks = game.attackers(king, enemy);
   if (checks.length > 1) return "Two checks at once! Only a king move can escape both.";
-  if (code.startsWith(king)) return "A king takes one step and must stay off attacked squares, even beside the other king.";
+  if (code.startsWith(king)) return "A king takes one step and must stay off attacked squares. Keep the two kings apart.";
   if (checks.length && game.get(checks[0])?.type === "n") return "A knight jumps over a block. Take the knight or move the king to safety.";
   if (checks.length) return "Your king is still in check. Guarding it is not enough. Move, take the checker or block its line.";
   return "Check the piece's path. It cannot leave your king in check.";
@@ -95,17 +96,25 @@ const retry = {
 function success(board: Board, game: Chess, move?: Move) {
   if (!move) {
     if (board.goal === "escape") return "Checkmate. There is no safe step, capture or block. The king stays on the board.";
-    return [...new Set([castleObstacle(game, "k"), castleObstacle(game, "q")])].join(" ");
+    const reasons = (["k", "q"] as const).filter(wing => {
+      const corner = game.get(`${wing === "k" ? "h" : "a"}${game.turn() === "w" ? "1" : "8"}`);
+      return corner?.type === "r" && corner.color === game.turn();
+    }).map(wing => castleObstacle(game, wing));
+    return reasons.length ? [...new Set(reasons)].join(" ") : "There is no friendly rook in either corner.";
   }
   switch (board.goal) {
     case "castle": return "The king moved two squares and the rook hopped beside it. Legal does not always mean best. Look for pawn shelter and imagine the next attack.";
-    case "escape": return move.isCapture() ? "You took the checker and ended check!" : move.piece === "k"
-      ? "Your king stepped out of every attack!" : "Your helper stopped the line. Check is over!";
+    case "escape": {
+      const [king] = game.findPiece({ type: "k", color: game.turn() });
+      if (game.attackers(king, opposite(game.turn())).includes(move.to)) return "You took the checker and ended check!";
+      return move.piece === "k" ? "Your king stepped out of every attack!" : "Your helper stopped the line. Check is over!";
+    }
     case "retreat": return `Nothing can take your piece on ${move.to} next turn.`;
     case "capture": return "You took the attacker. No one can take your piece right back.";
     case "block": return "The line is blocked. Now look: can they take the helper instead?";
     case "guard": {
-      const [reply] = legalCapturesOn(new Chess(move.after), board.target!);
+      if (!board.target) throw new Error("Missing defense target.");
+      const [reply] = legalCapturesOn(new Chess(move.after), board.target);
       const [answer] = legalCapturesOn(new Chess(reply.after), reply.to);
       return `If ${reply.from} takes on ${reply.to}, your helper on ${answer.from} can take back. A trade still costs a piece.`;
     }
@@ -117,8 +126,7 @@ export function defenseResult(board: Board, code: string) {
   const moves = game.moves({ verbose: true });
   const move = moves.find(candidate => candidate.lan === code);
   if (!move && code !== "none") return { outcome: "illegal-move", text: illegalCue(game, code) } as const;
-  const valid = solutions(board, game, moves);
-  if (move ? valid.includes(move) : !valid.length && (board.goal === "castle" || game.isCheckmate())) {
+  if (solutions(board, game, moves).includes(code)) {
     return { outcome: "completed", text: success(board, game, move), move } as const;
   }
   return { outcome: "wrong-answer", text: retry[board.goal] } as const;
