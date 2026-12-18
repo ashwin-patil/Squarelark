@@ -2,9 +2,11 @@ import { Chess, type Move } from "chess.js";
 import { describe, expect, it } from "vitest";
 import authored from "../../content/mixed-tactics.json";
 import { mixedAnswers, mixedResult, mixedSchema, validateMixedPack } from "../../src/mixedTactics";
-import { catalog } from "../../src/engine";
+import { catalog, dailyCatalog, worldDefinitionFor } from "../../src/engine";
 import { curriculum } from "../../src/curriculumMap";
-import { dailyPuzzleSetFor } from "../../src/dailyPuzzles";
+import { dailyPuzzleCatalog, dailyPuzzleSetFor } from "../../src/dailyPuzzles";
+import { exportBackup, importBackup, retainHelp } from "../../src/learning";
+import { planPractice } from "../../src/practice";
 import { recallFor } from "../../src/recall";
 import { explorer, play, returning } from "../fixtures/recall";
 
@@ -102,9 +104,52 @@ describe("SQ-21 AC-01: independent tactical fixtures", () => {
       ? !new Chess(move.after).moves({ verbose: true }).some(isMate) : isMate(move));
     expect(mixedAnswers(b).sort()).toEqual(expected.map(move => move.lan).sort());
   });
+
+  it.each(["moss", "stream"])("%s: every legal try has a concrete refutation", id => {
+    const values = { p: 1, n: 3, b: 3, r: 5, q: 9, k: Infinity };
+    const value = (move: Move) => move.captured ? values[move.captured] : 0;
+    const refutations: Record<string, string> = { d5c7: "b8c7", d5b6: "a8a7", f7h7: "h1g2", f7f3: "e2f3", f7f5: "f3c6" };
+    for (const move of new Chess(board(id).fen).moves({ verbose: true })) {
+      const game = new Chess(move.after);
+      const reply = game.move(refutations[move.lan] ?? (id === "moss" ? "e8f8" : "f3h5"));
+      const cost = value(reply) - value(move);
+      expect(cost).toBeGreaterThanOrEqual(0);
+      for (const follow of game.moves({ verbose: true }).filter(m => value(m) > cost)) {
+        const responses = new Chess(follow.after).moves({ verbose: true });
+        expect(responses.some(m => cost + value(m) >= value(follow)), `${move.lan} ${reply.lan} ${follow.lan}`).toBe(true);
+      }
+    }
+  });
 });
 
 describe("SQ-21: recognizing a relationship is not solving a new board", () => {
+  it("reserves Daily for Mountain play and always has a non-guided review in the right concept", () => {
+    for (const b of boards) {
+      expect(worldDefinitionFor(b).id).toBe(b.stage === "move" ? "tactics" : "patterns");
+      expect(dailyCatalog).not.toContainEqual(b);
+      expect(dailyPuzzleCatalog.some(m => m.id === b.id)).toBe(b.stage === "move");
+      const ref = curriculum.lookup({ activityId: b.id, contentVersion: 1 });
+      expect(ref).toMatchObject({ conceptId: `mixed.${b.topic}`, side: b.fen.includes(" w ") ? "white" : "black" });
+      if (b.stage !== "guide") continue;
+      const guided = play(explorer(), b.id);
+      const [review] = recallFor(guided.profiles[0], returning).queue;
+      expect(curriculum.lookup(review)).toMatchObject({ format: "mixed-match", conceptId: ref.conceptId, variant: { kind: "example" } });
+      expect(planPractice(guided.profiles[0], returning, "quick").activityIds).not.toContain("climb-brook");
+    }
+  });
+
+  it("keeps help after backup restore and never reclassifies an attempted board as unfamiliar", () => {
+    const matched = play(explorer(), "climb-pair");
+    const pending = retainHelp(matched, matched.activeId!, "climb-brook", "hinted");
+    const restored = importBackup(exportBackup(pending), pending.revision);
+    expect(dailyPuzzleSetFor(restored.profiles[0], {}, returning.today).steps[2].activityId).not.toBe("climb-brook");
+    const helped = play(restored, "climb-brook");
+    expect(helped.profiles[0].history.at(-1)?.assistance).toBe("hinted");
+    const repeated = play(helped, "climb-brook", returning);
+    const track = recallFor(repeated.profiles[0], returning).concepts[0];
+    expect(track.evidence.transfer).toBeUndefined();
+    expect(repeated.profiles[0].badges).toEqual([]);
+  });
   it("offers an unfamiliar move only after independent recognition, never after a demonstration", () => {
     expect(catalog.find(m => m.id === "climb-brook")).toMatchObject({ kind: "mixed" });
     const guided = play(explorer(), "climb-two");
