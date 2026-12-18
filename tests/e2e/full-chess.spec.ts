@@ -255,6 +255,32 @@ test("SQ-27 AC-03: leaving during a pending reply cancels the job and discards l
   await expect(yourTurn(page)).toBeVisible();
 });
 
+test("SQ-27 AC-03: a reply batched with Done does not count an unseen opening tip", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.Worker = class extends Worker {
+      postMessage({ turn }: { turn: object }) {
+        document.body.dataset.search = "held";
+        window.addEventListener("answer-and-stop", () => {
+          this.dispatchEvent(new MessageEvent("message", { data: { ...turn, code: "d2d4" } }));
+          Array.from(document.querySelectorAll("button")).find(b => b.textContent === "Done")!.click();
+        }, { once: true });
+      }
+    };
+  });
+  await open(page);
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 1000));
+  await start(page, 8, "Black");
+  await expect(page.locator("body")).toHaveAttribute("data-search", "held");
+  await page.evaluate(() => window.dispatchEvent(new Event("answer-and-stop")));
+  await expect(square(page, "d4")).toHaveAccessibleName(/white pawn.*last move to/);
+  await expect(page.getByText("Guided game. No tip shown yet.")).toBeVisible();
+  await button(page, "Keep playing").tap();
+  await expect(page.getByText(/Watch the center/)).toBeVisible();
+  await button(page, "Done").tap();
+  await expect(page.getByText("Guidance used.")).toBeVisible();
+});
+
 test("SQ-27 AC-03: desktop drag, duplicate ready cannot extend a stalled search", async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 900 });
   await page.addInitScript(() => {

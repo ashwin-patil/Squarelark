@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useReducer, useRef, useState, type Dispatch, type Ref } from "react";
+import { useCallback, useEffect, useImperativeHandle, useReducer, useRef, useState, type Dispatch, type Ref } from "react";
 import { act, canPlay, coaching, opponentTurn, startGame, type Action, type Match, type Setup, type Stage, type Turn } from "../fullChess";
 import { orientations } from "../game";
 import { searchBudget } from "../localOpponent";
@@ -108,6 +108,11 @@ function useOpponent(match: Match, dispatch: Dispatch<Action>) {
 
 function Game({ setup, onLeave, exitGuard, replay }: Omit<Props, "stage"> & { setup: Setup; replay: () => void }) {
   const [match, dispatch] = useReducer(act, setup, startGame);
+  const [tipShown, setTipShown] = useState(false);
+  // A reply and Done can land in one render without ever mounting the opening tip.
+  const recordTip = useCallback((node: HTMLParagraphElement | null) => {
+    if (node) setTipShown(true);
+  }, []);
   const [selected, setSelected] = useState<string>();
   const [message, setMessage] = useState("");
   const [speech, setSpeech] = useState(0);
@@ -120,7 +125,7 @@ function Game({ setup, onLeave, exitGuard, replay }: Omit<Props, "stage"> & { se
   const locked = !canPlay(match) || !!promotion || position.turn !== side;
   const opponent = opponents[match.level];
   const { text, example } = coaching(match);
-  const summary = stage === 8 && side === "black" && !last ? "Guided game. No tip shown yet." :
+  const summary = stage === 8 && !tipShown ? "Guided game. No tip shown yet." :
     match.assisted ? "Guidance used." : "No guidance used.";
   const status = result ? "" : `${titleCase(position.turn)} to move. ${match.check ? "Check! " : ""}${
     !canPlay(match) ? "" : position.turn === side ? "Your turn." : `${opponent.name} is thinking.`}`;
@@ -224,7 +229,7 @@ function Game({ setup, onLeave, exitGuard, replay }: Omit<Props, "stage"> & { se
         </> : <>
           <div className={styles.buddy}><Avatar animal={opponent.animal} />
             <strong>You: {titleCase(side)} · {opponent.name}: {side === "white" ? "Black" : "White"}</strong></div>
-          {text && <p role="status">{text}</p>}
+          {text && <p role="status" ref={stage === 8 ? recordTip : undefined}>{text}</p>}
           <div className="actions-row">
             {stage === 10 ? <button className="secondary" disabled={locked} onClick={() => dispatch({ type: "switch" })}>Switch to help</button>
               : <>
