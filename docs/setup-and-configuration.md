@@ -68,6 +68,78 @@ Unsafe absolute paths, parent traversal, unsupported wildcards, and contradictor
 
 PR Policy reads the schema, validator, evaluator, and configuration from the exact trusted base revision. The application-surface repair merged into `main` through [PR #9](https://github.com/ashwin-patil/Squarelark/pull/9) at `9a1067ccb168eb69fa6ca03c8e85ec09684b1bbb`; the MVP branch integrates that contract while retaining all five application commands. A fresh synchronization/edit event must evaluate this repaired base (or a descendant). Rerunning an old failed run does not update its event's base SHA. Confirm the checkout SHA and both metadata evaluations in the new hosted log rather than inferring success from a local simulation or the merge alone. Never bypass this boundary by executing PR-head content in policy.
 
+## PR Policy startup on public repositories
+
+**Recovery is pending administrator action and fresh hosted evidence.** The
+[example request](pr-policy.example.json) is documentation, not installed configuration.
+Neither committing it nor running Verify changes GitHub settings. `active` describes
+what a separately authorized administrator would create.
+
+### Diagnose and review before granting an exception
+
+1. Open the PR Policy run summary and read **Annotations**. For example,
+   [run 50232307283](https://github.com/ashwin-patil/Squarelark/actions/runs/50232307283)
+   says "GitHub restricts `pull_request_target` on public repositories by default."
+   Confirm `startup_failure` with zero jobs. No metadata evaluation ran. For a
+   different annotation or a failed job, diagnose that failure instead.
+2. In the target repository, inspect **Settings → Actions → Policies** and **Policy insights**.
+   Save the before-state, including all pages of
+   `GET /repos/{owner}/{repo}/actions/policies?has_parents=true`
+   (`X-GitHub-Api-Version: 2026-03-10`). Record policy IDs, sources, enforcement,
+   workflow conditions and rules, including inherited restrictions. An empty list
+   does not disable the [public default](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target).
+   Check required checks and review rules separately. Stop for missing visibility,
+   overlapping policies or conflicts; involve the owning administrator rather than
+   overriding existing protections.
+3. Review [PR Policy](../.github/workflows/pr-policy.yml) **on the trusted default branch**
+   and its referenced scripts, config and dependencies at the intended base SHA.
+   `pull_request_target` takes the workflow from the default branch. `pull_request`
+   would let the PR's merge commit change the workflow itself, even with a base
+   checkout step. Confirm the default-branch job guard, full-SHA action pins,
+   read-only contents/issues/pull-requests, no secrets or persisted credentials,
+   and only the event's exact `pull_request.base.sha` checkout. Install only pinned
+   base dependencies; treat issue and PR metadata as data. Never run PR code or
+   consume PR artifacts here. Re-review any change to this trusted path.
+
+### Apply only with separate administrator approval
+
+Review the [repository create schema](https://docs.github.com/en/rest/actions/policies#create-a-repository-actions-policy)
+and [event policy guidance](https://docs.github.com/en/actions/how-tos/administer/control-workflow-execution).
+After explicit authorization for this repository and the reviewed payload, the
+administrator can submit the example as JSON to
+`POST /repos/{owner}/{repo}/actions/policies` using the version above. Expect
+`201 Created`; record the returned repository policy ID and approved change.
+Do not retry an uncertain write without first checking the list.
+
+Read back `GET /repos/{owner}/{repo}/actions/policies/{policy_id}` and repeat the
+inherited inventory. Verify the repository source, active enforcement and exactly
+one `conditions.workflow_path.include` entry (`.github/workflows/pr-policy.yml`),
+empty `exclude`, and only `restrict_action_events` with `allowed_events` equal to
+`["pull_request_target"]`. Confirm no change to Verify, other workflows, actor
+restrictions or merge protections. Omission, `~ALL`, globs and empty includes
+can widen scope. If the host cannot enforce this exact scope, **stop and escalate**;
+do not substitute a repository-wide rule. Roll back any unexpected grant.
+
+### Verify delivery or roll back
+
+On a PR targeting the default branch, trigger a **fresh** `opened`, `reopened`,
+`synchronize`, `edited` or `ready_for_review` event (for example, edit the PR
+description). A rerun reuses the old event. Record the PR, event, policy ID,
+head and base SHAs and run links on the PR. Match the event to the live PR and
+confirm the genuine `pr-policy.yml` / `PR Policy` job started, checked out that
+base and passed **Evaluate trusted-base metadata and file declarations** and
+**Enforce stable snapshot policy** with the expected file and criterion counts.
+Check the intervening live snapshot comparison and the separate **Verify** result
+for the current revision. A skipped or absent job is not success. Until confirmed,
+keep recovery pending and merge blocked.
+
+For rollback, confirm the saved ID still identifies the newly created, unchanged
+repository policy. If it has drifted, stop and involve its owner. With rollback
+authority, delete **only that ID** via `DELETE /repos/{owner}/{repo}/actions/policies/{policy_id}`.
+Compare the full inventory and merge protections to the before-state, check
+Policy insights and document the result. The default block may return; leave
+both checks required and report the unresolved startup failure.
+
 ## Dependencies and extension points
 
 The governance checks use Python's standard library, `unittest`, and the PyYAML version pinned in `requirements-governance.txt`. Both Verify and PR Policy install these requirements after Python setup. PR Policy needs PyYAML because its evaluator imports configuration validation from `scripts/verify.py`.
