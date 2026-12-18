@@ -96,11 +96,12 @@ test("SQ-25 AC-01/03: caregiver can inspect a recommendation, decline it or paus
   await open(page);
   // A thicket of paths links to the assisted example, Among tall pines to an independent one.
   await expect(button(page, "Try Among tall pines")).toBeEnabled();
-  await button(page, "Not now").tap();
+  await button(page, "Not now").press("Enter");
   await expect(button(page, "Try Among tall pines")).toHaveCount(0);
+  await expect.soft(button(page, "Warm-ups")).toBeFocused();
   await expect(button(page, "Warm-ups")).toHaveAttribute("aria-pressed", "true");
-  await button(page, "See guided patterns").tap();
-  await expect(page.getByRole("heading", { name: "Pattern Academy" })).toBeVisible();
+  await button(page, "See guided patterns").press("Enter");
+  await expect(page.getByRole("heading", { name: "Pattern Academy" })).toBeFocused();
   await settings(page);
   await button(page, "Pause play").tap();
   await expect(page.getByText("Play paused.", { exact: true })).toBeVisible();
@@ -121,3 +122,62 @@ test("SQ-25 AC-01/03: caregiver can inspect a recommendation, decline it or paus
   expect(scout.history).toEqual(state.profiles[0].history);
   expect(fern.completed).toEqual({ "masters-04": "independent" });
 });
+
+for (const change of ["nickname", "help", "finish"] as const) {
+  test(`AC-03: read latest after a second tab changes ${change} during a line`, async ({ page, context }) => {
+    await page.goto("/");
+    await page.getByRole("textbox").fill("Fern");
+    await page.getByTestId("create-profile").tap();
+    await open(page);
+    await button(page, "Stretch puzzles").tap();
+    await button(page, "Twin beacons Explore").tap();
+    await square(page, "a1").tap();
+    await square(page, "a8").tap();
+    await button(page, "Show reply").tap();
+    const other = await context.newPage();
+    await other.goto("/");
+    if (change === "nickname") {
+      await settings(other);
+      await other.getByLabel("Nickname", { exact: true }).fill("Moss");
+      await button(other, "Save explorer details").tap();
+      await expect(button(other, "Switch profile: Moss")).toBeVisible();
+    } else {
+      await open(other);
+      await button(other, "Resume Twin beacons").tap();
+      if (change === "help") {
+        await button(other, "Get a hint").tap();
+        await expect(button(other, "Show me")).toBeVisible();
+      } else {
+        await square(other, "a8").tap();
+        await square(other, "e8").tap();
+        await expect(button(other, "Continue")).toBeVisible();
+      }
+    }
+    const latest = await other.evaluate(readProgress);
+    await square(page, "e1").tap();
+    const attemptId = await page.evaluate(() => {
+      const id = "ef890311-2d95-4916-9ac5-8d56f8751286";
+      const randomUUID = crypto.randomUUID.bind(crypto);
+      crypto.randomUUID = (): typeof id => { crypto.randomUUID = randomUUID; return id; };
+      return id;
+    });
+    await square(page, "e8").tap();
+    await expect(page.getByText(/Change not saved\. Another tab/)).toBeVisible();
+    await expect(button(page, "Retry saving this action")).toBeVisible();
+    await button(page, "Read latest saved progress").tap();
+    if (change !== "nickname") {
+      await expect(page.getByRole("heading", { name: "Your next stop" })).toBeVisible();
+      await expect(button(page, "Retry saving this action")).toHaveCount(0);
+      expect(await page.evaluate(readProgress)).toEqual(latest);
+      return;
+    }
+    await expect(button(page, "Switch profile: Moss")).toBeVisible();
+    await button(page, "Retry saving this action").tap();
+    await expect(page.getByRole("heading", { name: "Puzzle solved!" })).toBeFocused();
+    const [profile] = (await page.evaluate(readProgress)).profiles;
+    expect(profile.name).toBe("Moss");
+    expect(profile.history.map(e => e.mastersMove)).toEqual(["a1a8", "e1e8"]);
+    expect(profile.history[1].id).toBe(attemptId);
+    expect(profile.stars.awards.filter(a => a.reason === "completion")).toHaveLength(1);
+  });
+}

@@ -18,7 +18,7 @@ These [30 original positions](../content/masters.json) use bundled chess.js and 
 
 **Show reply** illustrates the other side's legal response. Only the learner's moves enter the journal. The first correct move in a line saves progress, not completion. **Pause puzzle** or leave; after reload choose the same explorer and **Resume** in Puzzle Masters to see the reply and play the second move. Help carries through both moves. A miss saves coaching before revealing the clue. A failed write can be retried without a second award. Normal completion, independent and first-world challenge award rules apply; assisted completion can earn participation and challenge stars but not independent credit.
 
-The new `mastersMove` field is required only for these v7 events. Old saves need no new history. Keep a [pre-update backup](CONTENT_AND_RULES.md#backup-safety): an older build cannot read these activities. Use a permanent local profile and wait for offline readiness before disconnecting; temporary play cannot survive reload.
+The new `mastersMove` field is required only for these v7 events. Old saves need no new history. Keep a [pre-update backup](CONTENT_AND_RULES.md#backup-safety): an older build cannot read these activities. Use a permanent local profile and wait for offline readiness before disconnecting; temporary play cannot survive reload. After an unrelated edit in another tab, choose **Read latest saved progress** and retry the same move. A changed explorer, reset, pause, different Practice turn, new attempt on this board or changed help closes the stale lesson instead.
 
 ## Why suggest a stretch puzzle?
 

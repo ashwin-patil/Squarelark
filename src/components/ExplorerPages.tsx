@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { endgameConcept } from "../endgame";
 import { advancedAdvice } from "../advanced";
 import { mastersStart, mastersTopic } from "../masters";
@@ -42,6 +42,15 @@ export function Worlds({ profile, world, onWorld, onStart, onVision, onNotation,
 }) {
   const [stretch, setStretch] = useState(false);
   const [declined, setDeclined] = useState(false);
+  const warmUps = useRef<HTMLButtonElement>(null);
+  const worldHeading = useRef<HTMLHeadingElement>(null);
+  const focusGuided = useRef(false);
+  useEffect(() => {
+    if (focusGuided.current) {
+      worldHeading.current?.focus();
+      focusGuided.current = false;
+    }
+  }, [world]);
   const selectedWorld = worldDefinitions.find(definition => definition.name === world);
   if (!selectedWorld) throw new Error(`Unknown world: ${world}`);
   const missions = selectedWorld.activities;
@@ -73,7 +82,7 @@ export function Worlds({ profile, world, onWorld, onStart, onVision, onNotation,
       <span className="world-emblem"><PieceArt piece={definition.art} /></span><span className="world-card-copy"><small>{definition.level}</small><strong>{definition.name}</strong></span>
       {world === definition.name && <Icon name="check" size={16} />}</button>)}</div>
     <section className="paper section-gap" aria-label={`Activities in ${world}`}><p className="eyebrow"><Icon name="flag" size={16} /> {selectedWorld.level}</p>
-      <h2>{selectedWorld.name}</h2>
+      <h2 ref={worldHeading} tabIndex={-1}>{selectedWorld.name}</h2>
       {selectedWorld.id === "vision" && <>
         <div className="atlas-section"><h3>Vision practice</h3><p className="lede">Put those board clues together. Play a short round from either side.</p>
           <div className="actions-row"><button className="secondary" onClick={onVision}>Open Vision practice <Icon name="arrow" size={16} /></button></div>
@@ -90,13 +99,17 @@ export function Worlds({ profile, world, onWorld, onStart, onVision, onNotation,
             <p>You tried an idea on a new board. Try a stretch puzzle: {suggestion.title}.</p>
             <div className="actions-row">
               <button className="primary" disabled={profile.settings.paused} onClick={() => onStart(suggestion)}>Try {suggestion.title}</button>
-              <button className="secondary" onClick={() => { setDeclined(true); setStretch(false); }}>Not now</button>
+              <button className="secondary" onClick={() => {
+                setDeclined(true); setStretch(false); warmUps.current?.focus();
+              }}>Not now</button>
             </div>
           </> : <p>Try a warm-up or pick a bigger puzzle whenever you like.</p>}
           <div role="group" aria-label="Puzzle difficulty" className="actions-row">
-            <button className={stretch ? "secondary" : "primary"} aria-pressed={!stretch} onClick={() => setStretch(false)}>Warm-ups</button>
+            <button ref={warmUps} className={stretch ? "secondary" : "primary"} aria-pressed={!stretch} onClick={() => setStretch(false)}>Warm-ups</button>
             <button className={stretch ? "primary" : "secondary"} aria-pressed={stretch} onClick={() => setStretch(true)}>Stretch puzzles</button>
-            <button className="secondary" onClick={() => onWorld("Pattern Academy")}>See guided patterns</button>
+            <button className="secondary" onClick={() => {
+              focusGuided.current = true; onWorld("Pattern Academy");
+            }}>See guided patterns</button>
             <button className="secondary" onClick={onAdventure}>Back to Adventure</button>
           </div>
           <h4>{stretch ? "Stretch puzzles" : "Warm-ups"}</h4>

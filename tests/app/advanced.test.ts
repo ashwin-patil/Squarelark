@@ -45,6 +45,17 @@ it("AC-01: repetitions, old unknowns, guided Strategy and previously seen transf
   expect(replay).toEqual(before);
 });
 
+it("AC-01: a future repeat cannot replace a recent source before transfer is evaluated", () => {
+  const source = solve(explorer(), warm[0]);
+  const future = solve(source, warm[0], { today: "2028-03-01", sessionId: "ahead" });
+  const helped = play(future, warm[1], visit, { assistance: "hinted", mastersMove: moves[1] });
+  const profile = solve(solve(solve(helped, warm[2]), warm[3]), warm[4], returning).profiles[0];
+  const result = advice(profile);
+  expect(result).toMatchObject({ ready: true, successes: 4, days: 2 });
+  expect(result.rows.filter(row => row.source).map(row => [row.event.activityId, row.source?.id]))
+    .toEqual([[warm[4], "turn-0"], [warm[2], "turn-0"]]);
+});
+
 it("AC-01: correction after coaching cannot create transfer; old source dates fall out of the window", () => {
   const source = solve(explorer(), warm[0]);
   const miss = play(source, warm[2], visit, { outcome: "wrong-answer", mastersMove: "g1h1" });

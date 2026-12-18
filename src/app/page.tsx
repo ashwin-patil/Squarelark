@@ -52,6 +52,13 @@ const practiceDestinations = [
 ] as const;
 const activeLearner = (s: LearningState | null) => s?.profiles.find(p => p.id === s.activeId);
 
+function mastersTurnChanged(previous: Learner, latest: Learner, activityId: string) {
+  // A finish and replay can return to the same position but belong to a different attempt.
+  const lastAttempt = (p: Learner) => p.history.findLast(e => e.activityId === activityId)?.id;
+  return latest.journey.resetId !== previous.journey.resetId || lastAttempt(latest) !== lastAttempt(previous) ||
+    (latest.pendingHelp[activityId] ?? "independent") !== (previous.pendingHelp[activityId] ?? "independent");
+}
+
 export default function Home() {
   const [state, setState] = useState<LearningState | null>(null);
   const current = useRef<LearningState | null>(null);
@@ -174,7 +181,7 @@ export default function Home() {
       current.current = saved; setState(saved); setStorageError(""); setTemporary(false);
       const a = ongoing.current;
       if (!learner || previous?.id !== learner.id || (a && (a.profileId !== learner.id || learner.settings.paused ||
-        a.mission.kind === "masters" ||
+        a.mission.kind === "masters" && mastersTurnChanged(previous, learner, a.mission.id) ||
         a.practice && (!isCurrentPracticeTurn(learner.practice, a.practice, a.mission.id) ||
           (learner.pendingHelp[a.mission.id] ?? "independent") !== (previous.pendingHelp[a.mission.id] ?? "independent")) ||
         a.adventureId && (learner.adventure?.id !== a.adventureId || learner.adventure?.missionIds[learner.adventure.cursor] !== a.mission.id) ||

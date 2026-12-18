@@ -12,16 +12,18 @@ const related = new Map<string, Topic>([
 ]);
 
 export function advancedAdvice(profile: Learner, clock: Parameters<typeof recallWithEvidence>[1]) {
-  const { independentEvents, transfers } = recallWithEvidence(profile, clock);
+  // Keep older exposures, but a clock change must not let future attempts replace today's sources.
+  const history = profile.history.filter(event => event.localDate <= clock.today);
+  const { independentEvents, transfers } = recallWithEvidence({ ...profile, history }, clock);
   const start = new Date(`${clock.today}T00:00:00Z`);
   start.setUTCDate(start.getUTCDate() - 29);
   const since = start.toISOString().slice(0, 10);
-  const recent = (event: LearningEvent) => event.localDate >= since && event.localDate <= clock.today;
-  const byId = new Map(profile.history.map(e => [e.id, e]));
+  const recent = (event: LearningEvent) => event.localDate >= since;
+  const byId = new Map(history.map(e => [e.id, e]));
   type Example = { event: LearningEvent; independent: boolean; source?: LearningEvent };
   const examples = new Map<string, Example[]>();
   const layouts = new Set<string>();
-  for (const event of profile.history.toReversed()) {
+  for (const event of history.reverse()) {
     if (!event.diagnostic || event.diagnostic === "progress" || !recent(event)) continue;
     const board = missionById(event.activityId);
     const topic = board.kind === "masters" ? mastersTopic(board) : related.get(board.id);
