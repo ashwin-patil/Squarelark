@@ -7,6 +7,7 @@ import { celebrationsFor } from "../celebrations";
 import { castleProgress } from "../rewardProgress";
 import { rankProgressFor } from "../stars";
 import type { DailyPuzzleSet } from "../dailyPuzzles";
+import { openingCardFor, openingTopic, openingTopicNames } from "../openingAcademy";
 import { CoordinateLabelsToggle, firstKnight, Icon, OrientationPicker, PieceArt, titleCase } from "./FieldGuide";
 import { DailySticker } from "./DailySticker";
 import rewardStyles from "./Rewards.module.css";
@@ -14,6 +15,7 @@ export { JourneyMap } from "./journey-map/JourneyMap";
 
 export const kindNames: Record<Kind, string> = {
   defense: "Defense and king safety",
+  opening: "Opening activities",
   notation: "Read the Move",
   treasure: "Piece values and exchanges",
   "vision-lab": "Chess Vision Lab",
@@ -76,7 +78,11 @@ export function Worlds({ profile, world, onWorld, onStart, onVision, onNotation 
               {links(fluency)}
             </section>}
           </Fragment>;
-        }) : kind === "interaction" || kind === "tactic" ? challengeTopics[kind].map(topic => {
+        }) : kind === "opening" ? Object.entries(openingTopicNames).map(([topic, title]) =>
+          <section key={topic} className="piece-topic"><h4>{title}</h4>
+            {links(missions.filter(m => m.kind === "opening" && openingTopic(openingCardFor(m.id)) === topic))}
+          </section>)
+        : kind === "interaction" || kind === "tactic" ? challengeTopics[kind].map(topic => {
           const activities = missions.filter((mission): mission is Extract<Mission, { kind: "interaction" | "tactic" }> =>
             mission.kind === kind && mission.topic === topic.id);
           if (!activities.length) return null;

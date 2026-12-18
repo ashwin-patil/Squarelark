@@ -33,6 +33,7 @@ For `movement.knight`, `move-knight-01` traces from d4 with guidance, `-02` star
 | Interaction | Use movement patterns to spot danger, then create threats, defend and trade. A gambit uses a pawn offer to open a threat. |
 | Tactics | Combine king steps and danger recognition before king safety. Teach safety before forks, checks and advanced line tactics. Contrast mate and stalemate after check. |
 | [Defense](CONTENT_AND_RULES.md#defense-and-king-safety-sq-20) | Combine defending and safe captures before protecting a piece. Contrast this with ending check. Add castling after check escapes and rook movement, without requiring notation. |
+| [Opening Academy](OPENING_ACADEMY.md) | Set up the board before applying principles. Learn pawn, knight and bishop movement before choosing how to develop. Copy cards are guided examples, not independent recall; look-again cards ask for a decision on the actual board. |
 | Notation | Play a pawn move and find a coordinate before reading a pawn destination. Learn the other pieces' movements before piece letters; use check/mate before reading their symbols and safety before castling. |
 
 ## Add an approved pack

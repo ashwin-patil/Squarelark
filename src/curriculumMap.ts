@@ -3,9 +3,10 @@ import { foundationTopics, pieceTopics } from "./curriculum";
 import { defenseConcept } from "./defense";
 import {
   catalog, challengeTopics, defenseMissions, fluencyCatalog, isFluency, isGuided, isParentVision, isVision, missionById, parentVisionCatalog,
-  pieceTeachingOrder, registeredMissions, treasureMissions, visionCatalog, visionLabCatalog, worldDefinitionFor, type Mission,
+  openingMissions, pieceTeachingOrder, registeredMissions, treasureMissions, visionCatalog, visionLabCatalog, worldDefinitionFor, type Mission,
 } from "./engine";
 import { notationGame, notationTopic, notationTopics } from "./notation";
+import { openingCardFor, openingTopic } from "./openingAcademy";
 import type { VisionCard } from "./visionLab";
 
 const identity = z.strictObject({ activityId: z.string().min(1), contentVersion: z.literal(1) });
@@ -42,6 +43,13 @@ const labTransfers: Partial<Record<string, string>> = {
 
 function describeExercise(m: Mission): Exercise {
   const ref = { activityId: m.id, contentVersion: 1 } as const;
+  if (m.kind === "opening") {
+    const card = openingCardFor(m.id);
+    if (card.kind === "copy") return { ...ref, stage: "introduce", difficulty: "introductory", variant: { kind: "guided" } };
+    if (card.kind === "setup") return { ...ref, stage: "introduce", difficulty: "introductory", variant: { kind: "example" } };
+    return { ...ref, stage: card.topic === "look-again" ? "apply" : "practice", difficulty: card.topic === "look-again" ? "challenge" : "standard",
+      variant: { kind: "example" } };
+  }
   if (m.kind === "treasure") return m.example.guided
     ? { ...ref, stage: "introduce", difficulty: "introductory", variant: { kind: "guided" } }
     : { ...ref, stage: "fen" in m.example ? "apply" : "practice", difficulty: "standard", variant: { kind: "example" } };
@@ -95,6 +103,10 @@ const labConcepts = {
 } as const satisfies Record<VisionCard["kind"], readonly [string, readonly string[]]>;
 
 const prerequisites = {
+  opening: {
+    setup: ["board.shade"], principles: ["opening.setup", "movement.pawn", "movement.knight", "movement.bishop"],
+    "look-again": ["opening.principles", "tactic.checkmate"],
+  },
   interaction: {
     attack: ["interaction.danger"], defend: ["interaction.attack"], trade: ["interaction.defend"],
     gambit: ["interaction.attack", "movement.pawn-race"],
@@ -148,11 +160,20 @@ export const curriculumPlan: Concept[] = [
     defenseMissions.filter(m => defenseConcept(m) === "protect-a-piece")),
   group("defense.escape-check", ["defense.protect-a-piece", "tactic.check"], defenseMissions.filter(m => m.goal === "escape")),
   group("defense.castling", ["defense.escape-check", "movement.rook"], defenseMissions.filter(m => m.goal === "castle")),
+  ...Object.entries(prerequisites.opening).map(([topic, requires]) => group(`opening.${topic}`, requires,
+    openingMissions.filter(m => {
+      const cardTopic = openingTopic(openingCardFor(m.id));
+      return cardTopic === topic || cardTopic === "copy" && topic === "principles";
+    }))),
   ...Object.entries(labConcepts).map(([kind, [id, requires]]) => group(id, [...requires],
     visionLabCatalog.filter(m => m.card.kind === kind))),
 ];
 
 function side(m: Mission): "white" | "black" | "none" {
+  if (m.kind === "opening") {
+    const card = openingCardFor(m.id);
+    return card.kind === "setup" ? "none" : card.side === "w" ? "white" : "black";
+  }
   if (m.kind === "defense") return m.fen.split(" ")[1] === "w" ? "white" : "black";
   if (m.kind === "treasure") {
     return "fen" in m.example ? m.example.fen.split(" ")[1] === "w" ? "white" : "black" : "none";
@@ -179,6 +200,7 @@ function resolveExercise(item: Exercise, id: string, m: Mission) {
     ...item, conceptId: id, worldId: worldDefinitionFor(m).id, side: side(m),
     mode: m.kind === "vision-lab" ? "lab" : isParentVision(m.id) ? "parent" : isVision(m.id) ? "round" : "world",
     format: m.kind === "defense" ? `defense-${m.goal}` :
+      m.kind === "opening" ? `opening-${openingCardFor(m.id).kind}` :
       m.kind === "vision-lab" ? `vision-lab-${m.card.kind}` : m.kind === "treasure" ? `treasure-${m.example.kind}` :
       isFluency(m) ? `fluency-${m.task.kind}` : m.kind === "movement" ? m.objective : m.kind,
   } as const;

@@ -11,6 +11,7 @@ const landmarks = {
   rescue: <><path d="M8 45 18 31l9 7 11-16 18 23" fill="#83a6a0" /><path d="M24 46V20h16v26m-19-26h22l-11-9z" fill="#dd9a71" stroke="#7e5146" /><path d="M32 12V4l12 4-12 3m-3 21v-6h6v6z" fill="#9e5863" stroke="#7e5146" /><path d="M11 45q13-9 24-3t18-1" fill="none" stroke="#f4dc9d" strokeWidth="3" /></>,
   patterns: <><path d="m10 22 22-13 22 13-22 13z" fill="#d59562" stroke="#735041" /><path d="M15 25v18h34V25L32 35z" fill="#f1cf94" stroke="#735041" /><path d="M23 33h6v6h-6zm12 0h6v6h-6zm-6 6h6v5h-6z" fill="#577c78" /><path d="m28 21 4-4 4 4-4 4z" fill="#ffe5aa" /></>,
   tactics: <><path d="m5 46 20-30 6 10 10-16 19 36" fill="#776e92" /><path d="m17 28 8-12 6 10-4 1-3-3-3 5m13-8 7-11 8 15-6-4-4 3z" fill="#f5e8cd" /><path d="M40 43V30l10 4-10 3" fill="#cf755c" stroke="#69535e" /></>,
+  opening: <><path d="M8 45h48l-8-16H16z" fill="#dca970" stroke="#75543e" /><path d="M20 45h12v-8H24zm12-8h8l4 8H32zm-8 0h8v-8h-4zm16 0h12l-4-8H36z" fill="#f7e3a9" /><path d="M23 30v-5l4-8h10l4 8v5z" fill="#f5cc84" stroke="#75543e" /><circle cx="32" cy="12" r="6" fill="#f5cc84" stroke="#75543e" /></>,
   garden: <><path d="M12 46V25q20-25 40 0v21M9 29h46M18 45V28m28 17V28" fill="none" stroke="#6e7351" strokeWidth="3" /><path d="M7 44q1-12 11-11-1 10-11 11m38-2q3-13 12-10 1 9-12 10" fill="#63966d" /><path d="M32 24V10" stroke="#537d5d" /><path d="M32 16c-15-5-7-16 0-8 7-8 15 3 0 8" fill="#d67c8c" /><circle cx="32" cy="11" r="3" fill="#f6d46e" /></>,
   paths: <><path d="M4 40q21-11 32-2t23-2v12q-14 8-28 0T4 51z" fill="#82afbd" /><path d="M17 43q12-19 29 0" fill="none" stroke="#9c674b" strokeWidth="4" /><path d="M22 39v9m18-9v9" stroke="#794e3c" /><path d="M31 27a5 5 0 1 0-1 0l-4 8h11z" fill="#f6d794" stroke="#7a5c46" /></>,
 } satisfies Record<string, ReactNode>;
@@ -39,6 +40,7 @@ const palettes: Record<LandmarkId, readonly [string, string, string, string]> = 
   rescue: ["#d6ceba", "#b3b3af", "#c3bdab", "#d2c8a9"],
   patterns: ["#e0c3a9", "#c9ab91", "#d7bf96", "#e1cba5"],
   tactics: ["#cdc5db", "#aeadc5", "#c2bfd0", "#d4cdd1"],
+  opening: ["#ecd7ad", "#c2cba0", "#dbd49e", "#d9c6a4"],
   garden: ["#d1d9a2", "#afc18f", "#c4cc97", "#d7d6a5"],
   paths: ["#c3d6c1", "#abc2ad", "#bbccaa", "#ced5a8"],
 };
