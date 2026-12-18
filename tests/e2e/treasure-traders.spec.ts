@@ -86,6 +86,36 @@ test("SQ-19 AC-02: reveal a legal reply before judging and retry with retained a
     .map(event => [event.diagnostic, event.assistance])).toEqual([["wrong-answer", "independent"], ["solved", "demonstrated"]]);
 });
 
+for (const [orientation, title] of [
+  ["White", "Free Cookie: roadblock"],
+  ["Black", "Free Cookie: the other side"],
+]) {
+  test(`SQ-19 AC-02: ${orientation}-facing board coordinates have readable contrast`, async ({ page }) => {
+    await createExplorer(page);
+    await openCard(page, title);
+    const labels = page.getByRole("img", { name: new RegExp(`^${orientation}-facing board:`) }).locator(".rank, .file");
+    await expect(labels).toHaveCount(16);
+    const paints = await labels.evaluateAll(elements => elements.map(element => {
+      const style = getComputedStyle(element);
+      return {
+        label: element.textContent,
+        color: style.color,
+        background: getComputedStyle(element.parentElement!).backgroundColor,
+      };
+    }));
+    const luminance = (color: string) => {
+      const [r, g, b] = color.match(/\d+/g)!.slice(0, 3).map(Number).map(value => value / 255)
+        .map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+      return r * 0.2126 + g * 0.7152 + b * 0.0722;
+    };
+    expect(new Set(paints.map(({ background }) => background)).size).toBe(2);
+    for (const { label, color, background } of paints) {
+      const [dark, light] = [luminance(color), luminance(background)].sort((a, b) => a - b);
+      expect((light + 0.05) / (dark + 0.05), `${label}: ${color} against ${background}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+}
+
 test("SQ-19 AC-03: the rook hint describes the pile without relying on its layout", async ({ page }) => {
   await createExplorer(page);
   await openCard(page, "The tower's pile");

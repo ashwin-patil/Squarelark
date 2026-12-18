@@ -91,6 +91,11 @@
 .light { background: #eae8d1; }
 .dark { background: #809585; }
 
+.board :global(.rank),
+.board :global(.file) {
+  color: #102e24;
+}
+
 .board [data-highlight] {
   box-shadow: inset 0 0 0 3px #235c81;
 }
