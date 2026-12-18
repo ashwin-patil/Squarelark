@@ -48,7 +48,7 @@ function ExchangeBoard({ fen, highlights, orientation }: { fen: string; highligh
 }
 
 type Props = PlayerCallbacks & { example: TreasureExample; backLabel?: string; nextLabel?: string };
-type Prediction = { event: AttemptEvent; choice: string };
+type Prediction = { event: AttemptEvent; choice: string; saveAt: "reveal" | "finish"; missRecorded?: boolean };
 type Submission = { event: AttemptEvent; missChoice?: string };
 
 function attemptEvent(attempt: ReturnType<typeof treasureAttempt>): AttemptEvent {
@@ -99,8 +99,11 @@ function TreasureTurn({ example, initialHelp = "independent", onHelp, onRecord, 
       if (!accepted) setPending(submission);
       else {
         setPending(undefined);
-        if (missChoice) setPrediction({ event, choice: missChoice });
-        else if (event.outcome === "completed") setCompleted(accepted);
+        if (missChoice) {
+          setPrediction({ event, choice: missChoice, saveAt: "reveal", missRecorded: true });
+          const retained = treasureReviewHelp(event);
+          if (!retained || await persistHelp(retained)) setInspection({ choice: missChoice });
+        } else if (event.outcome === "completed") setCompleted(accepted);
         else setWrong(true);
       }
     } finally { busy.current = false; setSaving(false); }
@@ -108,18 +111,29 @@ function TreasureTurn({ example, initialHelp = "independent", onHelp, onRecord, 
   function answer(value: string) {
     if (!locked && !busy.current) void save({ event: attemptEvent(treasureAttempt(example, value, help)) });
   }
+  async function persistHelp(next: Assistance) {
+    setHelpFailed(false);
+    if (await onHelp(next)) {
+      setHelp(next);
+      return true;
+    }
+    setHelpFailed(true);
+    return false;
+  }
   async function askHelp(next: Assistance, accept?: () => void) {
     if (locked || busy.current) return;
     busy.current = true;
     setSaving(true);
-    setHelpFailed(false);
     try {
-      if (await onHelp(next)) { setHelp(next); accept?.(); }
-      else setHelpFailed(true);
+      if (await persistHelp(next)) accept?.();
     } finally { busy.current = false; setSaving(false); }
   }
   function revealPrediction() {
     if (locked || busy.current || !prediction) return;
+    if (prediction.saveAt === "reveal" && !prediction.missRecorded) {
+      void save({ event: prediction.event, missChoice: prediction.choice });
+      return;
+    }
     const reveal = () => setInspection({ choice: prediction.choice });
     const retained = treasureReviewHelp(prediction.event);
     if (retained) void askHelp(retained, reveal);
@@ -168,11 +182,7 @@ function TreasureTurn({ example, initialHelp = "independent", onHelp, onRecord, 
             if (locked || busy.current) return;
             const action = treasureCaptureAction(example, code, help);
             if (action.kind === "inspect") setInspection({ choice: action.choice });
-            else {
-              const event = attemptEvent(action.attempt);
-              if (action.saveAt === "choice") void save({ event, missChoice: action.choice });
-              else setPrediction({ event, choice: action.choice });
-            }
+            else setPrediction({ event: attemptEvent(action.attempt), choice: action.choice, saveAt: action.saveAt });
           }}>
           {example.kind === "good-deal" ? "Play capture" : "Predict capture"}: {preview.capture.text}{guided && <small>Try this one</small>}
         </button>;
