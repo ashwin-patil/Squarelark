@@ -72,6 +72,7 @@ test("SQ-24 AC-02: defend a promotion first, cancel freely and underpromote afte
   const promotions = page.getByRole("group", { name: "Choose promotion" });
   for (const name of ["Queen", "Rook", "Bishop", "Knight"]) await expect(promotions.getByRole("button", { name })).toBeVisible();
   await button(page, "Cancel").tap();
+  await expect(square(page, "f2")).not.toHaveAccessibleName(/selected/);
   expect((await page.evaluate(readProgress)).profiles[0].history).toHaveLength(0);
   await move(page, "f2", "f1");
   await button(page, "Queen").tap();

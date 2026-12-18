@@ -150,7 +150,7 @@ export default function EndgamePlayer({ mission, trail, backLabel, initialHelp =
               onClick={() => answer(m.lan)}>
               <PieceArt piece={notationPieceNames[m.promotion]} />{titleCase(notationPieceNames[m.promotion])}
             </button>)}
-            <button className="secondary" disabled={locked} onClick={() => setPromotions([])}>Cancel</button>
+            <button className="secondary" disabled={locked} onClick={() => { setPromotions([]); setSelected(undefined); }}>Cancel</button>
           </div>}
           <LessonFeedback message={feedback ? { text: feedback.text, retry } : null}>
             {cue && <p className="hint-message">{cue}</p>}

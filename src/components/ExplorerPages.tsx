@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useState } from "react";
+import { endgameConcept } from "../endgame";
 import { badgeCriteria, challengeTopics, isFluency, missionById, skillName, skills, towerTrails, visionRoundSize, worldDefinitions, type Kind, type Mission } from "../engine";
 import { foundationTopics, pieceTopics } from "../curriculum";
 import { boardSquares, isDark, squares, type Orientation } from "../game";
@@ -13,6 +14,7 @@ import rewardStyles from "./Rewards.module.css";
 export { JourneyMap } from "./journey-map/JourneyMap";
 
 export const kindNames: Record<Kind, string> = {
+  endgame: "Endgame Playground",
   defense: "Defense and king safety",
   notation: "Read the Move",
   treasure: "Piece values and exchanges",
@@ -58,7 +60,15 @@ export function Worlds({ profile, world, onWorld, onStart, onVision, onNotation 
           <button className="secondary" onClick={onNotation}>Open Read the Move <Icon name="arrow" size={16} /></button></div>
       </>}
       {groups.filter(kind => kind !== "movement" && kind !== "notation").map(kind => <div key={kind} className="atlas-section"><h3>{atlasHeading(kind)}</h3>
-        {kind === "coordinate" ? foundationTopics.map(topic => <section key={topic.title} className="board-topic"><h4>{topic.title}</h4>
+        {kind === "endgame" ? <>
+          <p className="lede">Start with a king and a pawn. Each pair shows one way, then lets you try a different board.</p>
+          {[...Map.groupBy(missions.filter(m => m.kind === "endgame"), endgameConcept)].map(([topic, boards]) => {
+            return <section key={topic} className="piece-topic">
+              <h4>{skillName(`endgame-${topic}`)}{(topic === "opposition" || topic === "rook-mate") && " (optional)"}</h4>
+              {links(boards)}
+            </section>;
+          })}
+        </> : kind === "coordinate" ? foundationTopics.map(topic => <section key={topic.title} className="board-topic"><h4>{topic.title}</h4>
           {links(topic.activities.map(missionById))}</section>)
         : kind === "piece" ? pieceTopics.filter(topic => missions.includes(topic.activities[0])).map(({ piece, activities }) => {
           const next = activities.find(m => !profile.completed[m.id]);

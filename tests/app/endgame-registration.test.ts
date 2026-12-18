@@ -20,6 +20,12 @@ it("SQ-24 AC-02: opens a guided pawn ending and its new layout in Endgame Valley
     expect(item).toMatchObject({ mode: "world", worldId: "endgame", conceptId: expect.stringMatching(/^endgame\./) });
     expect(missionSkills(board)).toEqual([item.conceptId.replace(".", "-")]);
     expect([...dailyCatalog, ...dailyPuzzleCatalog, ...classicStops, ...journeyStops].some(m => m.id === board.id)).toBe(false);
+    if (item.variant.kind === "guided") {
+      const [profile] = play(explorer(), board.id).profiles;
+      const [offer] = recallFor(profile, returning).queue;
+      expect(offer.conceptId).toBe(item.conceptId);
+      expect(curriculum.lookup({ activityId: offer.activityId, contentVersion: 1 }).variant.kind).toBe("example");
+    }
   }
 });
 
