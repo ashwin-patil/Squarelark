@@ -78,10 +78,13 @@ const previousV6StateSchema = previousV5StateSchema.extend({
   version: z.literal(6), profiles: z.array(previousV6ProfileSchema),
 });
 const profileSchema = previousV6ProfileSchema.extend({
-  history: z.array(eventSchema), stars: starsSchema, viewedPrizeIds: z.array(z.string().min(1)).optional(),
+  history: z.array(eventSchema), stars: starsSchema, viewedPrizeIds: z.array(z.string().min(1)),
 });
 const stateSchema = previousV6StateSchema.extend({
   version: z.literal(7), profiles: z.array(profileSchema),
+});
+const legacyPrizeStateSchema = stateSchema.extend({
+  profiles: z.array(profileSchema.partial({ viewedPrizeIds: true })),
 });
 const previousV3StateSchema = z.strictObject({
   version: z.literal(3), revision: z.number().int().nonnegative(), activeId: z.string().nullable(),
@@ -244,7 +247,9 @@ function validateHelp(profile: Learner) {
   return clearedBySolve;
 }
 export function validateState(input: unknown): LearningState {
-  const state = stateSchema.parse(input);
+  return validateParsedState(stateSchema.parse(input));
+}
+function validateParsedState(state: LearningState): LearningState {
   const unique = (values: string[]) => new Set(values).size === values.length;
   if (!unique(state.profiles.map(p => p.id)) || (state.activeId !== null && !state.profiles.some(p => p.id === state.activeId))) throw new Error("Invalid profile references.");
   for (const p of state.profiles) {
@@ -299,7 +304,7 @@ export function validateState(input: unknown): LearningState {
       }
     }
     validateStars(p);
-    if (p.viewedPrizeIds?.length) {
+    if (p.viewedPrizeIds.length) {
       const earned = new Set(celebrationsFor(p).dailyPrizes.map(prize => prize.id));
       if (!unique(p.viewedPrizeIds) || p.viewedPrizeIds.some(id => !earned.has(id))) {
         throw new Error("Invalid daily prize receipt.");
@@ -311,7 +316,8 @@ export function validateState(input: unknown): LearningState {
 export function createProfile(state: LearningState, name: string, avatar: string): LearningState {
   const profile: Learner = { id: crypto.randomUUID(), name: name.trim().slice(0, 24) || `Explorer ${state.profiles.length + 1}`,
     avatar: z.enum(["owl", "fox", "frog"]).parse(avatar), completed: {}, pendingHelp: {}, history: [], introduced: [], badges: [], milestones: [],
-    adventure: null, vision: emptyVision(), notationStage: "basics", journey: emptyJourney(), stars: emptyStars(), settings: { paused: false, sessionLength: 4 } };
+    adventure: null, vision: emptyVision(), notationStage: "basics", journey: emptyJourney(), stars: emptyStars(), viewedPrizeIds: [],
+    settings: { paused: false, sessionLength: 4 } };
   return { ...state, activeId: profile.id, profiles: [...state.profiles, profile] };
 }
 export function updateProfile(state: LearningState, id: string, change: (profile: Learner) => Learner): LearningState {
@@ -339,7 +345,7 @@ export function deleteProfile(state: LearningState, id: string) {
 }
 export function resetProfile(state: LearningState, id: string) {
   return updateProfile(state, id, p => ({ ...p, completed: {}, pendingHelp: {}, history: [], introduced: [], badges: [], milestones: [],
-    adventure: null, practice: undefined, puzzles: undefined, viewedPrizeIds: undefined, vision: { ...p.vision, round: null },
+    adventure: null, practice: undefined, puzzles: undefined, viewedPrizeIds: [], vision: { ...p.vision, round: null },
     journey: { ...emptyJourney(), resetId: crypto.randomUUID() }, stars: emptyStars() }));
 }
 export function setVisionOrientation(state: LearningState, id: string, orientation: Orientation) {
@@ -577,9 +583,18 @@ function applyEvent(state: LearningState, profileId: string, input: RecordInput,
     return { ...next, stars: { ...next.stars, awards: earnedStars(next) } };
   });
 }
+function upgradePrizeReceipts(input: unknown): LearningState {
+  const saved = legacyPrizeStateSchema.parse(input);
+  return validateParsedState({ ...saved, profiles: saved.profiles.map(p => {
+    const profile: Learner = { ...p, viewedPrizeIds: p.viewedPrizeIds ?? [] };
+    // Missing is a pre-feature save. An explicit empty list must keep genuine surprises pending.
+    if (p.viewedPrizeIds === undefined) profile.viewedPrizeIds = celebrationsFor(profile).dailyPrizes.map(prize => prize.id);
+    return profile;
+  }) });
+}
 function upgradeStars(input: unknown): LearningState {
   const old = previousV6StateSchema.parse(input);
-  return validateState({ ...old, version: 7, profiles: old.profiles.map(p => ({
+  return upgradePrizeReceipts({ ...old, version: 7, profiles: old.profiles.map(p => ({
     ...p,
     ...(p.puzzles ? { puzzles: Object.fromEntries(Object.entries(p.puzzles).map(([day, set]) => [
       day, set.openedAfter === undefined && set.cursor === 0 && !p.history.some(event => event.puzzle?.day === day)
@@ -618,7 +633,7 @@ export function migrate(input: unknown): LearningState {
       ...p, vision: emptyVision(), notationStage: "basics", journey: initialJourney(p),
     })) });
   }
-  return validateState(input);
+  return upgradePrizeReceipts(input);
 }
 export const BACKUP_MAX_BYTES = 10_000_000;
 function checkBackupSize(text: string) {
@@ -715,7 +730,7 @@ export async function savePrizeViewed(state: LearningState, profileId: string, p
     const profile = current.profiles.find(p => p.id === profileId);
     if (!profile) throw new Error("Explorer no longer exists.");
     if (profile.journey.resetId !== resetId) throw new Error("This explorer's progress has changed. Reopen Treasure.");
-    const viewed = profile.viewedPrizeIds ?? [];
+    const viewed = profile.viewedPrizeIds;
     if (viewed.includes(prizeId)) return current;
     if (!celebrationsFor(profile).dailyPrizes.some(prize => prize.id === prizeId)) {
       throw new Error("This daily prize has not been earned by this explorer.");

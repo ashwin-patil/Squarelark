@@ -5,6 +5,7 @@ import {
   createProfile, deleteProfile, exportBackup, importBackup, loadLearning, resetProfile, saveEvent, saveLearning, savePrizeViewed,
   type LearningState, type RecordInput,
 } from "../../src/learning";
+import { seedProgress, saves } from "../fixtures/progress";
 import { explorer, returning, start } from "../fixtures/recall";
 
 const solve = (id: string, localTime = `${start}T12:00:00`, options: Partial<RecordInput> = {}): RecordInput => ({
@@ -134,15 +135,41 @@ describe("SQ-15 AC-01: daily prizes and personal best", () => {
     expect(rewards(restored)).toEqual(secondRewards);
   });
 
-  it("rejects forged or duplicate receipts in backups and accepts a v7 backup without receipts", async () => {
+  it("rejects forged or duplicate receipts and preserves an explicitly unviewed prize in a new backup", async () => {
     const state = await save(await saveLearning(explorer()), solve("first"));
     const backup = exportBackup(state);
+    expect(JSON.parse(backup).state.profiles[0].viewedPrizeIds).toEqual([]);
     expect(rewards(importBackup(backup, state.revision))).toEqual(rewards(state));
     const earned = rewards(state).dailyPrizes[0];
     for (const ids of [["unknown"], [earned.id, earned.id]]) {
       const envelope = JSON.parse(backup);
       envelope.state.profiles[0].viewedPrizeIds = ids;
       expect(() => importBackup(JSON.stringify(envelope), state.revision)).toThrow(/daily prize receipt/i);
+    }
+  });
+
+  it("fills the sticker book without pending reveals on v7 upgrade and does not award that day twice", async () => {
+    let state = await save(await saveLearning(explorer()), solve("historical"));
+    const earned = rewards(state).dailyPrizes[0];
+    const legacy = JSON.parse(exportBackup(state));
+    delete legacy.state.profiles[0].viewedPrizeIds;
+    await seedProgress(legacy.state);
+    state = await loadLearning();
+    expect(rewards(state)).toEqual({ bestStreak: 1, dailyPrizes: [earned], unviewedPrizes: [] });
+    expect(rewards(importBackup(JSON.stringify(legacy), state.revision))).toEqual(rewards(state));
+    state = await save(state, solve("same-day"));
+    expect(rewards(state)).toEqual({ bestStreak: 1, dailyPrizes: [earned], unviewedPrizes: [] });
+    state = await save(state, solve("next-day", `${returning.today}T09:00:00`));
+    expect(rewards(importBackup(exportBackup(state), state.revision)).unviewedPrizes.map(p => p.eventId)).toEqual(["next-day"]);
+  });
+
+  it("backfills legacy dated solves without inventing prizes for undated completions", () => {
+    for (const [legacy, count] of [[saves.v1, 0], [saves.v2, 1]] as const) {
+      const backup = JSON.stringify({ format: "squarelark-backup", version: 1, state: legacy });
+      for (const profile of importBackup(backup, 0).profiles) {
+        expect(celebrationsFor(profile).dailyPrizes).toHaveLength(count);
+        expect(celebrationsFor(profile).unviewedPrizes).toEqual([]);
+      }
     }
   });
 
