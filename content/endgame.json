@@ -1,0 +1,128 @@
+[
+  {
+    "id": "endgame-friend", "kind": "endgame", "title": "Walk with a friend", "guided": true,
+    "goal": "guard", "fen": "8/8/7k/8/2P5/8/1K6/8 w - - 9 44",
+    "instruction": "Step next to your pawn.",
+    "introduction": "With few pieces left, your king can come out and help.",
+    "hint": "Try a step straight up or across a corner."
+  },
+  {
+    "id": "endgame-neighbor", "kind": "endgame", "title": "A new neighbor", "guided": false,
+    "goal": "guard", "fen": "8/5k2/8/5p2/1K6/8/8/8 b - - 9 42",
+    "instruction": "Walk your king up to guard your pawn.",
+    "introduction": "The black team is yours this time.",
+    "hint": "Stand one little step from your pawn. Diagonal steps count too."
+  },
+  {
+    "id": "endgame-catch", "kind": "endgame", "title": "Catch the runner", "guided": true,
+    "goal": "catch", "fen": "8/k7/8/8/3K1p2/8/8/8 w - - 2 43", "reply": "f4f3",
+    "instruction": "Step where you can catch the pawn after it runs.",
+    "introduction": "We will try one reply: the pawn goes forward one.",
+    "hint": "Stay near the pawn, but out of its diagonal bite."
+  },
+  {
+    "id": "endgame-run", "kind": "endgame", "title": "Cut across", "guided": false,
+    "goal": "catch", "fen": "8/8/8/8/2P1k3/8/1K6/8 b - - 6 43", "reply": "c4c5",
+    "instruction": "Get ready to take the pawn after it steps.",
+    "introduction": "In this example White will push the pawn one square.",
+    "hint": "Look one space ahead of the pawn. Can you get close safely?"
+  },
+  {
+    "id": "endgame-crown", "kind": "endgame", "title": "A bigger hat", "guided": true,
+    "goal": "promote", "fen": "8/8/8/8/8/8/4kpK1/8 b - - 5 43",
+    "instruction": "Promote safely and avoid a draw.",
+    "introduction": "Your king guards the last square. The other king cannot take your new piece there.",
+    "hint": "A queen or rook can help your king make mate. A bishop or knight alone cannot."
+  },
+  {
+    "id": "endgame-door", "kind": "endgame", "title": "Leave a door open", "guided": false,
+    "goal": "promote", "fen": "8/k1P5/2K5/8/8/8/8/8 w - - 5 46",
+    "instruction": "Promote without making a draw.",
+    "introduction": "Leave a step for the other king if it is not in check.",
+    "hint": "The queen guards diagonals too. Try a piece that only goes straight."
+  },
+  {
+    "id": "endgame-escort", "kind": "endgame", "title": "Guard the finish", "guided": true,
+    "goal": "escort", "fen": "8/2Pk4/1K6/8/8/8/8/8 w - - 1 47", "reply": "d7d6",
+    "instruction": "Move your king to guard the pawn's last square.",
+    "introduction": "If you rush, the other king can take the new piece!",
+    "hint": "Stand beside your pawn, close to the finish."
+  },
+  {
+    "id": "endgame-guide", "kind": "endgame", "title": "Lead the way", "guided": false,
+    "goal": "escort", "fen": "8/8/8/8/8/4k3/5pK1/8 b - - 1 41", "reply": "g2g3",
+    "instruction": "Guard the last square with your king first.",
+    "introduction": "The other king is waiting to take a new piece.",
+    "hint": "Get one king step away from the pawn's finish."
+  },
+  {
+    "id": "endgame-ladder", "kind": "endgame", "title": "Two tall towers", "guided": true,
+    "goal": "ladder", "fen": "8/6k1/R7/1R6/8/8/8/7K w - - 10 43", "reply": "g7g8",
+    "instruction": "Give check along the other king's row.",
+    "introduction": "One rook builds a fence. The other climbs past it.",
+    "hint": "Slide a rook up to row seven."
+  },
+  {
+    "id": "endgame-wall", "kind": "endgame", "title": "A sideways ladder", "guided": false,
+    "goal": "ladder", "fen": "8/8/6k1/8/8/8/5R2/1K2R3 w - - 18 47", "reply": "g6h6",
+    "instruction": "Give check up the other king's column.",
+    "introduction": "This ladder goes sideways.",
+    "hint": "Slide a rook right until it sees the king above it."
+  },
+  {
+    "id": "endgame-box", "kind": "endgame", "title": "A smaller box", "guided": true,
+    "goal": "box", "fen": "8/7k/8/8/3Q4/2K5/8/8 w - - 12 47",
+    "instruction": "Move your queen safely to leave fewer king steps.",
+    "introduction": "No check this time. Leave at least one way out!",
+    "hint": "Try a quiet queen move that cuts off a column."
+  },
+  {
+    "id": "endgame-close", "kind": "endgame", "title": "One little gap", "guided": false,
+    "goal": "close", "fen": "7k/8/4Q3/5K2/8/8/8/8 w - - 10 46",
+    "instruction": "Use your king to take away just one step.",
+    "introduction": "Your queen made a box. Keep one door open.",
+    "hint": "Move up to help, but do not close both doors."
+  },
+  {
+    "id": "endgame-corner", "kind": "endgame", "title": "A corner hug", "guided": true,
+    "goal": "mate", "fen": "7k/8/5K2/6Q1/8/8/8/8 w - - 12 47",
+    "instruction": "Make checkmate in one move.",
+    "introduction": "The queen gives check. Your king keeps the queen safe.",
+    "hint": "Put the queen between the two kings."
+  },
+  {
+    "id": "endgame-net", "kind": "endgame", "title": "Catch in a net", "guided": false,
+    "goal": "mate", "fen": "8/8/8/8/8/2k5/7q/1K6 b - - 16 46",
+    "instruction": "Make checkmate in one move.",
+    "introduction": "Check with no way out is a win. No move without check is a draw.",
+    "hint": "Can your queen give check right beside the king with a friend guarding her?"
+  },
+  {
+    "id": "endgame-face", "kind": "endgame", "title": "Face to face", "guided": true,
+    "goal": "opposition", "fen": "8/8/3k4/8/2P5/3K4/8/8 w - - 5 42",
+    "instruction": "Line the kings up with one space between.",
+    "introduction": "This is called opposition. The kings block each other's way.",
+    "hint": "Face the other king in the same column."
+  },
+  {
+    "id": "endgame-across", "kind": "endgame", "title": "Across the path", "guided": false,
+    "goal": "opposition", "fen": "8/8/2K2k2/5p2/8/8/8/8 b - - 7 41",
+    "instruction": "Find opposition across a row.",
+    "introduction": "Face the other king. Leave one empty square between you.",
+    "hint": "Stay on the same row. Kings must not touch."
+  },
+  {
+    "id": "endgame-edge", "kind": "endgame", "title": "One last fence", "guided": true,
+    "goal": "rook", "fen": "5k2/8/5K2/8/8/8/8/R7 w - - 8 40",
+    "instruction": "Make checkmate with one rook.",
+    "introduction": "Your king blocks the way back. Check from far away.",
+    "hint": "Send the rook to the other king's row."
+  },
+  {
+    "id": "endgame-side", "kind": "endgame", "title": "Along the edge", "guided": false,
+    "goal": "rook", "fen": "1R6/8/8/8/8/5K1k/8/8 w - - 10 41",
+    "instruction": "Finish with rook checkmate.",
+    "introduction": "Which edge is your king helping to guard?",
+    "hint": "Keep your king still. Give check down the last column."
+  }
+]
