@@ -48,7 +48,12 @@ function ExchangeBoard({ fen, highlights, orientation }: { fen: string; highligh
 }
 
 type Props = PlayerCallbacks & { example: TreasureExample; backLabel?: string; nextLabel?: string };
-type Submission = { event: AttemptEvent; choice?: string };
+type Prediction = { event: AttemptEvent; choice: string };
+type Submission = { event: AttemptEvent; missChoice?: string };
+
+function attemptEvent(attempt: ReturnType<typeof treasureAttempt>): AttemptEvent {
+  return { ...attempt, id: crypto.randomUUID(), now: new Date() };
+}
 
 export default function TreasureTradersPlayer(props: Props) {
   return <TreasureTurn key={props.example.id} {...props} />;
@@ -63,7 +68,7 @@ function TreasureTurn({ example, initialHelp = "independent", onHelp, onRecord, 
   const [wrong, setWrong] = useState(false);
   const [completed, setCompleted] = useState<Exclude<RecordAcceptance, false>>();
   const [pending, setPending] = useState<Submission>();
-  const [prediction, setPrediction] = useState<{ event: AttemptEvent; choice: string; accepted: Exclude<RecordAcceptance, false> }>();
+  const [prediction, setPrediction] = useState<Prediction>();
   const [saving, setSaving] = useState(false);
   const [helpFailed, setHelpFailed] = useState(false);
   const busy = useRef(false);
@@ -88,23 +93,20 @@ function TreasureTurn({ example, initialHelp = "independent", onHelp, onRecord, 
     if (busy.current) return;
     busy.current = true;
     setSaving(true);
-    const { event, choice } = submission;
+    const { event, missChoice } = submission;
     try {
       const accepted = await onRecord(event);
       if (!accepted) setPending(submission);
       else {
         setPending(undefined);
-        if (choice) setPrediction({ event, choice, accepted });
+        if (missChoice) setPrediction({ event, choice: missChoice });
         else if (event.outcome === "completed") setCompleted(accepted);
         else setWrong(true);
       }
     } finally { busy.current = false; setSaving(false); }
   }
-  function submit(attempt: ReturnType<typeof treasureAttempt>, choice?: string) {
-    void save({ event: { ...attempt, id: crypto.randomUUID(), now: new Date() }, choice });
-  }
   function answer(value: string) {
-    if (!locked && !busy.current) submit(treasureAttempt(example, value, help));
+    if (!locked && !busy.current) void save({ event: attemptEvent(treasureAttempt(example, value, help)) });
   }
   async function askHelp(next: Assistance, accept?: () => void) {
     if (locked || busy.current) return;
@@ -156,7 +158,7 @@ function TreasureTurn({ example, initialHelp = "independent", onHelp, onRecord, 
         orientation={choices[0].color === "w" ? "white" : "black"} />
       {frame && (completed || wrong ? <p>{frame.text}</p> : <h2 ref={heading} tabIndex={-1}>{frame.text}</h2>)}
       {prediction && !frame && <>
-        <h2 ref={heading} tabIndex={-1}>Prediction saved</h2>
+        <h2 ref={heading} tabIndex={-1}>Your prediction</h2>
         <button className={styles.button} type="button" disabled={locked} onClick={revealPrediction}>See what happens</button>
       </>}
       {!frame && !prediction && <div className={styles.options} role="group" aria-label="Capture choices">{choices.map(({ code, preview }) => {
@@ -166,7 +168,11 @@ function TreasureTurn({ example, initialHelp = "independent", onHelp, onRecord, 
             if (locked || busy.current) return;
             const action = treasureCaptureAction(example, code, help);
             if (action.kind === "inspect") setInspection({ choice: action.choice });
-            else submit(action.attempt, action.choice);
+            else {
+              const event = attemptEvent(action.attempt);
+              if (action.saveAt === "choice") void save({ event, missChoice: action.choice });
+              else setPrediction({ event, choice: action.choice });
+            }
           }}>
           {example.kind === "good-deal" ? "Play capture" : "Predict capture"}: {preview.capture.text}{guided && <small>Try this one</small>}
         </button>;
@@ -185,7 +191,7 @@ function TreasureTurn({ example, initialHelp = "independent", onHelp, onRecord, 
         {example.kind === "good-deal"
           ? <div className={styles.options} role="group" aria-label="Judge the exchange">{verdicts.map(([value, label]) => button(value, label))}</div>
           : prediction && <button className={styles.button} type="button" disabled={locked} onClick={() => {
-            if (prediction.event.outcome === "completed") setCompleted(prediction.accepted);
+            if (prediction.event.outcome === "completed") void save({ event: prediction.event });
             else setWrong(true);
           }}>Finish exchange</button>}
       </>}

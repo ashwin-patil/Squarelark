@@ -85,12 +85,12 @@ describe("Treasure Traders player AC-02", () => {
     }
   });
 
-  it("commits either capture prediction before disclosure and retains help when reviewing an independent miss", () => {
+  it("locks predictions before disclosure but does not award completion until after feedback", () => {
     const card = board("treasure-free-choices");
     const wrong = treasureCaptureAction(card, "f3h4", "independent");
     const correct = treasureCaptureAction(card, "a2a5", "independent");
-    expect(wrong).toEqual({ kind: "predict", choice: "f3h4", attempt: { outcome: "wrong-answer", assistance: "independent" } });
-    expect(correct).toEqual({ kind: "predict", choice: "a2a5", attempt: { outcome: "completed", assistance: "independent" } });
+    expect(wrong).toEqual({ kind: "predict", choice: "f3h4", saveAt: "choice", attempt: { outcome: "wrong-answer", assistance: "independent" } });
+    expect(correct).toEqual({ kind: "predict", choice: "a2a5", saveAt: "finish", attempt: { outcome: "completed", assistance: "independent" } });
     expect(treasureReviewHelp(treasureAttempt(card, "f3h4", "independent"))).toBe("hinted");
     expect(treasureReviewHelp(treasureAttempt(card, "f3h4", "demonstrated"))).toBeUndefined();
     expect(treasureReviewHelp(treasureAttempt(card, "a2a5", "independent"))).toBeUndefined();

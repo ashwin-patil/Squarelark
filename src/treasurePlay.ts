@@ -44,8 +44,9 @@ export function treasureAttempt(example: TreasureExample, answer: string, help: 
 }
 
 export function treasureCaptureAction(example: BoardExample, choice: string, help: Assistance) {
-  return example.kind === "good-deal" ? { kind: "inspect", choice } as const
-    : { kind: "predict", choice, attempt: treasureAttempt(example, choice, help) } as const;
+  if (example.kind === "good-deal") return { kind: "inspect", choice } as const;
+  const attempt = treasureAttempt(example, choice, help);
+  return { kind: "predict", choice, attempt, saveAt: attempt.outcome === "completed" ? "finish" : "choice" } as const;
 }
 
 export function treasureReviewHelp(attempt: Pick<AttemptEvent, "outcome" | "assistance">) {

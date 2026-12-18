@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import { beginPractice, createProfile, emptyState, type LearningState } from "../../src/learning";
 import { openPractice } from "../fixtures/navigation";
-import { readProgress } from "../fixtures/progress";
+import { readProgress, seedProgress } from "../fixtures/progress";
 
 test.use({ reducedMotion: "reduce" });
 
@@ -28,8 +29,17 @@ test("SQ-19 AC-02: reveal a legal reply before judging and retry with retained a
   await createExplorer(page);
   const title = "Poisoned Cookie: two replies";
   await openCard(page, title);
+  const before = (await page.evaluate(readProgress)).profiles[0];
+  await button(page, /Predict capture: White queen on d2 takes the rook on d5/).tap();
+  await expect(heading(page, "Your prediction")).toBeFocused();
+  await expect(board(page)).toHaveAccessibleName(/d2 white queen/);
+  await button(page, "Back to Treasure Traders").tap();
+  await expect(card(page, title)).not.toContainText("Revisit");
+  await page.reload();
+  expect((await page.evaluate(readProgress)).profiles[0]).toEqual(before);
+  await openCard(page, title);
   await button(page, /Predict capture: White queen on d2 takes the pawn on a2/).tap();
-  await expect(heading(page, "Prediction saved")).toBeFocused();
+  await expect(heading(page, "Your prediction")).toBeFocused();
   await expect(board(page)).toHaveAccessibleName(/d2 white queen/);
   await expect(button(page, "Back to the starting board")).toHaveCount(0);
   await expect(button(page, "Show me the answer")).toHaveCount(0);
@@ -63,6 +73,50 @@ test("SQ-19 AC-02: reveal a legal reply before judging and retry with retained a
   const [profile] = (await page.evaluate(readProgress)).profiles;
   expect(profile.history.filter(event => event.activityId === "treasure-poison-queen")
     .map(event => [event.diagnostic, event.assistance])).toEqual([["wrong-answer", "independent"], ["solved", "demonstrated"]]);
+});
+
+test("SQ-19 AC-02: an interrupted prediction does not advance Practice", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByTestId("create-profile")).toBeVisible();
+  const state = createProfile(emptyState(), "Scout", "owl");
+  await page.evaluate(seedProgress, beginPractice(state, state.activeId!, ["treasure-poison-queen"]));
+  await page.reload();
+  await button(page, "Practice").tap();
+  const [before] = (await page.evaluate(readProgress)).profiles;
+  await button(page, "Start activity").tap();
+  await button(page, /Predict capture: White queen on d2 takes the rook on d5/).tap();
+  await expect(heading(page, "Your prediction")).toBeFocused();
+  await button(page, "See what happens").tap();
+  await expect(board(page)).toHaveAccessibleName(/d5 white queen/);
+  await expect(button(page, "Finish exchange")).toHaveCount(0);
+  await button(page, "Back to Practice Playground").tap();
+  await expect(page.getByText("0 of 1 activity complete")).toBeVisible();
+  await page.reload();
+  await button(page, "Practice").tap();
+  expect((await page.evaluate(readProgress)).profiles[0]).toEqual(before);
+  await button(page, "Start activity").tap();
+  await button(page, /Predict capture: White queen on d2 takes the rook on d5/).tap();
+  await button(page, "See what happens").tap();
+  await button(page, "Show reply: e6 to d5").tap();
+  await expect(page.getByText("White took a rook. Black took a queen back.")).toBeVisible();
+  expect((await page.evaluate(readProgress)).profiles[0].practice).toEqual(before.practice);
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value: LearningState) {
+      IDBObjectStore.prototype.put = put;
+      document.body.dataset.failedId = value.profiles[0].history.at(-1)!.id;
+      throw new DOMException("Storage full", "QuotaExceededError");
+    };
+  });
+  await button(page, "Finish exchange").tap();
+  await expect(page.getByText("Your last answer has not been saved.")).toBeVisible();
+  const failedId = await page.locator("body").getAttribute("data-failed-id");
+  expect((await page.evaluate(readProgress)).profiles[0]).toEqual(before);
+  await button(page, "Retry saving this answer").tap();
+  await expect(heading(page, "Treasure explored!")).toBeFocused();
+  const [after] = (await page.evaluate(readProgress)).profiles;
+  expect(after.history).toMatchObject([{ id: failedId, activityId: "treasure-poison-queen", diagnostic: "solved", assistance: "independent" }]);
+  expect(after.practice?.completedEventIds).toEqual([after.history[0].id]);
 });
 
 test("SQ-19 AC-02: compare the material after a reply before recording a deal verdict", async ({ page }) => {
