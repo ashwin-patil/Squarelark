@@ -1,0 +1,142 @@
+[
+  {
+    "id":"climb-pocket", "kind":"mixed", "title":"Look together: a loose piece", "stage":"guide", "topic":"hanging", "goal":"hanging",
+    "paths":[["b2","b5"]],
+    "fen":"6k1/5p2/8/1b6/8/8/1R6/6K1 w - - 0 1", "hint":"Follow your rook up the file.", "explanation":"The bishop is hanging. The rook can take it and nobody can take back."
+  },
+  {
+    "id":"climb-leaf", "kind":"mixed", "title":"Find a loose piece", "stage":"match", "topic":"hanging", "goal":"hanging",
+    "fen":"7k/4b3/8/2N3R1/1P6/8/8/K7 b - - 0 1", "hint":"Check both of your bishop's paths. A pawn may take back.", "explanation":"The pawn guards the knight, but nobody guards the rook."
+  },
+  {
+    "id":"climb-nook", "kind":"mixed", "title":"Look together: a trap", "stage":"guide", "topic":"trapped", "goal":"trapped",
+    "paths":[["a2","a8"],["c6","b6"],["c6","c7"]],
+    "fen":"n6k/6p1/2K5/8/8/8/R7/8 w - - 0 1", "hint":"Try both jumps out of the corner.", "explanation":"The rook sees the knight. Your king covers both landing spots!"
+  },
+  {
+    "id":"climb-tent", "kind":"mixed", "title":"Which piece is trapped?", "stage":"match", "topic":"trapped", "goal":"trapped",
+    "fen":"8/8/7r/8/8/5k2/1P6/K6N b - - 0 1", "hint":"Imagine the next jump. Could your king take it?", "explanation":"The knight cannot jump to safety. The pawn can still walk away."
+  },
+  {
+    "id":"climb-two", "kind":"mixed", "title":"Look together: two targets", "stage":"guide", "topic":"forks", "goal":"forks",
+    "paths":[["e4","d2"],["e4","f2"]],
+    "fen":"6k1/8/8/8/4n3/8/3R1B2/K7 b - - 0 1", "hint":"Trace two jumps from the knight.", "explanation":"One knight reaches the rook and the bishop. Two targets need not mean a free piece."
+  },
+  {
+    "id":"climb-pair", "kind":"mixed", "title":"Find a fork", "stage":"match", "topic":"forks", "goal":"forks",
+    "fen":"7k/8/8/r1b5/1P6/8/5N2/6K1 w - - 0 1", "hint":"Look for two short slanted paths.", "explanation":"The pawn can take left or right. A pawn can fork too!"
+  },
+  {
+    "id":"climb-still", "kind":"mixed", "title":"Look together: a pin", "stage":"guide", "topic":"pins", "goal":"pins",
+    "paths":[["d1","d6"],["d6","d8"]],
+    "fen":"3k4/8/3n3p/8/8/8/8/3R2K1 w - - 0 1", "hint":"Look up the rook's file.", "explanation":"If the knight jumps, the rook sees its king. The knight has to stay."
+  },
+  {
+    "id":"climb-string", "kind":"mixed", "title":"Find the pin", "stage":"match", "topic":"pins", "goal":"pins",
+    "fen":"1k6/8/1b6/8/8/4R3/1P6/6K1 b - - 0 1", "hint":"Look along a diagonal to their king.", "explanation":"The rook shields its king from the bishop. Moving off the line is illegal."
+  },
+  {
+    "id":"climb-tail", "kind":"mixed", "title":"Look together: a skewer", "stage":"guide", "topic":"skewers", "goal":"skewers",
+    "paths":[["a5","d5"],["d5","g5"]],
+    "fen":"7k/8/8/r2K2Q1/8/8/2P5/8 w - - 0 1", "hint":"Look past your king, away from the rook.", "explanation":"King first, queen behind! If the king steps aside the rook sees the queen."
+  },
+  {
+    "id":"climb-line", "kind":"mixed", "title":"Look behind the king", "stage":"match", "topic":"skewers", "goal":"skewers",
+    "fen":"7r/1p6/5k2/8/8/2B5/8/K7 b - - 0 1", "hint":"Follow the bishop's diagonal through your king.", "explanation":"The rook is behind the king. In a pin the king is at the back instead."
+  },
+  {
+    "id":"climb-hide", "kind":"mixed", "title":"Look together: a hidden check", "stage":"guide", "topic":"discoveries", "goal":"discoveries",
+    "paths":[["e4","f6"],["e1","e8"]],
+    "fen":"4k3/7p/8/8/4N3/8/P7/4R2K w - - 0 1", "hint":"Look between the rook and their king.", "explanation":"When the knight jumps away, the rook gives check. This is a discovered check."
+  },
+  {
+    "id":"climb-curtain", "kind":"mixed", "title":"Uncover a check", "stage":"match", "topic":"discoveries", "goal":"discoveries",
+    "fen":"7k/1b6/8/3r4/8/p7/6K1/8 b - - 0 1", "hint":"Which friend blocks the bishop?", "explanation":"The rook can step off the diagonal. The bishop behind it gives check."
+  },
+  {
+    "id":"climb-watch", "kind":"mixed", "title":"Look together: a guard", "stage":"guide", "topic":"guards", "goal":"guards",
+    "paths":[["d1","d5"],["c6","d5"]],
+    "fen":"7k/8/2p5/3b4/8/8/8/3R2K1 w - - 0 1", "hint":"Imagine your rook taking the bishop.", "explanation":"The pawn can take the rook back. That costs more than the bishop!"
+  },
+  {
+    "id":"climb-buddy", "kind":"mixed", "title":"Find the guard", "stage":"match", "topic":"guards", "goal":"guards",
+    "fen":"5r1k/8/8/8/5B2/3N4/8/K7 b - - 0 1", "hint":"After you take the bishop, look for a jump.", "explanation":"The knight can take back. Before you take, see if you can move the guard away."
+  },
+  {
+    "id":"climb-door", "kind":"mixed", "title":"Look together: no escape", "stage":"guide", "topic":"mates", "goal":"mates",
+    "paths":[["a1","a8"],["a8","g8"]],
+    "fen":"6k1/5ppp/8/8/8/8/2N5/R6K w - - 0 1", "hint":"Look up to their home row.", "explanation":"The rook can check on the back row. The king's own pawns shut the door!"
+  },
+  {
+    "id":"climb-wings", "kind":"mixed", "title":"Who can end the game?", "stage":"match", "topic":"mates", "goal":"mates",
+    "fen":"8/8/8/8/8/2k5/3q4/K7 b - - 0 1", "hint":"Look for a check next to the king with a friend guarding it.", "explanation":"The queen can give mate on b2. Its king protects it, so the other king can't take it."
+  },
+  {
+    "id":"climb-brook", "kind":"mixed", "title":"Across the brook", "stage":"move", "topic":"forks", "goal":"gain",
+    "fen":"r3k3/8/8/3N4/8/8/7P/7K w - - 0 1", "hint":"Can a jump check the king and reach a rook?", "explanation":"A knight fork! The king has to escape, leaving the rook behind."
+  },
+  {
+    "id":"climb-rain", "kind":"mixed", "title":"Rain on the hill", "stage":"move", "topic":"mates", "goal":"mate",
+    "fen":"k5r1/8/8/8/8/8/PPP5/1K6 b - - 0 1", "hint":"Their pawns block the way out.", "explanation":"Back-rank mate. The king is stuck behind its own pawns."
+  },
+  {
+    "id":"climb-moss", "kind":"mixed", "title":"Mossy steps", "stage":"move", "topic":"quiet", "goal":"gain",
+    "fen":"rb2k3/8/8/3N4/8/8/7P/7K w - - 0 1", "hint":"Can the bishop catch your knight?", "explanation":"No trick here. The knight could fork king and rook, but the bishop can take it."
+  },
+  {
+    "id":"climb-cloud", "kind":"mixed", "title":"Cloud path", "stage":"move", "topic":"pins", "goal":"gain",
+    "fen":"3k4/3n4/5r2/8/8/8/8/3Q1R1K w - - 0 1", "hint":"Can the knight really take back?", "explanation":"The knight is pinned to its king. It cannot jump to save the rook."
+  },
+  {
+    "id":"climb-pine", "kind":"mixed", "title":"Tall pines", "stage":"move", "topic":"rescue", "goal":"save",
+    "fen":"4r2k/8/8/8/8/8/5PPP/6K1 w - - 0 1", "hint":"Make a little room for your king.", "explanation":"Now the king has a way out if the rook comes down to check."
+  },
+  {
+    "id":"climb-pond", "kind":"mixed", "title":"By the pond", "stage":"move", "topic":"forks", "goal":"gain",
+    "fen":"8/8/7p/2kp4/8/2K1R3/8/8 b - - 0 1", "hint":"Think about what the pawn will reach after one step.", "explanation":"A pawn fork! Even if the king takes back, you trade a pawn for a rook."
+  },
+  {
+    "id":"climb-acorn", "kind":"mixed", "title":"An acorn falls", "stage":"move", "topic":"hanging", "goal":"gain",
+    "fen":"1k6/8/2n3p1/8/8/8/2R4K/8 w - - 0 1", "hint":"Which piece has no guard?", "explanation":"The knight is hanging. Nobody can take your rook back."
+  },
+  {
+    "id":"climb-bend", "kind":"mixed", "title":"Around the bend", "stage":"move", "topic":"skewers", "goal":"gain",
+    "fen":"7k/8/8/8/2K3Q1/8/8/r7 b - - 0 1", "hint":"Try putting their king first on a line.", "explanation":"A skewer! The king has to leave the line. Look behind it for the queen."
+  },
+  {
+    "id":"climb-rock", "kind":"mixed", "title":"The round rock", "stage":"move", "topic":"trapped", "goal":"gain",
+    "fen":"8/7K/8/8/3r4/2k5/8/N7 b - - 0 1", "hint":"Can you attack the knight and cover both jumps?", "explanation":"The knight is trapped. Even if it jumps away, you can catch it."
+  },
+  {
+    "id":"climb-bells", "kind":"mixed", "title":"Wind bells", "stage":"move", "topic":"discoveries", "goal":"mate",
+    "fen":"3rkr2/5p2/8/8/8/5P2/4B3/4R2K w - - 0 1", "hint":"Can you uncover one check and give another?", "explanation":"Double check! Both the bishop and the newly uncovered rook check the king."
+  },
+  {
+    "id":"climb-moon", "kind":"mixed", "title":"Moon trail", "stage":"move", "topic":"guards", "goal":"gain",
+    "fen":"R4rk1/8/2N3K1/8/8/8/8/8 w - - 0 1", "hint":"Can a jump pull the king away from its rook?", "explanation":"Deflection! The check draws the king away, so it can no longer guard the rook."
+  },
+  {
+    "id":"climb-stream", "kind":"mixed", "title":"Skipping stones", "stage":"move", "topic":"quiet", "goal":"gain",
+    "fen":"7k/5r2/8/8/8/5B2/4P3/7K b - - 0 1", "hint":"Imagine taking the bishop. Who can take back?", "explanation":"No trick here. Giving up a rook for a bishop would cost you more."
+  },
+  {
+    "id":"climb-dawn", "kind":"mixed", "title":"First light", "stage":"move", "topic":"mates", "goal":"mate",
+    "fen":"7k/8/5K2/8/6Q1/8/8/8 w - - 0 1", "hint":"Try a check your king can guard.", "explanation":"Supported mate. Your king keeps the queen safe next to their king."
+  },
+  {
+    "id":"climb-fir", "kind":"mixed", "title":"A fir tree", "stage":"move", "topic":"forks", "goal":"gain",
+    "fen":"2k5/8/8/7r/8/8/6Q1/K7 w - - 0 1", "hint":"Look for a queen check that also reaches the rook.", "explanation":"A queen can fork too. See how it checks and reaches the rook."
+  },
+  {
+    "id":"climb-cave", "kind":"mixed", "title":"Inside the cave", "stage":"move", "topic":"guards", "goal":"gain",
+    "fen":"3k4/4n3/2r5/8/1B6/8/8/2Q4K w - - 0 1", "hint":"Can you take the rook's guard with check?", "explanation":"Remove the defender. Without the knight, the rook has lost its guard."
+  },
+  {
+    "id":"climb-dusk", "kind":"mixed", "title":"Evening glow", "stage":"move", "topic":"rescue", "goal":"save",
+    "fen":"7k/8/5K2/8/8/6Q1/8/r7 b - - 0 1", "hint":"Try a check, a block or guarding where the queen wants to go.", "explanation":"The queen cannot give mate right away. Watch out: the danger may come back!"
+  },
+  {
+    "id":"climb-fern", "kind":"mixed", "title":"The fern trail", "stage":"move", "topic":"discoveries", "goal":"gain",
+    "fen":"3k4/8/7r/8/3N4/8/8/3R2K1 w - - 0 1", "hint":"Can your knight reach the rook while a friend checks?", "explanation":"A discovered check. The knight jumps out of the way and makes its own threat."
+  }
+]
