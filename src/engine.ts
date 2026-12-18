@@ -8,6 +8,7 @@ import deferred from "../content/deferred.json";
 import { fluencyActor, fluencyDrillSchema, fluencyObjectiveSchema, matchesFluencyAnswer, validateFluencyPack } from "./movementFluency";
 import { attacks, clearRay, illustratedMove, legalMoves, pieceNames, pieceSchema, squareSchema, xy, type Piece } from "./movementGeometry";
 import { notationExamples, notationExampleSchema, notationTopic, validateNotation } from "./notation";
+import { visionLab, type VisionCard } from "./visionLab";
 
 export { attacks, legalMoves, pieceNames, type Piece } from "./movementGeometry";
 const common = {
@@ -120,9 +121,18 @@ export const fluencyCatalog: FluencyMission[] = validateFluencyPack(movementFlue
   ...drill, task, occupants, kind: "movement", objective: "fluency", guided: drill.stage === "copy",
   introduction: "Look at how the pieces move and what blocks them. This movement drill does not test check.",
 }));
+const visionLabIntroduction = "Look closely and try the board at your own pace. Vision Lab boards use small groups of pieces, not a full chess game.";
+export type VisionLabMission = Pick<VisionCard, "id" | "title" | "instruction" | "hint"> & {
+  kind: "vision-lab"; card: VisionCard; introduction: string;
+};
+// Inventory can describe these boards before the shared activity router can launch them.
+export const visionLabCatalog: VisionLabMission[] = visionLab.map(card => ({
+  id: card.id, title: card.title, instruction: card.instruction, hint: card.hint,
+  kind: "vision-lab", card, introduction: visionLabIntroduction,
+}));
 export const catalog: Mission[] = [...dailyCatalog, ...z.array(missionSchema).parse(foundations), ...z.array(missionSchema).parse(movement), ...z.array(missionSchema).parse(deferred), ...notationCatalog, ...fluencyCatalog];
 export const movementActivities = (piece: Piece["type"]) => catalog.filter((m): m is MovementMission => m.kind === "movement" && !isFluency(m) && m.piece === piece);
-export const isGuided = (m: Mission) => (m.kind === "coordinate" || m.kind === "movement" || m.kind === "notation") && m.guided;
+export const isGuided = (m: Mission | VisionLabMission) => (m.kind === "coordinate" || m.kind === "movement" || m.kind === "notation") && m.guided;
 export const visionTargets = ["a4", "b4", "h8", "f2", "h1", "c6", "a8", "e3", "a1", "g7", "d5", "f8"] as const;
 export const visionRoundSize = 4;
 export const visionCatalog: Mission[] = visionTargets.map(value => ({
@@ -171,9 +181,22 @@ export const skills = [
   { id: "route-planner", name: "Castle route planner", kind: "rook" },
   { id: "threat-reader", name: "Tactical explorer", kind: "danger" },
 ] as const;
+const visionLabSkillNames = {
+  "vision-lab-rebuild": "Board memory",
+  "vision-lab-change": "Board scanning",
+  "vision-lab-pattern": "Pattern matching",
+  "vision-lab-ghost": "Move prediction",
+  "vision-lab-defender": "Finding defenders",
+  "vision-lab-safe": "Finding safe squares",
+} as const satisfies Record<`vision-lab-${VisionCard["kind"]}`, string>;
 export type SkillId = (typeof skills)[number]["id"] | `movement-${Piece["type"]}` |
-  `interaction-${(typeof challengeTopics.interaction)[number]["id"]}` | `tactic-${(typeof challengeTopics.tactic)[number]["id"]}` | `notation-${(typeof notationCatalog)[number]["topic"]}`;
+  `interaction-${(typeof challengeTopics.interaction)[number]["id"]}` | `tactic-${(typeof challengeTopics.tactic)[number]["id"]}` |
+  `notation-${(typeof notationCatalog)[number]["topic"]}` | keyof typeof visionLabSkillNames;
 export function skillName(id: string) {
+  if (id.startsWith("vision-lab-")) {
+    const skill = Object.entries(visionLabSkillNames).find(([key]) => key === id);
+    if (skill) return skill[1];
+  }
   if (id.startsWith("notation-")) {
     const example = notationCatalog.find(example => id === `notation-${example.topic}`);
     if (example) return `${notationTopic(example).name} notation`;
@@ -185,7 +208,8 @@ export function skillName(id: string) {
   const challenge = kind ? challengeTopics[kind].find(entry => entry.id === topic)?.name : undefined;
   return challenge ? `${challenge} practice` : skills.find(skill => skill.id === id)?.name ?? id;
 }
-export function missionSkills(m: Mission): SkillId[] {
+export function missionSkills(m: Mission | VisionLabMission): SkillId[] {
+  if (m.kind === "vision-lab") return [`vision-lab-${m.card.kind}`];
   if (m.kind === "notation") return [`notation-${m.topic}`];
   if (m.kind === "movement") return [`movement-${m.piece}`];
   if (m.kind === "interaction") return [`interaction-${m.topic}`];
@@ -243,13 +267,13 @@ type WorldId = typeof readinessLevels[number]["worlds"][number]["id"];
 const pieceWorld = {
   pawn: "playground", rook: "lines", bishop: "lines", knight: "jumps", queen: "royals", king: "royals",
 } as const satisfies Record<Piece["type"], WorldId>;
-function worldId(m: Mission): WorldId {
+function worldId(m: Mission | VisionLabMission): WorldId {
   switch (m.kind) {
     case "piece": return pieceWorld[m.answer];
     case "movement": return pieceWorld[m.piece];
     case "knight": case "rook": case "bishop": case "pawn": return pieceWorld[m.kind];
     case "coordinate": return isVision(m.id) ? "vision" : "playground";
-    case "notation": return "vision";
+    case "notation": case "vision-lab": return "vision";
     case "danger": return "treasure";
     case "interaction": return ({ attack: "treasure", defend: "guardian", trade: "guardian", gambit: "tactics" } as const)[m.topic];
     case "fork": return "patterns";
@@ -269,8 +293,8 @@ export function playableWorld(id: WorldId) {
   if (!world) throw new Error(`World has no playable activities: ${id}`);
   return world;
 }
-export const worldDefinitionFor = (mission: Mission) => playableWorld(worldId(mission));
-export const worldFor = (mission: Mission) => worldDefinitionFor(mission).name;
+export const worldDefinitionFor = (mission: Mission | VisionLabMission) => playableWorld(worldId(mission));
+export const worldFor = (mission: Mission | VisionLabMission) => worldDefinitionFor(mission).name;
 
 const material: Record<Piece["type"], number> = { pawn: 1, knight: 3, bishop: 3, rook: 5, queen: 9, king: 100 };
 const sliders = (piece: Piece) => piece.type === "bishop" || piece.type === "rook" || piece.type === "queen";
