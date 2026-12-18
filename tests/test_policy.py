@@ -43,6 +43,25 @@ def make_payload() -> dict:
 
 
 class PolicyTests(unittest.TestCase):
+    def test_verify_schedules_all_prs_and_only_main_pushes(self) -> None:
+        workflow = yaml.load(
+            (ROOT / ".github/workflows/verify.yml").read_text(encoding="utf-8"),
+            Loader=yaml.BaseLoader,
+        )
+        self.assertEqual(workflow["on"], {"pull_request": "", "push": {"branches": ["main"]}})
+        self.assertEqual(workflow["name"], "Verify")
+        self.assertEqual(workflow["concurrency"]["group"],
+                         "verify-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}")
+        self.assertEqual(workflow["jobs"]["checks"]["name"], "Fast checks and build")
+        self.assertEqual(workflow["jobs"]["browser"]["name"], "Browser shard ${{ matrix.shard }}/4")
+
+    def test_repository_app_config_is_instruction_only(self) -> None:
+        config = yaml.safe_load((ROOT / ".github/github-app.yml").read_text(encoding="utf-8"))
+        self.assertEqual(set(config), {"instructions"})
+        self.assertIsInstance(config["instructions"], str)
+        self.assertIn("AGENTS.md", config["instructions"])
+        self.assertIn("python scripts/verify.py", config["instructions"])
+
     def test_copilot_setup_has_supported_least_privilege_job(self) -> None:
         workflow = yaml.safe_load(
             (ROOT / ".github/workflows/copilot-setup-steps.yml").read_text(encoding="utf-8")

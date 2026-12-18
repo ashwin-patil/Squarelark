@@ -1,0 +1,8 @@
+instructions: |
+  Follow AGENTS.md and docs/setup-and-configuration.md. Before pushing, run
+  python scripts/verify.py and any affected documented checks locally.
+  Report exact commands, results, tested revision and limitations.
+  Batch related changes when practical. Avoid progress-only PR edits,
+  unnecessary hosted reruns and redundant review requests.
+  Keep material evidence current. Preserve required checks, independent
+  human approval and required or substantive re-review.
