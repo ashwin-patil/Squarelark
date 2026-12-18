@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { activities, type Orientation } from "../game";
-import { isParentVision, isVision, missionById, notationCatalog, parentVisionMission, visionRoundIds, visionRoundSize, worldDefinitions, worldFor, type Mission } from "../engine";
+import { isParentVision, isVision, missionById, mixedMissions, notationCatalog, parentVisionMission, visionRoundIds, visionRoundSize, worldDefinitions, worldFor, type Mission } from "../engine";
 import type { NotationStage } from "../notation";
 import {
   beginPractice, beginVision, continueJourney, createProfile, emptyState, ensureAdventure, ensureDailyPuzzles, finishJourneyOuting, loadLearning, localDate, puzzleHelp, recordEvent, replayJourney, retainHelp, saveEvent, saveLearning, savePrizeViewed, setNotationStage, setVisionCoordinates, setVisionOrientation,
@@ -16,7 +16,7 @@ import { savedPuzzleSetFor, type DailyPuzzleSet, type PuzzleProvenance } from ".
 import GrownUps from "../components/GrownUps";
 import MissionPlayer, { type AttemptEvent, type RecordAcceptance } from "../components/MissionPlayer";
 import TreasureTradersPlayer from "../components/TreasureTradersPlayer";
-import DefensePlayer from "../components/DefensePlayer";
+import PositionPlayer from "../components/PositionPlayer";
 import EndgamePlayer from "../components/EndgamePlayer";
 import NotationPlayer, { NotationLobby } from "../components/NotationPlayer";
 import PracticePlayground from "../components/PracticePlayground";
@@ -375,6 +375,13 @@ export default function Home() {
       return;
     }
     if (a.source === "playground") { show("practice"); return; }
+    const mission = a.mission;
+    if (a.source === "worlds" && mission.kind === "mixed" && mission.stage === "guide") {
+      const match = mixedMissions.find(board => board.stage === "match" && board.topic === mission.topic);
+      if (!match) throw new Error(`Missing match: ${mission.id}`);
+      start(match, "worlds", p);
+      return;
+    }
     if (a.source === "trail") { const m = activities.find(item => !p.completed[item.id]); if (m) { start(missionById(m.id), "trail", p); return; } }
     if (a.source === "vision") { resumeVision(p); return; }
     if (a.source === "parentVision") { show("vision"); return; }
@@ -454,11 +461,14 @@ export default function Home() {
               onBack={() => show(lesson.practice ? "practice" : "worlds")}
               backLabel={lesson.practice ? "Back to Practice Playground" : "Back to worlds"}
               onRecord={event => record(lesson, event)} onNext={() => continueOuting(lesson)} />
-            : lesson.mission.kind === "defense" ? <DefensePlayer key={lesson.key} mission={lesson.mission} trail={lesson.title}
-              initialHelp={active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
+            : lesson.mission.kind === "defense" || lesson.mission.kind === "mixed" ? <PositionPlayer key={lesson.key} mission={lesson.mission} trail={lesson.title}
+              initialHelp={lesson.puzzle ? lesson.puzzle.replay ? undefined : puzzleHelp(active, lesson.mission.id, lesson.puzzle)
+                : active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
               onPrizeViewed={(id, resetId) => acknowledgePrize(lesson.profileId, id, resetId)}
-              onBack={() => show(lesson.practice ? "practice" : "worlds")}
-              backLabel={lesson.practice ? "Back to Practice Playground" : "Back to worlds"}
+              onBack={() => show(lesson.puzzle ? "puzzles" : lesson.practice ? "practice" : "worlds")}
+              backLabel={lesson.puzzle ? "Back to Daily Puzzles" : lesson.practice ? "Back to Practice Playground" : "Back to worlds"}
+              nextLabel={lesson.puzzle ? lesson.puzzle.position === 2 ? "Finish puzzles" : "Next puzzle" :
+                lesson.source === "worlds" && lesson.mission.kind === "mixed" && lesson.mission.stage === "guide" ? "Try a new board" : undefined}
               onRecord={event => record(lesson, event)} onNext={() => continueOuting(lesson)} />
             : lesson.mission.kind === "treasure" ? <TreasureTradersPlayer key={lesson.key} example={lesson.mission.example}
               initialHelp={active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}

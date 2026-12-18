@@ -14,6 +14,7 @@ import rewardStyles from "./Rewards.module.css";
 export { JourneyMap } from "./journey-map/JourneyMap";
 
 export const kindNames: Record<Kind, string> = {
+  mixed: "Mixed puzzles",
   endgame: "Endgame Playground",
   defense: "Defense and king safety",
   notation: "Read the Move",
@@ -36,6 +37,7 @@ export function Worlds({ profile, world, onWorld, onStart, onVision, onNotation 
   const groups = [...new Set(missions.map(m => m.kind))];
   const endgames = missions.filter(m => m.kind === "endgame");
   function atlasHeading(kind: Kind) {
+    if (kind === "mixed") return worldId === "patterns" ? "Spot the pattern" : "Mixed puzzles";
     if (kind === "defense") return worldId === "guardian" ? "Protect a piece" : "Escape check and castle";
     if (kind === "tactic" && !missions.some(m => m.kind === kind && m.topic === "king-safety")) return "Tactics";
     if (kind !== "interaction") return kindNames[kind];

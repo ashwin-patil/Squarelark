@@ -2,7 +2,7 @@ import { z } from "zod";
 import { curriculum, curriculumPlan } from "./curriculumMap";
 import { isFluency, missionById, worldDefinitions, type Piece } from "./engine";
 import type { Learner } from "./learning";
-import { recallFor } from "./recall";
+import { recallWithEvidence } from "./recall";
 
 export type PracticeSize = "quick" | "big";
 type World = (typeof worldDefinitions)[number]["id"];
@@ -58,15 +58,17 @@ function inScope(item: Exercise, scope: PracticeScope) {
 }
 
 export function planPractice(
-  profile: Learner, clock: Parameters<typeof recallFor>[1], size: PracticeSize, scope?: PracticeScope,
+  profile: Learner, clock: Parameters<typeof recallWithEvidence>[1], size: PracticeSize, scope?: PracticeScope,
 ): PracticeSet {
   return planPracticeWithEvidence(profile, clock, size, scope).set;
 }
 
 export function planPracticeWithEvidence(
-  profile: Learner, clock: Parameters<typeof recallFor>[1], size: PracticeSize, scope?: PracticeScope,
+  profile: Learner, clock: Parameters<typeof recallWithEvidence>[1], size: PracticeSize, scope?: PracticeScope,
 ) {
-  const { concepts, queue } = recallFor(profile, clock);
+  const { concepts, queue, independentEvents } = recallWithEvidence(profile, clock);
+  const independent = new Set(profile.history.filter(e => independentEvents.has(e.id)).map(e => e.activityId));
+  const seen = new Map(profile.history.map((event, index) => [event.activityId, index]));
   const due = queue.flatMap(offer => {
     const item = byId.get(offer.activityId);
     return item && (!scope || inScope(item, scope)) ? [item] : [];
@@ -84,15 +86,19 @@ export function planPracticeWithEvidence(
   });
   const focus = missed?.item ?? due[0];
   // Keep the new pack out of a learner's sets until they've tried it in the worlds.
-  const available = profile.history.some(event => isFluency(missionById(event.activityId)))
-    ? exercises : exercises.filter(item => !item.format.startsWith("fluency-"));
+  const triedFluency = profile.history.some(event => isFluency(missionById(event.activityId)));
+  const available = exercises.filter(item => {
+    if (item.format === "mixed-move" && item.variant.kind === "transfer") {
+      return seen.has(item.activityId) || independent.has(item.variant.from.activityId);
+    }
+    return triedFluency || !item.format.startsWith("fluency-");
+  });
   const pool = scope ? available.filter(item => inScope(item, scope)) :
     available.filter(item => focus
       ? item.worldId === focus.worldId || due.includes(item)
       : item.worldId === "playground" && item.difficulty !== "challenge");
   if (!pool.length) throw new Error("No activities are available for this Practice pick.");
 
-  const seen = new Map(profile.history.map((event, index) => [event.activityId, index]));
   const lastSeen = (item: Exercise) => seen.get(item.activityId) ?? -1;
   const hasHelp = (item: Exercise) => Number((profile.pendingHelp[item.activityId] ?? "independent") !== "independent");
   const focusDue = due.find(item => item.conceptId === focus?.conceptId);
