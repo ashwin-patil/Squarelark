@@ -253,7 +253,8 @@ export function Castle({ profile, temporary, onEvidence, onJournal, onPrizeViewe
           aria-label={`Progress to ${rankProgress.next.rank}`} />
       </div>}
       <p>Lark Stars don’t unlock worlds or measure mastery.</p>
-      <p><strong>Personal best:</strong> {bestStreak ? `${bestStreak} practice ${bestStreak === 1 ? "day" : "days"} in a row` : "No practice days yet"}. Your best stays yours after a break.</p>
+      <p><strong>Personal best:</strong> {bestStreak ? `${bestStreak} practice ${bestStreak === 1 ? "day" : "days"} in a row` : "No practice days yet"}.
+        {temporary ? " This best is only for this visit." : " Your best stays yours after a break."}</p>
     </section>
     <section className="paper section-gap"><p className="eyebrow"><Icon name="flag" size={16} /> Places explored</p><h2>World progress</h2>
       <p className="lede">Each world counts its own activities once. These are separate from the six trail towers.</p>
@@ -277,7 +278,8 @@ export function Castle({ profile, temporary, onEvidence, onJournal, onPrizeViewe
         <div className="crest"><Icon name={badge ? "trophy" : "spark"} size={21} /></div><div><strong>{s.name}</strong><small>{badge ? "Earned" : "Still exploring"}</small><p>{badgeCriteria(s.id)}</p>
           {badge && <button className="text-action" onClick={() => onEvidence(s.id)}>See evidence for {s.name} <Icon name="arrow" size={14} /></button>}</div></li>; })}</ul>
     </section><section className="paper section-gap"><p className="eyebrow"><Icon name="leaf" size={16} /> Participation</p><h2>Practice keepsakes</h2>
-      <p className="lede">These celebrate showing up, not mastery. They stay yours after a break.</p>
+      <p className="lede">These celebrate showing up, not mastery.
+        {temporary ? " Temporary keepsakes are not saved." : " They stay yours after a break."}</p>
       <ul className="keepsakes">{milestoneRules.map(m => <li key={m.id}><Icon name={profile.milestones.includes(m.id) ? "check" : "leaf"} size={16} /> {m.label} <small>{profile.milestones.includes(m.id) ? "Earned" : "Not yet"}</small></li>)}</ul>
     </section></>;
 }

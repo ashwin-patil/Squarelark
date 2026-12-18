@@ -269,6 +269,9 @@ export default function Home() {
     if (!p || p.id !== profileId) return;
     if (isVisionJourneyStop(stop)) {
       if (!p.vision.round || p.vision.round.cursor === visionRoundSize) {
+        const sticker = pendingPrizeWrite.current;
+        if (sticker) await sticker;
+        if (navigation.current !== origin) return;
         if (!await persist(s => beginVision(s, profileId)) || navigation.current !== origin) return;
         p = activeLearner(current.current);
         if (!p?.vision.round) return;
@@ -300,6 +303,7 @@ export default function Home() {
   }
   async function stopJourneyForNow() {
     const p = activeLearner(current.current);
+    navigation.current += 1;
     if (p) await saveOuting(s => finishJourneyOuting(s, p.id));
   }
   async function startVision() {
