@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { foundationTopics, pieceTopics } from "./curriculum";
+import { defenseConcept } from "./defense";
 import {
-  catalog, challengeTopics, fluencyCatalog, isFluency, isGuided, isParentVision, isVision, missionById, parentVisionCatalog,
+  catalog, challengeTopics, defenseMissions, fluencyCatalog, isFluency, isGuided, isParentVision, isVision, missionById, parentVisionCatalog,
   pieceTeachingOrder, registeredMissions, treasureMissions, visionCatalog, visionLabCatalog, worldDefinitionFor, type Mission,
 } from "./engine";
 import { notationGame, notationTopic, notationTopics } from "./notation";
@@ -143,11 +144,16 @@ export const curriculumPlan: Concept[] = [
     treasureMissions.filter(({ example }) => example.kind === "free-cookie")),
   group("treasure.exchange", ["treasure.safe-capture"],
     treasureMissions.filter(({ example }) => example.kind === "poisoned-cookie" || example.kind === "good-deal")),
+  group("defense.protect-a-piece", ["interaction.defend", "treasure.safe-capture"],
+    defenseMissions.filter(m => defenseConcept(m) === "protect-a-piece")),
+  group("defense.escape-check", ["defense.protect-a-piece", "tactic.check"], defenseMissions.filter(m => m.goal === "escape")),
+  group("defense.castling", ["defense.escape-check", "movement.rook"], defenseMissions.filter(m => m.goal === "castle")),
   ...Object.entries(labConcepts).map(([kind, [id, requires]]) => group(id, [...requires],
     visionLabCatalog.filter(m => m.card.kind === kind))),
 ];
 
 function side(m: Mission): "white" | "black" | "none" {
+  if (m.kind === "defense") return m.fen.split(" ")[1] === "w" ? "white" : "black";
   if (m.kind === "treasure") {
     return "fen" in m.example ? m.example.fen.split(" ")[1] === "w" ? "white" : "black" : "none";
   }
@@ -172,7 +178,8 @@ function resolveExercise(item: Exercise, id: string, m: Mission) {
   return {
     ...item, conceptId: id, worldId: worldDefinitionFor(m).id, side: side(m),
     mode: m.kind === "vision-lab" ? "lab" : isParentVision(m.id) ? "parent" : isVision(m.id) ? "round" : "world",
-    format: m.kind === "vision-lab" ? `vision-lab-${m.card.kind}` : m.kind === "treasure" ? `treasure-${m.example.kind}` :
+    format: m.kind === "defense" ? `defense-${m.goal}` :
+      m.kind === "vision-lab" ? `vision-lab-${m.card.kind}` : m.kind === "treasure" ? `treasure-${m.example.kind}` :
       isFluency(m) ? `fluency-${m.task.kind}` : m.kind === "movement" ? m.objective : m.kind,
   } as const;
 }

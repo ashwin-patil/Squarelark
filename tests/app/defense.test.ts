@@ -43,7 +43,8 @@ describe("SQ-20 AC-01: full positions, not simplified movement", () => {
     const board = { goal: "guard", target: "c2", fen: "2r1r2k/8/8/8/8/8/2N1R3/R3K3 w - - 0 1" } as const;
     expect(defenseResult(board, "e2d2").outcome).toBe("illegal-move");
     expect(defenseResult(board, "a1a3").outcome).toBe("wrong-answer");
-    expect(defenseAnswers(board).sort()).toEqual(["a1a2", "a1c1"]);
+    // Stepping off the e-file also frees the pinned rook to take back.
+    expect(defenseAnswers(board).sort()).toEqual(["a1a2", "a1c1", "e1d1", "e1d2", "e1f1", "e1f2"]);
   });
 
   it("distinguishes moving away, blocking a line, and taking without losing the helper", () => {
