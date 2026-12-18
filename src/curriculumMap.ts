@@ -2,7 +2,7 @@ import { z } from "zod";
 import { foundationTopics, pieceTopics } from "./curriculum";
 import {
   catalog, challengeTopics, fluencyCatalog, isFluency, isGuided, isParentVision, isVision, missionById, parentVisionCatalog,
-  pieceTeachingOrder, registeredMissions, visionCatalog, visionLabCatalog, worldDefinitionFor, type Mission, type VisionLabMission,
+  pieceTeachingOrder, registeredMissions, visionCatalog, visionLabCatalog, worldDefinitionFor, type Mission,
 } from "./engine";
 import { notationGame, notationTopic, notationTopics } from "./notation";
 import type { VisionCard } from "./visionLab";
@@ -24,7 +24,6 @@ const concept = z.strictObject({
 export type Concept = z.infer<typeof concept>;
 type Exercise = z.infer<typeof exercise>;
 type ActivityRef = { activityId: string; contentVersion: number };
-type CurriculumMission = Mission | VisionLabMission;
 
 // The original traces keep their published transfer sources.
 const transfers = new Map(pieceTeachingOrder.map(piece => [`move-${piece}-04`, {
@@ -40,7 +39,7 @@ const labTransfers: Partial<Record<string, string>> = {
   "vision-lab-safe-04": "vision-lab-safe-02",
 };
 
-function describeExercise(m: CurriculumMission): Exercise {
+function describeExercise(m: Mission): Exercise {
   const ref = { activityId: m.id, contentVersion: 1 } as const;
   if (m.kind === "vision-lab") {
     const source = labTransfers[m.id];
@@ -78,7 +77,7 @@ function describeExercise(m: CurriculumMission): Exercise {
   return { ...ref, variant, stage: "apply", difficulty: challenge ? "challenge" : "standard" };
 }
 
-function group(id: string, prerequisites: string[], missions: CurriculumMission[]): Concept {
+function group(id: string, prerequisites: string[], missions: Mission[]): Concept {
   return { id, prerequisites, exercises: missions.map(describeExercise) };
 }
 
@@ -139,7 +138,7 @@ export const curriculumPlan: Concept[] = [
     visionLabCatalog.filter(m => m.card.kind === kind))),
 ];
 
-function side(m: CurriculumMission): "white" | "black" | "none" {
+function side(m: Mission): "white" | "black" | "none" {
   if (m.kind === "vision-lab") {
     if (m.card.kind === "defender") return m.card.missing.color;
     if (m.card.kind === "ghost" || m.card.kind === "safe") {
@@ -156,7 +155,7 @@ function side(m: CurriculumMission): "white" | "black" | "none" {
   return "white";
 }
 
-function resolveExercise(item: Exercise, id: string, m: CurriculumMission) {
+function resolveExercise(item: Exercise, id: string, m: Mission) {
   if (isGuided(m) !== (item.variant.kind === "guided")) throw new Error(`Guidance mismatch: ${m.id}`);
   return {
     ...item, conceptId: id, worldId: worldDefinitionFor(m).id, side: side(m),
@@ -197,7 +196,7 @@ function labPosition(card: VisionCard) {
   return card.board.map(piece => `${piece.square}:${piece.color}:${piece.type}`).sort().join("|");
 }
 
-export function buildCurriculum(plan: Concept[], available: readonly CurriculumMission[] = [...registeredMissions, ...visionLabCatalog]) {
+export function buildCurriculum(plan: Concept[], available: readonly Mission[] = registeredMissions) {
   const missions = new Map(available.map(m => [m.id, m]));
   if (missions.size !== available.length) throw new Error("Duplicate registered activity");
   const concepts = new Map<string, Concept>();

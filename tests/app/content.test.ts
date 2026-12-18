@@ -65,14 +65,20 @@ describe("published activity identities", () => {
       }
     });
 
-    it("keeps all 24 Lab cards out of live launch pools without changing the original coordinate rounds", () => {
+    it("registers all 24 Lab cards for dedicated play and daily puzzles without changing legacy launch pools", () => {
       const lab = curriculum.recommendedOrder.flatMap(curriculum.forConcept).filter(entry => entry.mode === "lab");
       expect(lab.map(entry => entry.activityId).sort()).toEqual(visionLabCatalog.map(m => m.id).sort());
       expect(lab).toHaveLength(24);
-      const launchable = [...catalog, ...registeredMissions, ...dailyCatalog, ...dailyPuzzleCatalog, ...worldDefinitions.flatMap(world => world.activities)];
-      const ids = new Set(launchable.map(mission => mission.id));
+      const legacy = [...catalog, ...dailyCatalog, ...worldDefinitions.flatMap(world => world.activities)];
+      const ids = new Set(legacy.map(mission => mission.id));
+      const puzzles = new Set(dailyPuzzleCatalog.map(mission => mission.id));
       const practiceConcepts = new Set(practiceSkills.map(skill => skill.id));
-      expect(lab.every(entry => !ids.has(entry.activityId) && !isVision(entry.activityId))).toBe(true);
+      for (const entry of lab) {
+        expect(ids.has(entry.activityId)).toBe(false);
+        expect(isVision(entry.activityId)).toBe(false);
+        expect(puzzles.has(entry.activityId)).toBe(true);
+        expect(missionById(entry.activityId).kind).toBe("vision-lab");
+      }
       expect(lab.every(entry => !practiceConcepts.has(entry.conceptId))).toBe(true);
       expect(rounds.map((_, index) => visionRoundIds(index))).toEqual(rounds.map(round => round.map(square => `vision-${square}`)));
       expect(curriculum.lookup(ref("parent-vision-a4"))).toMatchObject({ mode: "parent", conceptId: "vision.coordinates" });
@@ -91,7 +97,7 @@ describe("published activity identities", () => {
       if (!reused) throw new Error("Missing Vision Lab repeated board fixture");
       const lab = visionLabCatalog.map(m => m.id === "vision-lab-rebuild-03"
         ? { ...m, card: { ...m.card, board: reused.card.board.toReversed() } } : m);
-      expect(() => buildCurriculum(curriculumPlan, [...registeredMissions, ...lab]))
+      expect(() => buildCurriculum(curriculumPlan, [...registeredMissions.filter(m => m.kind !== "vision-lab"), ...lab]))
         .toThrow("Repeated transfer board: vision-lab-rebuild-03");
     });
   });
@@ -99,7 +105,7 @@ describe("published activity identities", () => {
   describe("curriculum inventory (SQ-03 AC-01)", () => {
     it("maps each registered identity once, keeping saved skills and authored guidance separate from concepts", () => {
       const mapped = curriculum.recommendedOrder.flatMap(curriculum.forConcept);
-      expect(mapped.map(m => m.activityId).sort()).toEqual([...registeredMissions, ...visionLabCatalog].map(m => m.id).sort());
+      expect(mapped.map(m => m.activityId).sort()).toEqual(registeredMissions.map(m => m.id).sort());
       for (const { id, guided, skill } of originalWorlds) {
         const mission = missionById(id);
         const world = worldDefinitions.find(w => w.activities.includes(mission));
@@ -132,10 +138,10 @@ describe("published activity identities", () => {
       id: "movement.corner-jump", prerequisites: ["movement.knight"],
       exercises: [{ ...ref(extra.id), stage: "apply", difficulty: "standard", variant: { kind: "example" } }],
     };
-    const available = [...registeredMissions, ...visionLabCatalog, extra];
+    const available = [...registeredMissions, extra];
 
     it("accepts a solvable extension even if registered first, without changing previous identities", () => {
-      const extended = buildCurriculum([pack, ...curriculumPlan], [...validateCatalog([...registeredMissions, extra]), ...visionLabCatalog]);
+      const extended = buildCurriculum([pack, ...curriculumPlan], validateCatalog(available));
       expect(extended.lookup(ref(extra.id))).toMatchObject({ conceptId: pack.id, worldId: "jumps" });
       expect(extended.recommendedOrder.indexOf(pack.id)).toBeGreaterThan(extended.recommendedOrder.indexOf("movement.knight"));
       for (const m of registeredMissions) expect(extended.lookup(ref(m.id))).toEqual(curriculum.lookup(ref(m.id)));
@@ -197,7 +203,7 @@ describe("published activity identities", () => {
         expect(() => buildCurriculum(plan)).toThrow(/Unavailable activity|Invalid transfer/);
       }
       trace.variant = { kind: "transfer", id: "new-trace", from: ref("move-knight-02") };
-      const repeated = [...registeredMissions, ...visionLabCatalog].map(m =>
+      const repeated = registeredMissions.map(m =>
         m.id === trace.activityId ? { ...missionById("move-knight-02"), id: m.id } : m);
       expect(() => buildCurriculum(plan, repeated)).toThrow("Repeated transfer board");
       trace.variant.id = "bishop-varied-trace";

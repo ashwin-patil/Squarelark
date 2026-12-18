@@ -17,10 +17,13 @@ import GrownUps from "../components/GrownUps";
 import MissionPlayer, { type AttemptEvent, type RecordAcceptance } from "../components/MissionPlayer";
 import NotationPlayer, { NotationLobby } from "../components/NotationPlayer";
 import PracticePlayground from "../components/PracticePlayground";
+import { VisionLabLobby, VisionLabPlayer } from "../components/VisionLabPlayer";
+import { curriculum } from "../curriculumMap";
 import { currentPracticeTurn, isCurrentPracticeTurn, type PracticeTurn } from "../practice";
+import { recallFor } from "../recall";
 
-type Screen = "profiles" | "today" | "journey" | "practice" | "daily" | "puzzles" | "worlds" | "vision" | "notation" | "castle" | "journal" | "grownups" | "lesson";
-type Source = "practice" | "playground" | "journey" | "worlds" | "daily" | "puzzles" | "trail" | "vision" | "parentVision" | "notation";
+type Screen = "profiles" | "today" | "journey" | "practice" | "daily" | "puzzles" | "worlds" | "vision" | "vision-lab" | "notation" | "castle" | "journal" | "grownups" | "lesson";
+type Source = "practice" | "playground" | "journey" | "worlds" | "daily" | "puzzles" | "trail" | "vision" | "parentVision" | "notation" | "vision-lab";
 type PuzzlePlay = PuzzleProvenance & { replay: boolean; resetId?: string };
 type Outing = {
   key: string; profileId: string; mission: Mission; source: Source; sessionId: string;
@@ -30,7 +33,7 @@ type Outing = {
 };
 const sections = [
   { screen: "today", label: "Adventure", icon: "trail", pages: ["today", "journey"] },
-  { screen: "practice", label: "Practice", icon: "leaf", pages: ["practice", "worlds", "vision", "notation", "daily", "puzzles"] },
+  { screen: "practice", label: "Practice", icon: "leaf", pages: ["practice", "worlds", "vision", "vision-lab", "notation", "daily", "puzzles"] },
   { screen: "castle", label: "Treasure", icon: "castle", pages: ["castle", "journal"] },
 ] as const satisfies readonly { screen: Screen; label: string; icon: string; pages: readonly Screen[] }[];
 const practiceDestinations = [
@@ -123,10 +126,12 @@ export default function Home() {
         a.journeyPosition !== undefined && (learner.journey.cursor !== a.journeyPosition ||
           learner.journey.resetId !== previous.journey.resetId || learner.journey.run !== previous.journey.run ||
           stopsFor(learner.journey) !== stopsFor(previous.journey)) ||
+        a.source === "vision-lab" && learner.journey.resetId !== previous.journey.resetId ||
         a.visionRoundId && (learner.vision.round?.id !== a.visionRoundId || learner.vision.round?.cursor !== a.visionCursor)))) {
         const sameProfile = learner && previous?.id === learner.id;
         show(!learner ? "profiles" : sameProfile && a?.source === "playground" ? "practice" :
           sameProfile && a?.source === "puzzles" ? "puzzles" :
+          sameProfile && a?.source === "vision-lab" ? "vision-lab" :
           sameProfile && (a?.source === "vision" || a?.source === "parentVision") ? "vision" : "today");
       } else if (screen !== "lesson") setRefreshKey(n => n + 1);
     } catch { setStorageError("Could not read the latest saved progress. Close other Squarelark tabs and try again. Your pending change has not been applied."); }
@@ -172,6 +177,7 @@ export default function Home() {
   }
   function start(m: Mission, source: Source, p: Learner | undefined = activeLearner(current.current), puzzle?: PuzzlePlay) {
     if (!p || !visit || p.settings.paused || busy.current) return;
+    if (source !== "puzzles" && (source === "vision-lab") !== (m.kind === "vision-lab")) return;
     const a = source === "daily" ? p.adventure : null;
     if (source === "daily" && (!a || a.missionIds[a.cursor] !== m.id)) return;
     const practice = source === "playground" ? currentPracticeTurn(p.practice) : undefined;
@@ -191,6 +197,7 @@ export default function Home() {
       title: puzzle ? `Daily Puzzles · Puzzle ${puzzle.position + 1} of 3`
         : round ? `Vision practice · Marker ${round.cursor + 1} of ${visionRoundSize}`
         : source === "parentVision" ? "Parent-called Vision target"
+        : source === "vision-lab" ? "Chess Vision Lab"
         : a ? `Daily adventure · Stop ${a.cursor + 1} of ${a.missionIds.length}` :
         practice && p.practice ? `Practice Playground · Activity ${practice.cursor + 1} of ${p.practice.activityIds.length}` : source === "journey"
         ? journeyWorld(journeyStop!, p.journey) : source === "trail"
@@ -323,6 +330,8 @@ export default function Home() {
   }
   const lesson = active && screen === "lesson" && outing?.profileId === active.id ? outing : null;
   const viewedPuzzle = puzzleDay ? active?.puzzles?.[puzzleDay] : undefined;
+  const labRevisit = screen === "vision-lab" && active && visit && !active.settings.paused
+    ? recallFor(active, { sessionId: visit, today: localDate() }).queue.find(item => curriculum.lookup(item).mode === "lab") : undefined;
   const journeyNext = active && lesson?.source === "journey" && lesson.journeyPosition !== undefined
     ? stopsFor(active.journey)[lesson.journeyPosition + 1] : undefined;
   const journeyAtEnd = lesson?.source === "journey" && !journeyNext;
@@ -349,7 +358,17 @@ export default function Home() {
               aria-current={pages.some(page => page === screen) ? "page" : undefined}><Icon name={icon} size={16} />{label}</button>)}
           </nav>}
           {active?.settings.paused && screen !== "profiles" && <p className="storage-warning" role="status">Play is paused for {active.name}. Your journal and castle are still here. A grown-up can resume play in settings.</p>}
-          {lesson && active ? lesson.mission.kind === "notation" ? <NotationPlayer key={lesson.key} mission={lesson.mission}
+          {lesson && active ? lesson.mission.kind === "vision-lab" ? <VisionLabPlayer
+            attemptKey={lesson.key} card={lesson.mission.card} boardMission={lesson.mission}
+            paused={active.settings.paused} showCoordinates={active.vision.showCoordinates}
+            initialHelp={lesson.puzzle ? lesson.puzzle.replay ? undefined : puzzleHelp(active, lesson.mission.id, lesson.puzzle)
+              : active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
+            onRecord={event => record(lesson, event)} onNext={() => continueOuting(lesson)}
+            onBack={() => show(lesson.puzzle ? "puzzles" : "vision-lab")}
+            backLabel={lesson.puzzle ? "Back to Daily Puzzles" : undefined}
+            nextLabel={lesson.puzzle ? lesson.puzzle.position === 2 ? "Finish puzzles" : "Next puzzle" : undefined}
+            replayAllowed={!lesson.puzzle} />
+            : lesson.mission.kind === "notation" ? <NotationPlayer key={lesson.key} mission={lesson.mission}
             initialHelp={active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
             onBack={() => show(lesson.source === "journey" ? "journey" : lesson.practice ? "practice" : "notation")}
             onRecord={event => record(lesson, event)} onNext={() => continueOuting(lesson)}
@@ -415,7 +434,10 @@ export default function Home() {
             : screen === "worlds" ? <Worlds profile={active} world={world} onWorld={setWorld} onStart={m => start(m, "worlds")} onVision={() => show("vision")} onNotation={() => show("notation")} />
             : screen === "notation" ? <NotationLobby profile={active} onStage={stage => void notationStage(stage)} onStart={m => start(m, "notation")} />
             : screen === "vision" ? <Vision profile={active} onStart={() => void startVision()} onParentTarget={target => start(parentVisionMission(target), "parentVision")}
+              onLab={() => show("vision-lab")}
               onOrient={side => void orient(side)} onCoordinates={shown => void coordinates(shown)} onToday={() => show("today")} />
+            : screen === "vision-lab" ? <VisionLabLobby paused={active.settings.paused} completed={active.completed} revisitId={labRevisit?.activityId}
+              onStart={card => start(missionById(card.id), "vision-lab")} onBack={() => show("vision")} />
             : screen === "daily" ? <Daily profile={active} onWorlds={() => show("worlds")} onStart={() => {
               const a = active.adventure; if (a && a.cursor < a.missionIds.length) start(missionById(a.missionIds[a.cursor]), "daily");
             }} />

@@ -9,6 +9,7 @@ export { JourneyMap } from "./journey-map/JourneyMap";
 
 export const kindNames: Record<Kind, string> = {
   notation: "Read the Move",
+  "vision-lab": "Chess Vision Lab",
   piece: "Meet the Pieces", movement: "Piece movement patterns", coordinate: "Board Explorer", knight: "Hungry Knight", rook: "Rook Treasure Hunt",
   bishop: "Bishop Maze", danger: "Danger Detective", fork: "Double Trouble", pawn: "Pawn Race",
   interaction: "Attack, defense and exchange games", tactic: "Tactics and king safety",
@@ -78,9 +79,9 @@ export function Worlds({ profile, world, onWorld, onStart, onVision, onNotation 
     </section></>;
 }
 
-export function Vision({ profile, onStart, onParentTarget, onOrient, onCoordinates, onToday }: {
+export function Vision({ profile, onStart, onParentTarget, onOrient, onCoordinates, onToday, onLab }: {
   profile: Learner; onStart: () => void; onParentTarget: (target: string) => void; onOrient: (orientation: Orientation) => void; onToday: () => void;
-  onCoordinates: (shown: boolean) => void;
+  onCoordinates: (shown: boolean) => void; onLab: () => void;
 }) {
   const { orientation, round } = profile.vision;
   const complete = round?.cursor === visionRoundSize;
@@ -98,7 +99,11 @@ export function Vision({ profile, onStart, onParentTarget, onOrient, onCoordinat
     </section>
     <aside className="field-note"><h2>Same square, new view</h2><p>Turn the board to see it from the other side. The letters and numbers turn with it, but a4 is still a4.</p>
       <p className="lede">A grown-up can call out the square, too. You can play without sound.</p></aside>
-  </div><div className="spread section-gap">
+  </div><section className="paper section-gap">
+    <h2>Look, remember, and spot patterns</h2>
+    <p>Try small chess boards, with time to look and no timer.</p>
+    <button className="secondary" type="button" onClick={onLab}>Chess Vision Lab <Icon name="arrow" size={16} /></button>
+  </section><div className="spread section-gap">
     <section className="paper"><h2>Grown-up chooses a square</h2>
       <p className="lede">Choose a target before handing over. The learner will see the coordinate prompt, but the board won’t reveal its answer.</p>
       <label className="vision-target-picker">Target coordinate<select value={target} disabled={profile.settings.paused} onChange={event => setTarget(event.target.value)}>

@@ -8,7 +8,7 @@ import deferred from "../content/deferred.json";
 import { fluencyActor, fluencyDrillSchema, fluencyObjectiveSchema, matchesFluencyAnswer, validateFluencyPack } from "./movementFluency";
 import { attacks, clearRay, illustratedMove, legalMoves, pieceNames, pieceSchema, squareSchema, xy, type Piece } from "./movementGeometry";
 import { notationExamples, notationExampleSchema, notationTopic, validateNotation } from "./notation";
-import { visionLab, type VisionCard } from "./visionLab";
+import { validateVisionPack, visionCardSchema, visionLab, type VisionCard } from "./visionLab";
 
 export { attacks, legalMoves, pieceNames, type Piece } from "./movementGeometry";
 const common = {
@@ -23,7 +23,9 @@ const fluencyMovement = fluencyDrillSchema.omit({ objective: true, pieces: true 
   kind: z.literal("movement"), objective: z.literal("fluency"), task: fluencyObjectiveSchema,
   introduction: common.introduction, guided: z.boolean(), occupants: z.array(pieceSchema),
 });
+const visionLabMissionSchema = z.strictObject({ ...common, kind: z.literal("vision-lab"), card: visionCardSchema });
 export const missionSchema = z.discriminatedUnion("kind", [
+  visionLabMissionSchema,
   notationExampleSchema.extend({ ...common, kind: z.literal("notation") }),
   z.strictObject({ ...common, kind: z.literal("piece"), answer: z.enum(pieceNames) }),
   z.discriminatedUnion("objective", [legacyMovement, fluencyMovement]),
@@ -89,6 +91,7 @@ export type Position = { pieces: Piece[]; actor: string; remaining: string[]; mo
 export type Action = { from: string; to: string } | { pass: true };
 
 export const lessons: Record<Kind, string> = {
+  "vision-lab": "Look closely and try the board at your own pace. Vision Lab boards use small groups of pieces, not a full chess game.",
   notation: "Read a move, play it on the board, then discover what each part of the notation says.",
   piece: "Pieces have their own shapes. Either color can be any of the six pieces.",
   movement: "Trace a movement pattern, or choose reachable stars. These games use a single white piece on an otherwise empty board.",
@@ -121,18 +124,14 @@ export const fluencyCatalog: FluencyMission[] = validateFluencyPack(movementFlue
   ...drill, task, occupants, kind: "movement", objective: "fluency", guided: drill.stage === "copy",
   introduction: "Look at how the pieces move and what blocks them. This movement drill does not test check.",
 }));
-const visionLabIntroduction = "Look closely and try the board at your own pace. Vision Lab boards use small groups of pieces, not a full chess game.";
-export type VisionLabMission = Pick<VisionCard, "id" | "title" | "instruction" | "hint"> & {
-  kind: "vision-lab"; card: VisionCard; introduction: string;
-};
-// Inventory can describe these boards before the shared activity router can launch them.
+export type VisionLabMission = z.infer<typeof visionLabMissionSchema>;
 export const visionLabCatalog: VisionLabMission[] = visionLab.map(card => ({
   id: card.id, title: card.title, instruction: card.instruction, hint: card.hint,
-  kind: "vision-lab", card, introduction: visionLabIntroduction,
+  kind: "vision-lab", card, introduction: lessons["vision-lab"],
 }));
 export const catalog: Mission[] = [...dailyCatalog, ...z.array(missionSchema).parse(foundations), ...z.array(missionSchema).parse(movement), ...z.array(missionSchema).parse(deferred), ...notationCatalog, ...fluencyCatalog];
 export const movementActivities = (piece: Piece["type"]) => catalog.filter((m): m is MovementMission => m.kind === "movement" && !isFluency(m) && m.piece === piece);
-export const isGuided = (m: Mission | VisionLabMission) => (m.kind === "coordinate" || m.kind === "movement" || m.kind === "notation") && m.guided;
+export const isGuided = (m: Mission) => (m.kind === "coordinate" || m.kind === "movement" || m.kind === "notation") && m.guided;
 export const visionTargets = ["a4", "b4", "h8", "f2", "h1", "c6", "a8", "e3", "a1", "g7", "d5", "f8"] as const;
 export const visionRoundSize = 4;
 export const visionCatalog: Mission[] = visionTargets.map(value => ({
@@ -162,7 +161,7 @@ export function visionRoundIds(round: number) {
   const start = (round % (visionTargets.length / visionRoundSize)) * visionRoundSize;
   return visionCatalog.slice(start, start + visionRoundSize).map(m => m.id);
 }
-export const registeredMissions = [...catalog, ...visionCatalog, ...parentVisionCatalog];
+export const registeredMissions = [...catalog, ...visionCatalog, ...parentVisionCatalog, ...visionLabCatalog];
 const missions = new Map(registeredMissions.map(m => [m.id, m]));
 export const missionById = (id: string): Mission => {
   const mission = missions.get(id);
@@ -208,7 +207,7 @@ export function skillName(id: string) {
   const challenge = kind ? challengeTopics[kind].find(entry => entry.id === topic)?.name : undefined;
   return challenge ? `${challenge} practice` : skills.find(skill => skill.id === id)?.name ?? id;
 }
-export function missionSkills(m: Mission | VisionLabMission): SkillId[] {
+export function missionSkills(m: Mission): SkillId[] {
   if (m.kind === "vision-lab") return [`vision-lab-${m.card.kind}`];
   if (m.kind === "notation") return [`notation-${m.topic}`];
   if (m.kind === "movement") return [`movement-${m.piece}`];
@@ -267,7 +266,7 @@ type WorldId = typeof readinessLevels[number]["worlds"][number]["id"];
 const pieceWorld = {
   pawn: "playground", rook: "lines", bishop: "lines", knight: "jumps", queen: "royals", king: "royals",
 } as const satisfies Record<Piece["type"], WorldId>;
-function worldId(m: Mission | VisionLabMission): WorldId {
+function worldId(m: Mission): WorldId {
   switch (m.kind) {
     case "piece": return pieceWorld[m.answer];
     case "movement": return pieceWorld[m.piece];
@@ -287,14 +286,14 @@ export const worldDefinitions = readinessLevels.flatMap(level => level.worlds.ma
   ...world, level: level.name, activities: catalog.filter(m => worldId(m) === world.id),
 }))).filter(world => world.activities.length > 0);
 export const dailyKinds: Kind[] = ["piece", "coordinate", "knight", "rook", "bishop", "danger", "fork", "pawn"];
-export const kinds: Kind[] = [...dailyKinds, "movement", "interaction", "tactic", "notation"];
+export const kinds: Kind[] = [...dailyKinds, "movement", "interaction", "tactic", "notation", "vision-lab"];
 export function playableWorld(id: WorldId) {
   const world = worldDefinitions.find(definition => definition.id === id);
   if (!world) throw new Error(`World has no playable activities: ${id}`);
   return world;
 }
-export const worldDefinitionFor = (mission: Mission | VisionLabMission) => playableWorld(worldId(mission));
-export const worldFor = (mission: Mission | VisionLabMission) => worldDefinitionFor(mission).name;
+export const worldDefinitionFor = (mission: Mission) => playableWorld(worldId(mission));
+export const worldFor = (mission: Mission) => worldDefinitionFor(mission).name;
 
 const material: Record<Piece["type"], number> = { pawn: 1, knight: 3, bishop: 3, rook: 5, queen: 9, king: 100 };
 const sliders = (piece: Piece) => piece.type === "bishop" || piece.type === "rook" || piece.type === "queen";
@@ -494,6 +493,7 @@ export function solution(m: Mission, start = initialPosition(m), limit = 30_000)
 export function validateCatalog(input: unknown): Mission[] {
   const missions = z.array(missionSchema).parse(input), ids = new Set<string>();
   validateFluencyPack(missions.filter(isFluency).map(fluencyDrill));
+  validateVisionPack(missions.flatMap(m => m.kind === "vision-lab" ? [m.card] : []));
   for (const m of missions) {
     if (ids.has(m.id)) throw new Error(`Duplicate activity: ${m.id}`);
     ids.add(m.id);
@@ -501,6 +501,7 @@ export function validateCatalog(input: unknown): Mission[] {
       if (m.guided !== (m.stage === "copy")) throw new Error(`Wrong fluency guidance: ${m.id}`);
       continue;
     }
+    if (m.kind === "vision-lab" && m.id !== m.card.id) throw new Error(`Vision Lab ID mismatch: ${m.id}`);
     if (m.kind === "notation") validateNotation(m);
     if (m.kind === "coordinate" && (new Set(m.region).size !== m.region.length || !targetSquares(m).length)) throw new Error(`Invalid board objective: ${m.id}`);
     if (m.kind === "movement" && (

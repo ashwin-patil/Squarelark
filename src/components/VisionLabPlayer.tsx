@@ -23,17 +23,20 @@ const families = {
   safe: ["Safe square", "Look for threats before you move."],
 } as const;
 
-export function VisionLabLobby({ paused, completed, onStart, onBack }: {
-  paused: boolean; completed: Readonly<Record<string, unknown>>; onStart: (card: VisionCard) => void; onBack: () => void;
+export function VisionLabLobby({ paused, completed, revisitId, onStart, onBack }: {
+  paused: boolean; completed: Readonly<Record<string, unknown>>; revisitId?: string;
+  onStart: (card: VisionCard) => void; onBack: () => void;
 }) {
+  const revisit = visionLab.find(card => card.id === revisitId);
   const next = visionLab.find(card => !completed[card.id]);
   return <section className={styles.lobby} aria-label="Chess Vision Lab">
     <button className="text-action" type="button" onClick={onBack}>Back to Vision practice</button>
-    <h1>Chess Vision Lab</h1>
+    <h1 id="page-title" tabIndex={-1}>Chess Vision Lab</h1>
     <p>Look closely, try a board, and stop whenever you like. There is no timer.</p>
     {paused
       ? <p role="status">Play is paused. A grown-up can turn it back on.</p>
-      : next && <button className="primary" type="button" onClick={() => onStart(next)}>Try next: {next.title}</button>}
+      : revisit ? <button className="primary" type="button" onClick={() => onStart(revisit)}>Revisit: {revisit.title}</button>
+        : next && <button className="primary" type="button" onClick={() => onStart(next)}>Try next: {next.title}</button>}
     {Object.entries(families).map(([kind, [name, description]]) => <section key={kind} className="paper">
       <h2>{name}</h2>
       <p>{description}</p>

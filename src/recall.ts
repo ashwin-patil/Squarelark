@@ -166,7 +166,9 @@ function nextExercise(conceptId: string, last: LearningEvent, seen: Map<string, 
   const candidates = exercises
     .filter(item => item.variant.kind !== "guided" &&
       (hasTriedFluency || !item.format.startsWith("fluency-")) &&
-      (item.mode === "world" || item.mode === "round" && item.activityId === nextVisionTarget(profile.vision)))
+      (item.mode === "world" || item.mode === "round" && item.activityId === nextVisionTarget(profile.vision) ||
+        item.mode === "lab" && (previous.difficulty === "challenge" || item.difficulty === "introductory" ||
+          previous.difficulty === "standard" && item.difficulty === "standard")))
     .map(item => ({ ...item, selection: selectionFor(item), seenAt: seen.get(key(item)) ?? -1 }))
     .sort((a, b) => preference.indexOf(a.selection) - preference.indexOf(b.selection) || a.seenAt - b.seenAt);
   const choice = candidates[0];

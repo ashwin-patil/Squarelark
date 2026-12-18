@@ -15,7 +15,7 @@ const base = {
   stage: z.enum(["start", "practice", "transfer"]),
   board,
 };
-const cardSchema = z.discriminatedUnion("kind", [
+export const visionCardSchema = z.discriminatedUnion("kind", [
   z.strictObject({ ...base, kind: z.literal("rebuild") }),
   z.strictObject({ ...base, kind: z.literal("change"), change: z.enum(["moved", "missing"]), after: z.array(pieceSchema).max(3) }),
   z.strictObject({
@@ -26,7 +26,7 @@ const cardSchema = z.discriminatedUnion("kind", [
   z.strictObject({ ...base, kind: z.literal("defender"), target: squareSchema, missing: pieceSchema.omit({ square: true }), choices }),
   z.strictObject({ ...base, kind: z.literal("safe"), actor: squareSchema, choices }),
 ]);
-export type VisionCard = z.infer<typeof cardSchema>;
+export type VisionCard = z.infer<typeof visionCardSchema>;
 export type VisionAnswer =
   | { kind: "placement"; pieces: readonly Piece[] }
   | { kind: "square"; value: string }
@@ -106,7 +106,7 @@ export function matchesVisionAnswer(card: VisionCard, input: VisionAnswer): bool
 }
 
 export function validateVisionPack(input: unknown): VisionCard[] {
-  const cards = z.array(cardSchema).parse(input);
+  const cards = z.array(visionCardSchema).parse(input);
   const ids = new Set<string>();
   for (const card of cards) {
     const reject = (reason: string): never => { throw new Error(`${card.id}: ${reason}`); };
