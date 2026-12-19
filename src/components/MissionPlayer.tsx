@@ -118,7 +118,7 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
   const isMoveMission = movesForFluency || m.kind === "knight" || m.kind === "rook" || m.kind === "bishop" || m.kind === "fork" || m.kind === "pawn" || m.kind === "interaction" || m.kind === "tactic";
   const tracing = task?.kind === "trace" || legacyMovement?.objective === "trace";
   const companionPiece = m.kind === "piece" ? m.answer : m.kind === "movement" && task?.kind !== "identify" ? m.piece : undefined;
-  const companion = companionPiece && <ChessCompanion piece={companionPiece}
+  const companion = companionPiece && <ChessCompanion piece={companionPiece} movementOnly={!!fluency}
     reaction={done ? "celebration" : companionRetry ? "encouragement" : "normal"} />;
   const revealMovement = m.kind === "movement" && (m.guided || help === 2);
   const multi = task?.kind === "paint" || m.kind === "danger" || legacyMovement?.objective === "destinations" || (m.kind === "coordinate" && !vision && (!m.guided || m.objective !== "square"));
@@ -548,7 +548,7 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
   const prize = awards?.prize;
   const listenText = (result && narrateMoveResult(result, awards)) || (!pending && (companionRetry || traceError || illegalMove || invalidStreak > 0) && message) ||
     [showIntroduction && introduction, m.instruction, !showIntroduction && m.kind === "piece" && pieceClues[m.answer],
-    companionPiece && companionCue(companionPiece),
+    companionPiece && companionCue(companionPiece, !!fluency),
     m.kind === "movement" && tracing && m.piece === "knight" && !m.guided && "The ribbon shows one jump, not extra moves.",
     help === 2 ? demonstration : help === 1 ? m.hint : ""].filter(Boolean).join(" ");
   const controls = !pending && !done && <div className="actions-row lesson-controls">
@@ -692,18 +692,26 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
             disabled={!open} onClick={() => check([answer])}>{titleCase(answer)}</button>)}
         </div>}
         {task?.kind === "identify" && !done && <>
-          <div className="pieces" role="group" aria-label="Mystery piece choices">
-            {pieceNames.map(type => <button key={type} type="button" disabled={!open}
-              aria-pressed={task.mode === "all" ? selected.includes(type) : undefined}
-              className={`piece-choice${fluency?.side === "black" ? " black-piece" : ""}${(help === 2 && shownAnswer.includes(type)) || selected.includes(type) ? " indicated" : ""}`}
-              onClick={() => {
-                if (!open || busy.current) return;
-                if (task.mode === "one") check([type]);
-                else {
-                  setSelected(list => list.includes(type) ? list.filter(value => value !== type) : [...list, type]);
-                  setMessage("");
-                }
-              }}><PieceArt piece={type} /><span>{titleCase(type)}</span></button>)}
+          {help === 2 && <span id="mystery-shown" hidden>Shown by the guide</span>}
+          <div className="pieces mystery-choices" role="group" aria-label="Mystery piece choices">
+            {pieceNames.map(type => {
+              const shown = help === 2 && shownAnswer.includes(type);
+              const pressed = task.mode === "all" ? selected.includes(type) : undefined;
+              return <button key={type} type="button" disabled={!open} aria-pressed={pressed}
+                aria-describedby={shown ? "mystery-shown" : undefined}
+                className={`piece-choice${fluency?.side === "black" ? " black-piece" : ""}${shown ? " indicated" : ""}`}
+                onClick={() => {
+                  if (!open || busy.current) return;
+                  if (task.mode === "one") check([type]);
+                  else {
+                    setSelected(list => list.includes(type) ? list.filter(value => value !== type) : [...list, type]);
+                    setMessage("");
+                  }
+                }}><PieceArt piece={type} /><span>{titleCase(type)}</span>
+                {shown && <span className="choice-status" aria-hidden="true">Shown</span>}
+                {pressed && <span className="choice-status" aria-hidden="true">Selected</span>}
+              </button>;
+            })}
           </div>
           {task.mode === "all" && <button className="primary" disabled={!open || !selected.length} onClick={() => check(selected)}>Check pieces</button>}
         </>}

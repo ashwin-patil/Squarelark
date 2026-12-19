@@ -1,4 +1,4 @@
-import { useState, useEffect, type FormEvent } from "react";
+import { useState, useLayoutEffect, type FormEvent } from "react";
 import { activities, orientations, type Orientation } from "../game";
 import type { Piece as BoardPiece, Mission } from "../engine";
 import { foundationTopics, recommend } from "../curriculum";
@@ -293,7 +293,8 @@ export function Listen({ text, interruptKey }: { text: string; interruptKey?: nu
   const [notice, setNotice] = useState("");
   const [active, setActive] = useState<{ speech: SpeechSynthesisUtterance; text: string; interruptKey: number } | null>(null);
   const playing = active !== null && active.text === text && active.interruptKey === interruptKey;
-  useEffect(() => {
+  // Cancel the old cue during commit, before Listen can start the new one.
+  useLayoutEffect(() => {
     return () => { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); };
   }, [text, interruptKey]);
   function speak() {

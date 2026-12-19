@@ -32,6 +32,14 @@ it("keeps the knight's default visible and spoken cue independent of trace ribbo
   expect(companionCue("knight")).not.toMatch(/ribbon|trace/i);
 });
 
+it("SQ-30 AC-03: limits the king's movement drill cue to steps without changing the chess rule", () => {
+  const cue = companionCue("king", true);
+  expect(cue).toMatch(/one.square.*in any direction/i);
+  expect(cue).toMatch(/does not test check/i);
+  expect(renderToStaticMarkup(createElement(ChessCompanion, { piece: "king", movementOnly: true }))).toContain(cue);
+  expect(companionCue("king")).toContain("never into check");
+});
+
 it.each(cast)("$name uses the existing guided board without teaching an illegal route", ({ piece, legal, illegal }) => {
   const guide = movementActivities(piece).find(m => m.guided);
   if (!guide) throw new Error(`Missing guide for ${piece}`);

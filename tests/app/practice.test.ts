@@ -1,13 +1,57 @@
 import { describe, expect, it } from "vitest";
 import { curriculum } from "../../src/curriculumMap";
 import { missionById, worldDefinitionFor } from "../../src/engine";
-import { beginVision, ensureAdventure, retainHelp } from "../../src/learning";
-import { currentPracticeActivity, planPractice } from "../../src/practice";
+import { beginPractice, beginVision, ensureAdventure, exportBackup, importBackup, retainHelp } from "../../src/learning";
+import { currentPracticeActivity, currentPracticeTurn, planPractice } from "../../src/practice";
 import { recallFor } from "../../src/recall";
 import { explorer, play, returning, visit } from "../fixtures/recall";
 
 const lookup = (activityId: string) => curriculum.lookup({ activityId, contentVersion: 1 });
 const worlds = (ids: string[]) => ids.map(id => worldDefinitionFor(missionById(id)).id);
+
+describe("SQ-30 AC-01: piece-labelled practice does not identify mysteries", () => {
+  it.each([
+    ["rook", "fluency-rook-footprints"],
+    ["queen", "fluency-queen-shared-footprints"],
+  ] as const)("keeps the %s mystery out of new favorite sets without discarding neutral recall or a saved set", (piece, mystery) => {
+    const concept = `movement.${piece}`;
+    const started = play(explorer(), `fluency-${piece}-copy`);
+    const save = (state: typeof started, activityIds: string[]) => beginPractice(state, state.activeId!, activityIds);
+    const verifyFavorites = (state: typeof started, clock: typeof visit, scenario: string) => {
+      for (const size of ["quick", "big"] as const) {
+        for (const scope of [{ kind: "piece", id: piece }, { kind: "skill", id: concept }] as const) {
+          const plan = planPractice(state.profiles[0], clock, size, scope);
+          const saved = save(state, plan.activityIds).profiles[0].practice!;
+          const context = `${scenario} / ${scope.kind} / ${size}`;
+          expect.soft(saved.activityIds, context).not.toContain(mystery);
+          expect(saved.activityIds, context).toEqual(expect.arrayContaining([expect.stringMatching(new RegExp(`^move-${piece}-`))]));
+        }
+      }
+    };
+    verifyFavorites(started, visit, "after guided copy");
+
+    let reviewed = play(started, mystery);
+    for (const exercise of curriculum.forConcept(concept)) {
+      if (exercise.activityId !== mystery && exercise.variant.kind !== "guided") {
+        reviewed = retainHelp(reviewed, reviewed.activeId!, exercise.activityId, "hinted");
+      }
+    }
+    expect(recallFor(reviewed.profiles[0], returning).queue).toContainEqual(expect.objectContaining({ activityId: mystery }));
+    verifyFavorites(reviewed, returning, "when the mystery is due");
+    for (const size of ["quick", "big"] as const) {
+      const neutral = planPractice(reviewed.profiles[0], returning, size);
+      expect(neutral.suggestion.kind).toBe("recall");
+      expect(save(reviewed, neutral.activityIds).profiles[0].practice?.activityIds[0]).toBe(mystery);
+      const world = planPractice(reviewed.profiles[0], returning, size, { kind: "world", id: lookup(mystery).worldId });
+      expect(save(reviewed, world.activityIds).profiles[0].practice?.activityIds).toContain(mystery);
+    }
+    const saved = save(reviewed, [mystery]);
+    const restored = importBackup(exportBackup(saved), saved.revision);
+    const checkpoint = restored.profiles[0].practice!;
+    expect(currentPracticeTurn(checkpoint)?.activityId).toBe(mystery);
+    expect(save(restored, checkpoint.activityIds).profiles[0].practice?.activityIds).toEqual([mystery]);
+  });
+});
 
 describe("SQ-12 AC-01: untimed practice", () => {
   it("uses a recent bishop-route retry, picks different boards, and ends with an easier bishop activity", () => {

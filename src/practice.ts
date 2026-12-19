@@ -49,6 +49,7 @@ export function isCurrentPracticeTurn(set: PracticeCheckpoint | undefined, turn:
 }
 
 function inScope(item: Exercise, scope: PracticeScope) {
+  if (item.format === "fluency-identify" && scope.kind !== "world") return false;
   switch (scope.kind) {
     case "world": return item.worldId === scope.id;
     case "skill": return item.conceptId === scope.id;

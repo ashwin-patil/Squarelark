@@ -4,6 +4,7 @@ This index contains durable lessons that can guide future contributors. Add an e
 
 - [Match evidence to the revision and event snapshot](evidence-expires-with-revision.md)
 - [Diagnose readiness and worker startup before changing storage](diagnose-readiness-before-storage.md)
+- [Cancel obsolete speech before the next cue becomes interactive](speech-cleanup.md)
 - [Record visible solutions as assisted practice and pair guided cards with unguided recall](visible-solutions-are-assisted.md)
 - [Keep pointer paths in board space](pointer-paths-use-board-space.md)
 - [Keep historical saves independent of current writers, earned-badge invariants and route versions](historical-save-fixtures.md)
