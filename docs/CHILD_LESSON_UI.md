@@ -46,6 +46,12 @@ The initial **Listen** cue includes the visible mission introduction or the firs
 
 For the [follow-up](https://github.com/ashwin-patil/Squarelark/issues/61), AC-01 uses the same focused [units](../tests/app/move-feedback.test.ts), [mission](../tests/e2e/move-feedback.spec.ts), and [notation](../tests/e2e/notation-feedback.spec.ts) cases for retry copy, speech, awards, promotion and Vision save acceptance. AC-02 requires the started-drawing cancellation and deliberate completion case in both configured browsers. For AC-03, also inspect `king-safety-retry`, `capture-promotion-and-badge`, and `cancelled-drawing` from the tested revision; record the reviewer, revision, and decision separately from the browser results.
 
+### SQ-37: Listen as soon as the cue changes
+
+In **Read the Move**, choose **Listen** as soon as a promotion result, hint or demonstration appears. The new words should keep playing until they finish or you interrupt them. **Stop audio**, another board action, restarting or leaving still stops narration. Without a local English voice, the words remain on screen.
+
+For [SQ-37](https://github.com/ashwin-patil/Squarelark/issues/94), [notation feedback](../tests/e2e/notation-feedback.spec.ts) records the activation and every speech call in `notation-speech-order.json` (AC-01). The last call before Stop must be the displayed guidance or the Queen result with its earned rewards. The same scenarios and [companion tests](../tests/e2e/movement.spec.ts) cover touch, keyboard, missing voice, interruptions, replay, save retry and exit (AC-02). For AC-03, record independent diagnosis review and any physical-device check on the PR with reviewer role, revision, device/browser, local voice and result or pending status. The spy cannot establish audible playback.
+
 ## SQ-29 responsive lessons and results
 
 On entry, a piece lesson describes the shape before the choices and leaves the full introduction, companion rules, **Listen**, hint and retry available. On a short landscape screen, a tracing board sits beside its prompt and **Check path**; long labels like **Back to Practice Playground** can wrap without crowding **Listen**. At narrow widths the lesson stacks. When height is tight, the board keeps a usable size where width allows and the page scrolls to the controls; there is no fixed height or zoom restriction on the content.
