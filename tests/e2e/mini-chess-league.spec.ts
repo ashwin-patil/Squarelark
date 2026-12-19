@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createProfile, emptyState, recordEvent } from "../../src/learning";
 import { openPractice } from "../fixtures/navigation";
+import { expectOfflineReady } from "../fixtures/offline";
 import { readProgress, seedProgress } from "../fixtures/progress";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
@@ -144,8 +145,7 @@ test("SQ-26 AC-02: a profile switch clears play and a paused explorer cannot sta
 
 test("SQ-26 AC-02: offline reload restarts; chess distinguishes mate from stalemate", async ({ page, context }) => {
   const before = await page.evaluate(readProgress);
-  await expect(page.getByTestId("offline-status")).toHaveText("Ready for offline play on this device.", { timeout: 30_000 });
-  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await expectOfflineReady(page);
   await context.setOffline(true);
   await page.getByRole("button", { name: /Two little teams/ }).tap();
   await move(page, "h8", "h1");

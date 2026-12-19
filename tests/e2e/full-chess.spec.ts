@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createProfile, emptyState } from "../../src/learning";
 import { openPractice } from "../fixtures/navigation";
+import { expectOfflineReady } from "../fixtures/offline";
 import { readProgress, seedProgress } from "../fixtures/progress";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
@@ -109,8 +110,7 @@ for (const side of ["White", "Black"]) {
 test("SQ-27 AC-03: offline relaunch uses the cached opponent; profile change discards play", async ({ page, context }) => {
   await open(page);
   const before = await page.evaluate(readProgress);
-  await expect(page.getByTestId("offline-status")).toHaveText("Ready for offline play on this device.", { timeout: 30_000 });
-  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await expectOfflineReady(page);
   await context.setOffline(true);
   await start(page, 10, "Black", "Think ahead");
   await move(page, "a7", "a6");

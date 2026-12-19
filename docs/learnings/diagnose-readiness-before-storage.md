@@ -13,6 +13,14 @@ queues an asset-sized connection burst before accepting it, rather than testing
 only that the server answers one request. Preserve the browser assertions and
 report remaining uncertainty about other failure observations.
 
+`navigator.serviceWorker.ready` can resolve with an active registration before
+the current page has a controller. [Check the actual controller](../../src/pwa.tsx)
+at request and reply time and expire superseded checks, even for the same
+worker. [Observe control when Ready appears](../../tests/e2e/offline.spec.ts),
+not after an extra wait for control. During updates, two caches alone cannot
+distinguish a waiting worker from failed cleanup; check which generation
+serves the page before and after the last old client closes.
+
 A complete cache does not prove a dedicated worker can start. Turbopack passes
 its bootstrap configuration in the worker URL fragment. Returning a cached
 response with its own URL can drop that fragment even when the script returns

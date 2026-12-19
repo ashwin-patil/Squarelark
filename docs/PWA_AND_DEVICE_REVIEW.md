@@ -17,7 +17,9 @@ Installation is progressive enhancement. Use Install app or Add to Home Screen o
 
 ## Evidence boundaries
 
-`tests/e2e/offline.spec.ts` exercises offline reload, saved profile access, mission completion, and a production-worker update on an isolated local HTTP origin. The update fixture changes the worker/cache generation without touching shared build output; it verifies waiting behavior and preserved IndexedDB data. It does not prove an arbitrary future progress-schema migration.
+For [SQ-38](https://github.com/ashwin-patil/Squarelark/issues/93), [controlled event ordering](../tests/app/offline.test.ts) covers delayed activation/control, expired and superseded cache replies, failure guidance and recovery (AC-01). The [production test](../tests/e2e/offline.spec.ts) records controller state at the first Ready, reloads offline and resumes a saved lesson. [League](../tests/e2e/mini-chess-league.spec.ts) and [Full Chess](../tests/e2e/full-chess.spec.ts) also [check the current controller](../tests/fixtures/offline.ts) before disconnecting (AC-02).
+
+The production update fixture changes the worker/cache generation on an isolated local origin without modifying shared build output. Two caches are expected while an update waits. It checks the controlling generation and offline lesson with another old window open, then the new generation, retirement of only the old app cache and unchanged IndexedDB progress after the last old window closes (AC-03). This does not prove a future schema migration or establish why an earlier run retained two caches.
 
 | Environment | Automated evidence | Physical device status |
 |---|---|---|
