@@ -62,12 +62,14 @@ const expressions: Record<CompanionReaction, { face: string; accent: string; lab
   },
 };
 
-export function companionCue(piece: Piece["type"]) {
-  return cast[piece].cue;
+export function companionCue(piece: Piece["type"], movementOnly = false) {
+  return movementOnly && piece === "king"
+    ? "King Wobble takes one square in any direction. This drill does not test check."
+    : cast[piece].cue;
 }
 
-export function ChessCompanion({ piece, reaction = "normal" }: {
-  piece: Piece["type"]; reaction?: CompanionReaction;
+export function ChessCompanion({ piece, reaction = "normal", movementOnly }: {
+  piece: Piece["type"]; reaction?: CompanionReaction; movementOnly?: boolean;
 }) {
   const companion = cast[piece];
   const { face, accent, label } = expressions[reaction];
@@ -80,6 +82,6 @@ export function ChessCompanion({ piece, reaction = "normal" }: {
       <path d={companion.flourish} fill="none" />
       <path d={face} transform={piece === "knight" ? "translate(2 2)" : piece === "pawn" ? "translate(0 -7)" : undefined} fill="none" />
     </svg>
-    <p><strong>{companion.name}{label ? `: ${label}` : ""}</strong><br />{companion.cue}</p>
+    <p><strong>{companion.name}{label ? `: ${label}` : ""}</strong><br />{companionCue(piece, movementOnly)}</p>
   </div>;
 }

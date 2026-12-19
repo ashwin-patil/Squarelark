@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import pack from "../../content/movement-fluency.json";
+import { Worlds } from "../../src/components/ExplorerPages";
+import MissionPlayer from "../../src/components/MissionPlayer";
 import { curriculum } from "../../src/curriculumMap";
 import { dailyCatalog, initialPosition, isGuided, missionById, missionSkills, worldDefinitionFor } from "../../src/engine";
 import { classicStops, journeyStops } from "../../src/journey";
@@ -7,6 +11,31 @@ import { retainHelp, validateState } from "../../src/learning";
 import { planPractice } from "../../src/practice";
 import { recallFor } from "../../src/recall";
 import { explorer, play, returning, visit } from "../fixtures/recall";
+
+it("SQ-30 AC-01: lists mysteries in a neutral region instead of a piece's fluency section", () => {
+  const mission = missionById("fluency-rook-footprints");
+  const html = renderToStaticMarkup(createElement(Worlds, {
+    profile: explorer().profiles[0], world: worldDefinitionFor(mission).name,
+    onAdventure() {}, onWorld() {}, onStart() {}, onVision() {}, onNotation() {},
+  }));
+  const mysteries = html.match(/<section[^>]*aria-labelledby="world-mystery-footprints"[^>]*>.*?<\/section>/)?.[0] ?? "";
+  expect(mysteries).toContain(mission.title);
+  expect(mysteries).not.toMatch(/rook/i);
+  expect(html.replace(mysteries, "")).not.toContain(mission.title);
+  expect(html).toContain("Rook movement fluency");
+});
+
+it("SQ-30 AC-02: saved demonstration describes two suggestions without restoring them as selections", () => {
+  const mission = missionById("fluency-queen-shared-footprints");
+  if (mission.kind !== "movement") throw new Error("Missing movement mystery fixture");
+  const html = renderToStaticMarkup(createElement(MissionPlayer, {
+    mission, trail: "Royal Village", back: "Back to worlds", introduced: true, initialHelp: "demonstrated",
+    onHelp: async () => true, onRecord: async () => false, onPrizeViewed: async () => true, onNext() {}, onBack() {},
+  }));
+  expect(html.match(/aria-describedby="mystery-shown"/g) ?? []).toHaveLength(2);
+  expect(html.match(/aria-pressed="false"[^>]*class="piece-choice/g)).toHaveLength(6);
+  expect(html).not.toContain(">Selected</span>");
+});
 
 describe("SQ-17: world, evidence and recall integration", () => {
   it("makes every board replayable in its piece world without adding stops to the saved journeys or Daily adventure", () => {

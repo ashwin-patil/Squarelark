@@ -54,6 +54,8 @@ export function Worlds({ profile, world, onWorld, onStart, onVision, onNotation,
   const selectedWorld = worldDefinitions.find(definition => definition.name === world);
   if (!selectedWorld) throw new Error(`Unknown world: ${world}`);
   const missions = selectedWorld.activities;
+  const fluencyBoards = missions.filter(isFluency);
+  const mysteries = fluencyBoards.filter(m => m.task.kind === "identify");
   const worldId = selectedWorld.id;
   const groups = [...new Set(missions.map(m => m.kind))];
   const endgames = missions.filter(m => m.kind === "endgame");
@@ -131,7 +133,7 @@ export function Worlds({ profile, world, onWorld, onStart, onVision, onNotation,
         : kind === "piece" ? pieceTopics.filter(topic => missions.includes(topic.activities[0])).map(({ piece, activities }) => {
           const next = activities.find(m => !profile.completed[m.id]);
           const count = activities.filter(m => m.kind === "movement" && profile.completed[m.id]).length;
-          const fluency = missions.filter(isFluency).filter(m => m.piece === piece);
+          const fluency = fluencyBoards.filter(m => m.piece === piece && m.task.kind !== "identify");
           return <Fragment key={piece}>
             <section className="piece-topic"><h4>{titleCase(piece)}</h4>
               <p>{count} of 4 movement games explored. Meet the shape, follow an arrow, then try your own paths and star choices.</p>
@@ -157,6 +159,11 @@ export function Worlds({ profile, world, onWorld, onStart, onVision, onNotation,
             <p>{topic.hint} {count} of {activities.length} games explored.</p>{links(activities)}</section>;
         }) : links(missions.filter(mission => mission.kind === kind))}
       </div>)}
+      {!!mysteries.length && <section className="atlas-section piece-topic" aria-labelledby="world-mystery-footprints">
+        <h3 id="world-mystery-footprints">Mystery Footprints</h3>
+        <p>Look at the marked squares. Choose the piece or pieces that fit the clues.</p>
+        {links(mysteries)}
+      </section>}
     </section></>;
 }
 
