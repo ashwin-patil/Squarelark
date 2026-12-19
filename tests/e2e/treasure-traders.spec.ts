@@ -177,7 +177,7 @@ test("SQ-19 AC-02: a midnight exchange earns rewards on Finish, not prediction o
   await createExplorer(page);
   await openCard(page, "The tower's pile");
   await button(page, "5 tokens").tap();
-  await expect(page.getByText("New daily sticker")).toBeVisible();
+  await expect(button(page, "Reveal daily sticker")).toBeVisible();
   await button(page, "Continue").tap();
   await card(page, "Free Cookie: pick either").tap();
   await button(page, /Predict capture: White rook on a2 takes the pawn on a5/).tap();
@@ -194,7 +194,7 @@ test("SQ-19 AC-02: a midnight exchange earns rewards on Finish, not prediction o
   const [profile] = (await page.evaluate(readProgress)).profiles;
   expect(profile.history).toHaveLength(2);
   expect(profile.history[1]).toMatchObject({ id, timestamp: finish, localDate: "2028-03-02", activityId: "treasure-free-choices" });
-  await expect(page.getByText("New daily sticker")).toBeVisible();
+  await expect(button(page, "Reveal daily sticker")).toBeVisible();
   await button(page, "Reveal daily sticker").tap();
   await expect(page.locator("time")).toHaveAttribute("datetime", "2028-03-02");
 });
