@@ -1,3 +1,4 @@
+import { writeFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { openPractice } from "../fixtures/navigation";
 import { pendingRookBadge, readProgress, seedProgress } from "../fixtures/progress";
@@ -51,13 +52,80 @@ async function installSpeechSpy(page: Page) {
   });
 }
 
-async function lastSpeech(page: Page) {
+async function speechCalls(page: Page) {
   return page.evaluate(() => {
     const calls = "notationSpeechCalls" in window ? window.notationSpeechCalls : undefined;
     if (!Array.isArray(calls) || !calls.every(call => typeof call === "string")) throw new Error("Missing speech spy.");
-    return calls.at(-1);
+    return calls;
   });
 }
+
+async function lastSpeech(page: Page) {
+  return (await speechCalls(page)).at(-1);
+}
+
+for (const cue of ["promotion", "hint", "demonstration"] as const) {
+  test(`SQ-37 AC-01: rapid Listen at the ${cue} commit survives cleanup`, async ({ page }, info) => {
+    await installSpeechSpy(page);
+    if (cue === "promotion") {
+      await openNotation(page, "complete", "Promote to a queen");
+      await square(page, "a7").tap();
+      await square(page, "a8").tap();
+    } else {
+      await openNotation(page, "basics", "The d-file start");
+      await square(page, "d2").tap();
+      await square(page, "d3").tap();
+      await expect(retry(page)).toContainText("d3");
+      if (cue === "demonstration") await button(page, "Get a hint").tap();
+    }
+
+    const selector = cue === "promotion" ? "#move-result-description" : ".hint-message";
+    // Click in the first microtask after the new cue commits, without a Playwright round trip.
+    await button(page, "Listen").evaluate((listen, { selector, cue }) => {
+      if (!(listen instanceof HTMLButtonElement)) throw new Error("Expected a Listen button.");
+      const calls = "notationSpeechCalls" in window && window.notationSpeechCalls;
+      if (!Array.isArray(calls)) throw new Error("Missing speech spy.");
+      const observer = new MutationObserver(() => {
+        const text = document.querySelector(selector)?.textContent;
+        if (!text || (cue === "demonstration" && !text.includes("d2 to d4"))) return;
+        observer.disconnect();
+        calls.push(`Listen: ${text}`);
+        listen.click();
+      });
+      observer.observe(document.body, { subtree: true, childList: true, characterData: true });
+    }, { selector, cue });
+    await button(page, cue === "promotion" ? "Queen" : cue === "hint" ? "Get a hint" : "Show me").tap();
+    await expect(button(page, "Stop audio")).toBeVisible();
+    const displayed = await page.locator(selector).innerText();
+    const calls = await speechCalls(page);
+    await writeFile(info.outputPath("notation-speech-order.json"), JSON.stringify(calls, null, 2));
+    if (cue === "promotion") {
+      expect(calls.at(-1)).toMatch(/a8.*became a queen.*\+30 Lark Stars\. .*Vision Valley: 1 of \d+ activities explored/i);
+      expect(calls.at(-1)).not.toMatch(/badge/i);
+    } else {
+      expect(displayed).toMatch(cue === "hint" ? /destination|file/ : /d2 to d4/);
+      expect(calls.at(-1)).toBe(displayed);
+    }
+    expect(calls.at(-3)).toBe(`Listen: ${displayed}`);
+    expect(calls.at(-2)).toBe("cancel");
+    await button(page, "Stop audio").tap();
+    expect(await lastSpeech(page)).toBe("cancel");
+  });
+}
+
+test("SQ-37 AC-02: without a local voice the hint stays readable", async ({ page }) => {
+  await installSpeechSpy(page);
+  await openNotation(page, "basics", "The d-file start");
+  await page.evaluate(() => { window.speechSynthesis.getVoices = () => []; });
+  await button(page, "Get a hint").tap();
+  const hint = page.locator(".hint-message");
+  await expect(hint).toBeVisible();
+  const displayed = await hint.innerText();
+  await button(page, "Listen").tap();
+  await expect(page.getByText(/No local English voice is available/)).toBeVisible();
+  await expect(hint).toHaveText(displayed);
+  expect(await lastSpeech(page)).toBe("cancel");
+});
 
 for (const { title, clue } of [
   { title: "A pawn called e4", clue: /file.*rank/i },
