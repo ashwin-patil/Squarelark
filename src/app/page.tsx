@@ -109,7 +109,12 @@ export default function Home() {
     void open(); return () => { mounted = false; };
   }, []);
   useEffect(() => {
-    if (focusMain.current) document.getElementById("page-title")?.focus();
+    if (!focusMain.current) return;
+    const heading = document.getElementById("page-title");
+    if (heading?.closest(".mission-activity")) {
+      window.scrollTo(0, 0);
+      heading.focus({ preventScroll: true });
+    } else heading?.focus();
   }, [screen, outing?.key, evidence, journalEventId, refreshKey]);
   useEffect(() => {
     if (saving || !savedFocus.current) return;
