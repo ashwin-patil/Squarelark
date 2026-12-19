@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Separate [catalog validation and exhaustive route replay](docs/CONTENT_AND_RULES.md#authoring-and-provenance) into two engine tests with unchanged assertions and timeouts.
+- Put the shape clue and first piece choices before the detailed lesson guide. Keep the tracing board and **Check path** together on short landscape screens or let the page scroll rather than shrinking the cells on very short screens. Keep **Back to Practice Playground** and **Listen** in view, and show completed results and their next/stop actions without dismissing rewards.
 - Play [full chess on this device](docs/MINI_CHESS_LEAGUE.md) in League stages 8–10. Try a guided opening, ask for an idea or play either color independently against two local opponents. Pause in the open page; no game, rating or learning credit is saved.
 - Open [Puzzle Masters](docs/PUZZLE_MASTERS.md) with 30 mixed boards for both colors. Try a quiet move, find a safe capture or look ahead to mate. Pause a line and pick it up offline. Optional stretch suggestions explain recent independent play and first tries on new layouts; warm-ups and guided practice stay open.
 - Open [Thinking Island and Strategy Kingdom](docs/STRATEGY_KINGDOM.md) with 18 paired boards. Compare two plans, predict and reveal one legal reply, then revisit a specific goal on a different board. Previewing a reply or seeing an answer clue stays assisted; open-ended comparisons get explanations instead of a best-move score. Journey and Daily pools stay unchanged.
