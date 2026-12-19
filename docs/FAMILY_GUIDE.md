@@ -72,7 +72,7 @@ Choose **Practice → Daily Puzzles** for three short boards at your own pace. T
 
 **Skill readiness:** Open **Grown-ups** for the selected explorer. **Recent skill examples** separates work with support, completions that did not count as independent recall (such as a quick correction), independent work, and remembering after a gap. Older records may not say enough; an empty history is not a judgment. Lark Stars are rewards, not evidence of readiness. Practice days show participation; badges are separate milestones. None of these is a competitive rank or clinical score.
 
-**Take breaks freely:** A first solve on a local day adds one sticker, even with a hint. If **Close sticker** doesn't save, try it again or leave the sticker in Treasure to open later. The best run of consecutive practice days stays on display even after a break. Try asking “What did you discover?” rather than asking a child to play to keep a streak.
+**Take breaks freely:** A first solve on a local day adds one sticker, even with a hint. Stickers can wait in Treasure, and the best run of consecutive practice days stays on display even after a break. Try asking “What did you discover?” rather than asking a child to play to keep a streak.
 
 **Choose a short revisit:** Read **Suggested next practice** or **Ready to revisit**. Open the journal reason to see the specific saved attempt behind it, or open Quick Play with the suggestion or a matching skill selected. An unfinished set is not replaced without confirmation. These practice sets do not move the Adventure stop; pausing still lets you read the journal.
 
@@ -83,5 +83,7 @@ For [SQ-16](https://github.com/ashwin-patil/Squarelark/issues/35), see [AC-01 fi
 **Read the Move:** a separate activity gradually introduces basic moves, captures/check, complete notation and game-record reading. Its 44 examples include legal castling, en passant and promotion choices. Start at basics, choose any unlocked stage, and ask the learner to explain a move or result. Annotation marks express an author's opinion, not the app grading the child's play.
 
 **Not taught as a complete ruleset:** check, checkmate, stalemate and king safety are introduced in short local positions. Neither the simplified games nor the bounded notation examples are full chess games or establish complete competitive rules readiness. See [simplified rules](CONTENT_AND_RULES.md#explicit-simplified-rules).
+
+**If a sticker doesn't save:** Try **Close sticker** again, or leave the sticker in Treasure to open later.
 
 For settings, backup/restore and offline actions, use the [play guide](PLAY_GUIDE.md). For how records and rewards are implemented, use the [architecture guide](ARCHITECTURE.md).

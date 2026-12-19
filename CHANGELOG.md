@@ -2,8 +2,6 @@
 
 ## Unreleased
 
-- Return keyboard focus after a sticker save fails or a new [Daily Puzzles](docs/DAILY_PUZZLES.md) day opens. Show another tab's saved puzzle help before asking for a new answer, and count one activity correctly in both Practice choices.
-
 - Keep **Listen** playing when requested immediately after a promotion, hint or demonstration in [Read the Move](docs/CHILD_LESSON_UI.md#sq-37-listen-as-soon-as-the-cue-changes).
 - Separate [catalog validation and exhaustive route replay](docs/CONTENT_AND_RULES.md#authoring-and-provenance) into two engine tests with unchanged assertions and timeouts.
 - Put the shape clue and first piece choices before the detailed lesson guide. Keep the tracing board and **Check path** together on short landscape screens or let the page scroll rather than shrinking the cells on very short screens. Keep **Back to Practice Playground** and **Listen** in view, and show completed results and their next/stop actions without dismissing rewards.
@@ -24,6 +22,7 @@
 - Apply the same transfer safeguard to the Lab lobby's next-board suggestion without limiting manual board choice, and remove a safe-square answer clue from its title.
 - Expand Treasure with trophies, badge evidence, world progress, Lark Stars ranks, best-ever practice days and a sticker book. A first solve of the day earns a predetermined sticker, even with help. Leaving a lesson never requires viewing it. Lessons show newly saved rewards, including eligible recall and Daily Puzzles bonuses from the existing Stars ledger.
 - Refresh Treasure's daily Stars at local midnight and keep a failed sticker acknowledgement visible after leaving a lesson.
+- Return keyboard focus after a sticker save fails or a new [Daily Puzzles](docs/DAILY_PUZZLES.md) day opens. Show another tab's saved puzzle help, including Vision Lab examples, before asking for a new answer. Count one activity correctly in both Practice choices.
 - Keep Journey exits and the journal usable while stickers save, hide sticker controls in temporary play, narrate new rewards, and count child Vision boards in Vision Valley.
 - Stream verification output with per-command timings and stop after failed prerequisites. Split CI into fast checks/build and four browser shards sharing the same static build, cache npm downloads, and retain a fail-closed `Verify` gate and separate browser evidence without skipping tests on any change.
 - Repair the capture-promotion browser test's saved-progress fixture: restore a fixed pre-stars save with a pending badge instead of deleting an earned badge from a current profile. Keep save validation, badge assertions and browser timeouts unchanged.

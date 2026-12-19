@@ -8,7 +8,7 @@ import type { Learner } from "../learning";
 import { visionLabRecommendation } from "../recall";
 import type { LessonRewards } from "../rewardProgress";
 import { visionLab, type VisionCard } from "../visionLab";
-import { beginVisionLab, evaluateVisionLab, strongerVisionHelp, visionLabTransition, visionLabView } from "../visionLabPlay";
+import { beginVisionLab, evaluateVisionLab, strongerVisionHelp, visionLabTransition, visionLabView, type VisionLabState } from "../visionLabPlay";
 import { Board } from "./board/Board";
 import { LessonSaveRetry } from "./ChildLesson";
 import { DailySticker } from "./DailySticker";
@@ -123,7 +123,7 @@ const copyFor = (card: VisionCard, phase: LabView["phase"]) => {
 
 type PlayerProps = PlayerCallbacks & {
   card: VisionCard; boardMission: Mission; attemptKey: string; paused: boolean;
-  showCoordinates?: boolean; backLabel?: string; nextLabel?: string; replayAllowed?: boolean;
+  showCoordinates?: boolean; backLabel?: string; nextLabel?: string; replayAllowed?: boolean; restoreSavedExample?: boolean;
 };
 type PieceChoice = Omit<Piece, "square"> | "erase";
 
@@ -136,8 +136,11 @@ export function VisionLabPlayer(props: PlayerProps) {
 }
 
 function VisionLabRound({ card, boardMission, initialHelp = "independent", onHelp, onRecord, onPrizeViewed, onNext, onBack,
-  showCoordinates, backLabel = "Back to Vision Lab", nextLabel = "Continue", replayAllowed = true }: PlayerProps) {
-  const [state, setState] = useState(() => beginVisionLab(card, initialHelp));
+  showCoordinates, backLabel = "Back to Vision Lab", nextLabel = "Continue", replayAllowed = true, restoreSavedExample }: PlayerProps) {
+  const [state, setState] = useState<VisionLabState>(() => {
+    const initial = beginVisionLab(card, initialHelp);
+    return restoreSavedExample && initialHelp === "demonstrated" ? { ...initial, phase: "show" } : initial;
+  });
   const savedHelp = strongerVisionHelp(state.help, initialHelp);
   if (savedHelp !== state.help) setState({ ...state, help: savedHelp });
   const [piece, setPiece] = useState<PieceChoice>();
