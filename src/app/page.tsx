@@ -5,6 +5,7 @@ import { activities, type Orientation } from "../game";
 import { isParentVision, isVision, missionById, mixedMissions, notationCatalog, parentVisionMission, strategyMissions, visionRoundIds, visionRoundSize, worldDefinitions, worldFor, type Mission } from "../engine";
 import type { NotationStage } from "../notation";
 import { openingCardFor } from "../openingAcademy";
+import { mastersStart } from "../masters";
 import {
   beginPractice, beginVision, continueJourney, createProfile, emptyState, ensureAdventure, ensureDailyPuzzles, finishJourneyOuting, loadLearning, localDate, puzzleHelp, recordEvent, replayJourney, retainHelp, saveEvent, saveLearning, savePrizeViewed, setNotationStage, setVisionCoordinates, setVisionOrientation,
   type Assistance, type Learner, type LearningState, type RecordInput,
@@ -51,6 +52,13 @@ const practiceDestinations = [
   { screen: "league", label: "Play: Mini Chess League", icon: "flag" },
 ] as const;
 const activeLearner = (s: LearningState | null) => s?.profiles.find(p => p.id === s.activeId);
+
+function mastersTurnChanged(previous: Learner, latest: Learner, activityId: string) {
+  // A finish and replay can return to the same position but belong to a different attempt.
+  const lastAttempt = (p: Learner) => p.history.findLast(e => e.activityId === activityId)?.id;
+  return latest.journey.resetId !== previous.journey.resetId || lastAttempt(latest) !== lastAttempt(previous) ||
+    (latest.pendingHelp[activityId] ?? "independent") !== (previous.pendingHelp[activityId] ?? "independent");
+}
 
 export default function Home() {
   const [state, setState] = useState<LearningState | null>(null);
@@ -179,6 +187,7 @@ export default function Home() {
       current.current = saved; setState(saved); setStorageError(""); setTemporary(false);
       const a = ongoing.current;
       if (!learner || previous?.id !== learner.id || (a && (a.profileId !== learner.id || learner.settings.paused ||
+        a.mission.kind === "masters" && mastersTurnChanged(previous, learner, a.mission.id) ||
         a.practice && (!isCurrentPracticeTurn(learner.practice, a.practice, a.mission.id) ||
           (learner.pendingHelp[a.mission.id] ?? "independent") !== (previous.pendingHelp[a.mission.id] ?? "independent")) ||
         a.adventureId && (learner.adventure?.id !== a.adventureId || learner.adventure?.missionIds[learner.adventure.cursor] !== a.mission.id) ||
@@ -485,7 +494,8 @@ export default function Home() {
                 if (strategyNext) start(strategyNext, "worlds");
                 else continueOuting(lesson);
               }} />
-            : lesson.mission.kind === "endgame" ? <EndgamePlayer key={lesson.key} mission={lesson.mission} trail={lesson.title}
+            : lesson.mission.kind === "endgame" || lesson.mission.kind === "masters" ? <EndgamePlayer key={lesson.key} mission={lesson.mission} trail={lesson.title}
+              resume={lesson.mission.kind === "masters" ? mastersStart(active.history, lesson.mission.id) : undefined}
               initialHelp={active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
               onPrizeViewed={(id, resetId) => acknowledgePrize(lesson.profileId, id, resetId)}
               onBack={() => show(lesson.practice ? "practice" : "worlds")}
@@ -561,7 +571,8 @@ export default function Home() {
             : screen === "journey" ? <JourneyMap profile={active} onContinue={() => void startCurrentJourney()}
               onSelect={selectJourneyStop} onReplay={() => void replayTheJourney()} onExplore={() => show("worlds")}
               onDoneForNow={() => void stopJourneyForNow()} />
-            : screen === "worlds" ? <Worlds profile={active} world={world} onWorld={setWorld} onStart={m => start(m, "worlds")} onVision={() => show("vision")} onNotation={() => show("notation")} />
+            : screen === "worlds" ? <Worlds profile={active} world={world} onWorld={setWorld} onStart={m => start(m, "worlds")}
+              sessionId={visit} onAdventure={() => show("today")} onVision={() => show("vision")} onNotation={() => show("notation")} />
             : screen === "notation" ? <NotationLobby profile={active} onStage={stage => void notationStage(stage)} onStart={m => start(m, "notation")} />
             : screen === "vision" ? <Vision profile={active} onStart={() => void startVision()} onParentTarget={target => start(parentVisionMission(target), "parentVision")}
               onLab={() => show("vision-lab")}

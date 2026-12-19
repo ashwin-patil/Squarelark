@@ -80,6 +80,8 @@ The [defense pack](CONTENT_AND_RULES.md#defense-and-king-safety-sq-20) and [mixe
 
 [Endgame Playground](ENDGAME_PLAYGROUND.md) uses the same legal boundary. The [evaluator](../src/endgame.ts) tests the goal on resulting positions, including all four promotion choices. The [player](../src/components/EndgamePlayer.tsx) shows a legal example reply on request only after the first learner move is saved. The reply is not an attempt, a general opponent or a guaranteed line. An interrupted exercise restarts its board with saved assistance; no position history is added to storage.
 
+[Puzzle Masters](PUZZLE_MASTERS.md) reuses the Endgame player but records `mastersMove` on its own v7 events. The [rules](../src/masters.ts) reconstruct the selected branch from the last unfinished first move and the versioned local reply. Writes and imports check the move against its position and diagnostic. A reply is not an event. [Stretch advice](../src/advanced.ts) reads recall's independent event IDs and source/target links without writing a rank or changing the explorer's route.
+
 ### Local full chess
 
 Stages 8–10 share a [separate controller](../src/fullChess.ts) and [player](../src/components/FullChess.tsx). Each move comes from the current legal list. The controller keeps every move, builds the next board from its resulting FEN and compares the first four FEN fields against prior positions, excluding move clocks. The standard start is the only player entry point. No arbitrary game import, persistence, feedback to the learning system or automatic replay.

@@ -1,4 +1,5 @@
 import { caregiverProgress } from "../caregiverProgress";
+import { advancedAdvice } from "../advanced";
 import type { Learner } from "../learning";
 import { practiceSkills } from "../practice";
 
@@ -51,6 +52,25 @@ export default function CaregiverSkills({ profile, clock, onEvidence, onPractice
       <button className="secondary" disabled={profile.settings.paused} onClick={() => onPractice()}>Open suggested Quick Play</button>
       {recommendationEvidence && <button className="text-action" onClick={() => onEvidence(recommendationEvidence.eventId)}>See why in the journal</button>}
     </div>
+    <h3>Optional Puzzle Masters</h3>
+    <p>Try a stretch puzzle after 4 independent solves on the last 5 different boards in 30 days,
+      across at least 2 days. One must be a first try on a new layout after a linked independent example
+      in that time. Repeats replace the same board. Help and misses are practice, not independent solves.
+      This suggestion is an experiment, not a score. Warm-ups and guided play stay open.</p>
+    {advancedAdvice(profile, clock).map(({ name, topic, successes, days, ready, rows, transfer }) =>
+      <details key={topic}>
+        <summary>{name}: {ready ? "Try a stretch puzzle" : "Try a warm-up"} · {successes} of {rows.length} independent,
+          {" "}{days} {days === 1 ? "day" : "days"} · {transfer ? "new layout solved" : "no fresh transfer yet"}</summary>
+        {!rows.length ? <p>Not enough recent evidence. A break is fine.</p> :
+          <ul>{rows.map(({ event, independent, source }) => <li key={event.id}>
+            <button className="text-action" onClick={() => onEvidence(event.id)}>
+              {event.title} ({event.localDate}): {independent ? "Independent" : "Practice or support"}
+            </button>
+            {source && <button className="text-action" onClick={() => onEvidence(source.id)}>
+              New layout after {source.title} ({source.localDate})
+            </button>}
+          </li>)}</ul>}
+      </details>)}
     <h3>Ready to revisit</h3>
     {due.length ? <ul>{due.map(({ conceptId, reason, explanation, practiceScope }) => <li key={conceptId}>
       <strong>{skillLabel(conceptId)}</strong><p>{explanation}</p>

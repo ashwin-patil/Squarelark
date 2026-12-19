@@ -1,6 +1,6 @@
 # Squarelark content and mini-game rules
 
-The curriculum has **312 world activities**, 12 app-chosen Vision targets and 64 possible grown-up-selected Vision targets. The PDFs informed the learning sequence but none of their cards, text or artwork is republished. Existing activity IDs retain their original setups; `content/worlds.json`, `content/foundations.json`, `content/movement.json`, `content/movement-fluency.json`, `content/deferred.json`, `content/notation.json`, `content/treasure-traders.json`, `content/defense.json`, `content/endgame.json`, `content/mixed-tactics.json` and `content/strategy.json` hold authored activities beyond the first trail, with [Opening Academy](OPENING_ACADEMY.md) in `src/openingAcademy.ts`. Activity content version is 1. Asset/cache and storage versions are independent.
+The curriculum has **342 world activities**, 12 app-chosen Vision targets and 64 possible grown-up-selected Vision targets. The PDFs informed the learning sequence but none of their cards, text or artwork is republished. Existing activity IDs retain their original setups; `content/worlds.json`, `content/foundations.json`, `content/movement.json`, `content/movement-fluency.json`, `content/deferred.json`, `content/notation.json`, `content/treasure-traders.json`, `content/defense.json`, `content/endgame.json`, `content/mixed-tactics.json`, `content/strategy.json` and `content/masters.json` hold authored activities beyond the first trail, with [Opening Academy](OPENING_ACADEMY.md) in `src/openingAcademy.ts`. Activity content version is 1. Asset/cache and storage versions are independent.
 
 | Source mechanic | Digital kind | IDs / count | Success rule |
 |---|---|---|---|
@@ -16,6 +16,7 @@ The curriculum has **312 world activities**, 12 app-chosen Vision targets and 64
 | [Pattern Academy and Tactics Mountain](#mixed-tactics-sq-21) | `mixed` | `climb-*` / 34 | Find a relationship (8 guided, 8 independent); play 18 unnamed move puzzles, including defense and quiet choices. |
 | [Endgame Playground](ENDGAME_PLAYGROUND.md) | `endgame` | `endgame-*` / 18 | Help or catch pawns, promote safely, reduce king steps and distinguish mate from a draw. Six boards include a legal example reply and a second learner turn. |
 | [Thinking Island and Strategy Kingdom](STRATEGY_KINGDOM.md) | `strategy` | `strategy-*` / 18 | Compare two plans and one possible legal reply per plan, then apply the same idea on a different board. |
+| [Puzzle Masters](PUZZLE_MASTERS.md) | `masters` | `masters-01..30` / 30 | Solve an unnamed tactic, rescue a piece, improve its position or give mate. Five include a reply and a second learner move. |
 | Tactics and king safety | `tactic` | pin/skewer/battery/discovered/check/checkmate/stalemate/king-safety / 24 | Three distinct positions per concept. Solve by legal moves, with self-check prevention and local check, mate and stalemate evaluation. |
 | Free-board Vision | UI-only | one unscored board | Move a marker and flip orientation without creating learning or mastery evidence. |
 | [Mini Chess League](MINI_CHESS_LEAGUE.md) | `league` screen, not a world activity | 7 pass-and-play boards and 3 local opponent modes | Four simplified drills and three short chess positions keep their practice stops. Stages 8–10 start from full setup, continue after promotion and have no turn cap. No scores or saved games. |
@@ -97,7 +98,7 @@ See the [readiness worlds](CONNECTED_JOURNEY.md) for current destinations. The s
 | Movement Forest | Hungry Knight, Rook Treasure Hunt and Bishop Maze | `knight`, `rook`, `bishop` |
 | Pawn Paths | Pawn Race | `pawn` |
 | Interactions Garden | Danger Detective; Attack, Defend, Trade and Gambit; Treasure Traders | `danger`, `interaction`, `treasure` |
-| Tactics Trail | Double Trouble; Pin, Skewer, Battery, Discovered Attack, Check, Checkmate, Stalemate, King Safety, Defense, Endgame Playground, Mixed tactics, Opening Academy and plan comparisons | `fork`, `tactic`, `defense`, `endgame`, `mixed`, `opening`, `strategy` |
+| Tactics Trail | Double Trouble; Pin, Skewer, Battery, Discovered Attack, Check, Checkmate, Stalemate, King Safety, Defense, Endgame Playground, Mixed tactics, Opening Academy, plan comparisons and Puzzle Masters | `fork`, `tactic`, `defense`, `endgame`, `mixed`, `opening`, `strategy`, `masters` |
 
 Every world remains available without a gate. The original activities keep their IDs and objectives; 24 movement and 36 challenge activities add distinct practice. The bounded check/mate/stalemate and king-safety evaluator applies only to the new challenge positions; it is not a complete chess rules engine. The parent chooses a canonical target before handing over and verbally calls it; the board does not display the coordinate or highlight its answer before placement. Parent-target placements are stored per explorer with orientation and a parent-mode marker; they do not advance the app-chosen round. The free board is unscored and ephemeral.
 

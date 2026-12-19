@@ -1,6 +1,7 @@
 import { Chess, type Move } from "chess.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { endgameTurn, type EndgameMission } from "../endgame";
+import { mastersTurn, type MastersMission } from "../masters";
 import { notationPieceNames } from "../moveFeedback";
 import { notationPosition } from "../notation";
 import { Board } from "./board/Board";
@@ -10,19 +11,26 @@ import { Icon, Listen, PieceArt, titleCase } from "./FieldGuide";
 import type { AttemptEvent, PlayerCallbacks, RecordAcceptance } from "./MissionPlayer";
 import { lessonAwardLabels, MoveFeedback, moveResultDescription, narrateMoveResult, RewardUpdates } from "./MoveFeedback";
 
-type Props = PlayerCallbacks & { mission: EndgameMission; trail: string; backLabel: string };
-type Result = ReturnType<ReturnType<typeof endgameTurn>["play"]>;
+type Props = PlayerCallbacks & { mission: EndgameMission | MastersMission; trail: string; backLabel: string; resume?: string };
+type Result = ReturnType<ReturnType<typeof endgameTurn | typeof mastersTurn>["play"]>;
 type Submission = { event: AttemptEvent; result: Result };
 const describe = (move: Move) => `${notationPieceNames[move.piece]} from ${move.from} to ${move.to}${
   move.promotion ? `, choose ${notationPieceNames[move.promotion]}` : ""}.`;
 
-export default function EndgamePlayer({ mission, trail, backLabel, initialHelp = "independent", onBack, onNext, onRecord, onHelp, onPrizeViewed }: Props) {
-  const [first, setFirst] = useState<Extract<Result, { outcome: "progress" }>>();
-  const turn = useMemo(() => endgameTurn(mission, first?.move.lan), [mission, first]);
+export default function EndgamePlayer({ mission, trail, backLabel, resume, initialHelp = "independent", onBack, onNext, onRecord, onHelp, onPrizeViewed }: Props) {
+  const masters = mission.kind === "masters";
+  const [first, setFirst] = useState<Extract<Result, { outcome: "progress" }> | undefined>(() => {
+    if (!masters || !resume) return;
+    const saved = mastersTurn(mission).play(resume);
+    if (saved.outcome !== "progress") throw new Error("Missing saved Puzzle Masters reply.");
+    return saved;
+  });
+  const turn = useMemo(() => masters ? mastersTurn(mission, first?.move.lan)
+    : { ...endgameTurn(mission, first?.move.lan), context: mission.introduction }, [masters, mission, first]);
   const side = turn.game.turn() === "w" ? "white" : "black";
   const [selected, setSelected] = useState<string>();
   const [promotions, setPromotions] = useState<Move[]>([]);
-  const [help, setHelp] = useState(mission.guided ? "demonstrated" : initialHelp);
+  const [help, setHelp] = useState(!masters && mission.guided ? "demonstrated" : initialHelp);
   const [feedback, setFeedback] = useState<Result>();
   const [pending, setPending] = useState<Submission>();
   const [pendingClue, setPendingClue] = useState<Result>();
@@ -49,7 +57,7 @@ export default function EndgamePlayer({ mission, trail, backLabel, initialHelp =
   const reply = progress?.reply ?? first?.reply;
   const other = side === "white" ? "Black" : "White";
   const context = reply ? `Example reply for ${other}: ${describe(reply)}` : turn.escapes.length
-    ? `${mission.introduction} Stars show the other king's ${turn.escapes.length} safe steps now.` : mission.introduction;
+    ? `${turn.context} Stars show the other king's ${turn.escapes.length} safe steps now.` : turn.context;
   const prompt = choosing ? "Choose a new piece." : progress ? "Watch one possible reply." : turn.instruction;
   const awards = saved?.awards ?? null;
   const labels = lessonAwardLabels(awards);
@@ -107,10 +115,12 @@ export default function EndgamePlayer({ mission, trail, backLabel, initialHelp =
       setPromotions([]);
       const result = attempt.result;
       // Coaching can reveal an answer. Never repeat the saved attempt to retry just the clue.
-      if ((result.outcome === "wrong-answer" || result.outcome === "illegal-move") &&
-        help === "independent" && !await persistHelp("hinted")) {
-        setPendingClue(result);
-        return;
+      if ((result.outcome === "wrong-answer" || result.outcome === "illegal-move") && help === "independent") {
+        if (masters) setHelp("hinted");
+        else if (!await persistHelp("hinted")) {
+          setPendingClue(result);
+          return;
+        }
       }
       setSaved(accepted);
       setFeedback(result);
@@ -120,7 +130,8 @@ export default function EndgamePlayer({ mission, trail, backLabel, initialHelp =
   function answer(code: string) {
     if (locked || feedback || busy.current) return;
     const result = turn.play(code);
-    void submit({ result, event: { id: crypto.randomUUID(), now: new Date(), outcome: result.outcome, assistance: help } });
+    void submit({ result, event: { id: crypto.randomUUID(), now: new Date(), outcome: result.outcome, assistance: help,
+      ...(masters ? { mastersMove: code } : {}) } });
   }
   function move(from: string, to: string) {
     if (boardLocked || busy.current || pieceAt(to)?.color === side) return;
@@ -137,7 +148,7 @@ export default function EndgamePlayer({ mission, trail, backLabel, initialHelp =
 
   return <section className="activity board-activity">
     <div className="lesson-bar">
-      <button className="back-action" disabled={saving} onClick={onBack}><Icon name="back" size={16} /> {backLabel}</button>
+      <button className="back-action" disabled={saving} onClick={onBack}><Icon name="back" size={16} /> {masters && !done && (progress || first) ? "Pause puzzle" : backLabel}</button>
       <div className="lesson-bar-title"><span className="eyebrow">{trail}</span><h1 id="page-title" tabIndex={-1}>{mission.title}</h1></div>
       <Listen text={listen} interruptKey={speechVersion} />
     </div>
@@ -155,7 +166,7 @@ export default function EndgamePlayer({ mission, trail, backLabel, initialHelp =
       </div>
       <aside className="coach-panel paper">
         <LessonCompanion mood={done ? "celebrate" : retry ? "error" : "calm"} />
-        {done ? <LessonSuccess title="Endgame explored!" headingRef={success} headingDescription={moveResultDescription(labels)}>
+        {done ? <LessonSuccess title={masters ? "Puzzle solved!" : "Endgame explored!"} headingRef={success} headingDescription={moveResultDescription(labels)}>
           <MoveFeedback result={{ art: "lantern", text: feedback.text }} awards={labels} />
           <LessonAction onClick={onNext}>Continue</LessonAction>
           <RewardUpdates awards={awards} />
