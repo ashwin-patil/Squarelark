@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Keep **Listen** playing when requested immediately after a promotion, hint or demonstration in [Read the Move](docs/CHILD_LESSON_UI.md#sq-37-listen-as-soon-as-the-cue-changes).
 - Put the shape clue and first piece choices before the detailed lesson guide. Keep the tracing board and **Check path** together on short landscape screens or let the page scroll rather than shrinking the cells on very short screens. Keep **Back to Practice Playground** and **Listen** in view, and show completed results and their next/stop actions without dismissing rewards.
 - Show [Ready for offline play](docs/PWA_AND_DEVICE_REVIEW.md) only when the current tab is controlled and its offline files are confirmed. If confirmation stalls, stay online, save and reload.
 - Play [full chess on this device](docs/MINI_CHESS_LEAGUE.md) in League stages 8–10. Try a guided opening, ask for an idea or play either color independently against two local opponents. Pause in the open page; no game, rating or learning credit is saved.
