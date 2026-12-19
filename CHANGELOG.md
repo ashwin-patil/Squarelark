@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Follow the [illustrated Journey trail](docs/CONNECTED_JOURNEY.md#reading-the-illustrated-map-sq-33) by number, with checkmarks for completed stops, a buddy at the saved spot, and a castle that reflects earned Treasure milestones. The optional return animation respects reduced motion. The full stop list, replay and saves are unchanged.
+
 - Keep **Listen** playing when requested immediately after a promotion, hint or demonstration in [Read the Move](docs/CHILD_LESSON_UI.md#sq-37-listen-as-soon-as-the-cue-changes).
 - Separate [catalog validation and exhaustive route replay](docs/CONTENT_AND_RULES.md#authoring-and-provenance) into two engine tests with unchanged assertions and timeouts.
 - Put the shape clue and first piece choices before the detailed lesson guide. Keep the tracing board and **Check path** together on short landscape screens or let the page scroll rather than shrinking the cells on very short screens. Keep **Back to Practice Playground** and **Listen** in view, and show completed results and their next/stop actions without dismissing rewards.

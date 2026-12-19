@@ -6,6 +6,7 @@ import { readProgress, saves, seedProgress } from "../fixtures/progress";
 
 const viewports = [
   { width: 320, height: 568 }, { width: 390, height: 844 },
+  { width: 844, height: 390 },
   { width: 768, height: 1024 }, { width: 1024, height: 768 },
 ];
 
@@ -37,7 +38,7 @@ const current = (page: Page, title: string) => button(page, `${title}, Current s
 const openMap = (page: Page) => button(page, "Journey map").click();
 
 for (const viewport of viewports) {
-  for (const [place, cursor] of [["start", 0], ["middle", 20], ["last", journeyStops.length - 1]] as const) {
+  for (const [place, cursor] of [["start", 0], ["middle", 15], ["boundary", 20], ["last", 39], ["finish", 40]] as const) {
     test(`AC-01 ${viewport.width}x${viewport.height} ${place}: saved stop and play fit on entry and after reload`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await page.goto("/");
@@ -49,9 +50,11 @@ for (const viewport of viewports) {
       for (const entry of ["entry", "reload"]) {
         if (entry === "reload") await page.reload();
         await openMap(page);
-        const stop = current(page, journeyStops[cursor].title);
-        await expect(stop).toHaveAttribute("aria-current", "step");
-        const play = page.getByTestId("continue-journey");
+        const finished = cursor === journeyStops.length;
+        const stop = finished ? button(page, `${journeyStops[cursor - 1].title}, Completed stop`) : current(page, journeyStops[cursor].title);
+        await expect(map(page).locator('[aria-current="step"]')).toHaveCount(finished ? 0 : 1);
+        await expect(stop.getByTestId("map-buddy")).toHaveCount(1);
+        const play = finished ? button(page, "Replay adventure") : page.getByTestId("continue-journey");
         if (entry === "entry") {
           const path = test.info().outputPath(`map-${viewport.width}x${viewport.height}-${place}.png`);
           await page.screenshot({ path, animations: "disabled" });
@@ -67,6 +70,10 @@ for (const viewport of viewports) {
           expect(box!.width).toBeGreaterThanOrEqual(44);
           expect(box!.height).toBeGreaterThanOrEqual(44);
           await expect(target).toBeInViewport({ ratio: 1 });
+          expect(await target.evaluate(element => {
+            const { x, y, width, height } = element.getBoundingClientRect();
+            return element.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+          })).toBe(true);
         }
         expect(await page.evaluate(() => window.scrollY)).toBe(0);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
@@ -79,6 +86,39 @@ for (const viewport of viewports) {
     });
   }
 }
+
+test("AC-01/02 map gives the route visible markers and grows only earned scenery", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByTestId("create-profile")).toBeVisible();
+  await page.evaluate(seedProgress, progressAt(0));
+  await page.reload();
+  await openMap(page);
+  const region = map(page);
+  await expect(region.getByTestId("map-route-segment")).toHaveCount(4);
+  const alignment = await region.getByTestId("map-route-segment").evaluateAll(segments => {
+    const buttons = Array.from(document.querySelectorAll(".journey-map-stops button"));
+    return segments.flatMap((segment, index) => {
+      const path = segment.querySelector("path")!;
+      const matrix = path.getScreenCTM()!;
+      return [0, path.getTotalLength()].map((distance, end) => {
+        const point = path.getPointAtLength(distance).matrixTransform(matrix);
+        const rect = buttons[index + end].getBoundingClientRect();
+        return Math.hypot(point.x - (rect.x + rect.width / 2), point.y - (rect.y + rect.height / 2));
+      });
+    });
+  });
+  expect(Math.max(...alignment)).toBeLessThan(2);
+  await expect(region.locator('[data-stop-status="current"]')).toHaveCount(1);
+  await expect(region.locator('[data-stop-status="upcoming"]')).toHaveCount(4);
+  await expect(region.getByTestId("map-bloom")).toHaveCount(0);
+  await expect(region.getByRole("img", { name: /your castle/i })).toHaveCount(0);
+  await page.evaluate(seedProgress, progressAt(25));
+  await page.reload();
+  await openMap(page);
+  await expect(region.getByTestId("map-bloom")).toHaveCount(2);
+  await expect(region.locator('[data-stop-status="completed"]')).toHaveCount(2);
+  await expect(region.getByRole("img", { name: /Your castle: .*golden pennant/i })).toBeVisible();
+});
 
 test("AC-02 ordered route, bridge, reduced motion and keyboard return preserve the saved stop", async ({ page }) => {
   const cursor = 10;
@@ -112,6 +152,7 @@ test("AC-02 ordered route, bridge, reduced motion and keyboard return preserve t
   await button(page, "All stops").press("Enter");
   await expect(region.getByRole("heading", { name: `All ${journeyStops.length} stops` })).toBeFocused();
   await expect(list.getByRole("listitem")).toHaveCount(journeyStops.length);
+  await expect(list.locator("strong")).toHaveText(journeyStops.map(({ title }) => title));
   await list.getByRole("button").last().scrollIntoViewIfNeeded();
   const back = button(page, "Back to my stop");
   await expect(back).toBeInViewport({ ratio: 1 });
@@ -125,7 +166,16 @@ test("AC-02 ordered route, bridge, reduced motion and keyboard return preserve t
   expect((await page.evaluate(readProgress)).profiles[0].journey.cursor).toBe(cursor);
 });
 
-test("AC-02 offline touch moves the buddy once on completion and opens the returned map", async ({ page, context }) => {
+for (const reducedMotion of ["no-preference", "reduce"] as const) test(
+  `AC-02 offline touch returns the buddy once on completion (${reducedMotion})`, async ({ page, context }) => {
+  await page.emulateMedia({ reducedMotion });
+  await page.addInitScript(() => {
+    document.addEventListener("animationstart", event => {
+      if (event.target instanceof HTMLElement && event.target.dataset.testid === "map-buddy") {
+        document.documentElement.dataset.buddyTrips = String(Number(document.documentElement.dataset.buddyTrips ?? 0) + 1);
+      }
+    });
+  });
   await page.goto("/");
   await page.getByRole("textbox").fill("Offline explorer");
   await page.getByTestId("create-profile").click();
@@ -134,12 +184,40 @@ test("AC-02 offline touch moves the buddy once on completion and opens the retur
   await context.setOffline(true);
   await page.reload();
   await openMap(page);
-  await expect(map(page).getByRole("listitem").filter({ has: current(page, journeyStops[0].title) }).getByTestId("map-buddy")).toBeVisible();
+  const buddy = map(page).getByTestId("map-buddy");
+  await expect(buddy).toHaveCSS("animation-name", "none");
+  await expect(current(page, journeyStops[0].title).getByTestId("map-buddy")).toBeVisible();
   await current(page, journeyStops[0].title).tap();
   await button(page, "Pawn").tap();
   await expect(button(page, "Next: Pawn parcel path")).toBeVisible();
   await button(page, "Done for now").tap();
-  await expect(map(page).getByRole("listitem").filter({ has: current(page, journeyStops[1].title) }).getByTestId("map-buddy")).toBeVisible();
+  await expect(current(page, journeyStops[1].title).getByTestId("map-buddy")).toBeVisible();
+  const trip = page.locator("html");
+  if (reducedMotion === "reduce") {
+    await expect(buddy).toHaveCSS("animation-name", "none");
+    await expect(trip).not.toHaveAttribute("data-buddy-trips", /.+/);
+  } else {
+    await expect(trip).toHaveAttribute("data-buddy-trips", "1");
+    const centers = await buddy.evaluate(node => {
+      const animation = node.getAnimations()[0];
+      const centerX = () => {
+        const { x, width } = node.getBoundingClientRect();
+        return x + width / 2;
+      };
+      animation.pause();
+      animation.currentTime = 0;
+      const startX = centerX();
+      animation.finish();
+      return [startX, centerX()];
+    });
+    const previousBox = (await button(page, `${journeyStops[0].title}, Completed stop`).boundingBox())!;
+    const currentBox = (await current(page, journeyStops[1].title).boundingBox())!;
+    expect(centers[0]).toBeCloseTo(previousBox.x + previousBox.width / 2, 0);
+    expect(centers[1]).toBeCloseTo(currentBox.x + currentBox.width / 2, 0);
+  }
+  await button(page, "All stops").click();
+  await button(page, "Back to my stop").click();
+  await expect(buddy).toHaveCSS("animation-name", "none");
   await expect(button(page, `${journeyStops[0].title}, Completed stop`)).toBeVisible();
   const saved = (await page.evaluate(readProgress)).profiles[0];
   expect(saved.journey.cursor).toBe(1);
