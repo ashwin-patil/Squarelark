@@ -1,6 +1,7 @@
 import { skillName } from "../engine";
 import type { MoveResult } from "../moveFeedback";
-import type { LessonRewards } from "../rewardProgress";
+import { rewardMoment, type LessonRewards } from "../rewardProgress";
+import { DailySticker } from "./DailySticker";
 import { Icon, PieceArt } from "./FieldGuide";
 import styles from "./MoveFeedback.module.css";
 
@@ -14,21 +15,49 @@ export function lessonAwardLabels(awards: LessonRewards | null) {
 export function rewardUpdateLabels(awards: LessonRewards | null) {
   return [
     ...(awards?.stars ? [{ id: "stars", icon: "spark" as const, label: `+${awards.stars} Lark Stars` }] : []),
+    ...(awards?.rankProgress ? [{ id: "rank-progress", icon: "flag" as const, label: `${awards.rankProgress.rank}${awards.rankProgress.remaining === undefined
+      ? " · Top Star rank" : ` · ${awards.rankProgress.remaining} Stars to next rank`}` }] : []),
+    ...(awards?.prize ? [{ id: "sticker", icon: "spark" as const, label: "New daily sticker" }] : []),
     ...(awards?.bonuses.map(({ reason, points }) => ({ id: reason, icon: "spark" as const,
       label: `Includes ${points} ${reason === "daily-set" ? "Daily Puzzles" : "recall"} bonus stars` })) ?? []),
     ...(awards?.newRank ? [{ id: "rank", icon: "spark" as const, label: `New Lark Star rank: ${awards.newRank}` }] : []),
     ...(awards?.newTower ? [{ id: "tower", icon: "castle" as const, label: `New castle tower: ${awards.newTower}` }] : []),
     ...(awards?.world ? [{ id: "world", icon: "flag" as const, label: `${awards.world.name}: ${awards.world.explored} of ${awards.world.total} activities explored` }] : []),
     ...(awards?.bestStreak ? [{ id: "best", icon: "leaf" as const, label: `Personal best: ${awards.bestStreak} ${awards.bestStreak === 1 ? "day" : "days"} in a row` }] : []),
-    ...(awards?.prize ? [{ id: "sticker", icon: "spark" as const, label: "New daily sticker" }] : []),
   ];
 }
 
-export function RewardUpdates({ awards }: { awards: LessonRewards | null }) {
+const reactions = {
+  correct: { icon: "bird", text: "A little lark cheer!" },
+  comeback: { icon: "leaf", text: "You found it after another try." },
+  outing: { icon: "trail", text: "A wing wave for finishing your outing!" },
+  award: { icon: "trophy", text: "A wing flutter for a new milestone!" },
+  world: { icon: "flag", text: "Raise the flag! You explored a whole world." },
+  journey: { icon: "trophy", text: "You explored the whole Journey! That celebrates your practice, not a chess level." },
+} as const;
+
+export function RewardUpdates({ awards, onPrizeViewed, journey }: {
+  awards: LessonRewards | null;
+  onPrizeViewed: (id: string, resetId: string | undefined) => Promise<boolean>;
+  journey?: "outing" | "journey";
+}) {
+  const moment = rewardMoment(awards, journey);
+  const { icon, text } = reactions[moment];
   const updates = rewardUpdateLabels(awards);
-  return updates.length ? <div role="status"><ul className={styles.awards} aria-label="New explorer rewards">
-    {updates.map(({ id, icon, label }) => <li key={id}><Icon name={icon} size={18} /> {label}</li>)}
-  </ul></div> : null;
+  const prize = awards?.prize;
+  return <div className={styles.receipt} data-moment={moment}>
+    <div className={styles.reaction} role="status"><Icon name={icon} size={18} /> <span>{text}</span>
+      {updates.length > 0 && <span className="sr-only">{updates.map(({ label }) => `${label}.`).join(" ")}</span>}
+    </div>
+    {updates.length > 0 && <ul className={styles.rewardList} role="list" aria-label="New explorer rewards">
+      {updates.map(({ id, icon, label }) => id === "sticker" && prize
+        ? <li className={styles.prize} key={prize.id}><DailySticker prize={prize} compact
+          onViewed={() => onPrizeViewed(prize.id, prize.resetId)} /></li>
+        : <li className={id === "stars" ? styles.stars : id === "rank-progress" ? styles.rankProgress : styles.detail} key={id}>
+          <Icon name={icon} size={16} /> {label}
+        </li>)}
+    </ul>}
+  </div>;
 }
 
 type AwardLabels = ReturnType<typeof lessonAwardLabels>;
@@ -39,8 +68,9 @@ export function moveResultDescription(awards: AwardLabels) {
   return [resultDescriptionId, ...awards.map(({ id }) => awardDescriptionId(id))].join(" ");
 }
 
-export function narrateMoveResult(result: Pick<MoveResult, "text">, awards: LessonRewards | null) {
-  return [result.text, ...[...lessonAwardLabels(awards), ...rewardUpdateLabels(awards)].map(({ label }) => `${label}.`)].join(" ");
+export function narrateMoveResult(result: Pick<MoveResult, "text">, awards: LessonRewards | null, journey?: "outing" | "journey") {
+  return [result.text, ...[...lessonAwardLabels(awards), ...rewardUpdateLabels(awards)].map(({ label }) => `${label}.`),
+    awards || journey ? reactions[rewardMoment(awards, journey)].text : ""].filter(Boolean).join(" ");
 }
 
 export function MoveFeedback({ result, awards }: { result: MoveResult; awards: AwardLabels }) {

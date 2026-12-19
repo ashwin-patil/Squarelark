@@ -11,7 +11,6 @@ import { visionLab, type VisionCard } from "../visionLab";
 import { beginVisionLab, evaluateVisionLab, strongerVisionHelp, visionLabTransition, visionLabView } from "../visionLabPlay";
 import { Board } from "./board/Board";
 import { LessonSaveRetry } from "./ChildLesson";
-import { DailySticker } from "./DailySticker";
 import { Listen, PieceArt, titleCase } from "./FieldGuide";
 import type { AttemptEvent, PlayerCallbacks } from "./MissionPlayer";
 import { lessonAwardLabels, narrateMoveResult, RewardUpdates } from "./MoveFeedback";
@@ -159,7 +158,6 @@ function VisionLabRound({ card, boardMission, initialHelp = "independent", onHel
       : card.kind === "pattern" ? `Twin: Pattern ${view.shownPatterns.join(", ").toUpperCase()}.`
         : `Try ${view.shownSquares.join(" or ")}.`;
   const awardLabels = lessonAwardLabels(awards);
-  const prize = awards?.prize;
   const listenText = state.phase === "complete"
     ? narrateMoveResult({ text: `${label} ${instruction}` }, awards)
     : [instruction, orientation, focus, hint && `Hint: ${hint}`, shown].filter(Boolean).join(" ");
@@ -270,8 +268,7 @@ function VisionLabRound({ card, boardMission, initialHelp = "independent", onHel
       {awardLabels.length > 0 && <ul aria-label="New keepsakes">
         {awardLabels.map(award => <li key={award.id}>{award.label}</li>)}
       </ul>}
-      <RewardUpdates awards={awards} />
-      {prize && <DailySticker prize={prize} openOnArrival onViewed={() => onPrizeViewed(prize.id, prize.resetId)} />}
+      <RewardUpdates awards={awards} onPrizeViewed={onPrizeViewed} />
     </>}
   </section>;
 }

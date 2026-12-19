@@ -5,7 +5,6 @@ import { notationPieceNames } from "../moveFeedback";
 import { strategyLines, strategyResult, type StrategyChoice, type StrategyMission } from "../strategy";
 import { Board } from "./board/Board";
 import { LessonAction, LessonCompanion, LessonFeedback, LessonPrompt, LessonSaveRetry, LessonSuccess } from "./ChildLesson";
-import { DailySticker } from "./DailySticker";
 import { Icon, Listen, titleCase } from "./FieldGuide";
 import type { AttemptEvent, PlayerCallbacks, RecordAcceptance } from "./MissionPlayer";
 import { lessonAwardLabels, MoveFeedback, moveResultDescription, RewardUpdates } from "./MoveFeedback";
@@ -43,7 +42,6 @@ export default function StrategyPlayer({ mission, trail, backLabel, nextLabel = 
     : shown ? `One possible reply: ${titleCase(side === "white" ? "black" : "white")} ${describe(shown)}.` : undefined;
   const awards = accepted?.awards ?? null;
   const labels = lessonAwardLabels(awards);
-  const prize = awards?.prize;
   const listen = [mission.instruction, ...(!preview && !done ? lines.map(({ move }, i) => `${mission.plans[i].label}: ${describe(move)}.`) : []),
     stageText, trailText].filter(Boolean).join(" ");
 
@@ -117,8 +115,7 @@ export default function StrategyPlayer({ mission, trail, backLabel, nextLabel = 
           <p>{stageText}</p>
           <MoveFeedback result={{ art: "lantern", text: feedback.text }} awards={labels} />
           <LessonAction onClick={onNext}>{nextLabel}</LessonAction>
-          <RewardUpdates awards={awards} />
-          {prize && <DailySticker prize={prize} openOnArrival onViewed={() => onPrizeViewed(prize.id, prize.resetId)} />}
+          <RewardUpdates awards={awards} onPrizeViewed={onPrizeViewed} />
         </LessonSuccess> : <>
           <LessonPrompt title={preview === "reply" ? "After their reply" : `${titleCase(position.turn)} to move`}>{mission.instruction}</LessonPrompt>
           {preview ? <>

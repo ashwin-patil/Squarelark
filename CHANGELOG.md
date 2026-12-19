@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Show earned Stars, rank progress and an optional daily sticker reveal beside the win. Celebrate comebacks, outings, new milestones, worlds and [Journey graduation](docs/CHILD_LESSON_UI.md#sq-32-win-rewards) without changing awards or asking players to stay.
 - Keep **Listen** playing when requested immediately after a promotion, hint or demonstration in [Read the Move](docs/CHILD_LESSON_UI.md#sq-37-listen-as-soon-as-the-cue-changes).
 - Put the shape clue and first piece choices before the detailed lesson guide. Keep the tracing board and **Check path** together on short landscape screens or let the page scroll rather than shrinking the cells on very short screens. Keep **Back to Practice Playground** and **Listen** in view, and show completed results and their next/stop actions without dismissing rewards.
 - Play [full chess on this device](docs/MINI_CHESS_LEAGUE.md) in League stages 8–10. Try a guided opening, ask for an idea or play either color independently against two local opponents. Pause in the open page; no game, rating or learning credit is saved.

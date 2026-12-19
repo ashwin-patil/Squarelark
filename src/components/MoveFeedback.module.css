@@ -49,6 +49,60 @@
   flex: none;
 }
 
+.receipt {
+  margin-block: .65rem .15rem;
+  padding: .45rem .55rem;
+  border: 1px solid #afbfa5;
+  border-radius: .7rem;
+  background: #f7f9ef;
+  color: #2d4737;
+  font-size: .84rem;
+}
+
+.receipt:is([data-moment="outing"], [data-moment="award"], [data-moment="world"], [data-moment="journey"]) {
+  border-color: #b99052;
+  background: #fff3cd;
+  color: #54390f;
+}
+
+.receipt:is([data-moment="world"], [data-moment="journey"]) {
+  border-inline-start-width: .35rem;
+}
+
+.reaction, .rewardList > li:not(.prize) {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+}
+
+.reaction { font-weight: 750; }
+.reaction svg { animation: arrive 300ms ease-out both; }
+.rewardList svg, .reaction svg { flex: none; }
+
+.rewardList {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .28rem .65rem;
+  list-style: none;
+  margin: .35rem 0 0;
+  padding: 0;
+}
+
+.stars {
+  padding: .18rem .38rem;
+  border: 1px solid #b99052;
+  border-radius: .45rem;
+  background: #fff3cd;
+  color: #54390f;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.rankProgress { font-weight: 650; }
+.prize { flex-basis: 100%; min-width: 0; }
+.detail { font-size: .79rem; }
+
 @keyframes arrive {
   from { transform: scale(.85); opacity: .7; }
   to { transform: scale(1); opacity: 1; }
@@ -56,7 +110,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .art,
-  .piece {
+  .piece,
+  .reaction svg {
     animation: none;
   }
 }

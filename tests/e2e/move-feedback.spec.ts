@@ -158,9 +158,11 @@ test("AC-01/03: a knight capture lights up only after saving, and replay never r
   await button(page, "Listen").press("Enter");
   const speech = await lastSpeech(page);
   const updates = await page.getByRole("list", { name: "New explorer rewards" }).getByRole("listitem").allTextContents();
-  expect(speech).toBe(`Your knight hopped to e6 and caught the pawn. ${keepsake}. ${updates.map(label => `${label.trim()}.`).join(" ")}`);
+  expect(speech).toContain(`Your knight hopped to e6 and caught the pawn. ${keepsake}.`);
+  for (const label of updates) expect(speech).toContain(`${label.trim().replace(/ Reveal$/, "")}.`);
   expect(speech).toContain("+5 Lark Stars.");
   expect(speech).toContain("Jumping Island:");
+  expect(speech).toContain("A wing flutter for a new milestone!");
   await evidence(page, info, "knight-result-and-new-keepsake");
   await button(page, "Back to Adventure").click();
   await trail();
@@ -207,6 +209,9 @@ test("AC-01: temporary play shows the move but never announces a durable keepsak
   await expect(page.getByText("Temporary play — not saved.", { exact: true })).toBeVisible();
   await expect(awards(page)).toHaveCount(0);
   await expect(success(page)).not.toContainText(/trophy|pennant|saved/i);
+  await expect(page.getByRole("list", { name: "New explorer rewards" })).toHaveCount(0);
+  await expect(button(page, "Reveal daily sticker")).toHaveCount(0);
+  await expect(success(page)).toContainText("A little lark cheer!");
   await button(page, "Done for now").click();
   await button(page, "Treasure").click();
   await expect(page.getByText("Stickers are only collected in saved play.")).toBeVisible();
@@ -233,6 +238,7 @@ test("AC-01: an independently earned mastery badge appears with the completed bo
   await square(page, "d4").press("Enter");
   await expect(result(page)).toContainText("Your rook reached d4.");
   await expect(awards(page)).toContainText(/Rook traveler/i);
+  await expect(success(page)).toContainText("A wing flutter for a new milestone!");
   await expect(success(page).getByRole("heading", { name: "Nicely explored!" })).toHaveAccessibleDescription(/rook reached d4.*Rook traveler/i);
   await button(page, "Listen").press("Enter");
   expect(await lastSpeech(page)).toMatch(/rook reached d4.*Rook traveler/i);

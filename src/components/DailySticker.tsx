@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { celebrationsFor } from "../celebrations";
+import { Icon } from "./FieldGuide";
 import styles from "./Rewards.module.css";
 
 type Prize = ReturnType<typeof celebrationsFor>["dailyPrizes"][number];
@@ -7,8 +8,8 @@ const names: Record<Prize["cosmeticId"], string> = {
   "frog-hat": "Frog hat", "knight-glasses": "Silly knight glasses", "castle-flag": "Castle flag",
 };
 
-function StickerArt({ cosmetic }: { cosmetic: Prize["cosmeticId"] }) {
-  return <svg className={styles.sticker} viewBox="0 0 64 64" aria-hidden="true">
+function StickerArt({ cosmetic, unwrapping }: { cosmetic: Prize["cosmeticId"]; unwrapping: boolean }) {
+  return <svg className={`${styles.sticker}${unwrapping ? ` ${styles.stickerUnwrap}` : ""}`} viewBox="0 0 64 64" aria-hidden="true">
     <circle cx="32" cy="32" r="30" fill="#ffefb6" />
     {cosmetic === "frog-hat" ? <>
       <path d="M12 43c0-11 5-17 10-19a7 7 0 1 1 12-4l4 1a7 7 0 1 1 9 10c3 3 5 7 5 12Z" fill="#9ad08c" stroke="#326347" strokeWidth="2" />
@@ -24,10 +25,10 @@ function StickerArt({ cosmetic }: { cosmetic: Prize["cosmeticId"] }) {
   </svg>;
 }
 
-export function DailySticker({ prize, viewed = false, openOnArrival = false, waitingToSave = false, onViewed }: {
-  prize: Prize; viewed?: boolean; openOnArrival?: boolean; waitingToSave?: boolean; onViewed: () => Promise<boolean>;
+export function DailySticker({ prize, viewed = false, compact = false, waitingToSave = false, onViewed }: {
+  prize: Prize; viewed?: boolean; compact?: boolean; waitingToSave?: boolean; onViewed: () => Promise<boolean>;
 }) {
-  const [opened, setOpened] = useState(openOnArrival);
+  const [opened, setOpened] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -40,13 +41,23 @@ export function DailySticker({ prize, viewed = false, openOnArrival = false, wai
     }
   }, [opened, viewed, dismissed]);
 
+  function reveal() {
+    moveFocus.current = true;
+    setOpened(true);
+  }
+
+  if (!opened && !viewed && compact) return <button className={styles.stickerReveal} type="button"
+    aria-label="Reveal daily sticker" onClick={reveal}>
+    <span className={styles.stickerSeal}><Icon name="spark" size={19} /></span>
+    <span>New daily sticker <strong>Reveal</strong></span>
+  </button>;
   if (!opened && !viewed) return <div className={styles.stickerCard}>
     <p>Daily sticker · <time dateTime={prize.localDate}>{prize.localDate}</time></p>
-    <button className="secondary" type="button" onClick={() => { moveFocus.current = true; setOpened(true); }}
+    <button className="secondary" type="button" onClick={reveal}
       aria-label={`Open sticker earned ${prize.localDate}`}>Open sticker</button>
   </div>;
   return <div className={styles.stickerCard}>
-    <StickerArt cosmetic={prize.cosmeticId} />
+    <StickerArt cosmetic={prize.cosmeticId} unwrapping={compact && !dismissed} />
     <div><p tabIndex={-1} ref={heading}><strong>{names[prize.cosmeticId]}</strong> · <time dateTime={prize.localDate}>{prize.localDate}</time></p>
       {viewed || dismissed ? <small>In your sticker book</small>
         : <><p className="play-note">You can leave anytime. Your sticker will be here.</p>

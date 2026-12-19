@@ -8,7 +8,6 @@ import type { Assistance, RecordInput } from "../learning";
 import { fluencyAnswers, matchesFluencyAnswer, relocateFluencyPiece } from "../movementFluency";
 import { describeMove, recognitionRetry, type MoveResult } from "../moveFeedback";
 import type { LessonRewards } from "../rewardProgress";
-import { DailySticker } from "./DailySticker";
 import { ChessCompanion, companionCue } from "./ChessCompanion";
 import { CoordinateLabelsToggle, Icon, Listen, MeadowScene, OrientationPicker, PieceArt, pieceClues, titleCase } from "./FieldGuide";
 import { lessonAwardLabels, moveResultDescription, MoveFeedback, narrateMoveResult, RewardUpdates } from "./MoveFeedback";
@@ -545,8 +544,8 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
   const showHelpButton = open && help < 2 && !(m.kind === "movement" && m.guided);
   const nudgeHelp = showHelpButton && invalidStreak >= 3;
   const awardLabels = lessonAwardLabels(awards);
-  const prize = awards?.prize;
-  const listenText = (result && narrateMoveResult(result, awards)) || (!pending && (companionRetry || traceError || illegalMove || invalidStreak > 0) && message) ||
+  const rewardContext = journey?.complete ? "journey" : journey?.lengthReached ? "outing" : undefined;
+  const listenText = (result && narrateMoveResult(result, awards, rewardContext)) || (!pending && (companionRetry || traceError || illegalMove || invalidStreak > 0) && message) ||
     [showIntroduction && introduction, m.instruction, !showIntroduction && m.kind === "piece" && pieceClues[m.answer],
     companionPiece && companionCue(companionPiece, !!fluency),
     m.kind === "movement" && tracing && m.piece === "knight" && !m.guided && "The ribbon shows one jump, not extra moves.",
@@ -577,12 +576,12 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
         {journey.nextWorld && journey.nextWorld !== journey.currentWorld && <p>Next activity: {journey.nextTitle}.</p>}
         {journey.lengthReached && <p>Your {journey.outingLength}-stop outing is complete. You can stop here or deliberately continue.</p>}
         <div className="actions-row"><button className="primary" onClick={onNext}>{journey.lengthReached ? "Keep going" : `Next: ${journey.nextTitle}`} <Icon name="arrow" size={16} /></button>
-          <button className="text-action" onClick={onDoneForNow}>Done for now</button></div>
-        <p className="play-note">You can also swipe left here to go next. The Next button works with keyboard and touch.</p></>
+          <button className="text-action" onClick={onDoneForNow}>Done for now</button></div></>
       : <div className="actions-row"><button className="primary" onClick={onNext}>{vision ? vision.mode === "parent" ? "Back to Vision practice" : vision.last ? "Finish round" : "Next marker" : nextLabel ?? "Continue"} <Icon name="arrow" size={16} /></button>
         {vision?.mode !== "parent" && <button className="text-action" onClick={onBack}>Done for now</button>}</div>}
-    <RewardUpdates awards={awards} />
-    {prize && <DailySticker prize={prize} openOnArrival onViewed={() => onPrizeViewed(prize.id, prize.resetId)} />}
+    {(!vision || vision.mode !== "parent") && <RewardUpdates awards={awards} onPrizeViewed={onPrizeViewed}
+      journey={rewardContext} />}
+    {journey && !journey.complete && <p className="play-note">You can also swipe left here to go next. The Next button works with keyboard and touch.</p>}
   </div>;
 
   const feedbackBox = <div className="feedback" aria-live="polite" aria-atomic="true">{!done && <>

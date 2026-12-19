@@ -1,5 +1,6 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { celebrationsFor } from "../../src/celebrations";
+import { playableWorld } from "../../src/engine";
 import { journeyStops } from "../../src/journey";
 import { finishJourneyOuting, starsFor, type LearningState } from "../../src/learning";
 import { openPractice } from "../fixtures/navigation";
@@ -92,6 +93,15 @@ test("SQ-15 AC-02/03: Treasure keeps legacy and interrupted stickers; keyboard D
   const art = page.getByTestId("move-result").locator("svg");
   await expect(art).toHaveCSS("animation-name", "none");
   await screenshot(page, info, "saved-success-with-static-sticker");
+  const beforeReveal = await page.evaluate(readProgress);
+  await button(page, "Reveal daily sticker").press("Enter");
+  const sticker = celebrationsFor(beforeReveal.profiles[0]).unviewedPrizes.find(prize => prize.localDate === today)!;
+  const revealed = page.locator("p[tabindex='-1']").filter({ hasText: sticker.localDate });
+  await expect(revealed).toBeFocused();
+  await expect(revealed).toContainText("Silly knight glasses");
+  await expect(updates(page).locator('svg[viewBox="0 0 64 64"]')).toHaveCSS("animation-name", "none");
+  expect(await page.evaluate(readProgress)).toEqual(beforeReveal);
+  await screenshot(page, info, "saved-success-after-optional-reveal");
   await button(page, "Done for now").press("Enter");
 
   await page.reload();
@@ -116,6 +126,33 @@ test("SQ-15 AC-02/03: Treasure keeps legacy and interrupted stickers; keyboard D
   await button(page, "See evidence for Rook traveler").press("Enter");
   await expect(page.getByRole("heading", { name: "Rook traveler evidence" })).toBeVisible();
   await expect(page.locator(".history-list li")).toHaveCount(badge.evidence.length);
+});
+
+test("SQ-32 AC-02: finishing a world celebrates it beside the saved awards", async ({ page }, info) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const world = playableWorld("jumps");
+  let state = play(explorer(), "square-01");
+  for (const { id } of world.activities) {
+    if (id !== "knight-01") state = play(state, id);
+  }
+  await open(page, state);
+  await page.locator("summary").filter({ hasText: "The Knight Trail" }).tap();
+  await page.getByTestId("continue-knight-trail").tap();
+  await square(page, "d4").tap();
+  await square(page, "e6").tap();
+  await expect(page.getByText("Raise the flag! You explored a whole world.")).toBeVisible();
+  await expect(updates(page)).toContainText(`${world.name}: ${world.activities.length} of ${world.activities.length} activities explored`);
+  const saved = (await page.evaluate(readProgress)).profiles[0];
+  const total = starsFor(saved, today).daily;
+  expect(total).toBeGreaterThan(0);
+  await expect(updates(page)).toContainText(`+${total} Lark Stars`);
+  await expect(button(page, "Done for now")).toBeInViewport({ ratio: 1 });
+  await button(page, "Reveal daily sticker").tap();
+  await expect(updates(page).getByText("Silly knight glasses")).toBeVisible();
+  await expect(updates(page).locator('svg[viewBox="0 0 64 64"]')).not.toHaveCSS("animation-name", "none");
+  await screenshot(page, info, "world-finish-and-sticker");
+  await button(page, "Done for now").tap();
+  await expect(updates(page)).toHaveCount(0);
 });
 
 test("SQ-15 AC-02: the pinned final puzzle shows one bonus and replay never pays", async ({ page }, info) => {
@@ -217,6 +254,7 @@ for (const flow of ["movement Done", "notation Done", "notation Next", "journey 
     }
     await expect(updates(page)).toContainText("New daily sticker");
     const solved = await page.evaluate(readProgress);
+    await button(page, "Reveal daily sticker").click();
     const close = button(page, "Close sticker");
     await page.evaluate(() => {
       const { put } = IDBObjectStore.prototype;
@@ -290,6 +328,8 @@ test("SQ-15 AC-03: Done overrides Keep going while a sticker saves at the outing
   for (const name of ["b7", "b8"]) await square(page, name).press("Enter");
   await button(page, "Check path").press("Enter");
   await expect(updates(page)).toContainText("New daily sticker");
+  await expect(page.getByText("A wing wave for finishing your outing!")).toBeVisible();
+  await button(page, "Reveal daily sticker").click();
   await holdStickerWrite(page);
   await button(page, "Close sticker").click();
   try {
@@ -318,6 +358,7 @@ test("SQ-15 AC-03: Done cancels a waiting Vision round start before the outing l
   await button(page, "Check path").press("Enter");
   await expect(updates(page)).toContainText("New daily sticker");
   const solved = await page.evaluate(readProgress);
+  await button(page, "Reveal daily sticker").click();
   await holdStickerWrite(page);
   await button(page, "Close sticker").click();
   try {
@@ -340,6 +381,7 @@ test("SQ-15 AC-03: a failed sticker acknowledgement stays visible after Journey 
   await open(page);
   await page.getByTestId("continue-journey").click();
   await button(page, "Pawn").click();
+  await button(page, "Reveal daily sticker").click();
   const close = button(page, "Close sticker");
   await holdStickerWrite(page, true);
   await close.click();
@@ -383,6 +425,7 @@ for (const queuedOuting of [false, true]) {
       await page.getByTestId("continue-journey").click();
       await button(page, "Pawn").click();
       await expect(updates(page)).toContainText("New daily sticker");
+      await button(page, "Reveal daily sticker").click();
     } else {
       await treasure(page);
       await openSticker(today);

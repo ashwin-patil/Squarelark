@@ -8,7 +8,6 @@ import { notationPosition } from "../notation";
 import { treasureAttempt, treasureCaptureAction, treasureCaptureChoices, treasureMoveCode, treasurePreview, treasureReviewHelp } from "../treasurePlay";
 import { treasureAnswers, treasureLesson, treasureValue, type TreasureExample } from "../treasureTraders";
 import { Listen, PieceArt, titleCase } from "./FieldGuide";
-import { DailySticker } from "./DailySticker";
 import { lessonAwardLabels, narrateMoveResult, RewardUpdates } from "./MoveFeedback";
 import type { AttemptEvent, PlayerCallbacks, RecordAcceptance } from "./MissionPlayer";
 import styles from "./TreasureTradersPlayer.module.css";
@@ -87,7 +86,6 @@ function TreasureTurn({ example, initialHelp = "independent", onHelp, onRecord, 
     : example.kind === "good-deal" ? "Compare the pieces that came off the board."
     : "Take another look at the token piles.";
   const resultTitle = completed ? "Treasure explored!" : wrong ? "Try again" : undefined;
-  const prize = completed?.awards?.prize;
   const listenText = [
     resultTitle === "Try again" ? `${resultTitle}.` : resultTitle ?? example.instruction,
     predictedCapture?.text, frame?.text, afterReply && preview?.material,
@@ -245,8 +243,7 @@ function TreasureTurn({ example, initialHelp = "independent", onHelp, onRecord, 
       <h2 ref={heading} tabIndex={-1}>{resultTitle}</h2>
       {lessonAwardLabels(completed.awards).map(award => <p key={award.id}>{award.label}</p>)}
       <button className={styles.button} type="button" onClick={onNext}>{nextLabel}</button>
-      <RewardUpdates awards={completed.awards} />
-      {prize && <DailySticker prize={prize} openOnArrival onViewed={() => onPrizeViewed(prize.id, prize.resetId)} />}
+      <RewardUpdates awards={completed.awards} onPrizeViewed={onPrizeViewed} />
     </div>}
   </section>;
 }
