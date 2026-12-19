@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openJournal, openPractice } from "../fixtures/navigation";
-import { readProgress } from "../fixtures/progress";
+import { readProgress, seedProgress } from "../fixtures/progress";
+import { explorer, play } from "../fixtures/recall";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const square = (page: Page, name: string) => page.getByTestId(`square-${name}`);
@@ -167,6 +168,39 @@ test("SQ-30 AC-01: the straight track stays neutral on entry and reopening", asy
   }
   await card(page, "Along the rank").tap();
   await expect(page.getByTestId("chess-companion")).toContainText(/rook.*straight/i);
+});
+
+test("SQ-30 AC-01: favorite piece and preselected skill save no identity puzzles", async ({ page }) => {
+  const past = { today: "2025-02-28", sessionId: "earlier-visit" };
+  const started = play(explorer(), "fluency-rook-copy", past);
+  const state = play(started, "move-rook-02", past, { outcome: "bad-trace" });
+  await page.goto("/");
+  await expect(page.getByTestId("create-profile")).toBeVisible();
+  await page.evaluate(seedProgress, state);
+  await page.reload();
+  await button(page, "Practice").tap();
+  await page.getByLabel("Practice by").selectOption("piece");
+  await page.getByLabel("Pick a piece").selectOption("rook");
+  const checkSaved = async () => {
+    const saved = (await page.evaluate(readProgress)).profiles[0].practice;
+    expect(saved?.activityIds).toEqual(expect.arrayContaining([expect.stringMatching(/^move-rook-/)]));
+    expect(saved?.activityIds).not.toContain("fluency-rook-footprints");
+    return saved?.id;
+  };
+  await button(page, "Big Adventure").tap();
+  await expect(button(page, "Start activity")).toBeVisible();
+  const original = await checkSaved();
+
+  await button(page, "Grown-ups").tap();
+  await page.getByLabel("What is 3 plus 4?").fill("7");
+  await button(page, "Open grown-up settings").tap();
+  await button(page, "Practise Rook").tap();
+  await expect(page.getByLabel("Practice by")).toHaveValue("skill");
+  await expect(page.getByLabel("Pick a skill")).toHaveValue("movement.rook");
+  await button(page, "Quick Play").tap();
+  await button(page, "Replace saved set").tap();
+  await expect(button(page, "Start activity")).toBeVisible();
+  expect(await checkSaved()).not.toBe(original);
 });
 
 test("SQ-30 AC-02: keyboard and touch selection remain distinct from demonstrated answers", async ({ page, browserName }, testInfo) => {
