@@ -16,10 +16,13 @@ report remaining uncertainty about other failure observations.
 `navigator.serviceWorker.ready` can resolve with an active registration before
 the current page has a controller. [Check the actual controller](../../src/pwa.tsx)
 at request and reply time and expire superseded checks, even for the same
-worker. [Observe control when Ready appears](../../tests/e2e/offline.spec.ts),
-not after an extra wait for control. During updates, two caches alone cannot
-distinguish a waiting worker from failed cleanup; check which generation
-serves the page before and after the last old client closes.
+worker. [Observe control when Ready appears](../../tests/fixtures/offline.ts),
+not after an extra wait for control. A reload started during installation
+can miss a claim that reaches the outgoing document. Establish control before
+a fixture replaces that document, then verify the new page separately.
+During updates, two caches alone cannot distinguish a waiting worker from
+failed cleanup; [mark and assert served bytes](../../tests/e2e/offline.spec.ts)
+before and after the last old client closes.
 
 A complete cache does not prove a dedicated worker can start. Turbopack passes
 its bootstrap configuration in the worker URL fragment. Returning a cached

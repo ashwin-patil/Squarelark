@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createProfile, emptyState } from "../../src/learning";
 import { openPractice } from "../fixtures/navigation";
-import { expectOfflineReady } from "../fixtures/offline";
+import { expectOfflineReady, openForOfflinePlay } from "../fixtures/offline";
 import { readProgress, seedProgress } from "../fixtures/progress";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
@@ -10,7 +10,8 @@ const yourTurn = (page: Page) => page.getByRole("status").filter({ hasText: /You
 const league = "Play: Mini Chess League";
 
 async function open(page: Page) {
-  await page.goto("/");
+  if (test.info().tags.includes("@offline")) await openForOfflinePlay(page);
+  else await page.goto("/");
   await expect(page.getByTestId("create-profile")).toBeVisible();
   const state = createProfile(createProfile(emptyState(), "Leaf", "fox"), "Sky", "frog");
   state.profiles[0].settings.paused = true;
@@ -107,7 +108,7 @@ for (const side of ["White", "Black"]) {
   });
 }
 
-test("SQ-27 AC-03: offline relaunch uses the cached opponent; profile change discards play", async ({ page, context }) => {
+test("SQ-27 AC-03: offline relaunch uses the cached opponent; profile change discards play", { tag: "@offline" }, async ({ page, context }) => {
   await open(page);
   const before = await page.evaluate(readProgress);
   await expectOfflineReady(page);

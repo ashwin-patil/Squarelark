@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createProfile, emptyState, recordEvent } from "../../src/learning";
 import { openPractice } from "../fixtures/navigation";
-import { expectOfflineReady } from "../fixtures/offline";
+import { expectOfflineReady, openForOfflinePlay } from "../fixtures/offline";
 import { readProgress, seedProgress } from "../fixtures/progress";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
@@ -19,8 +19,9 @@ async function move(page: Page, from: string, to: string) {
   await square(page, to).tap();
 }
 
-test.beforeEach(async ({ page }) => {
-  await page.goto("/");
+test.beforeEach(async ({ page }, testInfo) => {
+  if (testInfo.tags.includes("@offline")) await openForOfflinePlay(page);
+  else await page.goto("/");
   await expect(page.getByTestId("create-profile")).toBeVisible();
   let state = createProfile(emptyState(), "Sky", "owl");
   const id = state.activeId!;
@@ -143,7 +144,7 @@ test("SQ-26 AC-02: a profile switch clears play and a paused explorer cannot sta
   await expect(square(page, "b6")).toHaveAccessibleName(/black pawn/);
 });
 
-test("SQ-26 AC-02: offline reload restarts; chess distinguishes mate from stalemate", async ({ page, context }) => {
+test("SQ-26 AC-02: offline reload restarts; chess distinguishes mate from stalemate", { tag: "@offline" }, async ({ page, context }) => {
   const before = await page.evaluate(readProgress);
   await expectOfflineReady(page);
   await context.setOffline(true);

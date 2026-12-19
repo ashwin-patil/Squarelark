@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
-import { expectOfflineReady } from "../fixtures/offline";
+import { expectOfflineReady, observeOffline } from "../fixtures/offline";
 import { readProgress } from "../fixtures/progress";
 
 async function startTrail(page: Page) {
@@ -10,26 +10,13 @@ async function startTrail(page: Page) {
   await page.getByTestId("continue-knight-trail").click();
 }
 
+test.beforeEach(async ({ context }) => { await observeOffline(context); });
+
 test("production cache reloads and completes a saved explorer's mission offline", async ({ page, context }) => {
-  await page.addInitScript(() => {
-    const service = navigator.serviceWorker;
-    const trace = (label: string) => console.info(`Offline ${label}: controller=${service.controller?.state ?? "none"}`);
-    service.addEventListener("controllerchange", () => trace("controllerchange"));
-    void service.ready.then(registration => trace(`registration active=${registration.active?.state}`));
-    const observer = new MutationObserver(() => {
-      const status = document.querySelector('[data-testid="offline-status"]');
-      if (!status?.textContent?.startsWith("Ready for offline play")) return;
-      observer.disconnect();
-      trace("first Ready");
-      status.setAttribute("data-control-at-ready", service.controller?.state ?? "none");
-    });
-    observer.observe(document, { childList: true, characterData: true, subtree: true });
-  });
   await page.goto("/");
   await page.getByRole("textbox").fill("Offline explorer");
   await page.getByTestId("create-profile").click();
   await expectOfflineReady(page);
-  await expect(page.getByTestId("offline-status")).toHaveAttribute("data-control-at-ready", "activated");
   await context.setOffline(true);
   await page.reload();
   await expectOfflineReady(page);
@@ -62,6 +49,9 @@ async function expectGeneration(page: Page, generation: number) {
     navigator.serviceWorker.controller!.postMessage("CACHE_STATUS", [channel.port2]);
   }));
   expect(status).toEqual({ ready: true, version: expect.stringMatching(new RegExp(`-generation-${generation}$`)) });
+  const marker = `<!--squarelark-generation-${generation}-->`;
+  expect(await page.content()).toContain(marker);
+  expect(await page.evaluate(async () => (await fetch("/icon.svg")).text())).toContain(marker);
 }
 
 test("new production assets wait for old windows to close and preserve IndexedDB progress", async ({ context, page }) => {
@@ -76,7 +66,11 @@ test("new production assets wait for old windows to close and preserve IndexedDB
       const bytes = await readFile(file);
       response.setHeader("Content-Type", types[extname(file)] ?? "text/plain");
       response.setHeader("Cache-Control", "no-store");
-      response.end(pathname === "/sw.js" ? bytes.toString().replace(/const CACHE = "([^"]+)"/, `const CACHE = "$1-generation-${generation}"`) : bytes);
+      const marker = `<!--squarelark-generation-${generation}-->`;
+      if (pathname === "/sw.js") response.end(bytes.toString().replace(/const CACHE = "([^"]+)"/, `const CACHE = "$1-generation-${generation}"`));
+      else if (pathname === "/") response.end(bytes.toString().replace("</head>", `${marker}</head>`));
+      else if (pathname === "/icon.svg") response.end(bytes.toString() + marker);
+      else response.end(bytes);
     } catch { response.writeHead(404); response.end("File not found"); }
   });
   await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
