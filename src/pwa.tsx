@@ -2,47 +2,102 @@
 
 import { useEffect, useState } from "react";
 
+const retry = "Offline readiness could not be confirmed. Stay online and reload to retry.";
+
+function watchOffline(setStatus: (message: string) => void, setWaiting: (waiting: boolean) => void) {
+  if (!("serviceWorker" in navigator) || !window.isSecureContext) {
+    setStatus("Offline caching is unavailable here. Use this site online; installation needs HTTPS or localhost.");
+    return;
+  }
+  const service = navigator.serviceWorker;
+  const lifecycle = new AbortController();
+  const { signal } = lifecycle;
+  let port: MessagePort | undefined;
+  let timer: number;
+
+  function cancelCheck() {
+    window.clearTimeout(timer);
+    port?.close();
+    port = undefined;
+  }
+  function preparing() {
+    cancelCheck();
+    setStatus("Preparing offline play...");
+    timer = window.setTimeout(() => {
+      cancelCheck();
+      setStatus(retry);
+    }, 8000);
+  }
+
+  preparing();
+  void service.register("/sw.js", { updateViaCache: "none" }).then(registration => {
+    if (signal.aborted) return;
+    let confirmed: ServiceWorker | undefined;
+    // An active registration (even serviceWorker.ready) need not control this document.
+    function currentWorker() {
+      const worker = service.controller;
+      return worker?.state === "activated" && worker === registration.active ? worker : undefined;
+    }
+    function check(event?: Event) {
+      setWaiting(!!registration.waiting);
+      for (const candidate of [registration.installing, registration.waiting, registration.active]) {
+        candidate?.addEventListener("statechange", check, { signal, once: true });
+      }
+      const worker = currentWorker();
+      if (worker && worker === confirmed) return;
+      confirmed = undefined;
+      if (event?.type === "statechange" && !registration.active && !registration.installing && !registration.waiting) {
+        cancelCheck();
+        setStatus("Offline download failed. Stay online and reload to retry.");
+        return;
+      }
+      preparing();
+      if (!worker) return;
+      const { port1, port2 } = new MessageChannel();
+      port = port1;
+      port1.onmessage = event => {
+        if (port !== port1) return;
+        cancelCheck();
+        if (worker !== currentWorker()) {
+          check();
+          return;
+        }
+        if (event.data?.ready === true) {
+          confirmed = worker;
+          setStatus("Ready for offline play on this device.");
+        } else {
+          setStatus("Offline files are incomplete. Stay online and reload to retry.");
+        }
+      };
+      try {
+        worker.postMessage("CACHE_STATUS", [port2]);
+      } catch (error) {
+        console.error("Squarelark offline check failed", error);
+        cancelCheck();
+        setStatus(retry);
+      }
+    }
+    service.addEventListener("controllerchange", check, { signal });
+    registration.addEventListener("updatefound", check, { signal });
+    check();
+  }).catch(error => {
+    if (signal.aborted) return;
+    console.error("Squarelark offline setup failed", error);
+    cancelCheck();
+    setStatus("Offline setup failed. You can play online; stay connected and reload to retry.");
+  });
+  return () => {
+    lifecycle.abort();
+    cancelCheck();
+  };
+}
+
 export default function OfflineStatus() {
   const [status, setStatus] = useState("Offline saving is available in the production build.");
   const [waiting, setWaiting] = useState(false);
   useEffect(() => {
     if (process.env.NODE_ENV !== "production") return;
-    let alive = true;
-    const say = (message: string) => { if (alive) setStatus(message); };
-    if (!("serviceWorker" in navigator) || !window.isSecureContext) {
-      say("Offline caching is unavailable here. Use this site online; installation needs HTTPS or localhost.");
-      return;
-    }
-    async function check(registration: ServiceWorkerRegistration) {
-      if (alive) setWaiting(!!registration.waiting);
-      const worker = registration.active;
-      if (!worker) return;
-      const channel = new MessageChannel();
-      const timer = window.setTimeout(() => { channel.port1.close(); say("Offline readiness could not be confirmed. Stay online and reload to retry."); }, 8000);
-      channel.port1.onmessage = event => {
-        window.clearTimeout(timer);
-        channel.port1.close();
-        say(event.data?.ready ? "Ready for offline play on this device." : "Offline files are incomplete. Stay online and reload to retry.");
-      };
-      worker.postMessage("CACHE_STATUS", [channel.port2]);
-    }
-    say("Preparing offline play...");
-    void navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).then(registration => {
-      void check(registration);
-      registration.addEventListener("updatefound", () => {
-        const installing = registration.installing;
-        installing?.addEventListener("statechange", () => {
-          if (registration.waiting && alive) setWaiting(true);
-          if (installing.state === "redundant" && !registration.active) say("Offline download failed. Stay online and reload to retry.");
-          if (registration.active) void check(registration);
-        });
-      });
-      void navigator.serviceWorker.ready.then(() => check(registration));
-    }).catch(error => {
-      console.error("Squarelark offline setup failed", error);
-      say("Offline setup failed. You can play online; stay connected and reload to retry.");
-    });
-    return () => { alive = false; };
+    return watchOffline(setStatus, setWaiting);
   }, []);
   return <aside className="frame" aria-label="Offline and installation" style={{ paddingBottom: 24 }}>
     <p role="status" data-testid="offline-status">{status}</p>

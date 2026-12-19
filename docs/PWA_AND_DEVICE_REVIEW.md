@@ -9,7 +9,7 @@ python scripts/serve.py 3140 --directory out
 
 Open `http://127.0.0.1:3140`. Only the production build registers `/sw.js`. A public host must serve `out/` over HTTPS at the origin root and serve `.webmanifest` as `application/manifest+json`. Use a short/no-cache lifetime for `sw.js` and HTML; hashed `_next/static/` assets can use long immutable caching. Do not deploy yet: the owner has authorized GitHub publishing, not public hosting.
 
-The build creates local 180/192/512 PNG icons, a static manifest, and a content-hashed cache list containing all exported resources. No CDN, font host, analytics or runtime service is needed. Cache readiness is explicitly queried from the active worker; registration alone does not mean offline readiness. A failed/incomplete download leaves online play available and displays retry guidance.
+The build creates local 180/192/512 PNG icons, a static manifest, and a content-hashed cache list containing all exported resources. No CDN, font host, analytics or runtime service is needed. Wait for **Ready for offline play on this device** in the tab you will use. The activated worker must control that page and confirm its complete cache in the current check. A registration, an earlier reply or a waiting update is not enough. If confirmation times out, stay online, finish and save, then reload. A delayed controller can still confirm readiness without a reload. Do not clear site data.
 
 New workers wait while old app windows are open. Finish/save, close **all** Squarelark tabs and installed windows, then reopen. No forced reload or `skipWaiting` can strand the current activity on mixed-version chunks. Old application caches are removed only at activation. IndexedDB progress is not deleted by a cache update.
 
@@ -17,7 +17,11 @@ Installation is progressive enhancement. Use Install app or Add to Home Screen o
 
 ## Evidence boundaries
 
-`tests/e2e/offline.spec.ts` exercises offline reload, saved profile access, mission completion, and a production-worker update on an isolated local HTTP origin. The update fixture changes the worker/cache generation without touching shared build output; it verifies waiting behavior and preserved IndexedDB data. It does not prove an arbitrary future progress-schema migration.
+For [SQ-38](https://github.com/ashwin-patil/Squarelark/issues/93), [controlled event ordering](../tests/app/offline.test.ts) covers delayed activation/control, expired and superseded cache replies, failure guidance and recovery (AC-01). The [saved lesson](../tests/e2e/offline.spec.ts), [League](../tests/e2e/mini-chess-league.spec.ts) and [Full Chess](../tests/e2e/full-chess.spec.ts) tests [observe the first Ready](../tests/fixtures/offline.ts) from before navigation and check the live controller before disconnecting. The two chess fixtures require control on the initial page **before** the existing seeded-profile reload, then verify the replacement page independently (AC-02).
+
+In the [failed WebKit shard](https://github.com/ashwin-patil/Squarelark/actions/runs/50540392121/job/155947118021) at `0358a0c9`, both fixtures reloaded during preparation. To isolate the ordering on that production build, hold the cache-only `/404.html` response, start a reload, release that asset when the second document request reaches the server, then return the document after the outgoing page reports an activated controller. Both engines produced a replacement page with no controller despite an activated registration and complete `CACHE_STATUS`. Releasing the asset and confirming control **before** starting the reload produced controlled pages on both. This reproduces the failure mechanism, not the exact claim instant in the hosted traces. If interrupted during installation, follow the online reload guidance rather than clearing data or forcing takeover.
+
+The production update fixture changes the worker/cache generation and marks the HTML and SVG bytes on an isolated local origin without modifying shared build output. Two caches are expected while an update waits. It checks the controlling generation, the actual document and icon served offline and the saved lesson with another old window open, then the new generation, retirement of only the old app cache and unchanged IndexedDB progress after the last old window closes (AC-03). This does not prove a future schema migration or establish why an earlier run retained two caches.
 
 | Environment | Automated evidence | Physical device status |
 |---|---|---|
@@ -60,6 +64,7 @@ Compare clean base and candidate production exports with the same Node toolchain
 
 ## Needs-human-review checklist
 
+- [ ] SQ-38 AC-04 (pending): on physical phone Chrome and tablet Safari, record installation availability, first Ready, disconnected relaunch and saved-lesson continuation. Reconnect, leave an old lesson open during an update, verify it still works, then close all app windows and check the new version and saved progress offline. Record both revisions, device, OS, browser version, date, reviewer and outcomes separately; independent review is still required.
 - [ ] Representative physical phone: browser/OS/version, touch accuracy, rotation and short landscape.
 - [ ] Representative physical tablet: same checks, reachability and legible board at text zoom.
 - [ ] Keyboard/focus and screen reader on chosen real assistive technology.

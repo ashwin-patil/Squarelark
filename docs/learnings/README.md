@@ -3,7 +3,7 @@
 This index contains durable lessons that can guide future contributors. Add an entry only when it captures a reusable insight; ordinary PRs do not need a learning entry. If a PR adds a learning, link its file here and include both paths in the PR.
 
 - [Match evidence to the revision and event snapshot](evidence-expires-with-revision.md)
-- [Diagnose readiness and worker startup before changing storage](diagnose-readiness-before-storage.md)
+- [Distinguish page control, cache readiness and worker startup before changing storage](diagnose-readiness-before-storage.md)
 - [Cancel obsolete speech before the next cue becomes interactive](speech-cleanup.md)
 - [Record visible solutions as assisted practice and pair guided cards with unguided recall](visible-solutions-are-assisted.md)
 - [Keep pointer paths in board space](pointer-paths-use-board-space.md)
