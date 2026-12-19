@@ -28,10 +28,13 @@ describe("the published curriculum", () => {
     expect(towerFor("opening")).toBe("Tactics Trail");
   });
 
-  it("validates the world activities and every bounded route against its actual objective", () => {
+  it("validates the world catalog and preserves the original Daily activity pool", () => {
     expect(validateCatalog(catalog)).toEqual(catalog);
     expect(dailyCatalog).toHaveLength(50);
     expect(dailyCatalog.some(m => m.kind === "movement")).toBe(false);
+  });
+
+  it("replays every bounded route to its actual winning objective", () => {
     for (const m of catalog.filter(m => "pieces" in m && m.kind !== "danger")) {
       const route = solution(m);
       expect(route, m.id).not.toBeNull();
