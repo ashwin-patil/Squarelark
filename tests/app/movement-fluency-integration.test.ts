@@ -30,7 +30,7 @@ it("SQ-30 AC-02: saved demonstration describes two suggestions without restoring
   if (mission.kind !== "movement") throw new Error("Missing movement mystery fixture");
   const html = renderToStaticMarkup(createElement(MissionPlayer, {
     mission, trail: "Royal Village", back: "Back to worlds", introduced: true, initialHelp: "demonstrated",
-    onHelp: async () => true, onRecord: async () => false, onPrizeViewed: async () => true, onNext() {}, onBack() {},
+    onHelp: async () => true, onRecord: async () => false as const, onPrizeViewed: async () => true, onNext() {}, onBack() {},
   }));
   expect(html.match(/aria-describedby="mystery-shown"/g) ?? []).toHaveLength(2);
   expect(html.match(/aria-pressed="false"[^>]*class="piece-choice/g)).toHaveLength(6);
