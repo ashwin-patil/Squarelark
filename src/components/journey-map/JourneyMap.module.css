@@ -257,12 +257,18 @@
 .guide li { display: flex; align-items: center; gap: .25rem; }
 .guide svg { width: 2.1rem; }
 
-@media (orientation: landscape) and (min-width: 36rem) and (max-height: 30rem) {
+@media (orientation: landscape) and (min-width: 32rem) and (max-height: 30rem) {
   .map:has(.scenery) {
     display: grid;
     grid-template-columns: minmax(13rem, 1fr) minmax(0, 2fr);
     align-items: center;
     gap: 0 .85rem;
+  }
+
+  @media (orientation: landscape) and (min-width: 32rem) and (max-width: 36rem) and (max-height: 30rem) {
+    :global(.guide-tabs):has(~ .map) { margin-bottom: .35rem; }
+    .nearby { min-height: 11rem; }
+    .buddy { width: 2rem; }
   }
 
   .map:has(.scenery) > :not(.now, .scenery) { grid-column: 1 / -1; }

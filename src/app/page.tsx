@@ -114,7 +114,7 @@ export default function Home() {
   useEffect(() => {
     if (!focusMain.current) return;
     const heading = document.getElementById("page-title");
-    if (heading?.closest(".mission-activity")) {
+    if (heading && (screen === "journey" || heading.closest(".mission-activity"))) {
       window.scrollTo(0, 0);
       heading.focus({ preventScroll: true });
     } else heading?.focus();

@@ -6,6 +6,7 @@ import { readProgress, saves, seedProgress } from "../fixtures/progress";
 
 const viewports = [
   { width: 320, height: 568 }, { width: 390, height: 844 },
+  { width: 568, height: 320 },
   { width: 844, height: 390 },
   { width: 768, height: 1024 }, { width: 1024, height: 768 },
 ];
@@ -214,7 +215,14 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) test(
     const currentBox = (await current(page, journeyStops[1].title).boundingBox())!;
     expect(centers[0]).toBeCloseTo(previousBox.x + previousBox.width / 2, 0);
     expect(centers[1]).toBeCloseTo(currentBox.x + currentBox.width / 2, 0);
+    await expect(buddy).toHaveCSS("animation-name", "none");
+    await page.emulateMedia({ reducedMotion: "reduce" });
   }
+  await expect(buddy).toHaveCSS("animation-name", "none");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(buddy).toHaveCSS("animation-name", "none");
+  if (reducedMotion === "reduce") await expect(trip).not.toHaveAttribute("data-buddy-trips", /.+/);
+  else await expect(trip).toHaveAttribute("data-buddy-trips", "1");
   await button(page, "All stops").click();
   await button(page, "Back to my stop").click();
   await expect(buddy).toHaveCSS("animation-name", "none");
@@ -279,6 +287,7 @@ test("AC-02 keyboard map switching keeps focus visible from a scrolled outing", 
   const routeHeading = map(page).getByRole("heading", { name: `All ${journeyStops.length} stops` });
   await expect(routeHeading).toBeFocused();
   await expect(routeHeading).toBeInViewport({ ratio: 1 });
+  expect((await routeHeading.boundingBox())!.y).toBeGreaterThanOrEqual(8);
 
   const saved = current(page, journeyStops[cursor].title);
   await saved.evaluate(element => element.scrollIntoView({ block: "center" }));
@@ -288,6 +297,9 @@ test("AC-02 keyboard map switching keeps focus visible from a scrolled outing", 
   await page.keyboard.press("Enter");
   await expect(saved).toBeFocused();
   await expect(saved).toBeInViewport({ ratio: 1 });
+  const savedBox = (await saved.boundingBox())!;
+  expect(savedBox.y).toBeGreaterThanOrEqual(8);
+  expect(savedBox.y + savedBox.height).toBeLessThanOrEqual(560);
 });
 
 test("AC-02 a finished classic explorer can browse deep replay without disturbing a different paused profile", async ({ page }) => {

@@ -19,7 +19,7 @@ Adventure shows one **Play** or **Continue** action (**Continue anyway** at the 
 
 **Journey map** opens at the saved stop with the play action and **Done for now** above five nearby stops. Follow the numbered trail: round checkmarks and growing flowers mark finished stops, dashed squares mark upcoming stops, and the buddy and double ring mark your spot. Bridges connect different worlds. The small castle reflects earned Treasure towers and only flies the golden flag if you've earned the first knight trophy. It isn't an extra stop, prize, or gate.
 
-When you return directly from completing a stop, the buddy takes one short trip to the newly saved spot. With reduced motion, it appears there immediately. Opening or reloading the map doesn't replay the trip. At the end, the buddy stays at the last number with a finish flag. No motion starts an activity or changes the saved route.
+When you return directly from completing a stop, the buddy takes one short trip to the newly saved spot. With reduced motion, it appears there immediately; changing the motion preference never restarts the trip. Opening or reloading the map doesn't replay it. At the end, the buddy stays at the last number with a finish flag. No motion starts an activity or changes the saved route.
 
 Choose **All stops** for every stop's number, title, world and written status, then **Back to my stop** to focus the saved place. Nearby markers also announce their full titles and status to assistive technology. The finished route offers **Back to the finish**, replay and open exploration. Picking an earlier or later stop is a side activity, not a way to move the saved place.
 
@@ -29,7 +29,7 @@ At the outing limit, both map views explain the choice beside **Continue anyway*
 
 | [SQ-33](https://github.com/ashwin-patil/Squarelark/issues/86) | Evidence |
 |---|---|
-| AC-01 | [Map browser tests](../tests/e2e/journey-map.spec.ts): numbered markers and play/replay at five phone and tablet viewports in portrait and landscape, covering start, middle, crossing and finish. |
+| AC-01 | [Map browser tests](../tests/e2e/journey-map.spec.ts): numbered markers and play/replay at six phone and tablet viewports, including 568 × 320 landscape, covering start, middle, crossing and finish. |
 | AC-02 | [Map browser tests](../tests/e2e/journey-map.spec.ts) and [journey flow tests](../tests/e2e/journey.spec.ts): earned decoration, one-shot and reduced-motion return, status and focus order, offline touch, replay, pause, profile isolation, and Vision's four markers. |
 | AC-03 | **Needs human review.** Compare the paired PR captures. Observe an emerging reader finding the next stop and returning without direction. Record the observer role, tested revision, anonymized observation and decision. |
 

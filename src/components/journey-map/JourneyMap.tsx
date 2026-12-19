@@ -32,6 +32,7 @@ function landmarkFor(id: string): LandmarkId {
 }
 
 const stopCount = 5;
+const reducedMotion = "(prefers-reduced-motion: reduce)";
 const points = [[100, 55], [300, 55], [500, 55], [100, 165], [300, 165], [500, 165]] as const;
 // Follow the numbered trail in DOM order while keeping the saved spot in the upper middle clearing.
 const paths = [
@@ -49,7 +50,8 @@ export function JourneyMap(props: Props) {
 
 function JourneyMapView({ profile, departure, onContinue, onSelect, onReplay, onExplore, onDoneForNow }: Props) {
   const [all, setAll] = useState(false);
-  const [travelDismissed, setTravelDismissed] = useState(false);
+  const [travelDismissed, setTravelDismissed] = useState(() =>
+    typeof window !== "undefined" && window.matchMedia(reducedMotion).matches);
   const focusOnViewChange = useRef(false);
   const routeHeading = useRef<HTMLHeadingElement>(null);
   const currentButton = useRef<HTMLButtonElement>(null);
@@ -58,15 +60,10 @@ function JourneyMapView({ profile, departure, onContinue, onSelect, onReplay, on
   useLayoutEffect(() => {
     if (!focusOnViewChange.current) return;
     focusOnViewChange.current = false;
-    if (all) {
-      routeHeading.current?.focus({ preventScroll: true });
-      heading.current?.scrollIntoView({ block: "nearest" });
-      return;
-    }
     const savedAction = currentButton.current ?? replayButton.current;
-    const target = savedAction?.disabled ? heading.current : savedAction;
+    const target = all ? routeHeading.current : savedAction?.disabled ? heading.current : savedAction;
     target?.focus({ preventScroll: true });
-    target?.scrollIntoView({ block: "nearest" });
+    target?.scrollIntoView({ block: "center", behavior: "instant" });
   }, [all]);
 
   const { journey, settings } = profile;
@@ -84,6 +81,14 @@ function JourneyMapView({ profile, departure, onContinue, onSelect, onReplay, on
       event.journeyRun === departure.run && event.journeyPosition === departure.position && event.sessionId === departure.sessionId)
     ? points[routePoints[departure.position - start]] : undefined;
   const travel = from && trailSegment(from, [hereX, hereY]);
+  const shouldTravel = !!travel;
+  useLayoutEffect(() => {
+    if (!shouldTravel) return;
+    const preference = window.matchMedia(reducedMotion);
+    const stopTravel = () => setTravelDismissed(true);
+    preference.addEventListener("change", stopTravel);
+    return () => preference.removeEventListener("change", stopTravel);
+  }, [shouldTravel]);
   const buddyStyle = {
     left: "var(--to-x)", top: "var(--to-y)", "--to-x": `${hereX / 6}%`, "--to-y": `${hereY / 2.2}%`,
     ...(travel && from ? {
@@ -167,7 +172,7 @@ function JourneyMapView({ profile, departure, onContinue, onSelect, onReplay, on
                 <span>{index + 1}</span>
                 {completed && <Icon name={index === buddyAt ? "flag" : "check"} size={14} />}
                 {index === buddyAt && <span className={`${styles.buddy} ${travel ? styles.travelling : ""}`}
-                  style={buddyStyle} data-testid="map-buddy"><Avatar animal={profile.avatar} /></span>}
+                  onAnimationEnd={() => setTravelDismissed(true)} style={buddyStyle} data-testid="map-buddy"><Avatar animal={profile.avatar} /></span>}
               </span>}
             </button>
             <span id={descriptionId} hidden>Stop {index + 1} of {route.length}. {crossing ? "Bridge to " : ""}{world}.</span>
