@@ -5,6 +5,7 @@ import { catalog, dailyCatalog, dailyKinds, kinds, missionById, movementActiviti
 import { foundationTopics, pieceTopics, recommend } from "../../src/curriculum";
 import { classicPositionFor, classicStops, isVisionJourneyStop, journeyStops, journeyWorld, stopsFor } from "../../src/journey";
 import { beforePrizeReceipts, classicStart, dailyHistory, pendingRookBadge, saves, seedProgress, v4Route } from "../fixtures/progress";
+import { catalogAttempts } from "../fixtures/masters";
 
 const scout = () => createProfile(emptyState(), "Scout", "owl");
 const event = (activityId: string, sessionId = "session-one", more: Partial<RecordInput> = {}): RecordInput => ({
@@ -64,9 +65,12 @@ describe("evidence-backed learning", () => {
   it("makes all ten badges achievable from real catalog variants without rewarding assisted completion", () => {
     let state = scout();
     const id = state.activeId!;
-    for (const m of catalog) state = recordEvent(state, id, event(m.id, "assisted", { assistance: "demonstrated" }));
+    function complete(input: RecordInput) {
+      for (const attempt of catalogAttempts(input)) state = recordEvent(state, id, attempt);
+    }
+    for (const m of catalog) complete(event(m.id, "assisted", { assistance: "demonstrated" }));
     expect(learner(state).badges).toEqual([]);
-    for (const [index, m] of catalog.entries()) state = recordEvent(state, id, event(m.id, index % 2 ? "independent-one" : "independent-two"));
+    for (const [index, m] of catalog.entries()) complete(event(m.id, index % 2 ? "independent-one" : "independent-two"));
     expect(learner(state).badges.map(b => b.id).sort()).toEqual(skills.map(s => s.id).sort());
     expect(validateState(state)).toEqual(state);
   });

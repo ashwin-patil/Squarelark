@@ -40,6 +40,7 @@ type Track = {
 type Attempts = {
   independent: Map<string, string>;
   independentEvents: Set<string>;
+  transfers: Map<string, string>;
   helped: Map<string, string>;
   completedDays: Set<string>;
 };
@@ -107,7 +108,7 @@ function interval(event: LearningEvent, days: number): Schedule {
 
 function nextSchedule(
   event: LearningEvent, exercise: Exercise, prior: Track | undefined, evidence: Evidence,
-  attempts: Attempts, groups: ReadonlySet<string>, firstExposure: boolean,
+  attempts: Attempts, groups: ReadonlySet<string>, firstExposure: boolean, startedWith?: string,
 ): Schedule {
   const { id: eventId, diagnostic, assistance, localDate } = event;
   const board = key(event);
@@ -133,9 +134,12 @@ function nextSchedule(
   if (previousHelp) return { kind: "assisted", eventId: previousHelp };
 
   evidence.independent ??= eventId;
-  if (exercise.variant.kind === "transfer" && (needsFreshBoard(exercise) ? firstExposure : !repeated)) {
-    const source = attempts.independent.get(key(exercise.variant.from));
-    if (source) evidence.transfer ??= { source, target: eventId };
+  if (exercise.variant.kind === "transfer" && (needsFreshBoard(exercise) ? firstExposure || startedWith : !repeated)) {
+    const source = startedWith ?? attempts.independent.get(key(exercise.variant.from));
+    if (source) {
+      evidence.transfer ??= { source, target: eventId };
+      attempts.transfers.set(eventId, source);
+    }
   }
   attempts.independent.set(board, eventId);
   attempts.independentEvents.add(eventId);
@@ -153,7 +157,7 @@ function nextVisionTarget({ round }: Learner["vision"]) {
 }
 
 function needsFreshBoard(item: Exercise) {
-  return item.mode === "lab" || item.format === "mixed-move";
+  return item.mode === "lab" || item.format === "mixed-move" || item.format === "masters";
 }
 
 function canRecommendBoard(item: Exercise, exposed: boolean, independent: Attempts["independent"]) {
@@ -210,6 +214,11 @@ export function recallWithEvidence(profile: Learner, clock: Clock) {
   return { concepts, queue, independentEvents };
 }
 
+export function advancedEvidence(profile: Learner, clock: Clock) {
+  const { independentEvents, transfers } = projectRecall(profile, clock, clock.today);
+  return { independentEvents, transfers };
+}
+
 export function visionLabRecommendation(profile: Learner, clock: Clock) {
   const { queue, seen, independent } = projectRecall(profile, clock);
   const revisit = queue.find(item => curriculum.lookup(item).mode === "lab");
@@ -223,18 +232,31 @@ export function visionLabRecommendation(profile: Learner, clock: Clock) {
   if (next) return { kind: "next", activityId: next.id } as const;
 }
 
-function projectRecall(profile: Learner, clock: Clock) {
+function projectRecall(profile: Learner, clock: Clock, evidenceThrough?: string) {
   clockSchema.parse(clock);
   const groups = dailyGroups(profile);
   const tracks = new Map<string, Track>();
   const seen = new Map<string, number>();
-  const attempts: Attempts = { independent: new Map(), independentEvents: new Set(), helped: new Map(), completedDays: new Set() };
+  const attempts: Attempts = {
+    independent: new Map(), independentEvents: new Set(), transfers: new Map(), helped: new Map(), completedDays: new Set(),
+  };
+  const started = new Map<string, string>();
   for (const [position, event] of profile.history.entries()) {
     const exercise = curriculum.lookup(event);
     if (exercise.mode === "parent") continue;
     const board = key(event);
     const firstExposure = !seen.has(board);
     seen.set(board, position);
+    // Two learner moves form one retrieval. Freeze the source before the first move, even across reloads.
+    const startedWith = started.get(board);
+    started.delete(board);
+    if (firstExposure && exercise.format === "masters" && exercise.variant.kind === "transfer" &&
+        event.diagnostic === "progress" && event.assistance === "independent") {
+      const source = attempts.independent.get(key(exercise.variant.from));
+      if (source) started.set(board, source);
+    }
+    // Clock corrections never undo exposure or reopen a line. Only advice has a date cutoff.
+    if (evidenceThrough && event.localDate > evidenceThrough) continue;
     if (event.diagnostic === "progress" || (!event.diagnostic && event.outcome === "practice")) continue;
 
     const { conceptId } = exercise;
@@ -247,7 +269,7 @@ function projectRecall(profile: Learner, clock: Clock) {
     }
     const prior = tracks.get(conceptId);
     const evidence = prior?.evidence ?? { discovered: event.id, delayed: [] };
-    const schedule = nextSchedule(event, exercise, prior, evidence, attempts, groups, firstExposure);
+    const schedule = nextSchedule(event, exercise, prior, evidence, attempts, groups, firstExposure, startedWith);
     const unspaced = prior && prior.intervening.size < 2 ? prior : undefined;
     const retryDays = unspaced?.retryDays ?? new Map<string, Set<string>>();
     if (schedule.kind === "retry") {
@@ -291,5 +313,5 @@ function projectRecall(profile: Learner, clock: Clock) {
       ...nextExercise(conceptId, source, seen, attempts.independent, profile),
     }];
   });
-  return { concepts, queue, seen, independent: attempts.independent, independentEvents: attempts.independentEvents };
+  return { concepts, queue, seen, independent: attempts.independent, independentEvents: attempts.independentEvents, transfers: attempts.transfers };
 }

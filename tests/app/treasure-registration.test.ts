@@ -22,7 +22,7 @@ describe("Treasure Traders registration", () => {
     expect(playableWorld("treasure").activities.filter(mission => ids.includes(mission.id)).map(({ id }) => id)).toEqual(ids);
     expect([...journeyStops, ...classicStops].some(stop => ids.includes(stop.id))).toBe(false);
     const markup = renderToStaticMarkup(createElement(Worlds, {
-      profile: explorer().profiles[0], world: "Treasure Traders",
+      profile: explorer().profiles[0], world: "Treasure Traders", onAdventure: () => undefined,
       onWorld: () => undefined, onStart: () => undefined, onVision: () => undefined, onNotation: () => undefined,
     }));
     for (const id of ids) {

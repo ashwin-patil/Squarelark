@@ -7,6 +7,7 @@ import { dailyPuzzlesSchema, dailyPuzzleSetFor, puzzleProvenanceSchema, savedPuz
 import { isCurrentPracticeTurn, practiceCheckpoint, type PracticeTurn } from "./practice";
 import { awardDetails, earnedStars, emptyStars, recallEvidenceFor, starEvidenceSchema, starsSchema, validateStars } from "./stars";
 import { celebrationsFor } from "./celebrations";
+import { checkMastersMove, mastersMove, mastersStart } from "./masters";
 export { rankFor, starsFor, type StarAward } from "./stars";
 
 const assistance = z.enum(["independent", "hinted", "demonstrated"]);
@@ -30,6 +31,7 @@ const previousV6EventSchema = previousV5EventSchema.extend({
   puzzle: puzzleProvenanceSchema.optional(), practiceSetId: z.uuid().optional(),
 });
 const eventSchema = previousV6EventSchema.extend({
+  mastersMove: mastersMove.optional(),
   starEvidence: starEvidenceSchema.optional(), dailyAdventure: z.literal(true).optional(),
 });
 const badgeSchema = z.strictObject({ id: z.string(), evidence: z.array(z.string()).min(3), awardedAt: z.string().datetime() });
@@ -99,6 +101,7 @@ export type LearningEvent = z.infer<typeof eventSchema>;
 export type LearningState = z.infer<typeof stateSchema>;
 function supportsPractice(mission: Mission, value: PracticeDiagnostic) {
   switch (mission.kind) {
+    case "masters": return value === "illegal-move" || value === "wrong-answer" || (value === "progress" && !!mission.replies);
     case "mixed": return value === "wrong-answer" || (mission.stage === "move" && value === "illegal-move");
     case "endgame": return value === "illegal-move" || value === "wrong-answer" || (value === "progress" && !!mission.reply);
     case "defense": case "opening": return value === "illegal-move" || value === "wrong-answer";
@@ -259,8 +262,14 @@ function validateParsedState(state: LearningState): LearningState {
     if (!unique(p.history.map(e => e.id)) || !unique(p.badges.map(b => b.id)) || !unique(p.introduced) || !unique(p.milestones)) throw new Error("Duplicate learning evidence.");
     for (const id of Object.keys(p.completed)) missionById(id);
     for (const id of Object.keys(p.pendingHelp)) missionById(id);
+    const lines = new Map<string, string>();
     for (const e of p.history) {
       const mission = missionById(e.activityId);
+      if (mission.kind === "masters") {
+        checkMastersMove(mission, lines.get(mission.id), e.mastersMove, e.diagnostic === "solved" ? "completed" : e.diagnostic ?? "");
+        if (e.diagnostic === "progress" && e.mastersMove) lines.set(mission.id, e.mastersMove);
+        if (e.outcome === "completed") lines.delete(mission.id);
+      } else if (e.mastersMove) throw new Error("Unexpected Puzzle Masters move.");
       if (e.practiceSetId && (e.journeyPosition !== undefined || e.vision || e.dailyAdventure)) throw new Error("Mixed Practice evidence.");
       if (e.puzzle && e.practiceSetId) throw new Error("An attempt cannot belong to both Daily Puzzles and Practice.");
       if (e.puzzle && e.dailyAdventure) throw new Error("Mixed Daily Puzzles and adventure evidence.");
@@ -459,6 +468,7 @@ export function beginPractice(state: LearningState, id: string, activityIds: str
 }
 export type RecordInput = {
   id: string; activityId: string; sessionId: string; assistance: Assistance; outcome: "completed" | PracticeDiagnostic;
+  mastersMove?: string;
   now?: Date; adventureId?: string; visionRoundId?: string; visionMode?: "round" | "parent"; journeyPosition?: number;
   starEvidence?: LearningEvent["starEvidence"];
   puzzle?: PuzzleProvenance;
@@ -489,6 +499,7 @@ export function recordEvent(state: LearningState, profileId: string, input: Reco
 function isDuplicateAttempt(profile: Learner, input: RecordInput, source: "recordEvent" | "saveEvent") {
   const prior = profile.history.find(e => e.id === input.id);
   if (!prior) return false;
+  if (prior.mastersMove !== input.mastersMove) throw new Error("This move ID is already in use.");
   const sameAttempt = prior.activityId === input.activityId && prior.sessionId === input.sessionId &&
     prior.diagnostic === (input.outcome === "completed" ? "solved" : input.outcome);
   if ((prior.practiceSetId || input.practice) && (prior.practiceSetId !== input.practice?.id || !sameAttempt)) {
@@ -524,6 +535,9 @@ function applyEvent(state: LearningState, profileId: string, input: RecordInput,
       throw new Error("This Practice set has changed. Return to Practice.");
     }
     if (input.outcome !== "completed" && !supportsPractice(mission, input.outcome)) throw new Error("Invalid attempt diagnostic.");
+    if (mission.kind === "masters") {
+      checkMastersMove(mission, mastersStart(p.history, mission.id), mastersMove.parse(input.mastersMove), input.outcome);
+    } else if (input.mastersMove !== undefined) throw new Error("Unexpected Puzzle Masters move.");
     if (input.starEvidence?.dailySet && input.adventureId) throw new Error("Daily adventure is not a daily puzzle set.");
     if (input.adventureId && (p.adventure?.id !== input.adventureId || p.adventure.missionIds[p.adventure.cursor] !== mission.id)) throw new Error("This adventure has changed. Return to Today.");
     const activityHelp = p.pendingHelp[mission.id];
@@ -576,6 +590,7 @@ function applyEvent(state: LearningState, profileId: string, input: RecordInput,
       sessionId: input.sessionId, assistance: effectiveHelp, mode: "digital",
       outcome: input.outcome === "completed" ? "completed" : "practice",
       diagnostic: input.outcome === "completed" ? "solved" : input.outcome,
+      ...(input.mastersMove ? { mastersMove: input.mastersMove } : {}),
       ...(input.starEvidence ? { starEvidence: starEvidenceSchema.parse(input.starEvidence) } : {}),
       ...(input.adventureId ? { dailyAdventure: true } : {}),
       ...(input.puzzle ? { puzzle: input.puzzle } : {}),
@@ -598,8 +613,10 @@ function applyEvent(state: LearningState, profileId: string, input: RecordInput,
       vision: input.visionRoundId && input.outcome === "completed" && round ? { ...p.vision, round: { ...round, cursor: round.cursor + 1 } } : p.vision,
     }, event.timestamp);
     const recorded = { ...next, stars: { ...next.stars, awards: earnedStars(next) } };
-    // Strategy feedback reveals the other answer only after this miss saves.
-    return mission.kind === "strategy" && input.outcome === "wrong-answer" && effectiveHelp === "independent"
+    // Save assistance atomically before feedback can reveal an answer.
+    const revealsClue = mission.kind === "strategy" && input.outcome === "wrong-answer" ||
+      mission.kind === "masters" && (input.outcome === "illegal-move" || input.outcome === "wrong-answer");
+    return revealsClue && effectiveHelp === "independent"
       ? withRetainedHelp(recorded, mission.id, "hinted", time.localDate)
       : recorded;
   });

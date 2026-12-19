@@ -6,6 +6,7 @@ import { beginVision, ensureAdventure, exportBackup, importBackup, introduce, lo
 import { recallFor } from "../../src/recall";
 import { saves, seedProgress } from "../fixtures/progress";
 import { calendar, explorer, play, returning, start, visit } from "../fixtures/recall";
+import { keys } from "../fixtures/masters";
 
 const recall = (state: LearningState, clock = visit) => recallFor(state.profiles[0], clock);
 const trace = "move-knight-02", transfer = "move-knight-04";
@@ -225,7 +226,7 @@ describe("AC-01: spaced recall", () => {
     for (const id of curriculum.recommendedOrder) {
       const example = curriculum.forConcept(id).find(item => item.mode !== "parent")!;
       const visionRoundId = example.mode === "round" ? state.profiles[0].vision.round!.id : undefined;
-      state = play(state, example.activityId, visit, { visionRoundId });
+      state = play(state, example.activityId, visit, { visionRoundId, mastersMove: keys.get(example.activityId)?.split(" ")[0] });
     }
     const queue = recall(state, returning).queue;
     expect(queue.map(item => item.conceptId)).toEqual(curriculum.recommendedOrder);

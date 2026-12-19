@@ -7,4 +7,4 @@ This index contains durable lessons that can guide future contributors. Add an e
 - [Record visible solutions as assisted practice and pair guided cards with unguided recall](visible-solutions-are-assisted.md)
 - [Keep pointer paths in board space](pointer-paths-use-board-space.md)
 - [Keep historical saves independent of current writers, earned-badge invariants and route versions](historical-save-fixtures.md)
-- [Distinguish attacked squares, legal replies and reachability from forced play](legal-replies.md)
+- [Distinguish attacked squares, legal replies and reachability from forced play; prove exact mate in two](legal-replies.md)

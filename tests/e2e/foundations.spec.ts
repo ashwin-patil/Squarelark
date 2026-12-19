@@ -10,6 +10,7 @@ const recommended = (page: Page) => page.getByTestId("continue-adventure");
 const expectedWorlds = [
   "Chess Playground", "Straight & Diagonal Kingdom", "Jumping Island", "Royal Village", "Vision Valley",
   "Treasure Traders", "Guardian Forest", "King Rescue", "Pattern Academy", "Tactics Mountain", "Thinking Island", "Endgame Valley", "Opening Academy", "Strategy Kingdom",
+  "Puzzle Masters",
 ];
 async function createExplorer(page: Page, name: string) {
   await page.getByRole("textbox").fill(name);
@@ -56,6 +57,17 @@ test("all playable worlds expose their full activities without empty future dest
     if (world === "Endgame Valley" || world === "Opening Academy") expect(cards).toHaveLength(18);
     if (world === "Thinking Island") expect(cards).toHaveLength(6);
     if (world === "Strategy Kingdom") expect(cards).toHaveLength(12);
+    if (world === "Puzzle Masters") {
+      expect(cards).toHaveLength(30);
+      for (const [label, count] of [["Warm-ups", 20], ["Stretch puzzles", 10]] as const) {
+        await button(page, label).click();
+        await expect(missions).toHaveCount(count);
+        const group = cards.filter(m => m.kind === "masters" && !!m.stretch === (label === "Stretch puzzles"));
+        expect((await missions.locator("strong").allTextContents()).sort()).toEqual(group.map(m => m.title).sort());
+        await expect(activities.locator(".mission-link:disabled")).toHaveCount(0);
+      }
+      continue;
+    }
     await expect(missions).toHaveCount(cards.length);
     for (const [name, topics] of challenges[world] ?? []) {
       const group = activities.locator(".atlas-section").filter({ has: page.getByRole("heading", { level: 3, name, exact: true }) });

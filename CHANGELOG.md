@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Open [Puzzle Masters](docs/PUZZLE_MASTERS.md) with 30 mixed boards for both colors. Try a quiet move, find a safe capture or look ahead to mate. Pause a line and pick it up offline. Optional stretch suggestions explain recent independent play and first tries on new layouts; warm-ups and guided practice stay open.
 - Open [Thinking Island and Strategy Kingdom](docs/STRATEGY_KINGDOM.md) with 18 paired boards. Compare two plans, predict and reveal one legal reply, then revisit a specific goal on a different board. Previewing a reply or seeing an answer clue stays assisted; open-ended comparisons get explanations instead of a best-move score. Journey and Daily pools stay unchanged.
 - Add [Mini Chess League](docs/MINI_CHESS_LEAGUE.md) under Practice. Take turns on one device through four simplified drills and three legal chess positions. Hints, replay and turn limits work without a timer, saved match, awards or changes to Adventure.
 - Open [Opening Academy](docs/OPENING_ACADEMY.md) with 18 setup, development, copy and look-again activities for both sides. Copy three short examples, then try independent plans, an unfamiliar reply and several defenses against Scholar's Mate. Recall keeps the two look-again goals separate. Move names are optional; Read the Move, the Journey route and both Daily pools stay unchanged.

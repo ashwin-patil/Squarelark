@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 const landmarks = {
+  puzzles: <><path d="M8 45h48L45 21H19z" fill="#6c9589" /><path d="M18 14h10a5 5 0 1 1 8 0h10v10a5 5 0 1 0 0 8v9H36a5 5 0 1 0-8 0H18V31a5 5 0 1 1 0-8z" fill="#f6cb71" stroke="#745740" /></>,
   endgame: <><path d="M3 46 12 18l20 22 18-27 11 33" fill="#749c7b" /><path d="M6 46q13-13 26-5t26 5" fill="#d5b66f" /><path d="M23 35h18l-4-10a7 7 0 1 0-10 0zM21 40h22v-5H21z" fill="#fce8ad" stroke="#765030" /></>,
   playground: <><path d="M7 48h51v-7H7zm25-26v19M12 30l40 6M16 28v8m32-4v8" fill="#d08850" stroke="#794d37" /><path d="M7 25 15 9l8 16m24-1 6-14 7 15" fill="#52926b" /><circle cx="33" cy="15" r="6" fill="#f3bf52" /></>,
   lines: <><path d="M5 46 25 25l12 10 12-18 10 29" fill="#7fa997" /><path d="M16 48V29h5v5h5v-5h5v19m7 0V22h5v5h5v-5h5v26" fill="#cb9367" stroke="#754c3c" /><path d="M16 40h37m-30-2v5m24-12v5" stroke="#754c3c" /></>,
@@ -33,6 +34,7 @@ export function Landmark({ id }: { id: LandmarkId }) {
 }
 
 const palettes: Record<LandmarkId, readonly [string, string, string, string]> = {
+  puzzles: ["#b7d5d0", "#8eb7ad", "#a8c7aa", "#d2d7a4"],
   playground: ["#c6d9a8", "#a8c68e", "#bbcf93", "#cbd7a3"],
   lines: ["#c7cdbc", "#9eb3a4", "#b3c1a8", "#c7c9a1"],
   jumps: ["#b2d3cb", "#8db9bd", "#a5c9ad", "#cad7aa"],

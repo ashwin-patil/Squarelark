@@ -1,5 +1,7 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { endgameConcept } from "../endgame";
+import { advancedAdvice } from "../advanced";
+import { mastersStart, mastersTopic } from "../masters";
 import { strategyIdeas, strategyIdeaNames } from "../strategy";
 import { badgeCriteria, challengeTopics, isFluency, missionById, skillName, skills, towerTrails, visionRoundSize, worldDefinitions, type Kind, type Mission } from "../engine";
 import { foundationTopics, pieceTopics } from "../curriculum";
@@ -16,6 +18,7 @@ import rewardStyles from "./Rewards.module.css";
 export { JourneyMap } from "./journey-map/JourneyMap";
 
 export const kindNames: Record<Kind, string> = {
+  masters: "Choose a puzzle",
   strategy: "Compare plans",
   mixed: "Mixed puzzles",
   endgame: "Endgame Playground",
@@ -33,13 +36,34 @@ export function PageTitle({ eyebrow, title, children }: { eyebrow: string; title
     <h1 id="page-title" tabIndex={-1}>{title}</h1>{children && <div className="lede">{children}</div>}</div>;
 }
 
-export function Worlds({ profile, world, onWorld, onStart, onVision, onNotation }: { profile: Learner; world: string; onWorld: (world: string) => void; onStart: (m: Mission) => void; onVision: () => void; onNotation: () => void }) {
+export function Worlds({ profile, world, onWorld, onStart, onVision, onNotation, sessionId, onAdventure }: {
+  profile: Learner; world: string; onWorld: (world: string) => void; onStart: (m: Mission) => void;
+  onVision: () => void; onNotation: () => void; sessionId?: string; onAdventure: () => void;
+}) {
+  const [stretch, setStretch] = useState(false);
+  const [declined, setDeclined] = useState(false);
+  const warmUps = useRef<HTMLButtonElement>(null);
+  const worldHeading = useRef<HTMLHeadingElement>(null);
+  const focusGuided = useRef(false);
+  useEffect(() => {
+    if (focusGuided.current) {
+      worldHeading.current?.focus();
+      focusGuided.current = false;
+    }
+  }, [world]);
   const selectedWorld = worldDefinitions.find(definition => definition.name === world);
   if (!selectedWorld) throw new Error(`Unknown world: ${world}`);
   const missions = selectedWorld.activities;
   const worldId = selectedWorld.id;
   const groups = [...new Set(missions.map(m => m.kind))];
   const endgames = missions.filter(m => m.kind === "endgame");
+  const puzzles = missions.filter(m => m.kind === "masters");
+  const suspended = puzzles.filter(m => m.replies && mastersStart(profile.history, m.id));
+  const advice = puzzles.length && sessionId ? advancedAdvice(profile, { today: localDate(), sessionId }) : [];
+  const suggestion = puzzles.find(m => m.stretch && !profile.pendingHelp[m.id] &&
+    !profile.history.some(event => event.activityId === m.id) &&
+    advice.some(a => a.topic === mastersTopic(m) && a.ready &&
+      a.rows.some(row => row.independent && row.event.activityId === m.source)));
   function atlasHeading(kind: Kind) {
     if (kind === "mixed") return worldId === "patterns" ? "Spot the pattern" : "Mixed puzzles";
     if (kind === "defense") return worldId === "guardian" ? "Protect a piece" : "Escape check and castle";
@@ -58,7 +82,7 @@ export function Worlds({ profile, world, onWorld, onStart, onVision, onNotation 
       <span className="world-emblem"><PieceArt piece={definition.art} /></span><span className="world-card-copy"><small>{definition.level}</small><strong>{definition.name}</strong></span>
       {world === definition.name && <Icon name="check" size={16} />}</button>)}</div>
     <section className="paper section-gap" aria-label={`Activities in ${world}`}><p className="eyebrow"><Icon name="flag" size={16} /> {selectedWorld.level}</p>
-      <h2>{selectedWorld.name}</h2>
+      <h2 ref={worldHeading} tabIndex={-1}>{selectedWorld.name}</h2>
       {selectedWorld.id === "vision" && <>
         <div className="atlas-section"><h3>Vision practice</h3><p className="lede">Put those board clues together. Play a short round from either side.</p>
           <div className="actions-row"><button className="secondary" onClick={onVision}>Open Vision practice <Icon name="arrow" size={16} /></button></div>
@@ -67,7 +91,30 @@ export function Worlds({ profile, world, onWorld, onStart, onVision, onNotation 
           <button className="secondary" onClick={onNotation}>Open Read the Move <Icon name="arrow" size={16} /></button></div>
       </>}
       {groups.filter(kind => kind !== "movement" && kind !== "notation").map(kind => <div key={kind} className="atlas-section"><h3>{atlasHeading(kind)}</h3>
-        {kind === "endgame" ? <>
+        {kind === "masters" ? <>
+          <p className="lede">Take your time. Try one move or follow a reply. Hints are always welcome.</p>
+          <div className="actions-row">{suspended.map(m =>
+            <button className="primary" key={m.id} disabled={profile.settings.paused} onClick={() => onStart(m)}>Resume {m.title}</button>)}</div>
+          {suggestion && !declined ? <>
+            <p>You tried an idea on a new board. Try a stretch puzzle: {suggestion.title}.</p>
+            <div className="actions-row">
+              <button className="primary" disabled={profile.settings.paused} onClick={() => onStart(suggestion)}>Try {suggestion.title}</button>
+              <button className="secondary" onClick={() => {
+                setDeclined(true); setStretch(false); warmUps.current?.focus();
+              }}>Not now</button>
+            </div>
+          </> : <p>Try a warm-up or pick a bigger puzzle whenever you like.</p>}
+          <div role="group" aria-label="Puzzle difficulty" className="actions-row">
+            <button ref={warmUps} className={stretch ? "secondary" : "primary"} aria-pressed={!stretch} onClick={() => setStretch(false)}>Warm-ups</button>
+            <button className={stretch ? "primary" : "secondary"} aria-pressed={stretch} onClick={() => setStretch(true)}>Stretch puzzles</button>
+            <button className="secondary" onClick={() => {
+              focusGuided.current = true; onWorld("Pattern Academy");
+            }}>See guided patterns</button>
+            <button className="secondary" onClick={onAdventure}>Back to Adventure</button>
+          </div>
+          <h4>{stretch ? "Stretch puzzles" : "Warm-ups"}</h4>
+          {links(puzzles.filter(m => !!m.stretch === stretch && !suspended.includes(m)))}
+        </> : kind === "endgame" ? <>
           <p className="lede">Start with a king and a pawn. Each pair shows one way, then lets you try a different board.</p>
           {[...new Set(endgames.map(endgameConcept))].map(topic => <section key={topic} className="piece-topic">
             <h4>{skillName(`endgame-${topic}`)}{(topic === "opposition" || topic === "rook-mate") && " (optional)"}</h4>

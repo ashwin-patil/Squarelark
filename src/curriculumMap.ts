@@ -4,10 +4,11 @@ import { defenseConcept } from "./defense";
 import { endgameConcept } from "./endgame";
 import {
   catalog, challengeTopics, defenseMissions, endgameMissions, fluencyCatalog, isFluency, isGuided, isParentVision, isVision, missionById,
-  mixedMissions, openingMissions, parentVisionCatalog, pieceTeachingOrder, registeredMissions, strategyMissions, treasureMissions, visionCatalog,
+  mastersMissions, mixedMissions, openingMissions, parentVisionCatalog, pieceTeachingOrder, registeredMissions, strategyMissions, treasureMissions, visionCatalog,
   visionLabCatalog, worldDefinitionFor, type Mission,
 } from "./engine";
 import { notationGame, notationTopic, notationTopics } from "./notation";
+import { mastersTopic } from "./masters";
 import { openingCardFor, openingRecallTopic } from "./openingAcademy";
 import { strategyIdeas, type StrategyMission } from "./strategy";
 import type { VisionCard } from "./visionLab";
@@ -46,6 +47,10 @@ const labTransfers: Partial<Record<string, string>> = {
 
 function describeExercise(m: Mission): Exercise {
   const ref = { activityId: m.id, contentVersion: 1 } as const;
+  if (m.kind === "masters") return {
+    ...ref, stage: m.source ? "apply" : "practice", difficulty: m.stretch ? "challenge" : "standard",
+    variant: m.source ? { kind: "transfer", id: m.id, from: { activityId: m.source, contentVersion: 1 } } : { kind: "example" },
+  };
   if (m.kind === "strategy") {
     if (m.role === "compare") return { ...ref, stage: "introduce", difficulty: "introductory", variant: { kind: "guided" } };
     return { ...ref, stage: "apply", difficulty: "standard", variant: { kind: "example" } };
@@ -203,6 +208,10 @@ export const curriculumPlan: Concept[] = [
     openingMissions.filter(m => openingRecallTopic(openingCardFor(m.id)) === topic))),
   ...strategyIdeas.map(idea => group(`strategy.${idea}`, prerequisites.strategy[idea],
     strategyMissions.filter(m => m.idea === idea))),
+  ...Object.entries({
+    material: ["treasure.safe-capture"], mate: ["tactic.checkmate"], rescue: ["defense.protect-a-piece"],
+    activity: ["strategy.open-file", "strategy.knight-room"],
+  }).map(([topic, requires]) => group(`masters.${topic}`, requires, mastersMissions.filter(m => mastersTopic(m) === topic))),
   ...Object.entries(labConcepts).map(([kind, [id, requires]]) => group(id, [...requires],
     visionLabCatalog.filter(m => m.card.kind === kind))),
 ];
@@ -212,7 +221,8 @@ function side(m: Mission): "white" | "black" | "none" {
     const card = openingCardFor(m.id);
     return card.kind === "setup" ? "none" : card.side === "w" ? "white" : "black";
   }
-  if (m.kind === "defense" || m.kind === "endgame" || m.kind === "mixed" || m.kind === "strategy") return m.fen.split(" ")[1] === "w" ? "white" : "black";
+  if (m.kind === "defense" || m.kind === "endgame" || m.kind === "mixed" || m.kind === "strategy" || m.kind === "masters")
+    return m.fen.split(" ")[1] === "w" ? "white" : "black";
   if (m.kind === "treasure") {
     return "fen" in m.example ? m.example.fen.split(" ")[1] === "w" ? "white" : "black" : "none";
   }
@@ -321,6 +331,11 @@ export function buildCurriculum(plan: Concept[], available: readonly Mission[] =
     const example = missions.get(source.activityId)!, transfer = missions.get(item.activityId)!;
     if (source.conceptId !== item.conceptId || source.variant.kind !== "example") {
       throw new Error(`Invalid transfer: ${item.activityId}`);
+    }
+    if (transfer.kind === "masters") {
+      if (example.kind !== "masters" || example.id !== transfer.source || mastersTopic(example) !== mastersTopic(transfer) ||
+          example.fen.split(" ")[0] === transfer.fen.split(" ")[0]) throw new Error(`Invalid transfer: ${item.activityId}`);
+      continue;
     }
     if (transfer.kind === "mixed") {
       if (example.kind !== "mixed" || example.stage !== "match" || transfer.stage !== "move" ||

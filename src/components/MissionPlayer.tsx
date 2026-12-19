@@ -35,7 +35,7 @@ export type JourneyCelebration = {
   nextTitle?: string; nextWorld?: string; lengthReached: boolean; outingProgress: number; outingLength: number; complete: boolean;
 };
 type Props = PlayerCallbacks & {
-  mission: Exclude<Mission, { kind: "notation" | "treasure" | "vision-lab" | "defense" | "endgame" | "mixed" | "opening" | "strategy" }>;
+  mission: Exclude<Mission, { kind: "notation" | "treasure" | "vision-lab" | "defense" | "endgame" | "mixed" | "opening" | "strategy" | "masters" }>;
   trail: string;
   back: string;
   nextLabel?: string;
@@ -46,7 +46,7 @@ type Props = PlayerCallbacks & {
   onExplore?: () => void;
   vision?: { orientation: Orientation; onOrient: (orientation: Orientation) => void; showCoordinates: boolean; onCoordinates: (shown: boolean) => void; last: boolean; mode: "round" | "parent" };
 };
-export type AttemptEvent = Pick<RecordInput, "id" | "assistance" | "outcome" | "now">;
+export type AttemptEvent = Pick<RecordInput, "id" | "assistance" | "outcome" | "now" | "mastersMove">;
 export type RecordAcceptance = false | { awards: LessonRewards | null };
 type Move = Extract<Action, { from: string }>;
 

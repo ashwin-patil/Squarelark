@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { curriculum, curriculumPlan } from "./curriculumMap";
-import { isFluency, missionById, worldDefinitions, type Piece } from "./engine";
+import { isFluency, missionById, skillName, worldDefinitions, type Piece } from "./engine";
 import type { Learner } from "./learning";
 import { recallWithEvidence } from "./recall";
 
@@ -19,6 +19,7 @@ const exercises = curriculum.recommendedOrder.flatMap(curriculum.forConcept).fil
 const byId = new Map(exercises.map(item => [item.activityId, item]));
 export const practiceSkills = [...new Set(exercises.map(item => item.conceptId))].map(id => {
   const [group, skill] = id.split(".");
+  if (group === "masters") return { id, name: skillName(`masters-${skill}`) };
   const name = group === "recognition" ? `Meet the ${skill}` : `${skill.replaceAll("-", " ")}${group === "notation" ? " notation" : ""}`;
   return { id, name: name[0].toUpperCase() + name.slice(1) };
 });
@@ -69,13 +70,15 @@ export function planPracticeWithEvidence(
   const { concepts, queue, independentEvents } = recallWithEvidence(profile, clock);
   const independent = new Set(profile.history.filter(e => independentEvents.has(e.id)).map(e => e.activityId));
   const seen = new Map(profile.history.map((event, index) => [event.activityId, index]));
+  const optedIn = (item: Exercise) => item.format !== "masters" || scope?.kind === "world" && scope.id === "puzzles" ||
+    scope?.kind === "skill" && scope.id === item.conceptId;
   const due = queue.flatMap(offer => {
     const item = byId.get(offer.activityId);
-    return item && (!scope || inScope(item, scope)) ? [item] : [];
+    return item && optedIn(item) && (!scope || inScope(item, scope)) ? [item] : [];
   });
   const recent = profile.history.flatMap(event => {
     const item = byId.get(event.activityId);
-    return item && event.diagnostic && event.diagnostic !== "progress" ? [{ event, item }] : [];
+    return item && optedIn(item) && event.diagnostic && event.diagnostic !== "progress" ? [{ event, item }] : [];
   }).slice(-8);
   const retryIds = new Set(concepts.flatMap(({ retryEventId }) => retryEventId ? [retryEventId] : []));
   const latest = new Map(recent.map(row => [row.item.conceptId, row.event.id]));
@@ -85,10 +88,11 @@ export function planPracticeWithEvidence(
     return (retryIds.has(event.id) || assistedMiss) && (!scope || inScope(item, scope));
   });
   const focus = missed?.item ?? due[0];
-  // Keep the new pack out of a learner's sets until they've tried it in the worlds.
+  // Fluency starts in the worlds; Puzzle Masters always needs an explicit pick.
   const triedFluency = profile.history.some(event => isFluency(missionById(event.activityId)));
   const available = exercises.filter(item => {
-    if (item.format === "mixed-move" && item.variant.kind === "transfer") {
+    if (!optedIn(item)) return false;
+    if ((item.format === "mixed-move" || item.format === "masters") && item.variant.kind === "transfer") {
       return seen.has(item.activityId) || independent.has(item.variant.from.activityId);
     }
     return triedFluency || !item.format.startsWith("fluency-");
