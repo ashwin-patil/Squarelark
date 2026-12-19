@@ -48,15 +48,15 @@ For the [follow-up](https://github.com/ashwin-patil/Squarelark/issues/61), AC-01
 
 ## SQ-29 responsive lessons and results
 
-On entry, a piece lesson shows the short clue and choices before the full guide. The introduction, companion rules, **Listen**, hint and retry remain available. On a short landscape screen, a tracing board sits beside its prompt and **Check path**. At narrow widths the lesson stacks and remains scrollable; there is no fixed height or zoom restriction on the content.
+On entry, a piece lesson describes the shape before the choices and leaves the full introduction, companion rules, **Listen**, hint and retry available. On a short landscape screen, a tracing board sits beside its prompt and **Check path**; long labels like **Back to Practice Playground** can wrap without crowding **Listen**. At narrow widths the lesson stacks. When height is tight, the board keeps a usable size where width allows and the page scrolls to the controls; there is no fixed height or zoom restriction on the content.
 
 After a saved success, focus moves to the result heading and the browser brings the start of the result into view. The primary action and **Done for now** are grouped, with any earned rewards on the same result. Continue, replay, stop and sticker dismissal are separate choices.
 
 | [SQ-29](https://github.com/ashwin-patil/Squarelark/issues/84) | Evidence and review |
 |---|---|
-| AC-01 | The [responsive lesson specs](../tests/e2e/responsive-lessons.spec.ts) start with a fresh explorer and measure the pawn and a distractor before scrolling. They also check the remaining choices, rules, narration control and a retry. |
+| AC-01 | The [responsive lesson specs](../tests/e2e/responsive-lessons.spec.ts) start with a fresh explorer and measure all six choices before scrolling. They check that the shape clue precedes the choices visually and in reading order, and check rules, the narration control and a retry. |
 | AC-02 | The specs play the 40-stop piece-first journey through all 43 results, including the four Vision markers, world transitions and final replay/stop. The tests check rectangles after result focus and before acting, and capture the first result and its earned stars. |
-| AC-03 | The specs measure the first board, frame, pawn and **Check path** at six CSS viewport sizes in Chromium and WebKit, then complete a trace using keyboard or touch. Compare their viewport captures with the [pre-fix screenshots](https://github.com/ashwin-patil/Squarelark/issues/46#issuecomment-7860696809). Emulation does not establish physical-device or pinch-zoom behavior. |
+| AC-03 | The specs measure the first board, frame, pawn and **Check path** at six CSS viewport sizes in Chromium and WebKit. Review regressions check the Practice Back and Listen bounds at 673×500 and playable trace cells of at least 32 CSS pixels at 667×375 and 568×320. At both short sizes, they complete the trace from the focused heading using Tab and arrows, or by scrolling and tapping, under both motion preferences. Compare the viewport captures with the [pre-fix screenshots](https://github.com/ashwin-patil/Squarelark/issues/46#issuecomment-7860696809). Emulation does not establish physical-device or pinch-zoom behavior. |
 | AC-04 | Pending caregiver review. On a physical phone in portrait and landscape, have an explorer enter, play, continue and stop without prompting. Check legibility and zoom, and record the reviewer role, tested revision and decision. |
 
 ## SQ-09 chess companions

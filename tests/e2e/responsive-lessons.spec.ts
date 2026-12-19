@@ -2,6 +2,8 @@ import { writeFile } from "node:fs/promises";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { isFluency, movementPaths, solution, targetSquares, visionTargets, type Mission } from "../../src/engine";
 import { isVisionJourneyStop, journeyStops } from "../../src/journey";
+import { beginPractice, createProfile, emptyState } from "../../src/learning";
+import { seedProgress } from "../fixtures/progress";
 
 const viewports = [
   { width: 320, height: 568 }, { width: 360, height: 800 }, { width: 390, height: 844 },
@@ -9,6 +11,7 @@ const viewports = [
 ];
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const pawnClue = (page: Page) => page.getByText("Look for a small round head on a short base.");
 
 async function inViewport(target: Locator, label: string) {
   const bounds = await target.evaluate(element => {
@@ -39,6 +42,22 @@ async function openFirstLesson(page: Page) {
   await page.getByTestId("continue-journey").tap();
   await expect(page.getByRole("heading", { name: "Meet the pawn", exact: true })).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+}
+
+async function tracePawnWithKeyboard(page: Page) {
+  await expect(page.getByRole("heading", { name: "Pawn parcel path", exact: true })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(button(page, "Listen")).toBeFocused();
+  await page.keyboard.press("Tab");
+  for (const [index, square] of ["d2", "d3", "d4"].entries()) {
+    if (index > 0) await page.keyboard.press("ArrowUp");
+    const cell = page.getByTestId(`square-${square}`);
+    await expect(cell).toBeFocused();
+    await inViewport(cell, `focused ${square} is visible`);
+    await page.keyboard.press("Enter");
+  }
+  await page.keyboard.press("Tab");
+  await expect(button(page, "Check path")).toBeFocused();
 }
 
 async function checkResult(page: Page, next: string) {
@@ -86,12 +105,25 @@ test("AC-01/02: pawn and distractor precede teaching, and both result actions fi
   await openFirstLesson(page);
   const pawn = button(page, "Pawn").first();
   const distractor = button(page, "Queen").first();
+  const choices = page.getByRole("group", { name: "Piece choices" });
+  const clue = pawnClue(page);
   await inViewport(pawn, "pawn before scrolling");
   await inViewport(distractor, "distractor before scrolling");
   await expect(pawn).toBeEnabled();
   await expect(distractor).toBeEnabled();
-  await expect(page.getByRole("group", { name: "Piece choices" }).getByRole("button")).toHaveCount(6);
+  await expect(choices.getByRole("button")).toHaveCount(6);
   await page.screenshot({ path: test.info().outputPath("choices.png") });
+  const clueBox = await inViewport(clue, "shape clue before scrolling");
+  const choicesBox = await inViewport(choices, "all six choices before scrolling");
+  expect.soft(clueBox.bottom, "shape clue sits above the choices").toBeLessThanOrEqual(choicesBox.top);
+  const order = await clue.evaluate(element => {
+    const group = element.closest(".lesson-layout")?.querySelector("[aria-label='Piece choices']");
+    return !!group && Boolean(element.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+  await test.info().attach("clue and choices", {
+    body: JSON.stringify({ clue: clueBox, choices: choicesBox, clueFirst: order }), contentType: "application/json",
+  });
+  expect.soft(order, "shape clue precedes the choices in reading order").toBe(true);
   await expect(button(page, "Listen")).toBeVisible();
   await distractor.tap();
   await expect(page.locator(".feedback")).not.toBeEmpty();
@@ -166,12 +198,79 @@ test("AC-02: both actions fit at all 43 results on the new explorer route", asyn
   await expect(result).toHaveCount(0);
 });
 
+test("AC-03 review: Practice trace header fits at 673x500", async ({ page }) => {
+  await page.setViewportSize({ width: 673, height: 500 });
+  await page.goto("/");
+  const state = createProfile(emptyState(), "Fern", "frog");
+  await page.evaluate(seedProgress, beginPractice(state, state.profiles[0].id, ["move-pawn-01"]));
+  await page.reload();
+  await button(page, "Practice").tap();
+  await button(page, "Start activity").tap();
+  await expect(page.getByRole("heading", { name: "Pawn parcel path", exact: true })).toBeFocused();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  const back = await inViewport(button(page, "Back to Practice Playground"), "Practice Back");
+  const listen = await inViewport(button(page, "Listen"), "Practice Listen");
+  const frame = await inViewport(page.locator(".board-frame"), "Practice board frame");
+  await inViewport(button(page, "Check path"), "Practice Check path");
+  await test.info().attach("header bounds", { body: JSON.stringify({ back, listen, frame }), contentType: "application/json" });
+  expect.soft(back.right, "Back does not overlap Listen").toBeLessThanOrEqual(listen.left);
+  expect.soft(frame.right, "Back stays beside the board").toBeLessThanOrEqual(back.left);
+  await page.screenshot({ path: test.info().outputPath("practice-header.png") });
+  await button(page, "Back to Practice Playground").tap();
+  await expect(page.getByRole("heading", { name: "Practice Playground", exact: true })).toBeVisible();
+});
+
+for (const viewport of [{ width: 667, height: 375 }, { width: 568, height: 320 }]) {
+  for (const motion of ["no-preference", "reduce"] as const) {
+    for (const input of ["keyboard", "touch"] as const) {
+      test(`AC-03 review: short trace remains playable at ${viewport.width}x${viewport.height} (${motion}, ${input})`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        await page.emulateMedia({ reducedMotion: motion });
+        await openFirstLesson(page);
+        await button(page, "Pawn").first().tap();
+        await button(page, "Next: Pawn parcel path").tap();
+        await expect(page.getByRole("heading", { name: "Pawn parcel path", exact: true })).toBeFocused();
+        await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+        const pawnSquare = page.getByTestId("square-d2");
+        const size = await pawnSquare.evaluate(element => {
+          const { width, height } = element.getBoundingClientRect();
+          return { width, height };
+        });
+        await page.screenshot({ path: test.info().outputPath("short-board-entry.png") });
+        await test.info().attach("starting cell", { body: JSON.stringify(size), contentType: "application/json" });
+        expect(Math.min(size.width, size.height), `starting cell: ${JSON.stringify(size)}`).toBeGreaterThanOrEqual(32);
+        const check = button(page, "Check path");
+        if (input === "keyboard") {
+          await tracePawnWithKeyboard(page);
+          await inViewport(check, "Tab brings Check path into view");
+          await expect(check).toBeEnabled();
+          await page.keyboard.press("Enter");
+        } else {
+          for (const square of ["d2", "d3", "d4"]) {
+            const cell = page.getByTestId(`square-${square}`);
+            await cell.scrollIntoViewIfNeeded();
+            await inViewport(cell, `touchable ${square} after scrolling`);
+            await cell.tap();
+          }
+          await check.scrollIntoViewIfNeeded();
+          await inViewport(check, "touchable Check path after scrolling");
+          await expect(check).toBeEnabled();
+          await page.screenshot({ path: test.info().outputPath("short-check.png") });
+          await check.tap();
+        }
+        await expect(page.locator(".success").getByRole("heading")).toBeFocused();
+      });
+    }
+  }
+}
+
 for (const viewport of viewports) {
   for (const motion of ["no-preference", "reduce"] as const) {
     test(`AC-03: first board fits at ${viewport.width}x${viewport.height} (${motion})`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await page.emulateMedia({ reducedMotion: motion });
       await openFirstLesson(page);
+      await inViewport(pawnClue(page), "pawn shape clue before scrolling");
       await inViewport(button(page, "Pawn").first(), "pawn before scrolling");
       await inViewport(button(page, "Queen").first(), "distractor before scrolling");
       await button(page, "Pawn").first().tap();
@@ -204,16 +303,12 @@ for (const viewport of viewports) {
       if (motion === "reduce") {
         for (const square of ["d2", "d3", "d4"]) await page.getByTestId(`square-${square}`).tap();
       } else {
-        await page.getByTestId("square-d2").press("Enter");
-        await page.keyboard.press("ArrowUp");
-        await page.keyboard.press("Enter");
-        await page.keyboard.press("ArrowUp");
-        await page.keyboard.press("Enter");
+        await tracePawnWithKeyboard(page);
       }
       await expect(check).toBeEnabled();
       await inViewport(check, "enabled Check path after tracing");
       if (motion === "reduce") await check.tap();
-      else await check.press("Enter");
+      else await page.keyboard.press("Enter");
       await checkResult(page, "Next: One step to the picnic");
     });
   }

@@ -547,7 +547,8 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
   const awardLabels = lessonAwardLabels(awards);
   const prize = awards?.prize;
   const listenText = (result && narrateMoveResult(result, awards)) || (!pending && (companionRetry || traceError || illegalMove || invalidStreak > 0) && message) ||
-    [showIntroduction && introduction, m.instruction, companionPiece && companionCue(companionPiece),
+    [showIntroduction && introduction, m.instruction, !showIntroduction && m.kind === "piece" && pieceClues[m.answer],
+    companionPiece && companionCue(companionPiece),
     m.kind === "movement" && tracing && m.piece === "knight" && !m.guided && "The ribbon shows one jump, not extra moves.",
     help === 2 ? demonstration : help === 1 ? m.hint : ""].filter(Boolean).join(" ");
   const controls = !pending && !done && <div className="actions-row lesson-controls">
@@ -604,7 +605,7 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
         <div className="play paper">
           <p className="eyebrow"><Icon name="leaf" size={16} /> Your turn</p>
           <h2>{objectives[m.kind]}</h2>
-          <p className="instruction">{m.instruction}</p>
+          <p className="instruction">{m.instruction} <span>{pieceClues[m.answer]}</span></p>
           <PieceChoices mission={m} locked={!open} demonstrated={help === 2 || done} onPick={p => record(p === m.answer ? "completed" : "wrong-answer",
             () => setMessage(p === m.answer ? "" : recognitionRetry(p, pieceClues[m.answer])),
             { art: "piece", piece: m.answer, text: `You found the ${m.answer}.` })} />
@@ -617,8 +618,8 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
           <MeadowScene badge={titleCase(m.answer)} mood={done ? "celebrate" : "calm"} />
           <h2>{headings[m.kind]}</h2>
           <div className="guide-piece"><PieceArt piece={m.answer} /></div>
-          {showIntroduction && <p>{introduction}</p>}
-          <details className="rule-book"><summary>{showIntroduction ? "How this works" : "Revisit the introduction"}</summary><p>{!showIntroduction && introduction !== lessons[m.kind] && <>{introduction} </>}{lessons[m.kind]}</p></details>
+          {showIntroduction && <p>{m.introduction}</p>}
+          <details className="rule-book"><summary>{showIntroduction ? "How this works" : "Revisit the introduction"}</summary><p>{!showIntroduction && m.introduction !== lessons[m.kind] && <>{m.introduction} </>}{lessons[m.kind]}</p></details>
           {companion}
         </div>
       </div>
