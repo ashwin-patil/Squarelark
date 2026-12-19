@@ -115,7 +115,7 @@ export default function Home() {
       window.scrollTo(0, 0);
       heading.focus({ preventScroll: true });
     } else heading?.focus();
-  }, [screen, outing?.key, evidence, journalEventId, refreshKey]);
+  }, [screen, outing?.key, puzzleDay, evidence, journalEventId, refreshKey]);
   useEffect(() => {
     if (saving || !savedFocus.current) return;
     const node = savedFocus.current;
@@ -209,6 +209,12 @@ export default function Home() {
           sameProfile && a?.source === "puzzles" ? "puzzles" :
           sameProfile && a?.source === "vision-lab" ? "vision-lab" :
           sameProfile && (a?.source === "vision" || a?.source === "parentVision") ? "vision" : "today");
+      } else if (a?.puzzle && !a.puzzle.replay && learner &&
+        puzzleHelp(learner, a.mission.id, a.puzzle) !== puzzleHelp(previous, a.mission.id, a.puzzle)) {
+        // Reload the same turn with saved help instead of retrying the old draft.
+        const refreshed = { ...a, key: crypto.randomUUID() };
+        ongoing.current = refreshed;
+        setOuting(refreshed);
       } else if (screen !== "lesson") setRefreshKey(n => n + 1);
     } catch { setStorageError("Could not read the latest saved progress. Close other Squarelark tabs and try again. Your pending change has not been applied."); }
     finally { busy.current = false; setSaving(false); }

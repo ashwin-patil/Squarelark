@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Return keyboard focus after a sticker save fails or a new [Daily Puzzles](docs/DAILY_PUZZLES.md) day opens. Show another tab's saved puzzle help before asking for a new answer, and count one activity correctly in both Practice choices.
+
 - Keep **Listen** playing when requested immediately after a promotion, hint or demonstration in [Read the Move](docs/CHILD_LESSON_UI.md#sq-37-listen-as-soon-as-the-cue-changes).
 - Separate [catalog validation and exhaustive route replay](docs/CONTENT_AND_RULES.md#authoring-and-provenance) into two engine tests with unchanged assertions and timeouts.
 - Put the shape clue and first piece choices before the detailed lesson guide. Keep the tracing board and **Check path** together on short landscape screens or let the page scroll rather than shrinking the cells on very short screens. Keep **Back to Practice Playground** and **Listen** in view, and show completed results and their next/stop actions without dismissing rewards.

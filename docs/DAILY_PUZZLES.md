@@ -8,6 +8,8 @@ Use **Grown-ups → Download backup** in a build that supports Daily Puzzles. Re
 
 The selector uses world activities from the published curriculum and the existing recall projection. A detective revisit needs a current retry or hint-based recall reason from the past seven local calendar days. A quick correction leaves a retry eligible until the scheduler credits another solve. Danger Detective revisits use familiar attackers unless there is independent evidence for a new attack rule; white pawn movement does not count as evidence for black pawn attacks. Transfer requires independently solving the named source and not having seen the authored transfer board, including its hints or demonstration in another mode. A hint or quick correction is not independent source evidence. A set's date and selection stay fixed, while journal attempts keep the actual visit ID and actual local date at the time of the action. The existing save transaction commits the history row and cursor together. A first Hungry Knight solve still shows the existing trophy celebration after it saves, not during replay.
 
+If a save conflicts with another tab, choose **Read latest saved progress**. If that tab saved new help for this puzzle, the same board reopens with the saved clue or demonstration. Choose your answer again; reading does not submit it or award Stars. If the other tab's changes leave this board and its help unchanged, you can retry your original answer.
+
 If another tab resets this explorer or confirms replacing explorers from a backup, **Read latest saved progress** discards the old in-flight puzzle. You can reopen it from Daily Puzzles, even if the backup restored the same board. Selecting a backup for preview does not change saved progress.
 
 ## Acceptance evidence
