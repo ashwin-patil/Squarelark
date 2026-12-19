@@ -25,6 +25,7 @@ import StrategyPlayer from "../components/StrategyPlayer";
 import NotationPlayer, { NotationLobby } from "../components/NotationPlayer";
 import PracticePlayground from "../components/PracticePlayground";
 import MiniChessLeague from "../components/MiniChessLeague";
+import type { ExitGuard } from "../components/FullChess";
 import { VisionLabLobby, VisionLabPlayer } from "../components/VisionLabPlayer";
 import { currentPracticeTurn, isCurrentPracticeTurn, type PracticeTurn } from "../practice";
 
@@ -84,6 +85,11 @@ export default function Home() {
   const [refreshKey, setRefreshKey] = useState(0);
   const focusMain = useRef(false);
   const navigation = useRef(0);
+  const gameExit = useRef<ExitGuard>(null);
+  function depart(next: () => void) {
+    if (gameExit.current) gameExit.current(next);
+    else next();
+  }
   const active = activeLearner(state);
   const activeStickerError = active && stickerError?.profileId === active.id && stickerError.resetId === active.journey.resetId &&
     !active.viewedPrizeIds.includes(stickerError.prizeId) ? stickerError.message : undefined;
@@ -425,10 +431,10 @@ export default function Home() {
     lesson.visionCursor < visionRoundSize - 1 ? `Marker ${lesson.visionCursor + 2} of ${visionRoundSize}` : undefined;
   return <><a className="skip" href="#main">Skip to adventure</a>
     <header className="mast"><div className="frame mast-inner"><div className="wordmark"><span className="brand-mark"><Icon name="bird" size={31} /></span>Squarelark</div>
-      <div className="mast-actions">{active && screen !== "profiles" && <button className="switcher" disabled={saving} onClick={() => show("profiles")} aria-label={`Switch profile: ${displayName(active)}`}>
+      <div className="mast-actions">{active && screen !== "profiles" && <button className="switcher" disabled={saving} onClick={() => depart(() => show("profiles"))} aria-label={`Switch profile: ${displayName(active)}`}>
         <Avatar animal={active.avatar} /><span>{displayName(active)}</span><svg width="12" height="9" viewBox="0 0 12 9" aria-hidden="true"><path d="m2 2 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="2" /></svg>
       </button>}
-      {screen !== "lesson" && <button className="text-action" disabled={!state || saving} onClick={() => show("grownups")}
+      {screen !== "lesson" && <button className="text-action" disabled={!state || saving} onClick={() => depart(() => show("grownups"))}
         aria-current={screen === "grownups" ? "page" : undefined}><Icon name="device" size={16} /> Grown-ups</button>}</div>
     </div></header>
     <main className="frame main" id="main">
@@ -439,11 +445,11 @@ export default function Home() {
         {storageError && <p>{storageError}</p>}
         {activeStickerError && <p>Sticker change not saved. {activeStickerError} You can open your sticker again in Treasure.</p>}
         <p>Try your action again. If another tab changed your explorers, read the latest progress first.</p>
-        <button className="secondary" disabled={saving} onClick={() => void readLatest()}>Read latest saved progress</button></div>}
+        <button className="secondary" disabled={saving} onClick={() => depart(() => void readLatest())}>Read latest saved progress</button></div>}
       <fieldset className="save-guard" disabled={saving} aria-label="Adventure" aria-busy={saving}>
         {!state ? <p className="loading" role="status">Opening your field guide…</p> : <>
           {active && screen !== "profiles" && screen !== "lesson" && <nav className="guide-tabs" aria-label="Field guide sections">
-            {sections.map(({ screen: target, label, icon, pages }) => <button key={target} onClick={() => show(target)}
+            {sections.map(({ screen: target, label, icon, pages }) => <button key={target} onClick={() => depart(() => show(target))}
               aria-current={pages.some(page => page === screen) ? "page" : undefined}><Icon name={icon} size={16} />{label}</button>)}
           </nav>}
           {active?.settings.paused && screen !== "profiles" && <p className="storage-warning" role="status">Play is paused for {active.name}. Your journal and castle are still here. A grown-up can resume play in settings.</p>}
@@ -545,7 +551,7 @@ export default function Home() {
             : screen === "today" ? <Today profile={active} onTrail={a => start(missionById(a.id), "trail")}
               onJourney={() => void startCurrentJourney()} onJourneyMap={() => show("journey")}
               onDoneForNow={() => void stopJourneyForNow()} />
-            : screen === "league" ? <MiniChessLeague key={`${active.id}-${refreshKey}`} paused={active.settings.paused}
+            : screen === "league" ? <MiniChessLeague key={`${active.id}-${refreshKey}`} paused={active.settings.paused} exitGuard={gameExit}
               onBack={() => show("practice")} />
             : screen === "practice" ? <><div className="lesson-top page-heading"><h1 id="page-title" tabIndex={-1}>Practice</h1>
               <p className="lede">Pick a detour. Your place in Adventure stays the same.</p></div>

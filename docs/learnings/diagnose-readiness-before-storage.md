@@ -12,3 +12,11 @@ identified infrastructure bottleneck directly: the preview-server regression
 queues an asset-sized connection burst before accepting it, rather than testing
 only that the server answers one request. Preserve the browser assertions and
 report remaining uncertainty about other failure observations.
+
+A complete cache does not prove a dedicated worker can start. Turbopack passes
+its bootstrap configuration in the worker URL fragment. Returning a cached
+response with its own URL can drop that fragment even when the script returns
+200. For a cached worker request, [return the bytes and response metadata
+without overriding the request URL](../../scripts/service-worker.js). Exercise
+an actual [opponent turn after offline relaunch](../../tests/e2e/full-chess.spec.ts),
+not just cache membership.

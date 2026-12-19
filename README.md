@@ -41,7 +41,7 @@ Make the first steps in chess feel like exploration, not an exam. Begin with pie
 | **Bishop paths** | **Danger detective** | **Knight forks** | **Pawn races** |
 | 6 activities | 6 activities | 6 activities | 6 activities |
 
-These are simplified learning games, not a full-game chess opponent. See [activity rules and content](docs/CONTENT_AND_RULES.md).
+These are simplified learning games. For full games, open [Mini Chess League](docs/MINI_CHESS_LEAGUE.md) stages 8–10 under Practice. Choose a side and a local opponent, with or without guidance. Matches stay in memory only. See [activity rules and content](docs/CONTENT_AND_RULES.md).
 
 ## 🚶 Your first adventure
 
