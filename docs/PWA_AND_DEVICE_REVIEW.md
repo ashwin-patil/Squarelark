@@ -9,7 +9,7 @@ python scripts/serve.py 3140 --directory out
 
 Open `http://127.0.0.1:3140`. Only the production build registers `/sw.js`. A public host must serve `out/` over HTTPS at the origin root and serve `.webmanifest` as `application/manifest+json`. Use a short/no-cache lifetime for `sw.js` and HTML; hashed `_next/static/` assets can use long immutable caching. Do not deploy yet: the owner has authorized GitHub publishing, not public hosting.
 
-The build creates local 180/192/512 PNG icons, a static manifest, and a content-hashed cache list containing all exported resources. No CDN, font host, analytics or runtime service is needed. Cache readiness is explicitly queried from the active worker; registration alone does not mean offline readiness. A failed/incomplete download leaves online play available and displays retry guidance.
+The build creates local 180/192/512 PNG icons, a static manifest, and a content-hashed cache list containing all exported resources. No CDN, font host, analytics or runtime service is needed. Wait for **Ready for offline play on this device** in the tab you will use. The activated worker must control that page and confirm its complete cache in the current check. A registration, an earlier reply or a waiting update is not enough. If confirmation times out, stay online, finish and save, then reload. A delayed controller can still confirm readiness without a reload. Do not clear site data.
 
 New workers wait while old app windows are open. Finish/save, close **all** Squarelark tabs and installed windows, then reopen. No forced reload or `skipWaiting` can strand the current activity on mixed-version chunks. Old application caches are removed only at activation. IndexedDB progress is not deleted by a cache update.
 
@@ -60,6 +60,7 @@ Compare clean base and candidate production exports with the same Node toolchain
 
 ## Needs-human-review checklist
 
+- [ ] SQ-38 AC-04 (pending): on physical phone Chrome and tablet Safari, record installation availability, first Ready, disconnected relaunch and saved-lesson continuation. Reconnect, leave an old lesson open during an update, verify it still works, then close all app windows and check the new version and saved progress offline. Record both revisions, device, OS, browser version, date, reviewer and outcomes separately; independent review is still required.
 - [ ] Representative physical phone: browser/OS/version, touch accuracy, rotation and short landscape.
 - [ ] Representative physical tablet: same checks, reachability and legible board at text zoom.
 - [ ] Keyboard/focus and screen reader on chosen real assistive technology.

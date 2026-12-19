@@ -96,6 +96,25 @@ test("SQ-38 AC-01: an expired cache check cannot supersede retry guidance", asyn
   expect(status).toHaveBeenLastCalledWith(expect.stringMatching(/stay online and reload/i));
 });
 
+test("SQ-38 AC-01: unavailable service workers leave online play available", () => {
+  vi.stubEnv("NODE_ENV", "production");
+  vi.stubGlobal("navigator", {});
+  OfflineStatus();
+  expect(status).toHaveBeenLastCalledWith(expect.stringMatching(/unavailable.*online.*HTTPS/i));
+});
+
+test("SQ-38 AC-01: unmount cancels pending results, listeners and deadlines", async () => {
+  const { worker, serviceWorker } = await mount();
+  const late = worker.replies.at(-1)!;
+  cleanup!();
+  cleanup = undefined;
+  status.mockClear();
+  late(true);
+  serviceWorker.dispatchEvent(new Event("controllerchange"));
+  await vi.advanceTimersByTimeAsync(8000);
+  expect(status).not.toHaveBeenCalled();
+});
+
 test("SQ-38 AC-01: wait for activation and ignore an older check of the same worker", async () => {
   const { worker, serviceWorker } = await mount(true, "activating");
   expect(worker.replies).toHaveLength(0);
