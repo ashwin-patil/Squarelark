@@ -175,7 +175,12 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
     if (errorTimer.current !== null) window.clearTimeout(errorTimer.current);
   }, []);
 
-  useEffect(() => { if (done) success.current?.focus(); }, [done]);
+  useEffect(() => {
+    const heading = success.current;
+    if (!done || !heading) return;
+    heading.focus({ preventScroll: true });
+    heading.parentElement?.scrollIntoView({ block: "start" });
+  }, [done]);
 
   const handleMoveAnimationDone = useCallback((id: number) => {
     setMoveAnimation(current => {
@@ -556,7 +561,7 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
   </div>;
   const hint = !done && help > 0 && position.result === "playing" && <p className="hint-message"><Icon name="spark" size={17} /><span><strong>{help === 1 ? "A little hint: " : "Let’s look together: "}</strong>{help === 1 ? m.hint : demonstration}</span></p>;
 
-  const celebration = done && <div className="success" data-journey={journey ? "true" : undefined} onPointerDown={startSwipe} onPointerUp={finishSwipe} onPointerCancel={() => { swipeStart.current = null; }}>
+  const celebration = done && <div className="success lesson-result" data-journey={journey ? "true" : undefined} onPointerDown={startSwipe} onPointerUp={finishSwipe} onPointerCancel={() => { swipeStart.current = null; }}>
     <p className="eyebrow"><Icon name={awards?.knightKeepsake ? "trophy" : "check"} size={16} /> {journey?.insideStop ? "Marker complete" : "Stop complete"}</p>
     <h3 ref={success} tabIndex={-1} aria-describedby={result ? moveResultDescription(awardLabels) : undefined}>{vision ? `Marker placed on ${targets[0]}!` : awards?.knightKeepsake ? "Your first knight trophy!" : "Nicely explored!"}</h3>
     {result && <MoveFeedback result={result} awards={awardLabels} />}
@@ -564,8 +569,8 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
     {journey ? journey.complete
       ? <><p className="journey-crossing">You’ve completed the recommended adventure.</p>
         <div className="actions-row"><button className="primary" onClick={onReplayJourney}><Icon name="replay" size={16} /> Replay adventure</button>
-          <button className="secondary" onClick={onExplore}>Explore worlds <Icon name="arrow" size={16} /></button>
-          <button className="text-action" onClick={onDoneForNow}>Done for now</button></div></>
+          <button className="text-action" onClick={onDoneForNow}>Done for now</button>
+          <button className="secondary" onClick={onExplore}>Explore worlds <Icon name="arrow" size={16} /></button></div></>
       : <><p className="journey-crossing">{journey.insideStop ? `Next in this round: ${journey.nextTitle}.` : journey.nextWorld && journey.nextWorld !== journey.currentWorld
         ? `The path now winds into ${journey.nextWorld}.` : `Next on your journey: ${journey.nextTitle}.`}</p>
         {journey.nextWorld && journey.nextWorld !== journey.currentWorld && <p>Next activity: {journey.nextTitle}.</p>}
@@ -596,25 +601,25 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
         <Listen text={listenText} interruptKey={speechVersion} />
       </div>
       <div className="lesson-layout">
+        <div className="play paper">
+          <p className="eyebrow"><Icon name="leaf" size={16} /> Your turn</p>
+          <h2>{objectives[m.kind]}</h2>
+          <p className="instruction">{m.instruction}</p>
+          <PieceChoices mission={m} locked={!open} demonstrated={help === 2 || done} onPick={p => record(p === m.answer ? "completed" : "wrong-answer",
+            () => setMessage(p === m.answer ? "" : recognitionRetry(p, pieceClues[m.answer])),
+            { art: "piece", piece: m.answer, text: `You found the ${m.answer}.` })} />
+          <p className="play-note">Both colors have the same shapes. Choose either {m.answer}.</p>
+          {feedbackBox}
+          {pending ? <div className="retry-note" role="alert"><p>Your last action hasn’t been saved. Your board is waiting here.</p><button className="secondary" onClick={() => void submit(pending)}>Retry saving this action</button></div> : controls}
+          {celebration}
+        </div>
         <div className="lesson-guide paper">
           <MeadowScene badge={titleCase(m.answer)} mood={done ? "celebrate" : "calm"} />
           <h2>{headings[m.kind]}</h2>
           <div className="guide-piece"><PieceArt piece={m.answer} /></div>
           {showIntroduction && <p>{introduction}</p>}
-          <p className="instruction">{m.instruction}</p>
           <details className="rule-book"><summary>{showIntroduction ? "How this works" : "Revisit the introduction"}</summary><p>{!showIntroduction && introduction !== lessons[m.kind] && <>{introduction} </>}{lessons[m.kind]}</p></details>
           {companion}
-        </div>
-        <div className="play paper">
-          <p className="eyebrow"><Icon name="leaf" size={16} /> Your turn</p>
-          <h2>{objectives[m.kind]}</h2>
-          <p className="play-note">Both colors have the same shapes. Choose either {m.answer}.</p>
-          <PieceChoices mission={m} locked={!open} demonstrated={help === 2 || done} onPick={p => record(p === m.answer ? "completed" : "wrong-answer",
-            () => setMessage(p === m.answer ? "" : recognitionRetry(p, pieceClues[m.answer])),
-            { art: "piece", piece: m.answer, text: `You found the ${m.answer}.` })} />
-          {feedbackBox}
-          {pending ? <div className="retry-note" role="alert"><p>Your last action hasn’t been saved. Your board is waiting here.</p><button className="secondary" onClick={() => void submit(pending)}>Retry saving this action</button></div> : controls}
-          {celebration}
         </div>
       </div>
     </section>;
@@ -624,7 +629,7 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
     : m.kind === "coordinate" && m.objective === "square" && (m.guided || vision) ? `Find ${m.value}`
     : task ? fluencyHeadings[task.kind] : challengeName ?? objectives[m.kind];
 
-  return <section className={`activity board-activity${vision ? " vision-activity" : ""}`}>
+  return <section className={`activity board-activity${vision ? " vision-activity" : ""}${tracing ? " trace-activity" : ""}`}>
     <div className="lesson-bar">
       <button className="back-action" onClick={onBack}><Icon name="back" size={16} /> {back}</button>
       <div className="lesson-bar-title">

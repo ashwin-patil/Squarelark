@@ -1,0 +1,217 @@
+import { writeFile } from "node:fs/promises";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { isFluency, movementPaths, solution, targetSquares, visionTargets, type Mission } from "../../src/engine";
+import { isVisionJourneyStop, journeyStops } from "../../src/journey";
+
+const viewports = [
+  { width: 320, height: 568 }, { width: 360, height: 800 }, { width: 390, height: 844 },
+  { width: 844, height: 390 }, { width: 768, height: 1024 }, { width: 1024, height: 768 },
+];
+
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+
+async function inViewport(target: Locator, label: string) {
+  const bounds = await target.evaluate(element => {
+    const { left, top, right, bottom, width, height } = element.getBoundingClientRect();
+    const viewport = window.visualViewport;
+    const x = viewport?.offsetLeft ?? 0;
+    const y = viewport?.offsetTop ?? 0;
+    return {
+      left, top, right, bottom, width, height, x, y,
+      vw: viewport?.width ?? window.innerWidth,
+      vh: viewport?.height ?? window.innerHeight,
+    };
+  });
+  expect.soft(
+    bounds.width > 0 && bounds.height > 0 && bounds.left >= bounds.x && bounds.top >= bounds.y &&
+      bounds.right <= bounds.x + bounds.vw && bounds.bottom <= bounds.y + bounds.vh,
+    `${label}: ${JSON.stringify(bounds)}`,
+  ).toBe(true);
+  return bounds;
+}
+
+async function openFirstLesson(page: Page) {
+  await page.goto("/");
+  await page.getByRole("textbox").fill("Fern");
+  await page.getByTestId("create-profile").tap();
+  await page.getByTestId("continue-journey").tap();
+  await expect(page.getByRole("heading", { name: "Meet the pawn", exact: true })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+}
+
+async function checkResult(page: Page, next: string) {
+  const result = page.locator(".success");
+  const heading = result.getByRole("heading");
+  await expect(heading).toBeFocused();
+  await inViewport(heading, "focused result heading");
+  await inViewport(button(page, next), "continue");
+  await inViewport(button(page, "Done for now"), "stop");
+}
+
+async function playStop(page: Page, stop: Mission) {
+  const tapSquare = (square: string) => page.getByTestId(`square-${square}`).tap();
+  if (stop.kind === "piece") {
+    await button(page, stop.answer[0].toUpperCase() + stop.answer.slice(1)).first().tap();
+  } else if (stop.kind === "movement" && !isFluency(stop)) {
+    const targets = targetSquares(stop);
+    if (stop.objective === "trace") {
+      for (const square of movementPaths(stop, targets[0])[0]) await tapSquare(square);
+      await button(page, "Check path").tap();
+    } else {
+      for (const square of targets) await tapSquare(square);
+      await button(page, "Check selection").tap();
+    }
+  } else if (stop.kind === "coordinate" || stop.kind === "danger") {
+    for (const square of targetSquares(stop)) await tapSquare(square);
+    if (stop.kind === "danger" || !stop.guided || stop.objective !== "square") {
+      await button(page, "Check selection").tap();
+    }
+  } else {
+    const steps = solution(stop);
+    if (!steps?.length) throw new Error(`Missing a playable route for ${stop.id}`);
+    for (const step of steps) {
+      if ("pass" in step) await button(page, "Pass turn").tap();
+      else {
+        await tapSquare(step.from);
+        await tapSquare(step.to);
+      }
+    }
+  }
+}
+
+test("AC-01/02: pawn and distractor precede teaching, and both result actions fit", async ({ page }) => {
+  await page.setViewportSize(viewports[1]);
+  await openFirstLesson(page);
+  const pawn = button(page, "Pawn").first();
+  const distractor = button(page, "Queen").first();
+  await inViewport(pawn, "pawn before scrolling");
+  await inViewport(distractor, "distractor before scrolling");
+  await expect(pawn).toBeEnabled();
+  await expect(distractor).toBeEnabled();
+  await expect(page.getByRole("group", { name: "Piece choices" }).getByRole("button")).toHaveCount(6);
+  await page.screenshot({ path: test.info().outputPath("choices.png") });
+  await expect(button(page, "Listen")).toBeVisible();
+  await distractor.tap();
+  await expect(page.locator(".feedback")).not.toBeEmpty();
+  await page.getByText("How this works", { exact: true }).press("Enter");
+  await expect(page.locator(".lesson-guide .rule-book")).toHaveAttribute("open", "");
+  await pawn.tap();
+  await checkResult(page, "Next: Pawn parcel path");
+  await expect(page.getByRole("list", { name: "New explorer rewards" })).toContainText("Lark Stars");
+  await inViewport(page.getByText(/^\+\d+ Lark Stars$/), "earned stars");
+  await page.screenshot({ path: test.info().outputPath("recognition-result.png") });
+  await button(page, "Done for now").press("Enter");
+  await expect(button(page, "Pawn parcel path, Current stop, recommended next")).toHaveAttribute("aria-current", "step");
+});
+
+test("AC-02: both actions fit at all 43 results on the new explorer route", async ({ page }, testInfo) => {
+  test.slow();
+  await page.setViewportSize(viewports[1]);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openFirstLesson(page);
+  const result = page.locator(".success");
+  const primary = result.locator(".primary");
+  const done = result.getByRole("button", { name: "Done for now", exact: true });
+  const measurements = [];
+  let sawRank = false;
+  let sawTransition = false;
+  for (const stop of journeyStops) {
+    const markers = isVisionJourneyStop(stop) ? visionTargets.slice(0, 4) : [];
+    for (let marker = 0; marker < Math.max(1, markers.length); marker++) {
+      const label = `${stop.id}${markers.length ? ` ${markers[marker]}` : ""}`;
+      await test.step(label, async () => {
+        if (isVisionJourneyStop(stop)) {
+          await expect(page.getByRole("heading", { name: `Find ${markers[marker]}`, exact: true })).toBeVisible();
+          await page.getByTestId(`square-${markers[marker]}`).tap();
+        } else {
+          await expect(page.getByRole("heading", { name: stop.title, exact: true }).first()).toBeVisible();
+          await playStop(page, stop);
+        }
+        await expect(result.getByRole("heading"), label).toBeFocused();
+        const heading = await inViewport(result.getByRole("heading"), `${label}: success`);
+        const next = await inViewport(primary, `${label}: continuation or replay`);
+        const stopAction = await inViewport(done, `${label}: Done for now`);
+        measurements.push({ label, heading, next, stopAction });
+        if (!sawRank && await result.getByText(/^New Lark Star rank:/).count()) {
+          sawRank = true;
+          await page.screenshot({ path: testInfo.outputPath("rank-result.png") });
+        }
+        if (!sawTransition && await result.getByText(/^The path now winds into/).count()) {
+          sawTransition = true;
+          await page.screenshot({ path: testInfo.outputPath("transition-result.png") });
+        }
+        if (isVisionJourneyStop(stop) && marker === 0) {
+          await page.screenshot({ path: testInfo.outputPath("vision-result.png") });
+        }
+        if (stop === journeyStops.at(-1)) {
+          await expect(primary).toHaveText("Replay adventure");
+          await page.screenshot({ path: testInfo.outputPath("final-result.png") });
+          await done.tap();
+        } else {
+          await expect(primary).toHaveText(/^(Next:|Keep going)/);
+          await primary.tap();
+        }
+      });
+    }
+  }
+  const path = testInfo.outputPath("43-result-rectangles.json");
+  await writeFile(path, JSON.stringify(measurements, null, 2));
+  await testInfo.attach("43 result rectangles", { path, contentType: "application/json" });
+  expect(measurements).toHaveLength(43);
+  expect(sawRank).toBe(true);
+  expect(sawTransition).toBe(true);
+  await expect(result).toHaveCount(0);
+});
+
+for (const viewport of viewports) {
+  for (const motion of ["no-preference", "reduce"] as const) {
+    test(`AC-03: first board fits at ${viewport.width}x${viewport.height} (${motion})`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.emulateMedia({ reducedMotion: motion });
+      await openFirstLesson(page);
+      await inViewport(button(page, "Pawn").first(), "pawn before scrolling");
+      await inViewport(button(page, "Queen").first(), "distractor before scrolling");
+      await button(page, "Pawn").first().tap();
+      await button(page, "Next: Pawn parcel path").tap();
+      await expect(page.getByRole("heading", { name: "Pawn parcel path", exact: true })).toBeVisible();
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+      const frame = page.locator(".board-frame");
+      const check = button(page, "Check path");
+      await inViewport(frame, "complete frame before scrolling");
+      await inViewport(page.getByTestId("square-d2"), "starting pawn before scrolling");
+      await inViewport(check, "Check path before scrolling");
+      const alignment = await frame.evaluate(element => {
+        const outer = element.getBoundingClientRect();
+        const inner = element.querySelector(".board")!.getBoundingClientRect();
+        return {
+          left: inner.left - outer.left, right: outer.right - inner.right,
+          top: inner.top - outer.top, bottom: outer.bottom - inner.bottom,
+          squareError: Math.abs(inner.width - inner.height),
+        };
+      });
+      expect.soft(alignment.left).toBeCloseTo(alignment.right, 0);
+      expect.soft(alignment.top).toBeCloseTo(alignment.bottom, 0);
+      expect.soft(alignment.squareError).toBeLessThan(1);
+      expect.soft(await frame.evaluate(element => {
+        const outer = element.getBoundingClientRect();
+        const stage = element.closest(".play-stage")!.getBoundingClientRect();
+        return Math.abs((outer.left + outer.right) - (stage.left + stage.right));
+      }), "frame is centered within its stage").toBeLessThan(1);
+      await page.screenshot({ path: test.info().outputPath("board-entry.png") });
+      if (motion === "reduce") {
+        for (const square of ["d2", "d3", "d4"]) await page.getByTestId(`square-${square}`).tap();
+      } else {
+        await page.getByTestId("square-d2").press("Enter");
+        await page.keyboard.press("ArrowUp");
+        await page.keyboard.press("Enter");
+        await page.keyboard.press("ArrowUp");
+        await page.keyboard.press("Enter");
+      }
+      await expect(check).toBeEnabled();
+      await inViewport(check, "enabled Check path after tracing");
+      if (motion === "reduce") await check.tap();
+      else await check.press("Enter");
+      await checkResult(page, "Next: One step to the picnic");
+    });
+  }
+}
