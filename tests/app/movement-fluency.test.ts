@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import pack from "../../content/movement-fluency.json";
+import { act, startGame } from "../../src/fullChess";
 import { boardSquares } from "../../src/game";
 import { fluencyAnswers, matchesFluencyAnswer, validateFluencyPack } from "../../src/movementFluency";
 
@@ -88,6 +89,18 @@ describe("SQ-17 AC-03 original movement pack", () => {
     ] as const) {
       expect(matchesFluencyAnswer(byId.get(id)!, intended), id).toBe(true);
     }
+  });
+
+  it("SQ-30 AC-03: accepts both king drill routes but rejects the attacked b1 landing in full chess", () => {
+    const route = validateFluencyPack(pack).find(board => board.id === "fluency-king-two-steps");
+    if (!route) throw new Error("Missing king route fixture");
+    expect(fluencyAnswers(route)).toEqual(expect.arrayContaining([["a1", "b1", "c2"], ["a1", "b2", "c2"]]));
+    expect(fluencyAnswers(route)).toHaveLength(2);
+
+    const fullGame = startGame({ stage: 9, side: "white", level: "friendly", generation: 1 },
+      "7k/8/8/8/8/2n5/Pb6/K7 w - - 0 1");
+    expect(act(fullGame, { type: "move", code: "a1b1" })).toBe(fullGame);
+    expect(act(fullGame, { type: "move", code: "a1b2" }).history.at(-1)?.lan).toBe("a1b2");
   });
 
   it("rejects duplicated puzzles, overlapping pieces and an authored verdict that disagrees with the board", () => {

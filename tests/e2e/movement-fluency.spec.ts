@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openJournal, openPractice } from "../fixtures/navigation";
-import { readProgress } from "../fixtures/progress";
+import { readProgress, seedProgress } from "../fixtures/progress";
+import { explorer, play } from "../fixtures/recall";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const square = (page: Page, name: string) => page.getByTestId(`square-${name}`);
@@ -30,6 +31,27 @@ async function draw(page: Page, path: string[]) {
     if (!index) await page.mouse.down();
   }
   await page.mouse.up();
+}
+
+async function recordSpeech(page: Page, available = true) {
+  await page.addInitScript(available => {
+    class TestUtterance {
+      onend?: () => void;
+
+      constructor(public text: string) {}
+    }
+    Object.defineProperties(window, {
+      SpeechSynthesisUtterance: { value: TestUtterance },
+      speechSynthesis: { value: {
+        getVoices: () => available ? [{ lang: "en-US", localService: true }] : [],
+        speak: (utterance: TestUtterance) => {
+          document.documentElement.dataset.spoken = utterance.text;
+          utterance.onend?.();
+        },
+        cancel: () => {},
+      } },
+    });
+  }, available);
 }
 
 test.use({ reducedMotion: "reduce" });
@@ -119,3 +141,127 @@ test("SQ-17 AC-02: use two real knight landings on an unfamiliar board without a
     { activityId: "fluency-knight-two-jumps", outcome: "completed", assistance: "independent", skills: ["movement-knight"] },
   ]);
 });
+
+test("SQ-30 AC-01: the straight track stays neutral on entry and reopening", async ({ page }) => {
+  await recordSpeech(page);
+  await createExplorer(page);
+  const mystery = "Mystery Footprints: the straight track";
+  await openPractice(page, "Explore worlds", "tap");
+  await page.getByRole("group", { name: "Worlds" }).getByRole("button", { name: /Straight & Diagonal Kingdom/ }).tap();
+  const section = page.getByRole("region", { name: "Mystery Footprints" });
+  await expect(section).toContainText(mystery);
+  await expect(section).not.toContainText(/rook/i);
+  for (const revisit of [false, true]) {
+    if (revisit) await expect(card(page, mystery)).toContainText("Revisit");
+    await card(page, mystery).tap();
+    await expect(title(page, mystery)).toBeVisible();
+    await expect(square(page, "a1")).not.toHaveAccessibleName(/rook/i);
+    await expect(page.getByTestId("chess-companion")).toHaveCount(0);
+    expect((await page.locator("main").ariaSnapshot()).match(/\brook\b/gi)).toEqual(["Rook"]);
+    await page.locator("html").evaluate(element => element.removeAttribute("data-spoken"));
+    await button(page, "Listen").press("Enter");
+    await expect(page.locator("html")).toHaveAttribute("data-spoken", /hidden piece can reach a4/);
+    await expect(page.locator("html")).not.toHaveAttribute("data-spoken", /rook/i);
+    await button(page, "Rook").tap();
+    await expect(title(page, "Nicely explored!")).toBeVisible();
+    await button(page, "Continue").tap();
+  }
+  await card(page, "Along the rank").tap();
+  await expect(page.getByTestId("chess-companion")).toContainText(/rook.*straight/i);
+});
+
+test("SQ-30 AC-01: favorite piece and preselected skill save no identity puzzles", async ({ page }) => {
+  const past = { today: "2025-02-28", sessionId: "earlier-visit" };
+  const started = play(explorer(), "fluency-rook-copy", past);
+  const state = play(started, "move-rook-02", past, { outcome: "bad-trace" });
+  await page.goto("/");
+  await expect(page.getByTestId("create-profile")).toBeVisible();
+  await page.evaluate(seedProgress, state);
+  await page.reload();
+  await button(page, "Practice").tap();
+  await page.getByLabel("Practice by").selectOption("piece");
+  await page.getByLabel("Pick a piece").selectOption("rook");
+  const checkSaved = async () => {
+    const saved = (await page.evaluate(readProgress)).profiles[0].practice;
+    expect(saved?.activityIds).toEqual(expect.arrayContaining([expect.stringMatching(/^move-rook-/)]));
+    expect(saved?.activityIds).not.toContain("fluency-rook-footprints");
+    return saved?.id;
+  };
+  await button(page, "Big Adventure").tap();
+  await expect(button(page, "Start activity")).toBeVisible();
+  const original = await checkSaved();
+
+  await button(page, "Grown-ups").tap();
+  await page.getByLabel("What is 3 plus 4?").fill("7");
+  await button(page, "Open grown-up settings").tap();
+  await button(page, "Practise Rook").tap();
+  await expect(page.getByLabel("Practice by")).toHaveValue("skill");
+  await expect(page.getByLabel("Pick a skill")).toHaveValue("movement.rook");
+  await button(page, "Quick Play").tap();
+  await button(page, "Replace saved set").tap();
+  await expect(button(page, "Start activity")).toBeVisible();
+  expect(await checkSaved()).not.toBe(original);
+});
+
+test("SQ-30 AC-02: keyboard and touch selection remain distinct from demonstrated answers", async ({ page, browserName }, testInfo) => {
+  if (browserName === "chromium") await page.emulateMedia({ forcedColors: "active" });
+  await createExplorer(page);
+  await openBoard(page, /Royal Village/, "Mystery Footprints: more than one answer");
+  const choices = page.getByRole("group", { name: "Mystery piece choices" });
+  const pawn = choices.getByRole("button", { name: "Pawn", exact: true });
+  const queen = choices.getByRole("button", { name: "Queen", exact: true });
+  const rook = choices.getByRole("button", { name: "Rook", exact: true });
+  await pawn.press("Space");
+  await button(page, "Get a hint").tap();
+  await expect(rook).toHaveAttribute("aria-pressed", "false");
+  await expect(rook.getByText("Shown", { exact: true })).toHaveCount(0);
+  await button(page, "Show me").tap();
+  for (const option of [queen, rook]) {
+    await expect(option.getByText("Shown", { exact: true })).toBeVisible();
+    await expect(option).toHaveAccessibleDescription("Shown by the guide");
+    await expect(option.getByText("Selected", { exact: true })).toHaveCount(0);
+    await expect(option).toHaveAttribute("aria-pressed", "false");
+  }
+  await expect(pawn).toHaveAttribute("aria-pressed", "true");
+  await expect(pawn.getByText("Selected", { exact: true })).toBeVisible();
+  await expect(pawn.getByText("Shown", { exact: true })).toHaveCount(0);
+
+  await rook.tap();
+  await expect(rook).toHaveAttribute("aria-pressed", "true");
+  await expect(rook.getByText("Selected", { exact: true })).toBeVisible();
+  await choices.screenshot({ path: testInfo.outputPath("rook-shown-and-selected.png") });
+  await queen.focus();
+  await page.keyboard.press("Tab");
+  await expect(rook).toBeFocused();
+  await expect(rook).toHaveCSS("outline-offset", "3px");
+  await page.keyboard.press("Enter");
+  await expect(rook).toHaveAttribute("aria-pressed", "false");
+  await expect(rook.getByText("Selected", { exact: true })).toHaveCount(0);
+  await expect(rook.getByText("Shown", { exact: true })).toBeVisible();
+  await choices.screenshot({ path: testInfo.outputPath("rook-shown-not-selected.png") });
+});
+
+for (const available of [true, false]) {
+  test(`SQ-30 AC-03: king steps agree with coaching ${available ? "with" : "without"} a local voice`, async ({ page }) => {
+    await recordSpeech(page, available);
+    await createExplorer(page);
+    await openBoard(page, /Royal Village/, "Two king steps");
+    const companion = page.getByTestId("chess-companion");
+    const cue = /one square in any direction.*does not test check/i;
+    await expect(companion).toContainText(cue);
+    await expect(companion).not.toContainText("never into check");
+    await button(page, "Listen").press("Enter");
+    if (available) {
+      await expect(page.locator("html")).toHaveAttribute("data-spoken", cue);
+      await expect(page.locator("html")).not.toHaveAttribute("data-spoken", /never into check/);
+    } else {
+      await expect(page.getByText(/No local English voice is available/)).toBeVisible();
+    }
+    await square(page, "a1").tap();
+    await square(page, "b1").tap();
+    await expect(square(page, "b1")).toHaveAccessibleName(/white king/);
+    await square(page, "c2").tap();
+    await expect(title(page, "Nicely explored!")).toBeVisible();
+    expect((await page.evaluate(readProgress)).profiles[0].completed["fluency-king-two-steps"]).toBe("independent");
+  });
+}
