@@ -594,7 +594,7 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
   </>}</div>;
 
   if (!isBoardMission) {
-    return <section className="activity piece-activity">
+    return <section className="activity mission-activity piece-activity">
       <div className="lesson-bar">
         <button className="back-action" onClick={onBack}><Icon name="back" size={16} /> {back}</button>
         <div className="lesson-bar-title"><span className="eyebrow"><Icon name="trail" size={14} /> {trail}</span><h1 tabIndex={-1} id="page-title">{m.title}</h1></div>
@@ -629,7 +629,7 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
     : m.kind === "coordinate" && m.objective === "square" && (m.guided || vision) ? `Find ${m.value}`
     : task ? fluencyHeadings[task.kind] : challengeName ?? objectives[m.kind];
 
-  return <section className={`activity board-activity${vision ? " vision-activity" : ""}${tracing ? " trace-activity" : ""}`}>
+  return <section className={`activity mission-activity board-activity${vision ? " vision-activity" : ""}${tracing ? " trace-activity" : ""}`}>
     <div className="lesson-bar">
       <button className="back-action" onClick={onBack}><Icon name="back" size={16} /> {back}</button>
       <div className="lesson-bar-title">

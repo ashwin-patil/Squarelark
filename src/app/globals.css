@@ -702,6 +702,7 @@ aside[aria-label="Offline and installation"] { color: var(--muted); font-size: .
 @media (orientation: landscape) and (min-width: 42.01rem) and (max-height: 32rem) {
   .main:has(.trace-activity, .piece-activity) { padding-top: .35rem; }
   .piece-activity .play { padding-block: .8rem; }
+  .piece-activity .pieces { margin-top: .8rem; }
   .trace-activity {
     --board-size: clamp(19.25rem, calc(100svh - 5.2rem), 25rem);
     display: grid;

@@ -30,6 +30,8 @@ async function inViewport(target: Locator, label: string) {
   return bounds;
 }
 
+type ViewportBounds = Awaited<ReturnType<typeof inViewport>>;
+
 async function openFirstLesson(page: Page) {
   await page.goto("/");
   await page.getByRole("textbox").fill("Fern");
@@ -97,8 +99,9 @@ test("AC-01/02: pawn and distractor precede teaching, and both result actions fi
   await expect(page.locator(".lesson-guide .rule-book")).toHaveAttribute("open", "");
   await pawn.tap();
   await checkResult(page, "Next: Pawn parcel path");
-  await expect(page.getByRole("list", { name: "New explorer rewards" })).toContainText("Lark Stars");
-  await inViewport(page.getByText(/^\+\d+ Lark Stars$/), "earned stars");
+  const rewards = page.getByRole("list", { name: "New explorer rewards" });
+  await expect(rewards).toContainText("Lark Stars");
+  await inViewport(rewards.getByRole("listitem").filter({ hasText: /\+\d+ Lark Stars/ }), "earned stars");
   await page.screenshot({ path: test.info().outputPath("recognition-result.png") });
   await button(page, "Done for now").press("Enter");
   await expect(button(page, "Pawn parcel path, Current stop, recommended next")).toHaveAttribute("aria-current", "step");
@@ -112,7 +115,7 @@ test("AC-02: both actions fit at all 43 results on the new explorer route", asyn
   const result = page.locator(".success");
   const primary = result.locator(".primary");
   const done = result.getByRole("button", { name: "Done for now", exact: true });
-  const measurements = [];
+  const measurements: { label: string; heading: ViewportBounds; next: ViewportBounds; stopAction: ViewportBounds }[] = [];
   let sawRank = false;
   let sawTransition = false;
   for (const stop of journeyStops) {
@@ -132,7 +135,7 @@ test("AC-02: both actions fit at all 43 results on the new explorer route", asyn
         const next = await inViewport(primary, `${label}: continuation or replay`);
         const stopAction = await inViewport(done, `${label}: Done for now`);
         measurements.push({ label, heading, next, stopAction });
-        if (!sawRank && await result.getByText(/^New Lark Star rank:/).count()) {
+        if (!sawRank && await result.getByRole("listitem").filter({ hasText: /New Lark Star rank:/ }).count()) {
           sawRank = true;
           await page.screenshot({ path: testInfo.outputPath("rank-result.png") });
         }
