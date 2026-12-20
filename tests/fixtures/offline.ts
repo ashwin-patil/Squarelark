@@ -1,4 +1,5 @@
 import { expect, type BrowserContext, type Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 
 export async function observeOffline(context: BrowserContext) {
   await context.addInitScript(() => {
@@ -17,15 +18,28 @@ export async function observeOffline(context: BrowserContext) {
   });
 }
 
-export async function expectOfflineReady(page: Page) {
+export async function expectOfflineReady(
+  page: Page, { timeout = 30_000, generation }: { timeout?: number; generation?: number } = {},
+) {
   const status = page.getByTestId("offline-status");
-  await expect(status).toHaveText("Ready for offline play on this device.", { timeout: 30_000 });
+  await expect(status).toHaveText("Ready for offline play on this device.", { timeout });
   expect(await status.getAttribute("data-control-at-ready")).toBe("activated");
   // Snapshot control immediately; waiting for controllerchange here would mask an early Ready.
   expect(await page.evaluate(async () => {
     const controller = navigator.serviceWorker.controller;
     return controller?.state === "activated" && controller === (await navigator.serviceWorker.getRegistration())?.active;
   })).toBe(true);
+  const cache = await page.evaluate(() => new Promise(resolve => {
+    const channel = new MessageChannel();
+    channel.port1.onmessage = event => {
+      channel.port1.close();
+      resolve(event.data);
+    };
+    navigator.serviceWorker.controller!.postMessage("CACHE_STATUS", [channel.port2]);
+  }));
+  const build = (await readFile("out/sw.js", "utf8")).match(/const CACHE = "([^"]+)"/)?.[1];
+  expect(build).toBeTruthy();
+  expect(cache).toEqual({ ready: true, version: generation === undefined ? build : `${build}-generation-${generation}` });
 }
 
 export async function openForOfflinePlay(page: Page) {
