@@ -45,7 +45,7 @@ test("interaction and tactic worlds provide three original games per concept and
   ];
   for (const [index, section] of sections.entries()) {
     if (index === 0 || sections[index - 1].world !== section.world) {
-      await page.getByRole("button", { name: new RegExp(section.world) }).click();
+      await page.getByRole("group", { name: "Worlds" }).getByRole("button", { name: new RegExp(section.world) }).click();
     }
     const topic = page.locator(".piece-topic").filter({ has: heading(page, section.topic) });
     await expect(topic.locator(".mission-link")).toHaveCount(3);
