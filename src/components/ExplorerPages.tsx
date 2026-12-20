@@ -36,9 +36,9 @@ export function PageTitle({ eyebrow, title, children }: { eyebrow: string; title
     <h1 id="page-title" tabIndex={-1}>{title}</h1>{children && <div className="lede">{children}</div>}</div>;
 }
 
-export function Worlds({ profile, world, onWorld, onStart, onVision, onNotation, sessionId, onAdventure }: {
+export function Worlds({ profile, world, onWorld, onStart, onVision, onNotation, sessionId, onAdventure, trail }: {
   profile: Learner; world: string; onWorld: (world: string) => void; onStart: (m: Mission) => void;
-  onVision: () => void; onNotation: () => void; sessionId?: string; onAdventure: () => void;
+  onVision: () => void; onNotation: () => void; sessionId?: string; onAdventure: () => void; trail?: React.ReactNode;
 }) {
   const [stretch, setStretch] = useState(false);
   const [declined, setDeclined] = useState(false);
@@ -80,12 +80,14 @@ export function Worlds({ profile, world, onWorld, onStart, onVision, onNotation,
     </button>)}</div>;
   }
   return <><PageTitle eyebrow="The field atlas" title="Explore the worlds">Pick any trail. You don’t have to finish one world to visit another.</PageTitle>
+    {trail}
+    {trail && <h2 className="section-gap">Browse the activity catalog</h2>}
     <div className="world-grid" role="group" aria-label="Worlds">{worldDefinitions.map(definition => <button key={definition.id} type="button" className="world-card" aria-pressed={world === definition.name} onClick={() => onWorld(definition.name)}>
       <span className="world-emblem"><PieceArt piece={definition.art} /></span><span className="world-card-copy"><small>{definition.level}</small><strong>{definition.name}</strong></span>
       {world === definition.name && <Icon name="check" size={16} />}</button>)}</div>
     <section className="paper section-gap" aria-label={`Activities in ${world}`}><p className="eyebrow"><Icon name="flag" size={16} /> {selectedWorld.level}</p>
       <h2 ref={worldHeading} tabIndex={-1}>{selectedWorld.name}</h2>
-      {selectedWorld.id === "vision" && <>
+      {selectedWorld.id === "vision" && !trail && <>
         <div className="atlas-section"><h3>Vision practice</h3><p className="lede">Put those board clues together. Play a short round from either side.</p>
           <div className="actions-row"><button className="secondary" onClick={onVision}>Open Vision practice <Icon name="arrow" size={16} /></button></div>
         </div>

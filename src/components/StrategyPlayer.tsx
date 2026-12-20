@@ -9,14 +9,15 @@ import { Icon, Listen, titleCase } from "./FieldGuide";
 import type { AttemptEvent, PlayerCallbacks, RecordAcceptance } from "./MissionPlayer";
 import { lessonAwardLabels, MoveFeedback, moveResultDescription, RewardUpdates } from "./MoveFeedback";
 
-type Props = PlayerCallbacks & { mission: StrategyMission; trail: string; backLabel: string; nextLabel?: string };
+type Props = PlayerCallbacks & { mission: StrategyMission; trail: string; backLabel: string; nextLabel?: string; onDoneForNow?: () => void };
 type Result = ReturnType<typeof strategyResult>;
 type Submission = { event: AttemptEvent; result: Result };
 type Preview = "move" | "reply";
 const choices = [0, 1] as const;
 const describe = (move: Move) => `${notationPieceNames[move.piece]} from ${move.from} to ${move.to}`;
 
-export default function StrategyPlayer({ mission, trail, backLabel, nextLabel = "Continue", initialHelp = "independent", onBack, onNext, onRecord, onHelp, onPrizeViewed }: Props) {
+export default function StrategyPlayer({ mission, trail, backLabel, nextLabel = "Continue", initialHelp = "independent", onBack, onNext,
+  onRecord, onHelp, onPrizeViewed, onDoneForNow }: Props) {
   const lines = useMemo(() => strategyLines(mission), [mission]);
   const side = lines[0].move.color === "w" ? "white" : "black";
   const [choice, setChoice] = useState<StrategyChoice>();
@@ -115,6 +116,7 @@ export default function StrategyPlayer({ mission, trail, backLabel, nextLabel = 
           <p>{stageText}</p>
           <MoveFeedback result={{ art: "lantern", text: feedback.text }} awards={labels} />
           <LessonAction onClick={onNext}>{nextLabel}</LessonAction>
+          {onDoneForNow && <button type="button" className="text-action" onClick={onDoneForNow}>Done for now</button>}
           <RewardUpdates awards={awards} onPrizeViewed={onPrizeViewed} />
         </LessonSuccess> : <>
           <LessonPrompt title={preview === "reply" ? "After their reply" : `${titleCase(position.turn)} to move`}>{mission.instruction}</LessonPrompt>

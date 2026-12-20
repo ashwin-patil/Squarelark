@@ -78,8 +78,8 @@ export function NotationLobby({ profile, onStage, onStart }: {
   </>;
 }
 
-export default function NotationPlayer({ mission: m, backLabel, practiceLabel, initialHelp, onHelp, onRecord, onPrizeViewed, onNext, onBack, journey, onDoneForNow, onReplayJourney, onExplore }: PlayerCallbacks & {
-  mission: NotationMission; backLabel?: string; practiceLabel?: string; journey?: JourneyCelebration; onDoneForNow?: () => void; onReplayJourney?: () => void; onExplore?: () => void;
+export default function NotationPlayer({ mission: m, backLabel, nextLabel, practiceLabel, initialHelp, onHelp, onRecord, onPrizeViewed, onNext, onBack, journey, onDoneForNow, onReplayJourney, onExplore }: PlayerCallbacks & {
+  mission: NotationMission; backLabel?: string; nextLabel?: string; practiceLabel?: string; journey?: JourneyCelebration; onDoneForNow?: () => void; onReplayJourney?: () => void; onExplore?: () => void;
 }) {
   const [game, setGame] = useState(() => notationGame(m));
   const [selected, setSelected] = useState<string[]>([]);
@@ -367,7 +367,7 @@ export default function NotationPlayer({ mission: m, backLabel, practiceLabel, i
               <div className="actions-row"><LessonAction onClick={onNext}>{journey.lengthReached ? "Keep going" : `Next: ${journey.nextTitle}`} <Icon name="arrow" size={16} /></LessonAction>
                 <button className="text-action" onClick={onDoneForNow}>Done for now</button></div></>
             : <div className="actions-row">
-              <LessonAction onClick={onNext}>{practiceLabel ? "Continue" : index < examples.length - 1 ? "Next example" : "Finish section"}</LessonAction>
+              <LessonAction onClick={onNext}>{nextLabel ?? (practiceLabel ? "Continue" : index < examples.length - 1 ? "Next example" : "Finish section")}</LessonAction>
               <button className="text-action" onClick={onBack}>Done for now</button>
             </div>}
           <RewardUpdates awards={awards} onPrizeViewed={onPrizeViewed} journey={rewardContext} />

@@ -15,6 +15,21 @@ The numbered preview on the profile picker describes a new explorer's trail. Cho
 
 Adventure shows one **Play** or **Continue** action (**Continue anyway** at the outing limit), alongside the **Journey map**. A different recommendation is labeled **Side practice** under **Practice**; replaying from Explore worlds remains available. In a journey Vision round, markers 1–3 name the next marker; only marker 4 moves the route to the next stop. Standalone and parent-called Vision do not advance the journey.
 
+## World trails (SQ-39)
+
+Choose **Explore worlds** from the **Journey map** or **Practice**. Use **Choose a world** at the top to see an illustrated map, nearby numbered stops and a named next activity in any published world. Completed stops can be replayed, and upcoming stops are open. **All stops** and **Browse the activity catalog** keep other choices close. **Next world** changes the map, not the board; the final trail offers finish and revisit actions.
+
+After a trail board, choose the named next activity or **Done for now** to return to that world's trail. Vision is one trail stop: finish all four markers, or resume the same round later. Read the Move is optional, as are the advanced endgame and stretch puzzle stops. A paused Puzzle Masters line still uses its existing saved move. On very short landscape screens, scroll to the board and prompt instead of shrinking the board out of view.
+
+Trail progress comes from each explorer's earned activity evidence, including activity played outside the trail. It is available after reload and offline. The trails don't change the saved beginner or classic Journey, Daily or Practice checkpoints, or award rules. Use **Back to Journey map** to return to the saved Adventure stop.
+
+| [SQ-39](https://github.com/ashwin-patil/Squarelark/issues/100) | Evidence |
+|---|---|
+| AC-01 | [Projection and markup tests](../tests/app/world-trails.test.ts) and [browser flows](../tests/e2e/world-trails.spec.ts): published choices, artwork, named next, stop status and catalog access. |
+| AC-02 | [World trail browser flows](../tests/e2e/world-trails.spec.ts): continue, return, explicit crossing, offline reload, separate explorers, Vision and Read the Move access. Projection tests cover guided pairs, paused Masters and the final-world boundary. |
+| AC-03 | [World trail browser flows](../tests/e2e/world-trails.spec.ts) and [Journey regressions](../tests/e2e/journey.spec.ts): unchanged checkpoints and route progress, keyboard and touch, reduced motion and narrow viewports. |
+| AC-04 | **Needs human review.** Compare matched phone and tablet captures in the PR. Record whether an emerging reader changes worlds, finds the next board and returns to the saved Adventure stop without help. Record the observer role, tested revision and decision. |
+
 ## Reading the illustrated map (SQ-33)
 
 **Journey map** opens at the saved stop with the play action and **Done for now** above five nearby stops. Follow the numbered trail: round checkmarks and growing flowers mark finished stops, dashed squares mark upcoming stops, and the buddy and double ring mark your spot. Bridges connect different worlds. The small castle reflects earned Treasure towers and only flies the golden flag if you've earned the first knight trophy. It isn't an extra stop, prize, or gate.

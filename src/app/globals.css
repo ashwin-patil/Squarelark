@@ -705,6 +705,12 @@ aside[aria-label="Offline and installation"] { color: var(--muted); font-size: .
   .trace-activity .selection-bar { justify-content: flex-start; column-gap: .4rem; }
 }
 
+@media (orientation: landscape) and (max-width: 42rem) and (max-height: 32rem) {
+  .board-activity:not(.trace-activity) {
+    --board-size: min(100%, 22.5rem, max(15rem, calc(100svh - 20.5rem)));
+  }
+}
+
 @media (orientation: landscape) and (min-width: 42.01rem) and (max-height: 32rem) {
   .main:has(.trace-activity, .piece-activity) { padding-top: .35rem; }
   .piece-activity .play { padding-block: .8rem; }

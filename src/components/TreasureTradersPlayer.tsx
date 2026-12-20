@@ -49,7 +49,7 @@ function ExchangeBoard({ fen, highlights, orientation }: { fen: string; highligh
   </div>;
 }
 
-type Props = PlayerCallbacks & { example: TreasureExample; backLabel?: string; nextLabel?: string };
+type Props = PlayerCallbacks & { example: TreasureExample; backLabel?: string; nextLabel?: string; onDoneForNow?: () => void };
 type Prediction = { event: AttemptEvent; choice: string; saveAt: "reveal" | "finish"; missRecorded?: boolean };
 type Submission = { event: AttemptEvent; missChoice?: string };
 
@@ -61,7 +61,8 @@ export default function TreasureTradersPlayer(props: Props) {
   return <TreasureTurn key={props.example.id} {...props} />;
 }
 
-function TreasureTurn({ example, initialHelp = "independent", onHelp, onRecord, onPrizeViewed, onNext, onBack, backLabel = "Back to Treasure Traders", nextLabel = "Continue" }: Props) {
+function TreasureTurn({ example, initialHelp = "independent", onHelp, onRecord, onPrizeViewed, onNext, onBack,
+  backLabel = "Back to Treasure Traders", nextLabel = "Continue", onDoneForNow }: Props) {
   const choices = useMemo(() => "fen" in example ? treasureCaptureChoices(example).map(exchange => ({
     code: treasureMoveCode(exchange.capture), color: exchange.capture.color, preview: treasurePreview(exchange),
   })) : [], [example]);
@@ -243,6 +244,7 @@ function TreasureTurn({ example, initialHelp = "independent", onHelp, onRecord, 
       <h2 ref={heading} tabIndex={-1}>{resultTitle}</h2>
       {lessonAwardLabels(completed.awards).map(award => <p key={award.id}>{award.label}</p>)}
       <button className={styles.button} type="button" onClick={onNext}>{nextLabel}</button>
+      {onDoneForNow && <button type="button" className="text-action" onClick={onDoneForNow}>Done for now</button>}
       <RewardUpdates awards={completed.awards} onPrizeViewed={onPrizeViewed} />
     </div>}
   </section>;

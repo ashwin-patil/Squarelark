@@ -11,10 +11,11 @@ import { Icon, Listen, titleCase } from "./FieldGuide";
 import type { AttemptEvent, PlayerCallbacks, RecordAcceptance } from "./MissionPlayer";
 import { lessonAwardLabels, MoveFeedback, moveResultDescription, narrateMoveResult, RewardUpdates } from "./MoveFeedback";
 
-type Props = PlayerCallbacks & { mission: DefenseMission | MixedMission; trail: string; backLabel: string; nextLabel?: string };
+type Props = PlayerCallbacks & { mission: DefenseMission | MixedMission; trail: string; backLabel: string; nextLabel?: string; onDoneForNow?: () => void };
 type Submission = { event: AttemptEvent; result: ReturnType<typeof defenseResult | typeof mixedResult> };
 
-export default function PositionPlayer({ mission, trail, backLabel, nextLabel, initialHelp = "independent", onHelp, onRecord, onBack, onNext, onPrizeViewed }: Props) {
+export default function PositionPlayer({ mission, trail, backLabel, nextLabel, initialHelp = "independent", onHelp, onRecord,
+  onBack, onNext, onPrizeViewed, onDoneForNow }: Props) {
   const start = useMemo(() => legalPosition(mission.fen), [mission]);
   const side = start.turn() === "w" ? "white" : "black";
   const [king] = start.findPiece({ type: "k", color: start.turn() });
@@ -157,6 +158,7 @@ export default function PositionPlayer({ mission, trail, backLabel, nextLabel, i
         {done && <LessonSuccess title={mission.kind === "defense" ? "Defense explored!" : match ? "Pattern spotted!" : "Puzzle solved!"} headingRef={success} headingDescription={moveResultDescription(labels)}>
           <MoveFeedback result={{ art: "lantern", text: resultText }} awards={labels} />
           <LessonAction onClick={onNext}>{nextLabel ?? "Continue"}</LessonAction>
+          {onDoneForNow && <button type="button" className="text-action" onClick={onDoneForNow}>Done for now</button>}
           <RewardUpdates awards={awards} onPrizeViewed={onPrizeViewed} />
         </LessonSuccess>}
       </aside>

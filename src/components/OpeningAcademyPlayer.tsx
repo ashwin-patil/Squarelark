@@ -11,7 +11,10 @@ import { Icon, Listen, PieceArt, titleCase } from "./FieldGuide";
 import type { AttemptEvent, PlayerCallbacks } from "./MissionPlayer";
 import { lessonAwardLabels, MoveFeedback, RewardUpdates } from "./MoveFeedback";
 
-type Props = PlayerCallbacks & { card: OpeningCard; mission: Mission; trail: string; backLabel: string; replayAllowed?: boolean };
+type Props = PlayerCallbacks & {
+  card: OpeningCard; mission: Mission; trail: string; backLabel: string; replayAllowed?: boolean;
+  nextLabel?: string; onDoneForNow?: () => void;
+};
 type Round = { history: readonly MoveKey[]; step: number; phase: "intro" | "turn" | "reply" | "complete"; purpose: string };
 type Submission = {
   event: AttemptEvent; next?: Round; feedback?: string;
@@ -24,7 +27,7 @@ const begin = (card: OpeningCard): Round => ({
 const route = (move: MoveKey) => [move.slice(0, 2), move.slice(2)];
 
 export default function OpeningAcademyPlayer({ card, mission, trail, backLabel, initialHelp = "independent",
-  onHelp, onRecord, onNext, onBack, onPrizeViewed, replayAllowed = true }: Props) {
+  onHelp, onRecord, onNext, onBack, onPrizeViewed, replayAllowed = true, nextLabel = "Continue", onDoneForNow }: Props) {
   const [round, setRound] = useState(() => begin(card));
   const [selected, setSelected] = useState<string>();
   const [feedback, setFeedback] = useState("");
@@ -200,7 +203,8 @@ export default function OpeningAcademyPlayer({ card, mission, trail, backLabel, 
         </>}
         {done && <LessonSuccess title="Opening explored!" headingRef={success}>
           <MoveFeedback result={{ art: "lantern", text: [round.purpose, card.takeaway].filter(Boolean).join(" ") }} awards={labels} />
-          <LessonAction onClick={onNext}>Continue</LessonAction>
+          <LessonAction onClick={onNext}>{nextLabel}</LessonAction>
+          {onDoneForNow && <button type="button" className="text-action" onClick={onDoneForNow}>Done for now</button>}
           {replayAllowed && <button type="button" className="secondary" onClick={() => {
             setRound(begin(card)); setAwards(null); heading.current?.focus();
           }}>Replay board</button>}

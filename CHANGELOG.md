@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Open the same [world trails](docs/CONNECTED_JOURNEY.md#world-trails-sq-39) from Journey map or Explore worlds. Jump between all 15 published worlds, follow a named next board or return to the same trail, and keep your saved beginner Journey and full activity catalog.
 - Show earned Stars, rank progress and an optional daily sticker reveal beside the win. Celebrate comebacks, outings, new milestones, worlds and [Journey graduation](docs/CHILD_LESSON_UI.md#sq-32-win-rewards) without changing awards or asking players to stay.
 - Keep **Listen** playing when requested immediately after a promotion, hint or demonstration in [Read the Move](docs/CHILD_LESSON_UI.md#sq-37-listen-as-soon-as-the-cue-changes).
 - Separate [catalog validation and exhaustive route replay](docs/CONTENT_AND_RULES.md#authoring-and-provenance) into two engine tests with unchanged assertions and timeouts.
