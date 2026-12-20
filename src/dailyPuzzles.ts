@@ -2,13 +2,13 @@ import { z } from "zod";
 import { curriculum, isLabRevisit } from "./curriculumMap";
 import { missionById } from "./engine";
 import type { Assistance, Learner } from "./learning";
-import { recallWithEvidence } from "./recall";
+import { familiarDefender, movementPiece, recallWithEvidence } from "./recall";
 
 type Exercise = ReturnType<typeof curriculum.lookup>;
 const daySchema = z.iso.date();
 const puzzleStepSchema = z.strictObject({
   activityId: z.string().min(1), contentVersion: z.literal(1),
-  purpose: z.enum(["starter", "warm-up", "detective", "transfer"]),
+  purpose: z.enum(["starter", "warm-up", "detective", "transfer", "reinforcement", "try-again"]),
 });
 type Step = z.infer<typeof puzzleStepSchema>;
 type Purpose = Step["purpose"];
@@ -32,8 +32,8 @@ function dangerAttackers(mission: ReturnType<typeof missionById>) {
   return mission.kind === "danger" ? mission.pieces.filter(piece => piece.color === "black").map(piece => piece.type) : [];
 }
 
-function eligible(exercise: Exercise, includeSavedPieceChoices = false) {
-  if ((exercise.mode !== "world" && exercise.mode !== "lab") || exercise.variant.kind === "guided") return false;
+function eligible(exercise: Exercise, includeSavedPieceChoices = false, guided = false) {
+  if ((exercise.mode !== "world" && exercise.mode !== "lab") || (exercise.variant.kind === "guided") !== guided) return false;
   const mission = missionById(exercise.activityId);
   switch (mission.kind) {
     case "mixed": return mission.stage === "move";
@@ -47,26 +47,46 @@ function eligible(exercise: Exercise, includeSavedPieceChoices = false) {
 
 export const dailyPuzzleCatalog = curriculum.recommendedOrder.flatMap(conceptId =>
   curriculum.forConcept(conceptId)
-    .filter(exercise => eligible(exercise) || starterIds.some(id => id === exercise.activityId))
+    .filter(exercise => eligible(exercise) || eligible(exercise, false, true) || starterIds.some(id => id === exercise.activityId))
     .map(exercise => missionById(exercise.activityId)),
 );
 
-function select(profile: Learner, today: string, id: string): DailyPuzzleSet["steps"] {
+export function isShortPuzzle(activityId: string) {
+  const exercise = curriculum.lookup({ activityId, contentVersion: 1 });
+  const { kind } = missionById(activityId);
+  return exercise.difficulty !== "challenge" && kind !== "vision-lab" && kind !== "mixed";
+}
+
+export function adaptiveDailyBoards(profile: Learner, today: string, id: string) {
   // A timezone change can make a correctly recorded prior visit look future-dated.
   const history = profile.history.filter(event => event.localDate <= today);
   const { independentEvents, queue } = recallWithEvidence({ ...profile, history }, { today, sessionId: id });
   const seen = new Set([...Object.keys(profile.completed), ...profile.history.map(event => event.activityId)]);
   const recent = [...history].reverse();
-  const completed = recent.filter(event => event.outcome === "completed").map(curriculum.lookup).filter(exercise => eligible(exercise));
+  const byId = new Map(history.map(event => [event.id, event]));
+  const guided = queue.filter(item => item.selection === "guided" && byId.get(item.reason.eventId)!.localDate < today);
+  const reinforcement = guided.map(curriculum.lookup).find(exercise => eligible(exercise, false, true));
+  const reinforced = new Set(guided.map(item => item.conceptId));
+  const latestConcepts = new Set<string>();
+  for (const event of recent) {
+    if (event.diagnostic === "progress") continue;
+    const exercise = curriculum.lookup(event);
+    if (latestConcepts.has(exercise.conceptId)) continue;
+    latestConcepts.add(exercise.conceptId);
+    if (event.localDate === today && event.assistance === "demonstrated") reinforced.add(exercise.conceptId);
+  }
+  const completed = recent.filter(event => event.outcome === "completed").map(curriculum.lookup)
+    .filter(exercise => eligible(exercise) && !reinforced.has(exercise.conceptId));
   const transfer = recent.flatMap(event => {
     if (!independentEvents.has(event.id)) return [];
     const source = curriculum.lookup(event);
+    if (reinforced.has(source.conceptId)) return [];
     return curriculum.forConcept(source.conceptId).filter(exercise => eligible(exercise) &&
       exercise.variant.kind === "transfer" && exercise.variant.from.activityId === source.activityId &&
       exercise.variant.from.contentVersion === source.contentVersion && !seen.has(exercise.activityId) &&
       (profile.pendingHelp[exercise.activityId] ?? "independent") === "independent");
   })[0];
-  const used = new Set(transfer ? [transfer.activityId] : []);
+  const used = new Set([transfer, reinforcement].flatMap(item => item ? [item.activityId] : []));
   function choose(candidate: Exercise | undefined, purpose: Purpose): Step {
     const activityId = candidate?.activityId ?? starterIds.find(starter => !used.has(starter));
     if (!activityId) throw new Error("Missing Daily Puzzles starter activity.");
@@ -75,23 +95,46 @@ function select(profile: Learner, today: string, id: string): DailyPuzzleSet["st
   }
   const familiar = completed.toSorted((a, b) => difficulty[a.difficulty] - difficulty[b.difficulty])
     .filter(exercise => !used.has(exercise.activityId));
-  const preferred = familiar[0];
+  const familiarWarmUp = familiar.find(exercise => isShortPuzzle(exercise.activityId) &&
+    (profile.pendingHelp[exercise.activityId] ?? "independent") === "independent" &&
+    history.some(event => event.activityId === exercise.activityId && independentEvents.has(event.id)));
+  const preferred = reinforcement ?? familiar[0];
   const warmUpId = preferred?.activityId ?? starterIds.find(starter => !used.has(starter));
 
   const cutoff = new Date(`${today}T00:00:00Z`);
   cutoff.setUTCDate(cutoff.getUTCDate() - 7);
   const earliest = cutoff.toISOString().slice(0, 10);
   const dueByEvent = new Map(queue.map(item => [item.reason.eventId, item]));
-  const knownAttackers = new Set(recent.filter(event => independentEvents.has(event.id)).flatMap(event => {
+  const independent = recent.filter(event => independentEvents.has(event.id));
+  const knownMovement = new Set(independent.map(event => movementPiece(event.activityId)).filter(piece => piece !== undefined));
+  const knownAttackers = new Set(independent.flatMap(event => {
     const mission = missionById(event.activityId);
     // White pawn movement does not teach a black pawn's diagonal attacks.
-    if (mission.kind === "movement" && mission.piece !== "pawn") return [mission.piece];
-    if (mission.kind === "rook" || mission.kind === "bishop" || mission.kind === "knight") return [mission.kind];
+    const piece = movementPiece(event.activityId);
+    if (piece && piece !== "pawn") return [piece];
     return dangerAttackers(mission);
   }));
   const available = (exercise: Exercise) => eligible(exercise) && !used.has(exercise.activityId) &&
+    !reinforced.has(exercise.conceptId) &&
     (exercise.variant.kind !== "transfer" || seen.has(exercise.activityId)) &&
     (exercise.difficulty !== "challenge" || seen.has(exercise.activityId));
+  function findChangedBoard(excludedId: string | undefined) {
+    for (const offer of queue) {
+      const guide = byId.get(offer.reason.eventId)!;
+      if (offer.reason.kind !== "assisted" || guide.outcome !== "completed" || guide.localDate >= today ||
+          curriculum.lookup(guide).variant.kind !== "guided") continue;
+      const beforeGuide = history.slice(0, history.indexOf(guide)).findLast(event =>
+        event.assistance === "demonstrated" && event.diagnostic !== "progress" &&
+        curriculum.lookup(event).conceptId === offer.conceptId);
+      if (!beforeGuide || curriculum.lookup(beforeGuide).variant.kind === "guided") continue;
+      const exercises = curriculum.forConcept(offer.conceptId);
+      const changed = [curriculum.lookup(offer), ...exercises].find(exercise =>
+        exercise.activityId !== excludedId && available(exercise) && !seen.has(exercise.activityId) &&
+        (profile.pendingHelp[exercise.activityId] ?? "independent") === "independent" && exercise.variant.kind !== "transfer" &&
+        !exercise.format.startsWith("fluency-"));
+      if (changed) return changed;
+    }
+  }
   function findRevisit(excludedId: string | undefined) {
     for (const event of recent) {
       const source = curriculum.lookup(event);
@@ -106,15 +149,23 @@ function select(profile: Learner, today: string, id: string): DailyPuzzleSet["st
       const revisit = [curriculum.lookup(due), ...equivalents.filter(exercise => !seen.has(exercise.activityId)), source, ...familiarRepeats]
         .find(exercise => exercise.activityId !== excludedId && available(exercise) &&
           (source.mode !== "lab" || isLabRevisit(source, exercise)) &&
+          (event.outcome !== "practice" || familiarDefender(source.activityId, exercise.activityId, knownMovement)) &&
           dangerAttackers(missionById(exercise.activityId)).every(piece => familiarAttackers.includes(piece) || knownAttackers.has(piece)));
       if (revisit) return revisit;
     }
   }
-  const revisit = findRevisit(warmUpId);
-  const alternate = !revisit ? familiar.find(exercise => exercise.activityId !== warmUpId) : undefined;
+  const changed = findChangedBoard(warmUpId);
+  const revisit = !changed ? findRevisit(warmUpId) : undefined;
+  const alternate = !reinforcement && !revisit && !changed ? familiar.find(exercise => exercise.activityId !== warmUpId) : undefined;
   const alternateRevisit = alternate ? findRevisit(alternate.activityId) : undefined;
-  return [choose(alternateRevisit ? alternate : preferred, "warm-up"),
-    choose(revisit ?? alternateRevisit, "detective"), choose(transfer, "transfer")];
+  const steps: DailyPuzzleSet["steps"] = [choose(alternateRevisit ? alternate : preferred, reinforcement ? "reinforcement" : "warm-up"),
+    choose(changed ?? revisit ?? alternateRevisit, changed ? "try-again" : "detective"), choose(transfer, "transfer")];
+  const dueReview = queue.filter(item => item.reason.kind === "interval" &&
+    eligible(curriculum.lookup(byId.get(item.reason.eventId)!))).map(curriculum.lookup)
+    .find(item => eligible(item) && isShortPuzzle(item.activityId) && !reinforced.has(item.conceptId) &&
+      item.variant.kind !== "transfer" && missionById(item.activityId).kind !== "movement" &&
+      (profile.pendingHelp[item.activityId] ?? "independent") === "independent");
+  return { steps, familiarWarmUp: familiarWarmUp?.activityId, dueReview: dueReview?.activityId };
 }
 
 /** Project a set; the caller must persist a newly selected set before play. */
@@ -125,7 +176,7 @@ export function dailyPuzzleSetFor(
   const existing = savedPuzzleSetFor(saved, today);
   if (existing) return existing;
   const id = puzzleId(profile.id, today);
-  return { id, localDate: today, cursor: 0, steps: select(profile, today, sessionId), solvedEventIds: [] };
+  return { id, localDate: today, cursor: 0, steps: adaptiveDailyBoards(profile, today, sessionId).steps, solvedEventIds: [] };
 }
 
 export function savedPuzzleSetFor(saved: Learner["puzzles"], today: string) {
@@ -148,9 +199,11 @@ export function validateDailyPuzzles(profile: Learner, clearedBySolve: ReadonlyM
       new Set(set.steps.map(step => step.activityId)).size !== 3 ||
       set.steps.some((step, i) => {
         const exercise = curriculum.lookup(step);
-        return step.purpose === "starter" ? !starterIds.some(id => id === step.activityId) :
+        return step.purpose === "reinforcement" ? i !== 0 || !eligible(exercise, false, true) :
+          step.purpose === "starter" ? !starterIds.some(id => id === step.activityId) :
           !eligible(exercise, true) || (step.purpose === "warm-up" ? i !== 0 :
-            step.purpose === "detective" ? i !== 1 : i !== 2 || exercise.variant.kind !== "transfer");
+            step.purpose === "detective" ? i !== 1 : step.purpose === "try-again" ?
+              i !== 1 || exercise.variant.kind === "transfer" : i !== 2 || exercise.variant.kind !== "transfer");
       })) throw new Error("Invalid Daily Puzzles set.");
     if (set.openedAfter !== undefined) {
       if (set.openedAfter > profile.history.length || openings.has(set.openedAfter)) {

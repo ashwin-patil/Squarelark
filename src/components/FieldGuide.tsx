@@ -175,9 +175,9 @@ export function ProfilePicker({ state, onChoose, onCreate }: { state: State; onC
   </div>;
 }
 
-export function Today({ profile, onTrail, onJourney, onJourneyMap, onDoneForNow }: {
+export function Today({ profile, onTrail, onJourney, onJourneyMap, onDoneForNow, onDaily }: {
   profile: Profile; onTrail: (activity: Activity) => void; onJourney: () => void;
-  onJourneyMap: () => void; onDoneForNow: () => void;
+  onJourneyMap: () => void; onDoneForNow: () => void; onDaily: () => void;
 }) {
   const route = stopsFor(profile.journey);
   const journeyStop = route[profile.journey.cursor];
@@ -199,6 +199,10 @@ export function Today({ profile, onTrail, onJourney, onJourneyMap, onDoneForNow 
     <p className="active-explorer">Playing as <strong>{displayName(profile)}</strong></p>
     <p className="lede">{journeyComplete ? "Replay the route or choose a detour in Practice." :
       `${route === classicStops ? "Classic journey" : destinationFor(journeyStop).level} · ${journeyWorld(journeyStop, profile.journey)}`}</p>
+  </section>
+  <section className="paper section-gap" aria-label="Optional daily adventure">
+    <h2>A little of each</h2><p className="lede">Want a short outing instead? Take it one stop at a time.</p>
+    <button className="secondary" onClick={onDaily}>See daily adventure <Icon name="trail" size={16} /></button>
   </section>
   <details className="summary paper"><summary><Icon name="trail" size={17} /> The Knight Trail</summary>
     <KnightTrail profile={profile} onStart={onTrail} />

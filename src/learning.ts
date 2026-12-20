@@ -3,7 +3,7 @@ import { dailyCatalog, dailyKinds, isGuided, isParentVision, isVision, kinds, mi
 import { orientations, type Orientation } from "./game";
 import { notationStages, notationTopic, type NotationStage } from "./notation";
 import { classicPositionFor, classicStops, isVisionJourneyStop, stopsFor } from "./journey";
-import { dailyPuzzlesSchema, dailyPuzzleSetFor, puzzleProvenanceSchema, savedPuzzleSetFor, strongestHelp, validateDailyPuzzles, type DailyPuzzleSet, type PuzzleProvenance } from "./dailyPuzzles";
+import { adaptiveDailyBoards, dailyPuzzlesSchema, dailyPuzzleSetFor, isShortPuzzle, puzzleProvenanceSchema, savedPuzzleSetFor, strongestHelp, validateDailyPuzzles, type DailyPuzzleSet, type PuzzleProvenance } from "./dailyPuzzles";
 import { isCurrentPracticeTurn, practiceCheckpoint, type PracticeTurn } from "./practice";
 import { awardDetails, earnedStars, emptyStars, recallEvidenceFor, starEvidenceSchema, starsSchema, validateStars } from "./stars";
 import { celebrationsFor } from "./celebrations";
@@ -35,10 +35,14 @@ const eventSchema = previousV6EventSchema.extend({
   starEvidence: starEvidenceSchema.optional(), dailyAdventure: z.literal(true).optional(),
 });
 const badgeSchema = z.strictObject({ id: z.string(), evidence: z.array(z.string()).min(3), awardedAt: z.string().datetime() });
+const outingRole = z.enum(["warm-up", "guided", "revisit", "learn", "practice", "puzzle"]);
+export type OutingRole = z.infer<typeof outingRole>;
 const adventureSchema = z.strictObject({
   id: z.string().min(1), localDate: dateKey, missionIds: z.array(z.string()).min(4).max(5),
   cursor: z.number().int().min(0), introducedKind: z.enum(kinds as [Kind, ...Kind[]]).nullable(),
+  roles: z.array(outingRole).min(4).max(5).optional(),
 });
+export type AdventurePlan = Pick<z.infer<typeof adventureSchema>, "missionIds" | "roles" | "introducedKind">;
 const previousProfileSchema = z.strictObject({
   id: z.string().min(1), name: z.string().max(24), avatar: z.enum(["owl", "fox", "frog"]),
   completed: z.record(z.string(), assistance),
@@ -293,6 +297,7 @@ function validateParsedState(state: LearningState): LearningState {
     }
     if (p.adventure) {
       if (p.adventure.cursor > p.adventure.missionIds.length) throw new Error("Invalid adventure cursor.");
+      if (p.adventure.roles && p.adventure.roles.length !== p.adventure.missionIds.length) throw new Error("Invalid adventure stop labels.");
       for (const id of p.adventure.missionIds) missionById(id);
       for (const id of p.adventure.missionIds.slice(0, p.adventure.cursor)) {
         if (!p.history.some(e => !e.puzzle && e.sessionId === p.adventure!.id && e.activityId === id && e.outcome === "completed")) throw new Error("Adventure cursor has no completion evidence.");
@@ -426,28 +431,65 @@ function hash(text: string) {
   for (const c of text) n = (Math.imul(31, n) + c.charCodeAt(0)) >>> 0;
   return n;
 }
+export function adventurePlanFor(profile: Learner, today: string): AdventurePlan {
+  // Keep the existing discovery order and playable fallback pool.
+  const nextKind = dailyKinds.find(k => !profile.introduced.includes(k)) ?? null;
+  const available = dailyCatalog.filter(m => profile.introduced.includes(m.kind) || m.kind === nextKind);
+  const score = (id: string) => {
+    // Daily historically saw two rows per solve and no illegal moves. Leave unclassified rows untouched.
+    const events = profile.history.filter(e => e.activityId === id && e.localDate <= today && e.diagnostic !== "illegal-move");
+    const exposures = events.length + events.filter(e => e.diagnostic === "solved").length;
+    const recent = events.slice(events.findLastIndex(e => e.outcome === "completed") + 1).slice(-3);
+    const unfinished = recent.filter(e => e.outcome === "practice").length;
+    return exposures * 10 + unfinished * 100 + (hash(`${profile.id}:${today}:${id}`) % 10);
+  };
+  const ordered = available.toSorted((a, b) => score(a.id) - score(b.id) || a.id.localeCompare(b.id));
+  const discover = nextKind ? ordered.find(m => m.kind === nextKind) : undefined;
+  const chosen = discover ? [discover, ...ordered.filter(m => m.id !== discover.id)] : ordered;
+  if (!chosen.length) throw new Error("No activities are available.");
+  const size = profile.settings.sessionLength;
+  const { steps: [first, second, third], familiarWarmUp, dueReview } = adaptiveDailyBoards(profile, today, `outing:${today}:${profile.id}`);
+  const review = first.purpose === "reinforcement" ? first.activityId :
+    (second.purpose === "detective" || second.purpose === "try-again") && isShortPuzzle(second.activityId) ? second.activityId : dueReview;
+  // The outing uses the shared mission player, not a separate puzzle set or bonus.
+  const finish = third.purpose === "transfer" && isShortPuzzle(third.activityId) ? third.activityId : undefined;
+  const stops: { id: string; role: OutingRole }[] = [];
+  if (review && isShortPuzzle(review) || finish) {
+    const used = new Set<string>();
+    function add(id: string | undefined, role: OutingRole) {
+      if (!id || used.has(id)) return;
+      used.add(id);
+      stops.push({ id, role });
+    }
+    const isSpare = (m: Mission) => m.id !== review && m.id !== discover?.id && m.id !== finish && isShortPuzzle(m.id);
+    add(familiarWarmUp && familiarWarmUp !== review ? familiarWarmUp : chosen.find(isSpare)?.id, "warm-up");
+    add(review && isShortPuzzle(review) ? review : undefined, first.purpose === "reinforcement" ? "guided" : "revisit");
+    add(discover?.id, "learn");
+    for (const mission of chosen) {
+      if (stops.length >= size - 1) break;
+      if (isSpare(mission)) add(mission.id, stops.some(stop => stop.role === "learn") ? "practice" : "learn");
+    }
+    add(finish ?? chosen.find(m => !used.has(m.id) && isSpare(m))?.id, "puzzle");
+  }
+  if (stops.length !== size) {
+    return {
+      missionIds: Array.from({ length: size }, (_, i) => chosen[i % chosen.length].id),
+      roles: Array.from({ length: size }, (_, i) => i === size - 1 ? "puzzle" :
+        i === 0 ? discover ? "learn" : "warm-up" : "practice"),
+      introducedKind: nextKind,
+    };
+  }
+  return { missionIds: stops.map(stop => stop.id), roles: stops.map(stop => stop.role), introducedKind: nextKind };
+}
+
 export function ensureAdventure(state: LearningState, id: string, today = localDate()): LearningState {
   return updateProfile(state, id, profile => {
     const existing = profile.adventure;
     if (existing && (existing.cursor < existing.missionIds.length || existing.localDate === today)) return profile;
-    // Coordinates never gate visual movement; the first discovery is pieces, then board, then movement.
-    const nextKind = dailyKinds.find(k => !profile.introduced.includes(k)) ?? null;
-    const available = dailyCatalog.filter(m => profile.introduced.includes(m.kind) || m.kind === nextKind);
-    const score = (id: string) => {
-      // Daily historically saw two rows per solve and no illegal moves. Leave unclassified rows untouched.
-      const events = profile.history.filter(e => e.activityId === id && e.diagnostic !== "illegal-move");
-      const exposures = events.length + events.filter(e => e.diagnostic === "solved").length;
-      const recent = events.slice(events.findLastIndex(e => e.outcome === "completed") + 1).slice(-3);
-      const unfinished = recent.filter(e => e.outcome === "practice").length;
-      return exposures * 10 + unfinished * 100 + (hash(`${profile.id}:${today}:${id}`) % 10);
-    };
-    const ordered = available.toSorted((a, b) => score(a.id) - score(b.id) || a.id.localeCompare(b.id));
-    const discover = nextKind ? ordered.find(m => m.kind === nextKind) : null;
-    const chosen = discover ? [discover, ...ordered.filter(m => m.id !== discover.id)] : ordered;
-    if (!chosen.length) throw new Error("No activities are available.");
-    const missionIds = Array.from({ length: profile.settings.sessionLength }, (_, i) => chosen[i % chosen.length].id);
-    return { ...profile, introduced: nextKind ? [...profile.introduced, nextKind] : profile.introduced,
-      adventure: { id: crypto.randomUUID(), localDate: today, missionIds, cursor: 0, introducedKind: nextKind } };
+    const plan = adventurePlanFor(profile, today);
+    const kind = plan.introducedKind;
+    return { ...profile, introduced: kind ? [...profile.introduced, kind] : profile.introduced,
+      adventure: { ...plan, id: crypto.randomUUID(), localDate: today, cursor: 0 } };
   });
 }
 export function ensureDailyPuzzles(state: LearningState, id: string, today = localDate(), sessionId?: string): LearningState {

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Preview or skip a [short Daily Adventure](docs/DAILY_PUZZLES.md#adaptive-daily-adventure-sq-35), then return to saved stops at your own pace. New Daily recommendations offer guided review after Show me and keep a familiar defender after a miss unless independent practice supports a swap.
 - Show earned Stars, rank progress and an optional daily sticker reveal beside the win. Celebrate comebacks, outings, new milestones, worlds and [Journey graduation](docs/CHILD_LESSON_UI.md#sq-32-win-rewards) without changing awards or asking players to stay.
 - Keep **Listen** playing when requested immediately after a promotion, hint or demonstration in [Read the Move](docs/CHILD_LESSON_UI.md#sq-37-listen-as-soon-as-the-cue-changes).
 - Separate [catalog validation and exhaustive route replay](docs/CONTENT_AND_RULES.md#authoring-and-provenance) into two engine tests with unchanged assertions and timeouts.

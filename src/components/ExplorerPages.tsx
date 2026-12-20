@@ -6,7 +6,7 @@ import { strategyIdeas, strategyIdeaNames } from "../strategy";
 import { badgeCriteria, challengeTopics, isFluency, missionById, skillName, skills, towerTrails, visionRoundSize, worldDefinitions, type Kind, type Mission } from "../engine";
 import { foundationTopics, pieceTopics } from "../curriculum";
 import { boardSquares, isDark, squares, type Orientation } from "../game";
-import { localDate, milestoneRules, practice, starsFor, type Learner, type LearningEvent } from "../learning";
+import { localDate, milestoneRules, practice, starsFor, type AdventurePlan, type Learner, type LearningEvent, type OutingRole } from "../learning";
 import { celebrationsFor } from "../celebrations";
 import { castleProgress } from "../rewardProgress";
 import { rankProgressFor } from "../stars";
@@ -227,22 +227,32 @@ function FreeVisionBoard({ showCoordinates, onCoordinates, paused }: {
   </details>;
 }
 
-export function Daily({ profile, onStart, onWorlds }: { profile: Learner; onStart: () => void; onWorlds: () => void }) {
-  const a = profile.adventure;
-  const complete = !!a && a.cursor === a.missionIds.length;
-  return <><PageTitle eyebrow="A little of each" title="Daily adventure">A short outing for {profile.name}. Leave between stops and your place will be waiting.</PageTitle>
+const outingLabels: Record<OutingRole, string> = {
+  "warm-up": "Warm-up", guided: "Guided review", revisit: "Try again", learn: "Learn",
+  practice: "Board practice", puzzle: "Puzzle",
+};
+
+export function Daily({ profile, saved, plan, onStart, onWorlds, onBack }: {
+  profile: Learner; saved: Learner["adventure"]; plan?: AdventurePlan;
+  onStart: () => void; onWorlds: () => void; onBack: () => void;
+}) {
+  const a = saved ?? plan;
+  const cursor = saved?.cursor ?? 0;
+  const complete = !!a && cursor === a.missionIds.length;
+  return <><PageTitle eyebrow="A little of each" title="Daily adventure">An optional short outing for {profile.name}. Try one stop, or a few, at your own pace.</PageTitle>
     {!a ? <div className="paper"><h2>No outing started yet</h2><p className="lede">Resume play in grown-up settings to open this explorer’s adventure.</p></div> :
       <div className="spread"><section className="paper"><p className="eyebrow"><Icon name={complete ? "flag" : "trail"} size={16} /> {complete ? "At the trailhead" : "Your route"}</p>
-        <h2>{complete ? "Adventure complete!" : missionById(a.missionIds[a.cursor]).title}</h2>
-        <p className="lede">{complete ? "That’s the last stop. Your adventure is tucked into your journal. Rest here, or explore a favorite world for fun." : `Stop ${a.cursor + 1} of ${a.missionIds.length}. No timer and no need to finish all at once.`}</p>
-        <div className="milestones" aria-hidden="true">{a.missionIds.map((id, i) => <span key={`${id}-${i}`} className={a.cursor > i ? "filled" : ""} />)}</div>
-        <p className="progress-label">{a.cursor} of {a.missionIds.length} stops explored · Started {a.localDate}</p>
+        <h2>{complete ? "Adventure complete!" : missionById(a.missionIds[cursor]).title}</h2>
+        <p className="lede">{complete ? "That’s the last stop. Your adventure is tucked into your journal. Rest here, or explore a favorite world for fun." : `Stop ${cursor + 1} of ${a.missionIds.length}. No timer. Leave anytime and your next stop will be waiting.`}</p>
+        <div className="milestones" aria-hidden="true">{a.missionIds.map((id, i) => <span key={`${id}-${i}`} className={cursor > i ? "filled" : ""} />)}</div>
+        <p className="progress-label">{cursor} of {a.missionIds.length} stops explored{saved && ` · Started ${saved.localDate}`}</p>
         {complete ? <button className="primary" onClick={onWorlds}>Explore for fun <Icon name="arrow" size={16} /></button> :
-          <button className="primary" disabled={profile.settings.paused} onClick={onStart}>{a.cursor ? "Resume daily adventure" : "Start daily adventure"} <Icon name="arrow" size={16} /></button>}
+          <button className="primary" disabled={profile.settings.paused} onClick={onStart}>{cursor ? "Resume daily adventure" : "Start daily adventure"} <Icon name="arrow" size={16} /></button>}
       </section><aside className="field-note"><p className="eyebrow"><Icon name="book" size={16} /> Outing map</p><h2>Your stops</h2>
-        <ol className="trail-overview">{a.missionIds.map((id, i) => <li key={`${id}-${i}`}><span>{i < a.cursor ? <Icon name="check" size={16} /> : i + 1}</span><div><strong>{missionById(id).title}</strong>
-          <small>{i < a.cursor ? "Explored" : i === a.cursor ? "Up next" : "Ahead"}</small></div></li>)}</ol>
-      </aside></div>}</>;
+        <ol className="trail-overview">{a.missionIds.map((id, i) => <li key={`${id}-${i}`} aria-current={i === cursor ? "step" : undefined}><span>{i < cursor ? <Icon name="check" size={16} /> : i + 1}</span><div><strong>{missionById(id).title}</strong>
+          <small>{a.roles && `${outingLabels[a.roles[i]]} · `}{i < cursor ? "Explored" : i === cursor ? "Up next" : "Ahead"}</small></div></li>)}</ol>
+      </aside></div>}
+    <button className="back-action section-gap" onClick={onBack}>{complete ? "Back to Adventure" : "Not now"}</button></>;
 }
 
 function useLocalDay() {
@@ -267,7 +277,8 @@ export function Puzzles({ set, paused, onStart, onToday, onBack }: {
 }) {
   const today = useLocalDay();
   const complete = set?.cursor === 3;
-  const labels = { starter: "Board practice", "warm-up": "Warm-up", detective: "Detective revisit", transfer: "Try it on a new board" };
+  const labels = { starter: "Board practice", "warm-up": "Warm-up", detective: "Detective revisit",
+    transfer: "Try it on a new board", reinforcement: "Guided warm-up", "try-again": "Try a different board" };
   return <><PageTitle eyebrow="Three little challenges" title="Daily Puzzles">
     A quick board break, separate from Daily adventure. Leave anytime and pick up where you stopped.
   </PageTitle>{set ? <div className="spread">
