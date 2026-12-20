@@ -3,7 +3,8 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { isFluency, movementPaths, solution, targetSquares, visionTargets, type Mission } from "../../src/engine";
 import { isVisionJourneyStop, journeyStops } from "../../src/journey";
 import { beginPractice, createProfile, emptyState } from "../../src/learning";
-import { seedProgress } from "../fixtures/progress";
+import { awardDetails } from "../../src/stars";
+import { readProgress, seedProgress } from "../fixtures/progress";
 
 const viewports = [
   { width: 320, height: 568 }, { width: 360, height: 800 }, { width: 390, height: 844 },
@@ -153,7 +154,8 @@ test("AC-02: both actions fit at all 43 results on the new explorer route", asyn
   const result = page.locator(".success");
   const primary = result.locator(".primary");
   const done = result.getByRole("button", { name: "Done for now", exact: true });
-  const measurements: { label: string; heading: ViewportBounds; next: ViewportBounds; stopAction: ViewportBounds }[] = [];
+  const measurements: { label: string; heading: ViewportBounds; next: ViewportBounds; stopAction: ViewportBounds; stars: number }[] = [];
+  let awardCount = (await page.evaluate(readProgress)).profiles[0].stars.awards.length;
   let sawRank = false;
   let sawTransition = false;
   for (const stop of journeyStops) {
@@ -172,7 +174,17 @@ test("AC-02: both actions fit at all 43 results on the new explorer route", asyn
         const heading = await inViewport(result.getByRole("heading"), `${label}: success`);
         const next = await inViewport(primary, `${label}: continuation or replay`);
         const stopAction = await inViewport(done, `${label}: Done for now`);
-        measurements.push({ label, heading, next, stopAction });
+        const profile = (await page.evaluate(readProgress)).profiles[0];
+        const stars = awardDetails(profile, awardCount).reduce((total, award) => total + award.points, 0);
+        awardCount = profile.stars.awards.length;
+        const starFeedback = result.getByRole("listitem").filter({ hasText: /^\+\d+ Lark Stars$/ });
+        if (stars > 0) {
+          await expect(starFeedback, `${label}: saved Stars feedback`).toHaveText(`+${stars} Lark Stars`);
+          await expect(starFeedback).toBeVisible();
+        } else {
+          await expect(starFeedback, `${label}: no new Stars`).toHaveCount(0);
+        }
+        measurements.push({ label, heading, next, stopAction, stars });
         if (!sawRank && await result.getByRole("listitem").filter({ hasText: /New Lark Star rank:/ }).count()) {
           sawRank = true;
           await page.screenshot({ path: testInfo.outputPath("rank-result.png") });
@@ -200,6 +212,7 @@ test("AC-02: both actions fit at all 43 results on the new explorer route", asyn
   await writeFile(path, JSON.stringify(measurements, null, 2));
   await testInfo.attach("43 result rectangles", { path, contentType: "application/json" });
   expect(measurements).toHaveLength(43);
+  expect(measurements.some(row => row.stars > 0)).toBe(true);
   expect(sawRank).toBe(true);
   expect(sawTransition).toBe(true);
   await expect(result).toHaveCount(0);
