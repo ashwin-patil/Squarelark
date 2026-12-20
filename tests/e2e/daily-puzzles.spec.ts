@@ -151,7 +151,7 @@ test("SQ-13 AC-02: the first knight puzzle trophy follows a saved solve and neve
 
 test("SQ-13 AC-02 / SQ-34 AC-02: keyboard focus follows rollover without replacing an unfinished set", async ({ page }) => {
   const button = (name: string) => page.getByRole("button", { name, exact: true });
-  const time = new Date(2028, 1, 28, 12);
+  const time = new Date("2028-02-28T12:00:00Z");
   await page.clock.install({ time });
   await page.goto("/");
   await page.getByRole("textbox").fill("Robin");
