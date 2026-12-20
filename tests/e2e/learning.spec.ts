@@ -94,7 +94,7 @@ test.describe("SQ-35 adaptive outing", () => {
     await expect(page.getByRole("status").filter({ hasText: "A new day started" })).toBeVisible();
     expect(await page.evaluate(readProgress)).toEqual(before);
     await button(page, "Start daily adventure").click();
-    await expect(page.getByRole("heading", { name: /^Meet the / })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: /^Meet the / })).toBeVisible();
     expect((await page.evaluate(readProgress)).profiles[0].adventure?.localDate).toBe("2028-02-29");
   });
 
