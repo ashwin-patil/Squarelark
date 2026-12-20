@@ -156,14 +156,19 @@ test("AC-02: both actions fit at all 43 results on the new explorer route", asyn
   const done = result.getByRole("button", { name: "Done for now", exact: true });
   const starFeedback = page.getByRole("list", { name: "New explorer rewards" })
     .getByRole("listitem").filter({ hasText: /\+\d+ Lark Stars/ });
-  const measurements: { label: string; heading: ViewportBounds; next: ViewportBounds; stopAction: ViewportBounds; stars: number }[] = [];
-  let awardCount = (await page.evaluate(readProgress)).profiles[0].stars.awards.length;
+  const measurements: {
+    label: string; heading: ViewportBounds; next: ViewportBounds; stopAction: ViewportBounds;
+    stars: number; starBounds: ViewportBounds; completionCredit: { subject: string; points: number }[];
+  }[] = [];
+  expect((await page.evaluate(readProgress)).profiles[0].stars.awards).toHaveLength(0);
+  let awardCount = 0;
   let sawRank = false;
   let sawTransition = false;
   for (const stop of journeyStops) {
     const markers = isVisionJourneyStop(stop) ? visionTargets.slice(0, 4) : [];
     for (let marker = 0; marker < Math.max(1, markers.length); marker++) {
       const label = `${stop.id}${markers.length ? ` ${markers[marker]}` : ""}`;
+      const boardId = markers.length ? `vision-${markers[marker]}` : stop.id;
       await test.step(label, async () => {
         if (isVisionJourneyStop(stop)) {
           await expect(page.getByRole("heading", { name: `Find ${markers[marker]}`, exact: true })).toBeVisible();
@@ -177,15 +182,16 @@ test("AC-02: both actions fit at all 43 results on the new explorer route", asyn
         const next = await inViewport(primary, `${label}: continuation or replay`);
         const stopAction = await inViewport(done, `${label}: Done for now`);
         const profile = (await page.evaluate(readProgress)).profiles[0];
-        const stars = awardDetails(profile, awardCount).reduce((total, award) => total + award.points, 0);
+        const awards = awardDetails(profile, awardCount);
+        // Each result on this fresh route is a distinct first solve, including each Vision marker.
+        const completionCredit = awards.filter(award => award.reason === "completion")
+          .map(({ subject, points }) => ({ subject, points }));
+        expect(completionCredit, `${label}: first-completion credit`).toEqual([{ subject: `${boardId}@1`, points: 5 }]);
+        const stars = awards.reduce((total, award) => total + award.points, 0);
         awardCount = profile.stars.awards.length;
-        if (stars > 0) {
-          await expect(starFeedback, `${label}: saved Stars feedback`).toHaveText(`+${stars} Lark Stars`);
-          await expect(starFeedback).toBeVisible();
-        } else {
-          await expect(starFeedback, `${label}: no new Stars`).toHaveCount(0);
-        }
-        measurements.push({ label, heading, next, stopAction, stars });
+        await expect(starFeedback, `${label}: saved Stars feedback`).toHaveText(`+${stars} Lark Stars`);
+        const starBounds = await inViewport(starFeedback, `${label}: earned Stars`);
+        measurements.push({ label, heading, next, stopAction, stars, starBounds, completionCredit });
         if (!sawRank && await result.getByRole("listitem").filter({ hasText: /New Lark Star rank:/ }).count()) {
           sawRank = true;
           await page.screenshot({ path: testInfo.outputPath("rank-result.png") });
@@ -213,7 +219,6 @@ test("AC-02: both actions fit at all 43 results on the new explorer route", asyn
   await writeFile(path, JSON.stringify(measurements, null, 2));
   await testInfo.attach("43 result rectangles", { path, contentType: "application/json" });
   expect(measurements).toHaveLength(43);
-  expect(measurements.some(row => row.stars > 0)).toBe(true);
   expect(sawRank).toBe(true);
   expect(sawTransition).toBe(true);
   await expect(result).toHaveCount(0);
