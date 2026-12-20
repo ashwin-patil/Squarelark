@@ -135,4 +135,20 @@ describe("world trail projection (SQ-39)", () => {
     expect(html).toContain(`Revisit ${trail.stops[0].title}`);
     expect(html).not.toContain("Next world:");
   });
+
+  it("keeps finish and replay available while a completed trail has a resumable stretch", () => {
+    const state = play(explorer(), "masters-21", { outcome: "progress", mastersMove: "a1a8" });
+    const profile = state.profiles[0];
+    const { stops } = worldTrailFor("puzzles", profile);
+    for (const stop of stops.filter(stop => !stop.optional)) profile.completed[stop.id] = "independent";
+    const noop = () => {};
+    const html = renderToStaticMarkup(createElement(WorldTrail, {
+      worldId: "puzzles", profile, onWorld: noop, onStart: noop,
+      onBeginnerJourney: noop, onVision: noop, onNotation: noop,
+    }));
+    expect(html).toContain("Trail complete.");
+    expect(html).toContain("Resume: Twin beacons");
+    expect(html).toContain(`Revisit ${stops[0].title}`);
+    expect(html).toContain("Finish and return to Journey map");
+  });
 });

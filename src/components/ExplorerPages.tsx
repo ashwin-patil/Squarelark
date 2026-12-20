@@ -36,6 +36,11 @@ export function PageTitle({ eyebrow, title, children }: { eyebrow: string; title
     <h1 id="page-title" tabIndex={-1}>{title}</h1>{children && <div className="lede">{children}</div>}</div>;
 }
 
+function focusVisionActivities(heading: HTMLHeadingElement | null) {
+  heading?.focus({ preventScroll: true });
+  heading?.scrollIntoView({ block: "start" });
+}
+
 export function Worlds({ profile, world, onWorld, onStart, onVision, onNotation, sessionId, onAdventure, trail }: {
   profile: Learner; world: string; onWorld: (world: string) => void; onStart: (m: Mission) => void;
   onVision: () => void; onNotation: () => void; sessionId?: string; onAdventure: () => void; trail?: React.ReactNode;
@@ -45,8 +50,12 @@ export function Worlds({ profile, world, onWorld, onStart, onVision, onNotation,
   const warmUps = useRef<HTMLButtonElement>(null);
   const worldHeading = useRef<HTMLHeadingElement>(null);
   const focusGuided = useRef(false);
+  const focusVision = useRef(false);
   useEffect(() => {
-    if (focusGuided.current) {
+    if (focusVision.current) {
+      focusVision.current = false;
+      focusVisionActivities(worldHeading.current);
+    } else if (focusGuided.current) {
       worldHeading.current?.focus();
       focusGuided.current = false;
     }
@@ -83,14 +92,23 @@ export function Worlds({ profile, world, onWorld, onStart, onVision, onNotation,
     <div className={trail ? "world-trail-layout" : undefined}>
       {trail}
       <div>{trail && <h2>Browse the activity catalog</h2>}
-        <div className="world-grid" role="group" aria-label="Worlds">{worldDefinitions.map(definition => <button key={definition.id} type="button" className="world-card" aria-pressed={world === definition.name} onClick={() => onWorld(definition.name)}>
+        <div className="world-grid" role="group" aria-label="Worlds">{worldDefinitions.map(definition => <button key={definition.id} type="button" className="world-card" aria-pressed={world === definition.name} onClick={() => {
+          if (trail && definition.id === "vision") {
+            if (world === definition.name) {
+              focusVisionActivities(worldHeading.current);
+              return;
+            }
+            focusVision.current = true;
+          }
+          onWorld(definition.name);
+        }}>
           <span className="world-emblem"><PieceArt piece={definition.art} /></span><span className="world-card-copy"><small>{definition.level}</small><strong>{definition.name}</strong></span>
           {world === definition.name && <Icon name="check" size={16} />}</button>)}</div>
       </div>
     </div>
     <section className="paper section-gap" aria-label={`Activities in ${world}`}><p className="eyebrow"><Icon name="flag" size={16} /> {selectedWorld.level}</p>
       <h2 ref={worldHeading} tabIndex={-1}>{selectedWorld.name}</h2>
-      {selectedWorld.id === "vision" && !trail && <>
+      {selectedWorld.id === "vision" && <>
         <div className="atlas-section"><h3>Vision practice</h3><p className="lede">Put those board clues together. Play a short round from either side.</p>
           <div className="actions-row"><button className="secondary" onClick={onVision}>Open Vision practice <Icon name="arrow" size={16} /></button></div>
         </div>

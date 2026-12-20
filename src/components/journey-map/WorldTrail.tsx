@@ -32,6 +32,7 @@ export function WorldTrail({ profile, worldId, onWorld, onStart, onBeginnerJourn
   }, [worldId]);
 
   const { world, next, nearby, stops, completed, total, nextWorld } = worldTrailFor(worldId, profile);
+  const trailComplete = completed === total;
   const first = stops[0];
   const paused = profile.settings.paused;
   const firstUnfinished = nearby.findIndex(stop => stop.status !== "completed");
@@ -63,7 +64,7 @@ export function WorldTrail({ profile, worldId, onWorld, onStart, onBeginnerJourn
     <header>
       <p className="eyebrow">{world.level} · World trail</p>
       <h2 id={`${id}-title`} tabIndex={-1} ref={heading}>{world.name}</h2>
-      <p role="status">{completed === total ? "Trail complete. " : ""}{completed} of {total} trail stops completed.</p>
+      <p role="status">{trailComplete ? "Trail complete. " : ""}{completed} of {total} trail stops completed.</p>
       {next && <button type="button" className="primary" disabled={paused} onClick={() => onStart(next)}>
         {next.resume ? "Resume:" : "Next:"} {next.title} <Icon name="arrow" size={16} />
       </button>}
@@ -82,11 +83,11 @@ export function WorldTrail({ profile, worldId, onWorld, onStart, onBeginnerJourn
         focusTrail.current = true;
         onWorld(nextWorld.id);
       }}>Next world: {nextWorld.name} <Icon name="arrow" size={16} /></button>}
-      {!next && <button type="button" className="secondary" disabled={paused} onClick={() => onStart(first)}>
+      {trailComplete && <button type="button" className="secondary" disabled={paused} onClick={() => onStart(first)}>
         Revisit {first.title}
       </button>}
       <button type="button" className="text-action" onClick={onBeginnerJourney}>
-        {!next && !nextWorld ? "Finish and return to Journey map" : "Back to Journey map"}
+        {trailComplete && !nextWorld ? "Finish and return to Journey map" : "Back to Journey map"}
       </button>
     </div>
     {world.id === "vision" && <div className="actions-row">

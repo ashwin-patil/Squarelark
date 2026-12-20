@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { notationCatalog } from "../../src/engine";
 import { beginPractice, ensureAdventure, ensureDailyPuzzles, migrate } from "../../src/learning";
 import { notationMove, notationQuestion } from "../../src/notation";
+import { worldTrailFor } from "../../src/worldTrails";
 import { openPractice } from "../fixtures/navigation";
 import { classicStart, readProgress, seedProgress } from "../fixtures/progress";
 
@@ -112,6 +113,57 @@ test("Vision markers and notation keep their own prompts before returning to a w
   const profile = (await page.evaluate(readProgress)).profiles[0];
   expect(profile.journey.cursor).toBe(0);
   expect(profile.history.filter(e => e.vision?.roundId).map(e => e.activityId)).toEqual(["vision-a4", "vision-b4", "vision-h8", "vision-f2"]);
+});
+
+test("selecting Vision in the activity catalog brings its launchers into view, even on repeat", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await createExplorer(page, "Fern");
+  await openPractice(page, "Explore worlds", "tap");
+  const card = page.getByRole("group", { name: "Worlds", exact: true }).getByRole("button", { name: /Vision Valley/ });
+  const catalog = trail(page, "Activities in Vision Valley");
+  const heading = catalog.getByRole("heading", { name: "Vision Valley" });
+  const practice = catalog.getByRole("button", { name: "Open Vision practice" });
+  const notation = catalog.getByRole("button", { name: "Open Read the Move" });
+  await card.scrollIntoViewIfNeeded();
+  await card.tap();
+  await expect(heading).toBeFocused();
+  await expect(practice).toBeInViewport();
+  await expect(notation).toBeInViewport();
+
+  await card.scrollIntoViewIfNeeded();
+  await card.press("Enter");
+  await expect(heading).toBeFocused();
+  await expect(practice).toBeInViewport();
+  await expect(notation).toBeInViewport();
+  await practice.tap();
+  await expect(page.getByRole("heading", { name: "Vision practice", exact: true })).toBeVisible();
+});
+
+test("a completed Masters trail can finish or revisit while an optional line remains resumable", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByTestId("create-profile")).toBeVisible();
+  const state = migrate(classicStart);
+  const profile = state.profiles[0];
+  const { stops } = worldTrailFor("puzzles", profile);
+  for (const stop of stops.filter(stop => !stop.optional)) profile.completed[stop.id] = "independent";
+  await page.evaluate(seedProgress, state);
+  await page.reload();
+  await openPractice(page, "Explore worlds", "tap");
+  await chooser(page).selectOption("puzzles");
+  const masters = trail(page, "Puzzle Masters");
+  await masters.getByRole("list", { name: "Nearby world trail stops" })
+    .getByRole("button", { name: /\d+\. Twin beacons Upcoming · Optional/ }).tap();
+  await page.getByTestId("square-a1").tap();
+  await page.getByTestId("square-a8").tap();
+  await button(page, "Pause puzzle").tap();
+
+  await expect(masters.getByRole("status")).toHaveText(/^Trail complete\./);
+  await expect(masters.getByRole("button", { name: "Resume: Twin beacons" })).toBeVisible();
+  await expect(masters.getByRole("button", { name: `Revisit ${stops[0].title}` })).toBeVisible();
+  await masters.getByRole("button", { name: "Finish and return to Journey map" }).tap();
+  await expect(page.getByRole("button", { name: /Current stop, recommended next/ })).toHaveAccessibleName(/Follow the lanterns/);
 });
 
 test("an optional Masters line pauses on its required reply and resumes on the same trail", async ({ page }) => {
