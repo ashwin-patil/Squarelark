@@ -119,7 +119,7 @@ test("AC-01: initial Listen explains a file is a column", async ({ page }) => {
 test("AC-01: the king safety lesson explains why the king cannot land on an attacked square", async ({ page }, info) => {
   await create(page);
   await openPractice(page, "Explore worlds");
-  await page.getByRole("button", { name: /King Rescue/ }).click();
+  await page.getByRole("group", { name: "Worlds" }).getByRole("button", { name: /King Rescue/ }).click();
   await page.locator(".mission-link").filter({ hasText: "Give the king room" }).click();
   await square(page, "e1").tap();
   await square(page, "f1").tap();

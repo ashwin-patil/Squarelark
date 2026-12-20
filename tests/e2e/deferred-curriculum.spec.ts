@@ -51,7 +51,7 @@ test("interaction and tactic worlds provide three original games per concept and
     await expect(topic.locator(".mission-link")).toHaveCount(3);
     await complete(page, section.title, section.from, section.to, "retryTo" in section ? section.retryTo : undefined);
   }
-  await page.getByRole("button", { name: /King Rescue/ }).click();
+  await page.getByRole("group", { name: "Worlds" }).getByRole("button", { name: /King Rescue/ }).click();
   const safety = page.locator(".piece-topic").filter({ has: heading(page, "Keep your king safe") });
   await expect(safety.locator(".mission-link")).toHaveCount(3);
   await safety.locator(".mission-link").filter({ hasText: "Give the king room" }).click();
