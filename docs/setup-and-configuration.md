@@ -29,7 +29,7 @@ The [Copilot app configuration](../.github/github-app.yml) adds instructions onl
 
 ## Verification feedback and browser parallelism
 
-`python scripts/verify.py` remains the full local check: governance contracts/tests, ESLint, TypeScript, Vitest, static build, and the complete Chromium/WebKit browser suite. Child output now streams directly to the terminal, command boundaries include elapsed seconds, and a failed command, timeout or launch error stops later commands. Fix the prerequisite failure and rerun; an interrupted run is not evidence that the unexecuted checks passed.
+`python scripts/verify.py` remains the full local check: governance contracts/tests, ESLint, TypeScript, Vitest, static build, and the complete Chromium/WebKit browser suite. The default runs the four browser shards sequentially against one build, with two Playwright workers and the existing 900-second command limit per shard. Shards write to separate `test-results/local-shard-N/` directories so later shards do not erase earlier evidence. Child output streams directly to the terminal with per-command wall times. A failed command, timeout or launch error stops later commands and returns nonzero. Use the current run's output to distinguish a browser assertion failure from a timed-out or unrun shard; leftover result directories do not establish that a shard ran.
 
 CI preserves full coverage on every eligible PR and default-branch push, including documentation-only changes. There are no changed-path test exclusions:
 
@@ -39,9 +39,11 @@ CI preserves full coverage on every eligible PR and default-branch push, includi
 
 Node setup caches npm downloads by the lockfile; every job still uses `npm ci`. Browser evidence artifacts are named `squarelark-browser-evidence-1` through `-4`. The one-day `squarelark-static-build` artifact is shared only within the workflow run. No privileged workflow or PR Policy trust boundary changes.
 
-For local staged diagnosis, run `python scripts/verify.py --stage checks` before the browser command. A browser-only run needs the matching `out/` build; it does not rebuild or prove lint/unit/build success. Stage selection partitions the configured commands and fails closed unless there is exactly one final `["node", "node_modules/@playwright/test/cli.js", "test"]` command. Update the partition and its regressions when changing that boundary. `--shard` accepts only `index/total` with `1 <= index <= total` and requires `--stage browser`; it never reduces the default full local run.
+For local staged diagnosis, run `python scripts/verify.py --stage checks` before `python scripts/verify.py --stage browser --shard N/4`. A browser-only run needs the matching `out/` build; it does not rebuild or prove lint/unit/build success. Without `--shard`, browser-only diagnosis still runs one unpartitioned Playwright command. In a checkout with `playwright.config.ts`, the full verifier requires configured checks and exactly one final `["node", "node_modules/@playwright/test/cli.js", "test"]` command. Update the partition and its regressions when changing that boundary. `--shard` accepts only `index/total` with `1 <= index <= total` and requires `--stage browser`; it never reduces the default full local run.
 
 When another worktree owns the default browser-server port 3140, set `SQUARELARK_TEST_PORT` to a free port (1-65535) for the verifier process instead of stopping or reusing its server. The default CI port is unchanged.
+
+Vitest uses at most four file workers to reduce catalog-validation contention on high-core machines. For catalog timeout diagnosis, compare the individual test's duration in `npm test` with `npm test -- tests/app/engine.test.ts -t "validates the world catalog and preserves the original Daily activity pool"`, not just the commands' total wall times. The focused run diagnoses contention; it does not replace the full unit suite or `npm run validate:content`.
 
 ### CI optimization acceptance evidence
 

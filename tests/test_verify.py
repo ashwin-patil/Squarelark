@@ -20,6 +20,7 @@ from scripts.verify import (
     VerificationError,
     _unique_object,
     load_json,
+    main,
     run_project_commands,
     select_stage,
     validate_config,
@@ -302,7 +303,6 @@ class VerificationStageTests(unittest.TestCase):
     def test_stages_partition_every_configured_command_without_mutation(self) -> None:
         config = load_json(CONFIG_PATH)
         original = copy.deepcopy(config)
-        self.assertIs(select_stage(config, "all", None), config)
         checks = select_stage(config, "checks", None)["project_commands"]
         browser = select_stage(config, "browser", None)["project_commands"]
         self.assertEqual(checks + browser, config["project_commands"])
@@ -310,6 +310,10 @@ class VerificationStageTests(unittest.TestCase):
         self.assertEqual(len(browser), 1)
         sharded = select_stage(config, "browser", "2/4")["project_commands"]
         self.assertEqual(sharded, [browser[0] + ["--shard=2/4"]])
+        self.assertEqual(select_stage(config, "all", None)["project_commands"], checks + [
+            browser[0] + [f"--shard={index}/4", f"--output=test-results/local-shard-{index}"]
+            for index in range(1, 5)
+        ])
         self.assertEqual(config, original)
 
     def test_invalid_shards_and_changed_stage_boundaries_fail_closed(self) -> None:
@@ -326,9 +330,50 @@ class VerificationStageTests(unittest.TestCase):
             config["project_commands"][::-1],
             config["project_commands"] + config["project_commands"][-1:],
         ):
-            for stage in ("checks", "browser"):
+            for stage in ("all", "checks", "browser"):
                 with self.subTest(commands=commands, stage=stage), self.assertRaises(VerificationError):
                     select_stage({**config, "project_commands": commands}, stage, None)
+        with self.assertRaisesRegex(VerificationError, "requires configured checks"):
+            select_stage({**config, "project_commands": config["project_commands"][-1:]}, "all", None)
+
+    def test_default_preserves_unstaged_projects_without_playwright(self) -> None:
+        with tempfile.TemporaryDirectory() as directory, patch("scripts.verify.ROOT", Path(directory)):
+            for commands in ([], [["pytest"]]):
+                config = {"project_commands": commands}
+                self.assertIs(select_stage(config, "all", None), config)
+
+    def test_default_exit_is_nonzero_for_missing_boundary_or_failed_shard(self) -> None:
+        config = load_json(CONFIG_PATH)
+        original = config["project_commands"]
+        for outcome, message in (
+            (None, "exactly one final configured Playwright"),
+            (subprocess.CompletedProcess([], 23), "exited with status 23"),
+            (subprocess.TimeoutExpired([], 900), "timed out after 900 seconds"),
+        ):
+            commands = original[:-1] if outcome is None else original
+            runner = Mock(side_effect=[
+                *[subprocess.CompletedProcess([], 0) for _ in original],
+                outcome,
+            ])
+            with (
+                self.subTest(message=message),
+                patch("scripts.verify.load_json", side_effect=[{**config, "project_commands": commands}, {}]),
+                patch("scripts.verify.validate_config"),
+                patch("scripts.verify.validate_scaffold"),
+                patch("scripts.verify.run_tests", return_value=True),
+                patch("scripts.verify.run_project_commands",
+                      side_effect=lambda config, root: run_project_commands(config, root, runner)),
+                patch("sys.stderr", new_callable=io.StringIO) as errors,
+                redirect_stdout(io.StringIO()) as output,
+            ):
+                self.assertEqual(main([]), 2 if outcome is None else 1)
+                self.assertIn(message, errors.getvalue())
+                self.assertNotIn("PASS:", output.getvalue())
+                if outcome is None:
+                    runner.assert_not_called()
+                else:
+                    self.assertEqual(runner.call_count, len(original) + 1)
+                    self.assertIn("--shard=2/4", runner.call_args.args[0])
 
 
 if __name__ == "__main__":
