@@ -3,6 +3,7 @@ import { openJournal, openPractice } from "../fixtures/navigation";
 import { readFile } from "node:fs/promises";
 import { createProfile, emptyState, replayJourney, type LearningState } from "../../src/learning";
 import { classicStart, readProgress, seedProgress } from "../fixtures/progress";
+import { explorer, play } from "../fixtures/recall";
 
 const button = (p: Page, name: string) => p.getByRole("button", { name, exact: true });
 const heading = (p: Page, name: string) => p.getByRole("heading", { name, exact: true });
@@ -28,7 +29,9 @@ async function world(p: Page, name: string) {
   await p.getByRole("group", { name: "Worlds" }).getByRole("button", { name: new RegExp(name) }).click();
 }
 async function solvePiece(p: Page) {
-  const title = await p.locator("main h1").innerText();
+  const pieceHeading = p.getByRole("heading", { level: 1, name: /^Meet the (knight|rook|bishop|pawn|queen|king)$/ });
+  await expect(pieceHeading).toBeVisible();
+  const title = await pieceHeading.innerText();
   const piece = /^Meet the (knight|rook|bishop|pawn|queen|king)$/.exec(title)?.[1];
   if (!piece) throw new Error(`Expected a piece foundation, got ${title}`);
   await button(p, `Black ${piece}`).click();
@@ -76,6 +79,65 @@ test("daily outing resumes, finishes, and links mastery to independent journal e
   await page.getByRole("button", { name: /, practice day$/ }).click();
   await expect(page.getByRole("heading", { name: /^Entries for / })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("practice-calendar.png"), fullPage: true });
+});
+
+test.describe("SQ-35 adaptive outing", () => {
+  test.use({ timezoneId: "UTC" });
+  test("AC-03: reopens a stale preview for today before saving any stop", async ({ page }) => {
+    await page.clock.setFixedTime(new Date("2028-02-28T23:59:00Z"));
+    await newExplorer(page, "Robin");
+    await button(page, "See daily adventure").click();
+    await expect(heading(page, "Daily adventure")).toBeVisible();
+    const before = await page.evaluate(readProgress);
+    await page.clock.setFixedTime(new Date("2028-02-29T00:01:00Z"));
+    await button(page, "Start daily adventure").click();
+    await expect(page.getByRole("status").filter({ hasText: "A new day started" })).toBeVisible();
+    expect(await page.evaluate(readProgress)).toEqual(before);
+    await button(page, "Start daily adventure").click();
+    await expect(page.getByRole("heading", { level: 1, name: /^Meet the / })).toBeVisible();
+    expect((await page.evaluate(readProgress)).profiles[0].adventure?.localDate).toBe("2028-02-29");
+  });
+
+  test("AC-03: preview is optional and a guided stop returns offline the next day", async ({ page, context }) => {
+    const state = play(play(explorer(), "place-01"), "move-rook-02", undefined, { assistance: "demonstrated" });
+    await page.clock.setFixedTime(new Date("2028-02-29T12:00:00Z"));
+    await page.goto("/");
+    await page.evaluate(seedProgress, state);
+    await page.reload();
+    await button(page, "See daily adventure").click();
+    await expect(page.getByText("Guided review · Ahead", { exact: true })).toBeVisible();
+    await button(page, "Not now").click();
+    await expect(button(page, "Journey map")).toBeVisible();
+    await button(page, "Practice").click();
+    await expect(button(page, "Explore worlds")).toBeVisible();
+    expect((await page.evaluate(readProgress)).profiles[0].adventure).toBeNull();
+
+    await openPractice(page, "Daily adventure");
+    await button(page, "Start daily adventure").click();
+    await square(page, "b4").click();
+    await button(page, "Check selection").click();
+    await button(page, "Done for now").click();
+    await expect(page.getByText(/^1 of 4 stops explored/)).toBeVisible();
+    const paused = (await page.evaluate(readProgress)).profiles[0];
+    await expect(page.getByTestId("offline-status")).toContainText("Ready for offline play", { timeout: 30_000 });
+    await context.setOffline(true);
+    await page.clock.setFixedTime(new Date("2028-03-01T12:00:00Z"));
+    await page.reload();
+    await button(page, "See daily adventure").click();
+    await expect(page.getByText(/^1 of 4 stops explored/)).toBeVisible();
+    await button(page, "Resume daily adventure").click();
+    await expect(heading(page, "Rook lantern line")).toBeVisible();
+    for (const position of ["d4", "d5", "d6", "d7"]) await square(page, position).click();
+    await button(page, "Check path").click();
+    await expect(heading(page, "Nicely explored!")).toBeVisible();
+    await button(page, "Done for now").click();
+    const returned = (await page.evaluate(readProgress)).profiles[0];
+    expect(returned.adventure).toEqual({ ...paused.adventure, cursor: 2 });
+    expect(returned.history.at(-1)).toMatchObject({ localDate: "2028-03-01", assistance: "demonstrated", dailyAdventure: true });
+    expect(returned.journey).toEqual(state.profiles[0].journey);
+    expect(returned.puzzles).toBeUndefined();
+    expect(returned.stars.awards.some(award => award.reason === "daily-set")).toBe(false);
+  });
 });
 
 test("world missions use selection, blockers, forks and pawn turns without revealing answers", async ({ page }, testInfo) => {

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { curriculum, curriculumPlan } from "./curriculumMap";
 import { isFluency, missionById, skillName, worldDefinitions, type Piece } from "./engine";
 import type { Learner } from "./learning";
-import { recallWithEvidence } from "./recall";
+import { familiarDefender, movementPiece, recallWithEvidence } from "./recall";
 
 export type PracticeSize = "quick" | "big";
 type World = (typeof worldDefinitions)[number]["id"];
@@ -88,11 +88,13 @@ export function planPracticeWithEvidence(
       latest.get(item.conceptId) === event.id;
     return (retryIds.has(event.id) || assistedMiss) && (!scope || inScope(item, scope));
   });
-  const focus = missed?.item ?? due[0];
+  const guided = !scope && due.find(item => queue.some(offer => offer.activityId === item.activityId && offer.selection === "guided"));
+  const focus = guided || missed?.item || due[0];
   // Fluency starts in the worlds; Puzzle Masters always needs an explicit pick.
   const triedFluency = profile.history.some(event => isFluency(missionById(event.activityId)));
   const available = exercises.filter(item => {
     if (!optedIn(item)) return false;
+    if (guided && item.conceptId === guided.conceptId && item !== guided) return false;
     if ((item.format === "mixed-move" || item.format === "masters") && item.variant.kind === "transfer") {
       return seen.has(item.activityId) || independent.has(item.variant.from.activityId);
     }
@@ -107,14 +109,19 @@ export function planPracticeWithEvidence(
   const lastSeen = (item: Exercise) => seen.get(item.activityId) ?? -1;
   const hasHelp = (item: Exercise) => Number((profile.pendingHelp[item.activityId] ?? "independent") !== "independent");
   const focusDue = due.find(item => item.conceptId === focus?.conceptId);
+  const knownMovement = new Set(profile.history.filter(event => independentEvents.has(event.id) && event.localDate <= clock.today)
+    .map(event => movementPiece(event.activityId)).filter(piece => piece !== undefined));
+  const fitsMiss = (item: Exercise) => scope || !missed || item.conceptId !== missed.item.conceptId ||
+    familiarDefender(missed.event.activityId, item.activityId, knownMovement);
   // Only the scheduler's offer is due; other boards here are for voluntary practice.
-  const targets = pool.filter(item => item.conceptId === focus?.conceptId && item.variant.kind !== "guided")
+  const targets = pool.filter(item => item.conceptId === focus?.conceptId &&
+    (item.variant.kind !== "guided" || item === guided) && fitsMiss(item))
     .sort((a, b) => Number(b === focusDue) - Number(a === focusDue) || hasHelp(a) - hasHelp(b) ||
       Number(a === missed?.item) - Number(b === missed?.item) || lastSeen(a) - lastSeen(b) || easier(a, b))
     .slice(0, 3);
   const prerequisites = curriculumPlan.find(concept => concept.id === focus?.conceptId)?.prerequisites ?? [];
   const completed = (item: Exercise) => Number(Object.hasOwn(profile.completed, item.activityId));
-  const support = pool.filter(item => !targets.includes(item) && !due.includes(item));
+  const support = pool.filter(item => !targets.includes(item) && !due.includes(item) && fitsMiss(item));
   const finish = support.toSorted((a, b) => easier(a, b) ||
     Number(prerequisites.includes(b.conceptId)) - Number(prerequisites.includes(a.conceptId)) ||
     completed(b) - completed(a) || Number(b.variant.kind === "guided") - Number(a.variant.kind === "guided"))[0];
@@ -125,7 +132,7 @@ export function planPracticeWithEvidence(
   const activityIds = [...body, ...(finish ? [finish] : [])].map(item => item.activityId);
   const suggestion: Suggestion = scope ? { kind: "manual", label: "Practise your pick." } :
     focus ? {
-      kind: missed ? "difficulty" : "recall", conceptId: focus.conceptId,
+      kind: missed && !guided ? "difficulty" : "recall", conceptId: focus.conceptId,
       label: focus.conceptId === "movement.bishop-route" ? "Help Benny find a diagonal." : `Try ${missionById(activityIds[0]).title}.`,
     } : { kind: "starter", label: "Start with a playful board or piece activity." };
   const set: PracticeSet = { suggestion, activityIds };

@@ -3,10 +3,13 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Puzzles } from "../../src/components/ExplorerPages";
 import { currentPracticeTurn } from "../../src/practice";
+import { curriculum } from "../../src/curriculumMap";
 import { dailyPuzzleCatalog, dailyPuzzleSetFor, type DailyPuzzleSet } from "../../src/dailyPuzzles";
 import { correctMovementTrace, exactTargets, missionById, validateCatalog } from "../../src/engine";
-import { beginPractice, createProfile, ensureDailyPuzzles, exportBackup, importBackup, localDate, recordEvent, resetProfile, retainHelp, validateState } from "../../src/learning";
+import { adventurePlanFor, beginPractice, createProfile, ensureDailyPuzzles, exportBackup, importBackup, localDate, recordEvent, resetProfile, retainHelp, validateState } from "../../src/learning";
 import { explorer, play, returning, start, visit } from "../fixtures/recall";
+import { recallFor } from "../../src/recall";
+import { planPractice } from "../../src/practice";
 
 const learner = () => explorer().profiles[0];
 const activityIds = (set: DailyPuzzleSet) => set.steps.map(step => step.activityId);
@@ -15,6 +18,84 @@ const clockIn = (instant: Date, timeZone: string) => {
     .formatToParts(instant);
   return ["year", "month", "day"].map(type => parts.find(part => part.type === type)!.value).join("-");
 };
+
+describe("SQ-35 AC-02: adaptive returns", () => {
+  it("offers a guided rook warm-up after Show me, but a Detective revisit after a hint", () => {
+    const familiar = play(explorer(), "place-01");
+    const demonstrated = play(familiar, "move-rook-02", visit, { assistance: "demonstrated" });
+    const hinted = play(familiar, "move-rook-02", visit, { assistance: "hinted" });
+    const profile = demonstrated.profiles[0];
+    expect(recallFor(profile, returning).queue).toContainEqual(expect.objectContaining({
+      activityId: "move-rook-01", selection: "guided", reason: { kind: "assisted", eventId: "turn-1" },
+    }));
+    expect(dailyPuzzleSetFor(profile, {}, returning.today).steps).toMatchObject([
+      { activityId: "move-rook-01", purpose: "reinforcement" },
+      { activityId: "square-01", purpose: "starter" },
+      { activityId: "place-01", purpose: "starter" },
+    ]);
+    expect(dailyPuzzleSetFor(hinted.profiles[0], {}, returning.today).steps[1])
+      .toMatchObject({ activityId: "move-rook-02", purpose: "detective" });
+    expect(planPractice(profile, returning, "quick").activityIds[0]).toBe("move-rook-01");
+    const plan = adventurePlanFor(profile, returning.today);
+    expect(plan.missionIds.slice(0, 2)).toEqual(["place-01", "move-rook-01"]);
+    expect(plan.roles).toEqual(["warm-up", "guided", "learn", "puzzle"]);
+    expect(profile.adventure).toBeNull();
+  });
+
+  it("changes a missed defender only after independent movement of the replacement piece", () => {
+    const missed = (state: ReturnType<typeof explorer>) =>
+      play(state, "interaction-defend-01", visit, { outcome: "unsolved" }).profiles[0];
+    for (const [state, defender] of [
+      [explorer(), "interaction-defend-01"],
+      [play(explorer(), "move-bishop-02", visit, { assistance: "hinted" }), "interaction-defend-01"],
+      [play(explorer(), "move-bishop-02"), "interaction-defend-02"],
+      [play(explorer(), "move-bishop-02", { ...returning, today: "2028-03-01" }), "interaction-defend-01"],
+    ] as const) {
+      const profile = missed(state);
+      expect(recallFor(profile, returning).queue.find(item => item.conceptId === "interaction.defend")?.activityId).toBe(defender);
+      expect(dailyPuzzleSetFor(profile, {}, returning.today).steps[1])
+        .toMatchObject({ activityId: defender, purpose: "detective" });
+    }
+  });
+
+  it("pins the guided set, records its solve as assisted, and offers an unseen non-transfer board later", () => {
+    const future = { today: "2028-03-01", sessionId: "later" };
+    let state = play(explorer(), "move-rook-02", visit, { assistance: "demonstrated" });
+    state = ensureDailyPuzzles(state, state.activeId!, returning.today, returning.sessionId);
+    const set = state.profiles[0].puzzles![returning.today];
+    expect(set.steps[0]).toMatchObject({ activityId: "move-rook-01", purpose: "reinforcement" });
+    state = importBackup(exportBackup(state), state.revision);
+    expect(ensureDailyPuzzles(state, state.activeId!, future.today)).toEqual(state);
+    for (const position of [0, 1, 2] as const) {
+      state = play(state, set.steps[position].activityId, returning, {
+        puzzle: { day: returning.today, position },
+        puzzleResetId: state.profiles[0].journey.resetId,
+      });
+    }
+    state = play(state, "move-rook-01", { ...returning, sessionId: "world" });
+    const profile = state.profiles[0];
+    expect(profile.history[1].assistance).toBe("demonstrated");
+    expect(recallFor(profile, future).concepts.find(item => item.conceptId === "movement.rook"))
+      .toMatchObject({ level: "Learning" });
+    const next = dailyPuzzleSetFor(profile, profile.puzzles!, future.today);
+    expect(next.steps[1]).toMatchObject({ activityId: "move-rook-03", purpose: "try-again" });
+    expect(next.steps[2].purpose).not.toBe("transfer");
+    expect(dailyPuzzleSetFor(profile, {}, returning.today).steps.map(step => step.activityId)).not.toContain("move-rook-03");
+    expect(validateState(state)).toEqual(state);
+  });
+
+  it("fills a thin set without immediately testing the concept being reinforced", () => {
+    const state = play(explorer(), "place-01", visit, { assistance: "demonstrated" });
+    const saved = ensureDailyPuzzles(state, state.activeId!, returning.today, returning.sessionId);
+    const profile = saved.profiles[0];
+    const set = profile.puzzles![returning.today];
+    expect(set.steps[0]).toMatchObject({ activityId: "square-01", purpose: "reinforcement" });
+    expect(new Set(activityIds(set)).size).toBe(3);
+    expect(set.steps.slice(1).map(step => curriculum.lookup(step).conceptId)).not.toContain("board.coordinates");
+    const restored = importBackup(exportBackup(saved), saved.revision);
+    expect(restored.profiles[0].puzzles![returning.today]).toEqual(set);
+  });
+});
 
 describe("SQ-13 AC-01: daily puzzle selection and calendar", () => {
   it("uses a progressive, guided-first board route on the first cold-start day without claiming a difficulty", () => {

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { curriculum, isLabRevisit } from "./curriculumMap";
-import { dailyCatalog, visionRoundIds, visionRoundSize } from "./engine";
+import { dailyCatalog, isFluency, missionById, visionRoundIds, visionRoundSize, type Piece } from "./engine";
 import type { Learner, LearningEvent } from "./learning";
 import { visionLab } from "./visionLab";
 
@@ -53,7 +53,7 @@ function level({ completed, independent, delayed, transfer }: Evidence): "Discov
 }
 
 function dailyGroups({ adventure, history }: Learner) {
-  const groups = new Set<string>();
+  const groups = new Set(history.filter(event => event.dailyAdventure).map(event => event.sessionId));
   if (!adventure) return groups;
   groups.add(adventure.id);
   const sessions = new Map<string, LearningEvent[]>();
@@ -164,12 +164,39 @@ function canRecommendBoard(item: Exercise, exposed: boolean, independent: Attemp
   return !needsFreshBoard(item) || item.variant.kind !== "transfer" || exposed || independent.has(key(item.variant.from));
 }
 
+export function movementPiece(activityId: string) {
+  const mission = missionById(activityId);
+  if (isFluency(mission) && (mission.task.kind === "identify" || mission.task.kind === "blocker")) return undefined;
+  if (mission.kind === "movement") return mission.piece;
+  if (mission.kind === "knight" || mission.kind === "rook" || mission.kind === "bishop") return mission.kind;
+  return undefined;
+}
+
+function defender(activityId: string) {
+  const mission = missionById(activityId);
+  return mission.kind === "interaction" && mission.topic === "defend"
+    ? mission.pieces.find(piece => piece.square === mission.from)?.type : undefined;
+}
+
+export function familiarDefender(previous: string, candidate: string, known: ReadonlySet<Piece["type"]>) {
+  const original = defender(previous);
+  const replacement = defender(candidate);
+  return !original || !!replacement && (original === replacement || known.has(replacement));
+}
+
 function nextExercise(conceptId: string, last: LearningEvent, seen: Map<string, number>,
-  independent: Attempts["independent"], profile: Learner) {
+  independent: Attempts["independent"], profile: Learner, guidedReturn: boolean,
+  knownMovement: ReadonlySet<Piece["type"]>) {
   const previous = curriculum.lookup(last);
   const exercises = curriculum.forConcept(conceptId);
   const hasTriedFluency = exercises.some(item => item.format.startsWith("fluency-") &&
     (seen.has(key(item)) || Object.hasOwn(profile.completed, item.activityId)));
+  if (guidedReturn && previous.mode === "world" && previous.variant.kind !== "guided") {
+    const guides = exercises.filter(item => item.variant.kind === "guided" && item.mode === "world" &&
+      (hasTriedFluency || !item.format.startsWith("fluency-")));
+    const guide = guides.find(item => item.format === previous.format) ?? guides[0];
+    if (guide) return { activityId: guide.activityId, contentVersion: guide.contentVersion, selection: "guided" as const };
+  }
   const selectionFor = (item: Exercise): typeof preference[number] => {
     const help = profile.pendingHelp[item.activityId];
     if (help && help !== "independent") return "pending-help";
@@ -181,7 +208,8 @@ function nextExercise(conceptId: string, last: LearningEvent, seen: Map<string, 
     .filter(item => item.variant.kind !== "guided" &&
       (hasTriedFluency || !item.format.startsWith("fluency-")) &&
       (item.mode === "world" || item.mode === "round" && item.activityId === nextVisionTarget(profile.vision) ||
-        item.mode === "lab" && isLabRevisit(previous, item)))
+        item.mode === "lab" && isLabRevisit(previous, item)) &&
+      (last.outcome !== "practice" || familiarDefender(last.activityId, item.activityId, knownMovement)))
     .map(item => ({ ...item, selection: selectionFor(item), seenAt: seen.get(key(item)) ?? -1 }))
     .filter(item => canRecommendBoard(item, !item.selection.startsWith("unseen-"), independent))
     .sort((a, b) => preference.indexOf(a.selection) - preference.indexOf(b.selection) || a.seenAt - b.seenAt);
@@ -299,18 +327,31 @@ function projectRecall(profile: Learner, clock: Clock, evidenceThrough?: string)
     conceptId, level: level(evidence), evidence, schedule,
     ...(retry && { retryEventId: retry.eventId }),
   }));
+  const historyById = new Map(profile.history.map(event => [event.id, event]));
+  const knownMovement = new Set(profile.history.flatMap(event => {
+    if (!attempts.independentEvents.has(event.id) || event.localDate > clock.today) return [];
+    const piece = movementPiece(event.activityId);
+    return piece ? [piece] : [];
+  }));
   const queue = ordered.flatMap(([conceptId, track]) => {
     const reason = dueReason(track, clock, groups);
     if (!reason) return [];
+    const trigger = historyById.get(reason.eventId);
+    const demonstratedKind = trigger?.assistance === "demonstrated" ? missionById(trigger.activityId).kind : undefined;
+    const guidedReturn = reason.kind === "assisted" && trigger?.assistance === "demonstrated" &&
+      (demonstratedKind === "coordinate" || demonstratedKind === "movement") &&
+      curriculum.lookup(trigger).variant.kind !== "guided";
     let source = track.last;
-    if (curriculum.lookup(source).mode === "lab" && reason.eventId !== source.id) {
-      const event = profile.history.find(item => item.id === reason.eventId);
-      if (!event) throw new Error(`Missing Lab recall event: ${reason.eventId}`);
-      source = event;
+    if (guidedReturn || curriculum.lookup(source).mode === "lab" ||
+        (trigger?.outcome === "practice" && defender(trigger.activityId))) {
+      if (!trigger) throw new Error(`Missing recall event: ${reason.eventId}`);
+      source = trigger;
     }
+    const choice = nextExercise(conceptId, source, seen, attempts.independent, profile, guidedReturn, knownMovement);
     return [{
-      conceptId, reason, explanation: explain(reason, track, clock),
-      ...nextExercise(conceptId, source, seen, attempts.independent, profile),
+      conceptId, reason, explanation: choice.selection === "guided"
+        ? "Follow the example again. Try a different board on a later visit." : explain(reason, track, clock),
+      ...choice,
     }];
   });
   return { concepts, queue, seen, independent: attempts.independent, independentEvents: attempts.independentEvents, transfers: attempts.transfers };
