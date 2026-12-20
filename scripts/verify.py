@@ -39,6 +39,7 @@ PATH_CATEGORIES = REQUIRED_PATH_CATEGORIES | OPTIONAL_PATH_CATEGORIES
 PATH_KEYS = REQUIRED_PATH_KEYS | OPTIONAL_PATH_CATEGORIES
 RECURSION_GUARD = "AI_NATIVE_VERIFY_COMMAND_ACTIVE"
 BROWSER_COMMAND = ["node", "node_modules/@playwright/test/cli.js", "test"]
+LOCAL_BROWSER_SHARDS = 4
 
 
 class VerificationError(ValueError):
@@ -549,23 +550,33 @@ def run_project_commands(
 
 
 def select_stage(config: dict[str, Any], stage: str, shard: str | None) -> dict[str, Any]:
-    if stage == "all" and shard is None:
-        return config
     if shard is not None:
         match = re.fullmatch(r"([1-9][0-9]*)/([1-9][0-9]*)", shard)
         if stage != "browser" or match is None or int(match[1]) > int(match[2]):
             raise VerificationError("--shard requires --stage browser and an index/total with 1 <= index <= total")
     commands = config["project_commands"]
+    if stage == "all" and BROWSER_COMMAND not in commands and not (ROOT / "playwright.config.ts").is_file():
+        return config
     if commands.count(BROWSER_COMMAND) != 1 or commands[-1] != BROWSER_COMMAND:
         raise VerificationError("staged verification requires exactly one final configured Playwright test command")
-    selected = commands[:-1] if stage == "checks" else [BROWSER_COMMAND + ([f"--shard={shard}"] if shard else [])]
+    if stage == "checks":
+        selected = commands[:-1]
+    elif stage == "browser":
+        selected = [BROWSER_COMMAND + ([f"--shard={shard}"] if shard else [])]
+    else:
+        if len(commands) == 1:
+            raise VerificationError("full verification requires configured checks before the Playwright test command")
+        selected = commands[:-1] + [
+            BROWSER_COMMAND + [f"--shard={index}/{LOCAL_BROWSER_SHARDS}", f"--output=test-results/local-shard-{index}"]
+            for index in range(1, LOCAL_BROWSER_SHARDS + 1)
+        ]
     return {**config, "project_commands": selected}
 
 
 def verification_mode_message(config: dict[str, Any]) -> str:
     if not config["project_commands"]:
         return "SCAFFOLD-ONLY: no project commands configured; application tests were not run."
-    return f"APPLICATION-VERIFICATION: {len(config['project_commands'])} configured project command(s) will run."
+    return f"APPLICATION-VERIFICATION: {len(config['project_commands'])} project command(s) will run."
 
 
 def run_tests() -> bool:
@@ -602,7 +613,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     print("PASS: scaffold configuration, governance contracts, and governance unit tests.")
     if config["project_commands"]:
-        print(f"PASS: {len(config['project_commands'])} configured project command(s).")
+        print(f"PASS: {len(config['project_commands'])} project command(s).")
     return 0
 
 
