@@ -154,6 +154,8 @@ test("AC-02: both actions fit at all 43 results on the new explorer route", asyn
   const result = page.locator(".success");
   const primary = result.locator(".primary");
   const done = result.getByRole("button", { name: "Done for now", exact: true });
+  const starFeedback = page.getByRole("list", { name: "New explorer rewards" })
+    .getByRole("listitem").filter({ hasText: /\+\d+ Lark Stars/ });
   const measurements: { label: string; heading: ViewportBounds; next: ViewportBounds; stopAction: ViewportBounds; stars: number }[] = [];
   let awardCount = (await page.evaluate(readProgress)).profiles[0].stars.awards.length;
   let sawRank = false;
@@ -177,7 +179,6 @@ test("AC-02: both actions fit at all 43 results on the new explorer route", asyn
         const profile = (await page.evaluate(readProgress)).profiles[0];
         const stars = awardDetails(profile, awardCount).reduce((total, award) => total + award.points, 0);
         awardCount = profile.stars.awards.length;
-        const starFeedback = result.getByRole("listitem").filter({ hasText: /^\+\d+ Lark Stars$/ });
         if (stars > 0) {
           await expect(starFeedback, `${label}: saved Stars feedback`).toHaveText(`+${stars} Lark Stars`);
           await expect(starFeedback).toBeVisible();
