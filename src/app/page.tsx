@@ -128,11 +128,11 @@ export default function Home() {
     if (node.isConnected && !node.matches(":disabled") && document.activeElement === document.body) node.focus({ preventScroll: true });
   }, [saving]);
   function show(next: Screen, departure?: JourneyDeparture) {
+    if (next === "daily") setAdventurePreview({ day: localDate() });
     navigation.current += 1;
     if (next !== "lesson") { ongoing.current = null; setOuting(null); }
     if (next !== "journal") setJournalEntry(undefined);
     if (next !== "practice") setPracticePick(undefined);
-    if (next === "daily") setAdventurePreview({ day: localDate() });
     setJourneyDeparture(departure);
     focusMain.current = true; setScreen(next);
   }
