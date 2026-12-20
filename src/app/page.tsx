@@ -28,6 +28,7 @@ import MiniChessLeague from "../components/MiniChessLeague";
 import type { ExitGuard } from "../components/FullChess";
 import { VisionLabLobby, VisionLabPlayer } from "../components/VisionLabPlayer";
 import { currentPracticeTurn, isCurrentPracticeTurn, type PracticeTurn } from "../practice";
+import type { JourneyDeparture } from "../components/journey-map/JourneyMap";
 
 type Screen = "profiles" | "today" | "journey" | "practice" | "league" | "daily" | "puzzles" | "worlds" | "vision" | "vision-lab" | "notation" | "castle" | "journal" | "grownups" | "lesson";
 type Source = "practice" | "playground" | "journey" | "worlds" | "daily" | "puzzles" | "trail" | "vision" | "parentVision" | "notation" | "vision-lab";
@@ -37,6 +38,7 @@ type Outing = {
   puzzle?: PuzzlePlay;
   practice?: PracticeTurn;
   adventureId?: string; visionRoundId?: string; visionCursor?: number; journeyPosition?: number; title: string; introduced: boolean;
+  journeyDeparture?: JourneyDeparture;
 };
 const sections = [
   { screen: "today", label: "Adventure", icon: "trail", pages: ["today", "journey"] },
@@ -64,6 +66,7 @@ export default function Home() {
   const [state, setState] = useState<LearningState | null>(null);
   const current = useRef<LearningState | null>(null);
   const [screen, setScreen] = useState<Screen>("profiles");
+  const [journeyDeparture, setJourneyDeparture] = useState<JourneyDeparture>();
   const [world, setWorld] = useState<string>(worldDefinitions[0].name);
   const [evidence, setEvidence] = useState<string | null>(null);
   const [journalEntry, setJournalEntry] = useState<{ profileId: string; eventId: string }>();
@@ -111,7 +114,7 @@ export default function Home() {
   useEffect(() => {
     if (!focusMain.current) return;
     const heading = document.getElementById("page-title");
-    if (heading?.closest(".mission-activity")) {
+    if (heading && (screen === "journey" || heading.closest(".mission-activity"))) {
       window.scrollTo(0, 0);
       heading.focus({ preventScroll: true });
     } else heading?.focus();
@@ -122,11 +125,12 @@ export default function Home() {
     savedFocus.current = null;
     if (node.isConnected && !node.matches(":disabled") && document.activeElement === document.body) node.focus({ preventScroll: true });
   }, [saving]);
-  function show(next: Screen) {
+  function show(next: Screen, departure?: JourneyDeparture) {
     navigation.current += 1;
     if (next !== "lesson") { ongoing.current = null; setOuting(null); }
     if (next !== "journal") setJournalEntry(undefined);
     if (next !== "practice") setPracticePick(undefined);
+    setJourneyDeparture(departure);
     focusMain.current = true; setScreen(next);
   }
   async function applyWrite<T extends { state: LearningState }>(write: (state: LearningState) => Promise<T>): Promise<T | false> {
@@ -269,6 +273,9 @@ export default function Home() {
       key: crypto.randomUUID(), profileId: p.id, mission: m, source, sessionId: a?.id ?? visit,
       puzzle: puzzle && { ...puzzle, resetId: p.journey.resetId },
       adventureId: a?.id, visionRoundId: round?.id, visionCursor: round?.cursor, journeyPosition, practice,
+      journeyDeparture: journeyPosition === undefined ? undefined : {
+        profileId: p.id, run: p.journey.run, resetId: p.journey.resetId, position: journeyPosition, sessionId: visit,
+      },
       introduced: round ? round.cursor > 0 : p.introduced.includes(m.kind) && !(a && a.cursor === 0 && a.introducedKind === m.kind),
       title: puzzle ? `Daily Puzzles · Puzzle ${puzzle.position + 1} of 3`
         : round ? `Vision practice · Marker ${round.cursor + 1} of ${visionRoundSize}`
@@ -327,8 +334,8 @@ export default function Home() {
     const p = activeLearner(current.current);
     if (!p || p.id !== a.profileId || ongoing.current?.key !== a.key) return;
     const leavingDuringSave = !!(pendingPrizeWrite.current || pendingOutingWrite.current);
-    if (leavingDuringSave) show("journey");
-    if (await saveOuting(s => finishJourneyOuting(s, p.id)) && !leavingDuringSave) show("journey");
+    if (leavingDuringSave) show("journey", a.journeyDeparture);
+    if (await saveOuting(s => finishJourneyOuting(s, p.id)) && !leavingDuringSave) show("journey", a.journeyDeparture);
   }
   async function replayTheJourney() {
     const p = activeLearner(current.current);
@@ -471,7 +478,7 @@ export default function Home() {
             replayAllowed={!lesson.puzzle} />
             : lesson.mission.kind === "notation" ? <NotationPlayer key={lesson.key} mission={lesson.mission}
             initialHelp={active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
-            onBack={() => show(lesson.source === "journey" ? "journey" : lesson.practice ? "practice" : "notation")}
+            onBack={() => show(lesson.source === "journey" ? "journey" : lesson.practice ? "practice" : "notation", lesson.journeyDeparture)}
             onRecord={event => record(lesson, event)} onNext={() => continueOuting(lesson)}
             onPrizeViewed={(id, resetId) => acknowledgePrize(lesson.profileId, id, resetId)}
             backLabel={lesson.source === "journey" ? "Back to journey" : lesson.practice ? "Back to Practice Playground" : undefined}
@@ -545,7 +552,7 @@ export default function Home() {
               mode: lesson.source === "parentVision" ? "parent" : "round",
             } : undefined}
             onBack={() => show(lesson.source === "journey" ? "journey" : lesson.source === "trail" ? "today" :
-              lesson.source === "parentVision" ? "vision" : lesson.source === "playground" ? "practice" : lesson.source)}
+              lesson.source === "parentVision" ? "vision" : lesson.source === "playground" ? "practice" : lesson.source, lesson.journeyDeparture)}
             onRecord={event => record(lesson, event)} onNext={() => continueOuting(lesson)}
             onPrizeViewed={(id, resetId) => acknowledgePrize(lesson.profileId, id, resetId)} />
             : screen === "grownups" ? <><GrownUps key={`${active?.id}-${refreshKey}`} state={state} temporary={temporary} profile={active} onStore={persist} onProfiles={() => show("profiles")}
@@ -573,7 +580,7 @@ export default function Home() {
                   if (p && turn) start(missionById(turn.activityId), "playground", p);
                 }} onAdventure={() => show("today")} />}
               <SidePractice profile={active} sessionId={visit} onStart={m => start(m, "practice")} onVision={() => show("vision")} /></>
-            : screen === "journey" ? <JourneyMap profile={active} onContinue={() => void startCurrentJourney()}
+            : screen === "journey" ? <JourneyMap profile={active} departure={journeyDeparture} onContinue={() => void startCurrentJourney()}
               onSelect={selectJourneyStop} onReplay={() => void replayTheJourney()} onExplore={() => show("worlds")}
               onDoneForNow={() => void stopJourneyForNow()} />
             : screen === "worlds" ? <Worlds profile={active} world={world} onWorld={setWorld} onStart={m => start(m, "worlds")}

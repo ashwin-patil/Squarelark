@@ -15,19 +15,23 @@ The numbered preview on the profile picker describes a new explorer's trail. Cho
 
 Adventure shows one **Play** or **Continue** action (**Continue anyway** at the outing limit), alongside the **Journey map**. A different recommendation is labeled **Side practice** under **Practice**; replaying from Explore worlds remains available. In a journey Vision round, markers 1–3 name the next marker; only marker 4 moves the route to the next stop. Standalone and parent-called Vision do not advance the journey.
 
-## Reading the illustrated map (SQ-08)
+## Reading the illustrated map (SQ-33)
 
-**Journey map** opens at the saved stop with the play action and **Done for now** above five nearby stops. The buddy marks the current spot (or the finish); flowers and lanterns mark the stops behind it, and bridges mark changes of world. Each stop has a number, title and written status. Choose **All stops** for the full numbered route and **Back to my stop** to bring the saved stop into view and focus it. The finished route offers **Back to the finish**, replay and open exploration. Picking an earlier or later stop is a side activity, not a way to move the saved place.
+**Journey map** opens at the saved stop with the play action and **Done for now** above five nearby stops. Follow the numbered trail: round checkmarks and growing flowers mark finished stops, dashed squares mark upcoming stops, and the buddy and double ring mark your spot. Bridges connect different worlds. The small castle reflects earned Treasure towers and only flies the golden flag if you've earned the first knight trophy. It isn't an extra stop, prize, or gate.
+
+When you return directly from completing a stop, the buddy takes one short trip to the newly saved spot. With reduced motion, it appears there immediately; changing the motion preference never restarts the trip. Opening or reloading the map doesn't replay it. At the end, the buddy stays at the last number with a finish flag. No motion starts an activity or changes the saved route.
+
+Choose **All stops** for every stop's number, title, world and written status, then **Back to my stop** to focus the saved place. Nearby markers also announce their full titles and status to assistive technology. The finished route offers **Back to the finish**, replay and open exploration. Picking an earlier or later stop is a side activity, not a way to move the saved place.
 
 At the outing limit, both map views explain the choice beside **Continue anyway** and **Done for now**. The explanation also describes **Continue anyway** for assistive technology.
 
 **Art credits:** Squarelark’s original [inline SVG scenery and landmarks](../src/components/journey-map/JourneyArt.tsx) reuse the field guide’s local buddy portraits. The illustrations are decorative, use no external assets, and render offline with the app. **World landmarks** includes only published worlds (or the six classic trails on a restored classic run). When publishing a new playable world, add its landmark in the same change.
 
-| [SQ-08](https://github.com/ashwin-patil/Squarelark/issues/30) | Evidence |
+| [SQ-33](https://github.com/ashwin-patil/Squarelark/issues/86) | Evidence |
 |---|---|
-| AC-01 | [Map browser tests](../tests/e2e/journey-map.spec.ts): the current stop and play fit at four phone and tablet sizes, near the beginning, middle and end, including after reload. |
-| AC-02 | [Map browser tests](../tests/e2e/journey-map.spec.ts) and [journey flow tests](../tests/e2e/journey.spec.ts): status and focus order, bridge, reduced motion, offline touch, replay, pause, profile isolation, and deliberate progression. |
-| AC-03 | **Needs human review.** Compare before/after captures, then try the phone and tablet maps, a world crossing, a stop and return, and reduced motion. Record whether the paths and landmarks are clear and whether the buddy, rest action and next stop are easy to find. |
+| AC-01 | [Map browser tests](../tests/e2e/journey-map.spec.ts): numbered markers and play/replay at six phone and tablet viewports, including 568 × 320 landscape, covering start, middle, crossing and finish. |
+| AC-02 | [Map browser tests](../tests/e2e/journey-map.spec.ts) and [journey flow tests](../tests/e2e/journey.spec.ts): earned decoration, one-shot and reduced-motion return, status and focus order, offline touch, replay, pause, profile isolation, and Vision's four markers. |
+| AC-03 | **Needs human review.** Compare the paired PR captures. Observe an emerging reader finding the next stop and returning without direction. Record the observer role, tested revision, anonymized observation and decision. |
 
 ## Restoring an explorer (SQ-07)
 

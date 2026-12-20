@@ -76,13 +76,13 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-template-rows: repeat(2, 1fr);
   align-items: center;
+  min-height: clamp(11rem, 27vw, 16rem);
 }
 
 .nearby li {
   display: grid;
   place-items: center;
   min-width: 0;
-  padding: .24rem .12rem;
 }
 
 .stop {
@@ -99,34 +99,73 @@
   text-align: center;
 }
 
-.landmark {
-  position: relative;
-  display: block;
-  width: clamp(2.65rem, 8vw, 5rem);
+.pin {
+  display: grid;
+  grid-auto-flow: column;
+  place-content: center;
+  align-items: center;
+  gap: .12rem;
+  width: clamp(2.75rem, 8vw, 3.5rem);
+  aspect-ratio: 1;
+  border: 2px dashed #76563b;
+  border-radius: .75rem;
+  background: #fff5d5;
+  color: #2d473c;
+  font: 800 1.2rem/1 system-ui, sans-serif;
+  box-shadow: 0 3px #5f4c413a;
+  pointer-events: none;
 }
 
-.landmark > svg { width: 100%; }
-.bloom, .buddy { position: absolute; pointer-events: none; }
-.bloom { width: 50%; left: -32%; bottom: .1rem; }
+.nearby .stop:is([data-stop-status="completed"], [data-stop-status="finish"]) .pin {
+  border: 2px solid #3b6853;
+  border-radius: 50%;
+  background: #e8efcb;
+}
+
+.nearby .stop:is([data-stop-status="current"], [data-stop-status="finish"]) .pin {
+  border: 3px solid #fff1b8;
+  border-radius: 50%;
+  background: #17483b;
+  color: #fff9dd;
+  box-shadow: 0 0 0 3px #17483b, 0 4px 0 3px #624b3b60;
+}
+
+.bloom {
+  position: absolute;
+  width: 1.55rem;
+  transform: translate(-70%, -82%);
+}
+
+.buddy, .keep { position: absolute; pointer-events: none; }
+.keep {
+  width: clamp(3.5rem, 13vw, 8rem);
+  transform: translate(-50%, -50%);
+}
+
 .buddy {
-  width: 66%;
-  right: -40%;
-  bottom: .18rem;
-  border: 2px solid #fff9db;
+  z-index: 1;
+  width: clamp(2rem, 6vw, 3rem);
+  transform: translate(-50%, calc(-100% - .72rem));
+  border: 3px solid #fff3be;
   border-radius: 50%;
   background: #fff9db;
-  box-shadow: 0 2px 3px #385c44aa;
-  animation: arrive 360ms ease-out both;
+  box-shadow: 0 2px 4px #274739b8;
 }
 .buddy svg { width: 100%; }
 
-@keyframes arrive {
-  from { transform: translate(-.5rem, -.4rem); }
-  to { transform: translate(0, 0); }
-}
+@media (prefers-reduced-motion: no-preference) {
+  .travelling { animation: travel 520ms ease-in-out both; }
+  .stop:is(:hover, :focus-visible) .pin > .bloom { animation: perk-up 240ms ease-out; }
 
-@media (prefers-reduced-motion: reduce) {
-  .buddy { animation: none; }
+  @keyframes travel {
+    from { left: var(--from-x); top: var(--from-y); }
+    50% { left: var(--mid-x); top: var(--mid-y); }
+    to { left: var(--to-x); top: var(--to-y); }
+  }
+
+  @keyframes perk-up {
+    50% { rotate: -13deg; }
+  }
 }
 
 .sign {
@@ -217,6 +256,26 @@
 }
 .guide li { display: flex; align-items: center; gap: .25rem; }
 .guide svg { width: 2.1rem; }
+
+@media (orientation: landscape) and (min-width: 32rem) and (max-height: 30rem) {
+  .map:has(.scenery) {
+    display: grid;
+    grid-template-columns: minmax(13rem, 1fr) minmax(0, 2fr);
+    align-items: center;
+    gap: 0 .85rem;
+  }
+
+  @media (orientation: landscape) and (min-width: 32rem) and (max-width: 36rem) and (max-height: 30rem) {
+    :global(.guide-tabs):has(~ .map) { margin-bottom: .35rem; }
+    .nearby { min-height: 11rem; }
+    .buddy { width: 2rem; }
+  }
+
+  .map:has(.scenery) > :not(.now, .scenery) { grid-column: 1 / -1; }
+  .nearby { min-height: 12rem; }
+  .pin { width: 2.75rem; }
+  .buddy { width: 2.25rem; }
+}
 
 @media (max-width: 23rem) {
   .actions {

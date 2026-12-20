@@ -23,12 +23,15 @@ export function rewardMoment(awards: LessonRewards | null, journey?: "outing" | 
 }
 
 export function castleProgress(profile: Learner): { towers: string[]; worlds: WorldProgress[] } {
-  const towers = [...new Set(catalog.filter(m => profile.completed[m.id]).map(m => towerFor(m.kind)))];
   const worlds = worldDefinitions.map(({ id, name, activities }) => {
     const boards = id === "vision" ? [...activities, ...visionCatalog] : activities;
     return { id, name, explored: boards.filter(m => profile.completed[m.id]).length, total: boards.length };
   });
-  return { towers, worlds };
+  return { towers: castleTrailTowers(profile), worlds };
+}
+
+export function castleTrailTowers(profile: Learner): string[] {
+  return [...new Set(catalog.filter(m => profile.completed[m.id]).map(m => towerFor(m.kind)))];
 }
 
 export function acceptedLessonAwards(before: Learner, after: Learner, eventId: string, newAwards: StarAward[]): LessonRewards | null {

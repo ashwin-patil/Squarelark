@@ -53,39 +53,68 @@ const palettes: Record<LandmarkId, readonly [string, string, string, string]> = 
   paths: ["#c3d6c1", "#abc2ad", "#bbccaa", "#ced5a8"],
 };
 
-export function TrailScenery({ id, points, crossings }: {
-  id: LandmarkId; points: readonly (readonly [number, number])[]; crossings: readonly boolean[];
+type Point = readonly [number, number];
+
+export function trailSegment([fromX, fromY]: Point, [x, y]: Point) {
+  const bendX = (fromX + x) / 2 + (x === fromX ? (x < 300 ? -42 : 42) : 0);
+  const bendY = (fromY + y) / 2 + (y === fromY ? (y < 110 ? 29 : -29) : 0);
+  return {
+    path: `M${fromX} ${fromY} Q${bendX} ${bendY} ${x} ${y}`,
+    midX: (fromX + 2 * bendX + x) / 4, midY: (fromY + 2 * bendY + y) / 4,
+    vertical: x === fromX,
+  };
+}
+
+const habitats: Partial<Record<LandmarkId, ReactNode>> = {
+  playground: <path d="M0 101q57-28 110 0l32 17-67-9L0 135zm414 50 29-11 27 7-24 11 32 8-29 12-30-14z" fill="#dce6aa" />,
+  lines: <path d="M0 105l132-63-16 22L0 118zm423 33 177-65v14l-181 65z" fill="#e8d3a7" />,
+  jumps: <path d="M0 125q80-37 168 5t160 9 272-47v31q-200 23-274 49t-175-12T0 164z" fill="#88b8c5" />,
+  royals: <path d="M0 112V76l29-18 26 18v28l26-19 22 14v12zM466 153v-34l28-18 20 14v16l28-24 26 16v30z" fill="#b88282" />,
+  vision: <path d="m34 25 3 11 11 3-11 3-3 11-3-11-11-3 11-3zm204 1 2 7 7 2-7 2-2 7-2-7-7-2 7-2zm280 97 3 10 10 3-10 3-3 10-3-10-10-3 10-3z" fill="#fff2c2" />,
+  treasure: <path d="M0 159q132-58 235-3t225-4 140-14v45q-67-5-146 15t-242-9T0 204z" fill="#80afba" />,
+  guardian: <path d="M0 127V40l15 16 11-20 14 34 20-25 26 57zm505 39 24-56 16 19 16-45 12 28 21-44 6 14v84z" fill="#628a72" />,
+  rescue: <path d="M0 145 36 77l44 50 44-24 38 40zm409 12 62-63 31 34 39-67 59 90z" fill="#909d9b" />,
+};
+
+export function TrailScenery({ id, points, crossings, travelled }: {
+  id: LandmarkId; points: readonly Point[]; crossings: readonly boolean[]; travelled: number;
 }) {
   const [horizon, hill, meadow, foreground] = palettes[id];
-  const segments = points.slice(1).map(([x, y], i) => {
-    const [fromX, fromY] = points[i];
-    const bendX = (fromX + x) / 2 + (x === fromX ? (x < 300 ? -42 : 42) : 0);
-    const bendY = (fromY + y) / 2 + (y === fromY ? (y < 110 ? 29 : -29) : 0);
-    return {
-      path: `M${fromX} ${fromY} Q${bendX} ${bendY} ${x} ${y}`,
-      bridgeX: (fromX + 2 * bendX + x) / 4, bridgeY: (fromY + 2 * bendY + y) / 4,
-      vertical: x === fromX,
-    };
-  });
+  const segments = points.slice(1).map((to, i) => trailSegment(points[i], to));
   return <svg viewBox="0 0 600 220" preserveAspectRatio="none" aria-hidden="true" focusable="false">
     <path d="M0 64Q80 13 171 38t137 2q107-55 198 6l94-9v183H0z" fill={horizon} />
     <path d="M0 97q106-62 206-11T384 72q98-67 216 27v121H0z" fill={hill} />
     <path d="M0 137q122-45 227-13t211-5q66-20 162 25v76H0z" fill={meadow} />
     <path d="M0 184q82-39 180-15t239-10q88-20 181 33v28H0z" fill={foreground} />
     <g fill="#f6e8ac"><circle cx="493" cy="27" r="16" /><path d="M54 31q9-9 20-1 11-7 21 1zm277-15q9-7 19 0z" /></g>
+    {habitats[id]}
+    <g transform="translate(5 8) scale(.95)" strokeLinejoin="round">{landmarks[id]}</g>
+    <g transform="translate(534 162) scale(.85)" strokeLinejoin="round">{landmarks[id]}</g>
     <g fill="#638e71"><path d="m24 115 10-19 10 19zm530 57 16-32 16 32zM273 191l10-17 10 17zm134-83 8-15 8 15z" /></g>
-    {segments.filter((_, i) => crossings[i + 1]).map(({ bridgeX, bridgeY, vertical }) =>
-      <path key={`${bridgeX}:${bridgeY}`} transform={`translate(${bridgeX} ${bridgeY})${vertical ? " rotate(90)" : ""}`}
+    {segments.filter((_, i) => crossings[i + 1]).map(({ midX, midY, vertical }) =>
+      <path key={`${midX}:${midY}`} transform={`translate(${midX} ${midY})${vertical ? " rotate(90)" : ""}`}
         d="M-13-27q13 6 10 16t15 16l2 19q-17-1-20-16t-12-16z" fill="#7baab4" />)}
-    {segments.map(({ path }, i) => <g key={path} fill="none" strokeLinecap="round">
-      <path d={path} stroke="#8e8063" strokeWidth="17" vectorEffect="non-scaling-stroke" />
-      <path d={path} stroke={crossings[i + 1] ? "#e5bd83" : "#f2dfac"} strokeWidth="13" vectorEffect="non-scaling-stroke" />
+    {segments.map(({ path }, i) => <g key={path} data-testid="map-route-segment" fill="none" strokeLinecap="round">
+      <path d={path} stroke="#715b41" strokeWidth="17" vectorEffect="non-scaling-stroke" />
+      <path d={path} stroke={i < travelled ? "#e2b771" : "#fff0c0"} strokeWidth="13" vectorEffect="non-scaling-stroke" />
+      <path d={path} stroke="#8d6540" strokeWidth="2" strokeDasharray={i < travelled ? undefined : "2 7"} vectorEffect="non-scaling-stroke" />
     </g>)}
-    {segments.filter((_, i) => crossings[i + 1]).map(({ bridgeX, bridgeY, vertical }) =>
-      <g key={`${bridgeX}:${bridgeY}`} transform={`translate(${bridgeX} ${bridgeY})${vertical ? " rotate(90)" : ""}`}>
+    {segments.filter((_, i) => crossings[i + 1]).map(({ midX, midY, vertical }) =>
+      <g key={`${midX}:${midY}`} transform={`translate(${midX} ${midY})${vertical ? " rotate(90)" : ""}`}>
         <path d="M-18-8h36V8h-36z" fill="#ba825e" stroke="#704e3b" strokeWidth="2" />
         <path d="M-11-7V7m7-14V7m8-14V7m7-14V7" stroke="#f0c992" strokeWidth="2" />
       </g>)}
+  </svg>;
+}
+
+export function TrailKeep({ towers, pennant }: { towers: number; pennant: boolean }) {
+  return <svg viewBox="0 0 96 60" role="img" aria-label={`Your castle: ${towers} earned trail ${towers === 1 ? "tower" : "towers"}${pennant ? " and a golden pennant" : ""}`} focusable="false">
+    <ellipse cx="48" cy="51" rx="44" ry="8" fill="#4f775a" opacity=".35" />
+    <path d="M27 51V28h7v5h7V24h14v9h7v-5h7v23z" fill="#e2c18a" stroke="#654c3b" strokeWidth="2" />
+    {Array.from({ length: towers }, (_, i) => <path key={i} transform={`translate(${9 + i * 12} ${i === 2 || i === 3 ? 0 : 7})`}
+      d="M0 47V26h4v4h4v-4h4v21z" fill="#f2d79b" stroke="#654c3b" strokeWidth="1.5" />)}
+    <path d="M44 51v-9a4 4 0 0 1 8 0v9z" fill="#76513a" />
+    {pennant && <path d="M48 24V5q11-3 21 2l-4 4 4 5q-10-5-21-2" fill="#f6b74a" stroke="#805324" strokeWidth="2" />}
   </svg>;
 }
 
