@@ -38,6 +38,19 @@ async function pickSkill(page: Page, id: string) {
   await button(page, "Start activity").click();
 }
 
+test("SQ-34 AC-03: both Practice choices use the actual activity count and preserve time estimates", async ({ page }) => {
+  await setup(page);
+  await page.getByLabel("Practice by").selectOption({ label: "Favorite skill" });
+  const skill = page.getByLabel("Pick a skill");
+  const picker = page.getByRole("region", { name: "Practice Playground" });
+  await skill.selectOption({ label: "Meet the pawn" });
+  await expect(picker.getByText("1 activity", { exact: true })).toHaveCount(2);
+  await expect(picker.getByText(/about \d+ minutes/)).toHaveCount(0);
+  await page.getByLabel("Practice by").selectOption({ label: "Suggestion" });
+  await expect(picker.getByText("5 activities · about 5 minutes", { exact: true })).toBeVisible();
+  await expect(picker.getByText("9 activities · about 10 minutes", { exact: true })).toBeVisible();
+});
+
 test("AC-02: leaving and reloading preserves a checkpoint and keeps explorers separate", async ({ page }) => {
   const original = await setup(page, { twoProfiles: true });
   await pickSkill(page, "movement.bishop");

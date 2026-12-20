@@ -84,4 +84,6 @@ For [SQ-16](https://github.com/ashwin-patil/Squarelark/issues/35), see [AC-01 fi
 
 **Not taught as a complete ruleset:** check, checkmate, stalemate and king safety are introduced in short local positions. Neither the simplified games nor the bounded notation examples are full chess games or establish complete competitive rules readiness. See [simplified rules](CONTENT_AND_RULES.md#explicit-simplified-rules).
 
+**If a sticker doesn't save:** Try **Close sticker** again, or leave the sticker in Treasure to open later.
+
 For settings, backup/restore and offline actions, use the [play guide](PLAY_GUIDE.md). For how records and rewards are implemented, use the [architecture guide](ARCHITECTURE.md).

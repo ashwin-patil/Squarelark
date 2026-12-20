@@ -377,6 +377,38 @@ test("SQ-15 AC-03: Done cancels a waiting Vision round start before the outing l
   await expect(button(page, "Vision practice, Current stop, recommended next")).toBeVisible();
 });
 
+for (const leave of [false, true]) test(`SQ-34 AC-01: after keyboard Close fails, ${leave ? "leave and recover the sticker in Treasure" : "focus returns to retry"}`, async ({ page }) => {
+  await open(page);
+  await page.getByTestId("continue-journey").click();
+  await button(page, "Pawn").click();
+  const close = button(page, "Close sticker");
+  const reveal = button(page, "Reveal daily sticker");
+  await expect(close.or(reveal)).toBeVisible();
+  if (await reveal.isVisible()) await reveal.press("Enter");
+  const before = await page.evaluate(readProgress);
+  await holdStickerWrite(page, true);
+  await close.press("Enter");
+  await expect(close).toBeDisabled();
+  await page.evaluate(() => window.dispatchEvent(new Event("release-sticker-write")));
+  await expect(page.getByRole("alert").filter({ hasText: "Sticker change not saved." })).toBeVisible();
+  await expect(close).toBeEnabled();
+  await expect(close).toBeFocused();
+  expect(await page.evaluate(readProgress)).toEqual(before);
+  if (leave) {
+    await button(page, "Done for now").press("Enter");
+    await expect(button(page, "Pawn parcel path, Current stop, recommended next")).toBeVisible();
+    await treasure(page);
+    await expect((await page.evaluate(readProgress)).profiles[0].viewedPrizeIds).toHaveLength(0);
+    await button(page, `Open sticker earned ${today}`).press("Enter");
+    await close.press("Enter");
+  } else await page.keyboard.press("Enter");
+  await expect(page.getByText("In your sticker book")).toBeVisible();
+  const after = await page.evaluate(readProgress);
+  expect(after.revision).toBe(before.revision + (leave ? 2 : 1));
+  expect(after.profiles[0].viewedPrizeIds).toHaveLength(1);
+  expect(after.profiles[0].history).toEqual(before.profiles[0].history);
+});
+
 test("SQ-15 AC-03: a failed sticker acknowledgement stays visible after Journey Done saves", async ({ page }) => {
   await open(page);
   await page.getByTestId("continue-journey").click();

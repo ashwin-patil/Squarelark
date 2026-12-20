@@ -36,6 +36,7 @@ type PuzzlePlay = PuzzleProvenance & { replay: boolean; resetId?: string };
 type Outing = {
   key: string; profileId: string; mission: Mission; source: Source; sessionId: string;
   puzzle?: PuzzlePlay;
+  restoringPuzzleHelp?: boolean;
   practice?: PracticeTurn;
   adventureId?: string; visionRoundId?: string; visionCursor?: number; journeyPosition?: number; title: string; introduced: boolean;
   journeyDeparture?: JourneyDeparture;
@@ -118,7 +119,7 @@ export default function Home() {
       window.scrollTo(0, 0);
       heading.focus({ preventScroll: true });
     } else heading?.focus();
-  }, [screen, outing?.key, evidence, journalEventId, refreshKey]);
+  }, [screen, outing?.key, puzzleDay, evidence, journalEventId, refreshKey]);
   useEffect(() => {
     if (saving || !savedFocus.current) return;
     const node = savedFocus.current;
@@ -213,6 +214,12 @@ export default function Home() {
           sameProfile && a?.source === "puzzles" ? "puzzles" :
           sameProfile && a?.source === "vision-lab" ? "vision-lab" :
           sameProfile && (a?.source === "vision" || a?.source === "parentVision") ? "vision" : "today");
+      } else if (a?.puzzle && !a.puzzle.replay && learner &&
+        puzzleHelp(learner, a.mission.id, a.puzzle) !== puzzleHelp(previous, a.mission.id, a.puzzle)) {
+        // Reload the same turn with saved help instead of retrying the old draft.
+        const refreshed = { ...a, key: crypto.randomUUID(), restoringPuzzleHelp: true };
+        ongoing.current = refreshed;
+        setOuting(refreshed);
       } else if (screen !== "lesson") setRefreshKey(n => n + 1);
     } catch { setStorageError("Could not read the latest saved progress. Close other Squarelark tabs and try again. Your pending change has not been applied."); }
     finally { busy.current = false; setSaving(false); }
@@ -468,6 +475,7 @@ export default function Home() {
           {lesson && active ? lesson.mission.kind === "vision-lab" ? <VisionLabPlayer
             attemptKey={lesson.key} card={lesson.mission.card} boardMission={lesson.mission}
             paused={active.settings.paused} showCoordinates={active.vision.showCoordinates}
+            restoreSavedExample={lesson.restoringPuzzleHelp}
             initialHelp={lesson.puzzle ? lesson.puzzle.replay ? undefined : puzzleHelp(active, lesson.mission.id, lesson.puzzle)
               : active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
             onRecord={event => record(lesson, event)} onNext={() => continueOuting(lesson)}

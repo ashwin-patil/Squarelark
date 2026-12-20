@@ -99,10 +99,10 @@ export default function PracticePlayground({ profile, clock, initialPick, onChoo
     <div className="actions-row section-gap">
       <div><button className="primary" disabled={paused} onClick={() => void choose(quick.activityIds)}>
         <Icon name="leaf" size={16} /> Quick Play
-      </button><p>{quick.activityIds.length} activities{quick.activityIds.length >= 4 ? " · about 5 minutes" : ""}</p></div>
+      </button><p>{quick.activityIds.length} {quick.activityIds.length === 1 ? "activity" : "activities"}{quick.activityIds.length >= 4 ? " · about 5 minutes" : ""}</p></div>
       <div><button className="secondary" disabled={paused} onClick={() => void choose(big.activityIds)}>
         <Icon name="trail" size={16} /> Big Adventure
-      </button><p>{big.activityIds.length} activities{big.activityIds.length >= 8 ? " · about 10 minutes" : ""}</p></div>
+      </button><p>{big.activityIds.length} {big.activityIds.length === 1 ? "activity" : "activities"}{big.activityIds.length >= 8 ? " · about 10 minutes" : ""}</p></div>
       <button className="secondary" onClick={onAdventure}>Back to Adventure</button>
       {choosing && checkpoint && <button className="secondary" onClick={keepCurrent}>Keep current set</button>}
     </div>

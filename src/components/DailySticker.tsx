@@ -33,13 +33,20 @@ export function DailySticker({ prize, viewed = false, compact = false, waitingTo
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const heading = useRef<HTMLParagraphElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
   const moveFocus = useRef(false);
+  const restoreCloseFocus = useRef(false);
   useEffect(() => {
     if ((opened || viewed) && moveFocus.current) {
       moveFocus.current = false;
       heading.current?.focus();
     }
   }, [opened, viewed, dismissed]);
+  useEffect(() => {
+    if (!saveFailed || saving || waitingToSave || !restoreCloseFocus.current) return;
+    restoreCloseFocus.current = false;
+    if (document.activeElement === document.body) closeButton.current?.focus();
+  }, [saveFailed, saving, waitingToSave]);
 
   function reveal() {
     moveFocus.current = true;
@@ -62,12 +69,16 @@ export function DailySticker({ prize, viewed = false, compact = false, waitingTo
       {viewed || dismissed ? <small>In your sticker book</small>
         : <><p className="play-note">You can leave anytime. Your sticker will be here.</p>
           {saveFailed && <p role="status">Could not mark this sticker viewed. Try closing it again, or leave it in your sticker book.</p>}
-          <button type="button" className="secondary" disabled={saving || waitingToSave} onClick={async () => {
+          <button ref={closeButton} type="button" className="secondary" disabled={saving || waitingToSave} onClick={async event => {
+            const hadFocus = document.activeElement === event.currentTarget;
             setSaving(true);
             setSaveFailed(false);
             try {
               if (await onViewed()) { moveFocus.current = true; setDismissed(true); }
-              else setSaveFailed(true);
+              else {
+                restoreCloseFocus.current = hadFocus;
+                setSaveFailed(true);
+              }
             } finally { setSaving(false); }
           }}>Close sticker</button></>}
     </div>

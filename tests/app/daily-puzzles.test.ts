@@ -193,17 +193,24 @@ describe("SQ-13 AC-01: daily puzzle selection and calendar", () => {
       )));
       expect(rows.filter(([, attributes]) => attributes.includes('aria-current="step"'))).toEqual([rows[1]]);
     });
-    it.each(["pinned step", "older activity-only save"])("preserves help (%s) through an Explore solve, backup and puzzle resume", helpSource => {
+    it.each([
+      ["pinned step", "hinted"],
+      ["older activity-only save", "hinted"],
+      ["pinned step", "demonstrated"],
+    ] as const)("preserves help (%s, %s) through an Explore solve, backup and puzzle resume", (helpSource, assistance) => {
       let state = explorer();
       const id = state.activeId!;
       state = ensureDailyPuzzles(state, id, start);
       state = play(state, "square-01", visit, { puzzle: { day: start, position: 0 } });
       state = retainHelp(state, id, "place-01", "hinted", helpSource === "pinned step" ? { day: start, position: 1 } : undefined);
+      if (assistance === "demonstrated") {
+        state = retainHelp(state, id, "place-01", assistance, { day: start, position: 1 });
+      }
       state = play(state, "place-01");
       expect(state.profiles[0].pendingHelp).toEqual({});
       state = importBackup(exportBackup(state), state.revision);
       state = play(state, "place-01", returning, { puzzle: { day: start, position: 1 } });
-      expect(state.profiles[0].history.at(-1)?.assistance).toBe("hinted");
+      expect(state.profiles[0].history.at(-1)?.assistance).toBe(assistance);
       state = play(state, "place-02", returning, { puzzle: { day: start, position: 2 } });
       expect(state.profiles[0].history.at(-1)?.assistance).toBe("independent");
     });
