@@ -337,7 +337,9 @@ function projectRecall(profile: Learner, clock: Clock, evidenceThrough?: string)
     const reason = dueReason(track, clock, groups);
     if (!reason) return [];
     const trigger = historyById.get(reason.eventId);
+    const demonstratedKind = trigger?.assistance === "demonstrated" ? missionById(trigger.activityId).kind : undefined;
     const guidedReturn = reason.kind === "assisted" && trigger?.assistance === "demonstrated" &&
+      (demonstratedKind === "coordinate" || demonstratedKind === "movement") &&
       curriculum.lookup(trigger).variant.kind !== "guided";
     let source = track.last;
     if (guidedReturn || curriculum.lookup(source).mode === "lab" ||
