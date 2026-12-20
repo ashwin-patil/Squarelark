@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openJournal, openPractice } from "../fixtures/navigation";
+import { expectOfflineReady, openForOfflinePlay } from "../fixtures/offline";
 import { readFile } from "node:fs/promises";
 import { createProfile, emptyState, replayJourney, type LearningState } from "../../src/learning";
 import { classicStart, readProgress, seedProgress } from "../fixtures/progress";
@@ -101,7 +102,7 @@ test.describe("SQ-35 adaptive outing", () => {
   test("AC-03: preview is optional and a guided stop returns offline the next day", async ({ page, context }) => {
     const state = play(play(explorer(), "place-01"), "move-rook-02", undefined, { assistance: "demonstrated" });
     await page.clock.setFixedTime(new Date("2028-02-29T12:00:00Z"));
-    await page.goto("/");
+    await openForOfflinePlay(page);
     await page.evaluate(seedProgress, state);
     await page.reload();
     await button(page, "See daily adventure").click();
@@ -119,7 +120,7 @@ test.describe("SQ-35 adaptive outing", () => {
     await button(page, "Done for now").click();
     await expect(page.getByText(/^1 of 4 stops explored/)).toBeVisible();
     const paused = (await page.evaluate(readProgress)).profiles[0];
-    await expect(page.getByTestId("offline-status")).toContainText("Ready for offline play", { timeout: 30_000 });
+    await expectOfflineReady(page);
     await context.setOffline(true);
     await page.clock.setFixedTime(new Date("2028-03-01T12:00:00Z"));
     await page.reload();

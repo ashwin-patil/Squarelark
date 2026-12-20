@@ -23,6 +23,15 @@ In the [failed WebKit shard](https://github.com/ashwin-patil/Squarelark/actions/
 
 The production update fixture changes the worker/cache generation and marks the HTML and SVG bytes on an isolated local origin without modifying shared build output. Two caches are expected while an update waits. It checks the controlling generation, the actual document and icon served offline and the saved lesson with another old window open, then the new generation, retirement of only the old app cache and unchanged IndexedDB progress after the last old window closes (AC-03). This does not prove a future schema migration or establish why an earlier run retained two caches.
 
+### [RC1 offline startup (#106)](https://github.com/ashwin-patil/Squarelark/issues/106)
+
+- **AC-01, fresh start:** The [prize](https://github.com/ashwin-patil/Squarelark/actions/runs/50572280332/job/156047142476) and [Daily Adventure](https://github.com/ashwin-patil/Squarelark/actions/runs/50594483360/job/156115748859) traces show a seeded reload during preparation. The prize assertion ended at five seconds; Daily Adventure saw the eight-second warning. Neither reached disconnection. On `7c6b8018`, the controlled ordering above with the Daily seed reproduced the warning on tablet WebKit: the replacement document returned HTTP 200 with no controller despite an activated registration and a complete cache. The hosted traces do not record the exact claim instant.
+- **AC-02:** [Daily Adventure](../tests/e2e/learning.spec.ts) and [Treasure](../tests/e2e/rewards.spec.ts) now check the first page before seeding and the replacement before going offline. The [shared assertion](../tests/fixtures/offline.ts) compares the controller's cache reply with the build in `out/sw.js`. Treasure checks that leaving after reveal keeps the prize pending and the saved awards intact, then closing it adds exactly one receipt across reload.
+- **AC-03, upgrade:** The single WebKit diagnostic on the same build served generation 2 HTML and SVG offline on the first reopen and preserved IndexedDB. The earlier [rejected navigation](https://github.com/ashwin-patil/Squarelark/pull/96) remains unexplained; this is not an upgrade fix. Keep the first navigation after closing both old windows in the [update test](../tests/e2e/offline.spec.ts) without a retry.
+- **AC-04 (pending):** Record actual iPad Safari and Home Screen results separately, including OS, browser, build, first Ready, disconnected prize reload and first offline reopen after an update. Emulation does not cover either physical path.
+
+### Browser evidence and preview server
+
 | Environment | Automated evidence | Physical device status |
 |---|---|---|
 | Playwright Chromium, 360 x 800 phone viewport | First trail, expanded learning flows, portrait/landscape layout, production offline/update suite | Emulation only; no actual Android/other phone certification |

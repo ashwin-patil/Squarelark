@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Wait for the first page to be ready before replacing it in the [offline Treasure and Daily Adventure tests](docs/PWA_AND_DEVICE_REVIEW.md#rc1-offline-startup-106). Check the exact cache build and saved prize credit across reloads. No change to app or update behavior.
+
 - Add the [SQ-36 matched retest worksheet](docs/evaluation/10_SQ36_MATCHED_RETEST.md) for automated route evidence, adult device timing and voluntary caregiver observations. The matched route check compares displayed Lark Stars with saved awards; physical and human review remain pending.
 
 - Open the same [world trails](docs/CONNECTED_JOURNEY.md#world-trails-sq-39) from Journey map or Explore worlds. Jump between all 15 published worlds, follow a named next board or return to the same trail, and keep your saved beginner Journey and full activity catalog. The Vision Valley catalog brings both play choices into view, and a paused Masters stretch puzzle doesn't hide the completed trail's finish or revisit choices.
