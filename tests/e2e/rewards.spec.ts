@@ -4,6 +4,7 @@ import { playableWorld } from "../../src/engine";
 import { journeyStops } from "../../src/journey";
 import { finishJourneyOuting, starsFor, type LearningState } from "../../src/learning";
 import { openPractice } from "../fixtures/navigation";
+import { expectOfflineReady, openForOfflinePlay } from "../fixtures/offline";
 import { beforePrizeReceipts, readProgress, seedProgress } from "../fixtures/progress";
 import { explorer, play, visit } from "../fixtures/recall";
 
@@ -17,7 +18,8 @@ const treasure = (page: Page) => button(page, "Treasure").click();
 
 async function open(page: Page, seed?: unknown) {
   await page.clock.setFixedTime(new Date(`${today}T12:00:00Z`));
-  await page.goto("/");
+  if (test.info().tags.includes("@offline")) await openForOfflinePlay(page);
+  else await page.goto("/");
   await expect(page.getByTestId("create-profile")).toBeVisible();
   if (seed) {
     await page.evaluate(seedProgress, seed);
@@ -62,7 +64,7 @@ async function holdStickerWrite(page: Page, fail = false, releaseEvent = "releas
   }, { fail, releaseEvent });
 }
 
-test("SQ-15 AC-02/03: Treasure keeps legacy and interrupted stickers; keyboard Done works offline", async ({ page, context }, info) => {
+test("SQ-15 AC-02/03: Treasure keeps legacy and interrupted stickers; keyboard Done works offline", { tag: "@offline" }, async ({ page, context }, info) => {
   let state = explorer();
   for (const id of ["piece-01", "square-01", "rook-01", "rook-02"]) state = play(state, id);
   state = play(state, "rook-03", { ...visit, sessionId: "next-visit" });
@@ -75,11 +77,7 @@ test("SQ-15 AC-02/03: Treasure keeps legacy and interrupted stickers; keyboard D
   await expect(page.getByText("In your sticker book", { exact: true })).toHaveCount(1);
   await expect(page.getByRole("button", { name: /Open sticker earned/ })).toHaveCount(0);
 
-  await expect(page.getByTestId("offline-status")).toContainText("Ready for offline play");
-  await page.evaluate(() => new Promise<void>(resolve => {
-    if (navigator.serviceWorker.controller) resolve();
-    else navigator.serviceWorker.addEventListener("controllerchange", () => resolve(), { once: true });
-  }));
+  await expectOfflineReady(page, { timeout: 5_000 });
   await context.setOffline(true);
   await page.reload();
   await page.locator("summary").filter({ hasText: "The Knight Trail" }).press("Enter");
@@ -94,6 +92,7 @@ test("SQ-15 AC-02/03: Treasure keeps legacy and interrupted stickers; keyboard D
   await expect(art).toHaveCSS("animation-name", "none");
   await screenshot(page, info, "saved-success-with-static-sticker");
   const beforeReveal = await page.evaluate(readProgress);
+  expect(starsFor(beforeReveal.profiles[0], today).daily).toBe(10);
   await button(page, "Reveal daily sticker").press("Enter");
   const sticker = celebrationsFor(beforeReveal.profiles[0]).unviewedPrizes.find(prize => prize.localDate === today)!;
   const revealed = page.locator("p[tabindex='-1']").filter({ hasText: sticker.localDate });
@@ -109,6 +108,7 @@ test("SQ-15 AC-02/03: Treasure keeps legacy and interrupted stickers; keyboard D
   const pending = page.getByRole("button", { name: `Open sticker earned ${today}` });
   await expect(pending).toBeVisible();
   const stored = await page.evaluate(readProgress);
+  expect(stored.profiles[0].stars.awards).toEqual(beforeReveal.profiles[0].stars.awards);
   expect(stored.profiles[0].viewedPrizeIds).toHaveLength(1);
   const totals = starsFor(stored.profiles[0], today);
   await expect(page.getByText(`${totals.rank} · ${totals.lifetime} total Lark Stars · ${totals.daily} today`)).toBeVisible();
@@ -123,6 +123,9 @@ test("SQ-15 AC-02/03: Treasure keeps legacy and interrupted stickers; keyboard D
   await page.reload();
   await treasure(page);
   await expect(pending).toHaveCount(0);
+  const afterClose = (await page.evaluate(readProgress)).profiles[0];
+  expect(afterClose.stars.awards).toEqual(beforeReveal.profiles[0].stars.awards);
+  expect(afterClose.viewedPrizeIds).toEqual([...stored.profiles[0].viewedPrizeIds, sticker.id]);
   await button(page, "See evidence for Rook traveler").press("Enter");
   await expect(page.getByRole("heading", { name: "Rook traveler evidence" })).toBeVisible();
   await expect(page.locator(".history-list li")).toHaveCount(badge.evidence.length);

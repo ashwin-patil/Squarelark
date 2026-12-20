@@ -39,16 +39,7 @@ test("production cache reloads and completes a saved explorer's mission offline"
 });
 
 async function expectGeneration(page: Page, generation: number) {
-  await expectOfflineReady(page);
-  const status = await page.evaluate(() => new Promise(resolve => {
-    const channel = new MessageChannel();
-    channel.port1.onmessage = event => {
-      channel.port1.close();
-      resolve(event.data);
-    };
-    navigator.serviceWorker.controller!.postMessage("CACHE_STATUS", [channel.port2]);
-  }));
-  expect(status).toEqual({ ready: true, version: expect.stringMatching(new RegExp(`-generation-${generation}$`)) });
+  await expectOfflineReady(page, { generation });
   const marker = `<!--squarelark-generation-${generation}-->`;
   expect(await page.content()).toContain(marker);
   expect(await page.evaluate(async () => (await fetch("/icon.svg")).text())).toContain(marker);
