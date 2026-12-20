@@ -101,7 +101,8 @@ test("SQ-25 AC-01/03: caregiver can inspect a recommendation, decline it or paus
   await expect.soft(button(page, "Warm-ups")).toBeFocused();
   await expect(button(page, "Warm-ups")).toHaveAttribute("aria-pressed", "true");
   await button(page, "See guided patterns").press("Enter");
-  await expect(page.getByRole("heading", { name: "Pattern Academy" })).toBeFocused();
+  await expect(page.getByRole("region", { name: "Activities in Pattern Academy" })
+    .getByRole("heading", { name: "Pattern Academy" })).toBeFocused();
   await settings(page);
   await button(page, "Pause play").tap();
   await expect(page.getByText("Play paused.", { exact: true })).toBeVisible();

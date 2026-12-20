@@ -402,6 +402,18 @@ fieldset, legend { margin: 0; padding: 0; border: 0; min-width: 0; }
 .page-heading .lede { max-width: 62ch; }
 .world-grid, .mission-grid, .badge-grid { display: grid; gap: .7rem; }
 .world-grid { grid-template-columns: repeat(auto-fit, minmax(min(13.5rem, 100%), 1fr)); }
+.world-trail-layout { display: grid; gap: 1rem; align-items: start; }
+@media (min-width: 46rem) {
+  .world-trail-layout { grid-template-columns: minmax(0, 1.13fr) minmax(0, 1fr); }
+  .world-trail-layout .world-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem; }
+  .world-trail-layout .world-card { gap: .25rem; min-height: 44px; padding: .45rem; }
+  .world-trail-layout .world-emblem, .world-trail-layout .world-card small { display: none; }
+  .world-trail-layout .world-card > svg { flex: 0 0 .85rem; }
+  .world-trail-layout .world-card strong { margin: 0; font-size: .93rem; overflow-wrap: anywhere; }
+}
+@media (min-width: 56rem) {
+  .world-trail-layout .world-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 .world-card { min-width: 0; display: flex; align-items: center; text-align: left; gap: .7rem; padding: .75rem; background: #faf8ed; border: 1px solid #c8d1c0; border-radius: .9rem; }
 .world-card[aria-pressed="true"] { border-color: #42705a; box-shadow: inset 0 0 0 1px #42705a; background: #e6eddb; }
 .world-card > svg { margin-left: auto; }
@@ -703,6 +715,12 @@ aside[aria-label="Offline and installation"] { color: var(--muted); font-size: .
   .trace-activity .board-stage { gap: .5rem; }
   .trace-activity .coach-panel { padding-block: .5rem; }
   .trace-activity .selection-bar { justify-content: flex-start; column-gap: .4rem; }
+}
+
+@media (orientation: landscape) and (max-width: 42rem) and (max-height: 32rem) {
+  .board-activity:not(.trace-activity) {
+    --board-size: min(100%, 22.5rem, max(15rem, calc(100svh - 20.5rem)));
+  }
 }
 
 @media (orientation: landscape) and (min-width: 42.01rem) and (max-height: 32rem) {

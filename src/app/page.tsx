@@ -29,6 +29,8 @@ import type { ExitGuard } from "../components/FullChess";
 import { VisionLabLobby, VisionLabPlayer } from "../components/VisionLabPlayer";
 import { currentPracticeTurn, isCurrentPracticeTurn, type PracticeTurn } from "../practice";
 import type { JourneyDeparture } from "../components/journey-map/JourneyMap";
+import { WorldTrail } from "../components/journey-map/WorldTrail";
+import { worldTrailFollowUp, worldTrailFor, type TrailWorldId, type WorldTrailActivity } from "../worldTrails";
 
 type Screen = "profiles" | "today" | "journey" | "practice" | "league" | "daily" | "puzzles" | "worlds" | "vision" | "vision-lab" | "notation" | "castle" | "journal" | "grownups" | "lesson";
 type Source = "practice" | "playground" | "journey" | "worlds" | "daily" | "puzzles" | "trail" | "vision" | "parentVision" | "notation" | "vision-lab";
@@ -40,6 +42,7 @@ type Outing = {
   practice?: PracticeTurn;
   adventureId?: string; visionRoundId?: string; visionCursor?: number; journeyPosition?: number; title: string; introduced: boolean;
   journeyDeparture?: JourneyDeparture;
+  worldTrail?: TrailWorldId;
 };
 const sections = [
   { screen: "today", label: "Adventure", icon: "trail", pages: ["today", "journey"] },
@@ -68,7 +71,8 @@ export default function Home() {
   const current = useRef<LearningState | null>(null);
   const [screen, setScreen] = useState<Screen>("profiles");
   const [journeyDeparture, setJourneyDeparture] = useState<JourneyDeparture>();
-  const [world, setWorld] = useState<string>(worldDefinitions[0].name);
+  const [worldPick, setWorldPick] = useState<{ profileId: string; id: TrailWorldId }>();
+  const [worldLobby, setWorldLobby] = useState(false);
   const [evidence, setEvidence] = useState<string | null>(null);
   const [journalEntry, setJournalEntry] = useState<{ profileId: string; eventId: string }>();
   const [practicePick, setPracticePick] = useState<{ profileId: string; conceptId?: string }>();
@@ -95,6 +99,11 @@ export default function Home() {
     else next();
   }
   const active = activeLearner(state);
+  const pickedWorld = worldPick?.profileId === active?.id ? worldPick?.id : undefined;
+  const world = worldDefinitions.find(definition => pickedWorld === definition.id) ?? worldDefinitions[0];
+  function selectWorld(id: TrailWorldId) {
+    if (active) setWorldPick({ profileId: active.id, id });
+  }
   const activeStickerError = active && stickerError?.profileId === active.id && stickerError.resetId === active.journey.resetId &&
     !active.viewedPrizeIds.includes(stickerError.prizeId) ? stickerError.message : undefined;
   const journalEventId = journalEntry?.profileId === active?.id ? journalEntry?.eventId : undefined;
@@ -131,6 +140,7 @@ export default function Home() {
     if (next !== "lesson") { ongoing.current = null; setOuting(null); }
     if (next !== "journal") setJournalEntry(undefined);
     if (next !== "practice") setPracticePick(undefined);
+    if (next !== "vision" && next !== "vision-lab" && next !== "notation" && next !== "lesson") setWorldLobby(false);
     setJourneyDeparture(departure);
     focusMain.current = true; setScreen(next);
   }
@@ -262,7 +272,7 @@ export default function Home() {
     setPracticePick({ profileId: p.id, conceptId });
     show("practice");
   }
-  function start(m: Mission, source: Source, p: Learner | undefined = activeLearner(current.current), puzzle?: PuzzlePlay) {
+  function start(m: Mission, source: Source, p: Learner | undefined = activeLearner(current.current), puzzle?: PuzzlePlay, worldTrail?: TrailWorldId) {
     if (!p || !visit || p.settings.paused || busy.current) return;
     if (source !== "puzzles" && (source === "vision-lab") !== (m.kind === "vision-lab")) return;
     const a = source === "daily" ? p.adventure : null;
@@ -278,7 +288,7 @@ export default function Home() {
     if (source === "parentVision" && !isParentVision(m.id)) return;
     const next = {
       key: crypto.randomUUID(), profileId: p.id, mission: m, source, sessionId: a?.id ?? visit,
-      puzzle: puzzle && { ...puzzle, resetId: p.journey.resetId },
+      puzzle: puzzle && { ...puzzle, resetId: p.journey.resetId }, worldTrail,
       adventureId: a?.id, visionRoundId: round?.id, visionCursor: round?.cursor, journeyPosition, practice,
       journeyDeparture: journeyPosition === undefined ? undefined : {
         profileId: p.id, run: p.journey.run, resetId: p.journey.resetId, position: journeyPosition, sessionId: visit,
@@ -353,17 +363,39 @@ export default function Home() {
     navigation.current += 1;
     if (p) await saveOuting(s => finishJourneyOuting(s, p.id));
   }
-  async function startVision() {
+  async function startVision(worldTrail?: TrailWorldId) {
     const p = activeLearner(current.current);
     if (!p || p.settings.paused || busy.current) return;
+    const ticket = navigation.current;
     if ((!p.vision.round || p.vision.round.cursor === visionRoundSize) && !await persist(s => beginVision(s, p.id))) return;
-    resumeVision(activeLearner(current.current));
+    const latest = activeLearner(current.current);
+    if (navigation.current === ticket && latest?.id === p.id) resumeVision(latest, worldTrail);
   }
-  function resumeVision(p: Learner | undefined) {
+  function resumeVision(p: Learner | undefined, worldTrail?: TrailWorldId) {
     const round = p?.vision.round;
     const next = round && visionRoundIds(round.index)[round.cursor];
-    if (next) start(missionById(next), "vision", p);
-    else show("vision");
+    if (next) start(missionById(next), "vision", p, undefined, worldTrail);
+    else show(worldTrail ? "worlds" : "vision");
+  }
+  function openWorldLobby(which: "vision" | "notation") {
+    setWorldLobby(true);
+    show(which);
+  }
+  function startWorldActivity(id: TrailWorldId, activity: WorldTrailActivity, p = activeLearner(current.current)) {
+    if (activity.kind === "vision-round") void startVision(id);
+    else start(activity.mission, "worlds", p, undefined, id);
+  }
+  function nextWorldActivity(a: Outing, p: Learner) {
+    if (!a.worldTrail) return;
+    return worldTrailFollowUp(a.worldTrail, a.mission.id) ?? worldTrailFor(a.worldTrail, p).next;
+  }
+  function returnToWorld(a: Outing) {
+    if (a.worldTrail) selectWorld(a.worldTrail);
+    show("worlds");
+  }
+  function leaveLesson(a: Outing, destination: Screen) {
+    if (a.worldTrail) returnToWorld(a);
+    else show(destination, a.journeyDeparture);
   }
   async function orient(orientation: Orientation) {
     const p = activeLearner(current.current);
@@ -404,6 +436,16 @@ export default function Home() {
     const p = activeLearner(current.current);
     if (!p || p.id !== a.profileId || ongoing.current?.key !== a.key) return;
     if (a.source === "journey") { void startCurrentJourney(); return; }
+    if (a.worldTrail) {
+      if (a.source === "vision") {
+        resumeVision(p, a.worldTrail);
+        return;
+      }
+      const next = nextWorldActivity(a, p);
+      if (next) startWorldActivity(a.worldTrail, next, p);
+      else returnToWorld(a);
+      return;
+    }
     if (a.puzzle) {
       const set = p.puzzles?.[a.puzzle.day];
       if (set && a.puzzle.replay && a.puzzle.position < 2) {
@@ -438,8 +480,15 @@ export default function Home() {
     show(a.source === "trail" ? "today" : a.source);
   }
   const lesson = active && screen === "lesson" && outing?.profileId === active.id ? outing : null;
-  const compare = lesson?.source === "worlds" && lesson.mission.kind === "strategy" && lesson.mission.role === "compare" ? lesson.mission : undefined;
+  const compare = lesson?.source === "worlds" && !lesson.worldTrail && lesson.mission.kind === "strategy" && lesson.mission.role === "compare" ? lesson.mission : undefined;
   const strategyNext = compare && strategyMissions.find(board => board.idea === compare.idea && board.role === "apply");
+  const worldNext = lesson?.worldTrail && active ? nextWorldActivity(lesson, active) : undefined;
+  const worldNextLabel = lesson?.worldTrail ? worldNext ? `Next: ${worldNext.title}` : "Return to trail" : undefined;
+  const worldBackLabel = lesson?.worldTrail ? "Back to world trail" : undefined;
+  const stopWorldTrail = lesson?.worldTrail ? () => returnToWorld(lesson) : undefined;
+  const backToWorldLobby = worldLobby ? <button type="button" className="back-action" onClick={() => show("worlds")}>
+    <Icon name="back" size={16} /> Back to world trail
+  </button> : null;
   const viewedPuzzle = puzzleDay ? active?.puzzles?.[puzzleDay] : undefined;
   const journeyNext = active && lesson?.source === "journey" && lesson.journeyPosition !== undefined
     ? stopsFor(active.journey)[lesson.journeyPosition + 1] : undefined;
@@ -486,10 +535,11 @@ export default function Home() {
             replayAllowed={!lesson.puzzle} />
             : lesson.mission.kind === "notation" ? <NotationPlayer key={lesson.key} mission={lesson.mission}
             initialHelp={active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
-            onBack={() => show(lesson.source === "journey" ? "journey" : lesson.practice ? "practice" : "notation", lesson.journeyDeparture)}
+            onBack={() => leaveLesson(lesson, lesson.source === "journey" ? "journey" : lesson.practice ? "practice" : "notation")}
             onRecord={event => record(lesson, event)} onNext={() => continueOuting(lesson)}
             onPrizeViewed={(id, resetId) => acknowledgePrize(lesson.profileId, id, resetId)}
-            backLabel={lesson.source === "journey" ? "Back to journey" : lesson.practice ? "Back to Practice Playground" : undefined}
+            backLabel={worldBackLabel ?? (lesson.source === "journey" ? "Back to journey" : lesson.practice ? "Back to Practice Playground" : undefined)}
+            nextLabel={worldNextLabel}
             practiceLabel={lesson.practice ? lesson.title : undefined}
             journey={lesson.source === "journey" ? {
               nextTitle: journeyNext?.title, nextWorld: journeyNext ? journeyWorld(journeyNext, active.journey) : undefined,
@@ -501,15 +551,18 @@ export default function Home() {
               card={openingCardFor(lesson.mission.id)} trail={lesson.title} replayAllowed={!lesson.practice}
               initialHelp={active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
               onPrizeViewed={(id, resetId) => acknowledgePrize(lesson.profileId, id, resetId)}
-              onBack={() => show(lesson.practice ? "practice" : "worlds")}
-              backLabel={lesson.practice ? "Back to Practice Playground" : "Back to worlds"}
+              onBack={() => leaveLesson(lesson, lesson.practice ? "practice" : "worlds")}
+              backLabel={worldBackLabel ?? (lesson.practice ? "Back to Practice Playground" : "Back to worlds")}
+              nextLabel={worldNextLabel}
+              onDoneForNow={stopWorldTrail}
               onRecord={event => record(lesson, event)} onNext={() => continueOuting(lesson)} />
             : lesson.mission.kind === "strategy" ? <StrategyPlayer key={lesson.key} mission={lesson.mission} trail={lesson.title}
               initialHelp={active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
               onPrizeViewed={(id, resetId) => acknowledgePrize(lesson.profileId, id, resetId)}
-              onBack={() => show(lesson.practice ? "practice" : "worlds")}
-              backLabel={lesson.practice ? "Back to Practice Playground" : "Back to worlds"}
-              nextLabel={strategyNext ? "Try a new board" : undefined}
+              onBack={() => leaveLesson(lesson, lesson.practice ? "practice" : "worlds")}
+              backLabel={worldBackLabel ?? (lesson.practice ? "Back to Practice Playground" : "Back to worlds")}
+              nextLabel={worldNextLabel ?? (strategyNext ? "Try a new board" : undefined)}
+              onDoneForNow={stopWorldTrail}
               onRecord={event => record(lesson, event)} onNext={() => {
                 if (strategyNext) start(strategyNext, "worlds");
                 else continueOuting(lesson);
@@ -518,29 +571,34 @@ export default function Home() {
               resume={lesson.mission.kind === "masters" ? mastersStart(active.history, lesson.mission.id) : undefined}
               initialHelp={active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
               onPrizeViewed={(id, resetId) => acknowledgePrize(lesson.profileId, id, resetId)}
-              onBack={() => show(lesson.practice ? "practice" : "worlds")}
-              backLabel={lesson.practice ? "Back to Practice Playground" : "Back to worlds"}
+              onBack={() => leaveLesson(lesson, lesson.practice ? "practice" : "worlds")}
+              backLabel={worldBackLabel ?? (lesson.practice ? "Back to Practice Playground" : "Back to worlds")}
+              nextLabel={worldNextLabel}
+              onDoneForNow={stopWorldTrail}
               onRecord={event => record(lesson, event)} onNext={() => continueOuting(lesson)} />
             : lesson.mission.kind === "defense" || lesson.mission.kind === "mixed" ? <PositionPlayer key={lesson.key} mission={lesson.mission} trail={lesson.title}
               initialHelp={lesson.puzzle ? lesson.puzzle.replay ? undefined : puzzleHelp(active, lesson.mission.id, lesson.puzzle)
                 : active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
               onPrizeViewed={(id, resetId) => acknowledgePrize(lesson.profileId, id, resetId)}
-              onBack={() => show(lesson.puzzle ? "puzzles" : lesson.practice ? "practice" : "worlds")}
-              backLabel={lesson.puzzle ? "Back to Daily Puzzles" : lesson.practice ? "Back to Practice Playground" : "Back to worlds"}
-              nextLabel={lesson.puzzle ? lesson.puzzle.position === 2 ? "Finish puzzles" : "Next puzzle" :
-                lesson.source === "worlds" && lesson.mission.kind === "mixed" && lesson.mission.stage === "guide" ? "Try a new board" : undefined}
+              onBack={() => leaveLesson(lesson, lesson.puzzle ? "puzzles" : lesson.practice ? "practice" : "worlds")}
+              backLabel={worldBackLabel ?? (lesson.puzzle ? "Back to Daily Puzzles" : lesson.practice ? "Back to Practice Playground" : "Back to worlds")}
+              nextLabel={worldNextLabel ?? (lesson.puzzle ? lesson.puzzle.position === 2 ? "Finish puzzles" : "Next puzzle" :
+                lesson.source === "worlds" && lesson.mission.kind === "mixed" && lesson.mission.stage === "guide" ? "Try a new board" : undefined)}
+              onDoneForNow={stopWorldTrail}
               onRecord={event => record(lesson, event)} onNext={() => continueOuting(lesson)} />
             : lesson.mission.kind === "treasure" ? <TreasureTradersPlayer key={lesson.key} example={lesson.mission.example}
               initialHelp={active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
               onPrizeViewed={(id, resetId) => acknowledgePrize(lesson.profileId, id, resetId)}
-              onBack={() => show(lesson.practice ? "practice" : "worlds")}
-              backLabel={lesson.practice ? "Back to Practice Playground" : undefined}
+              onBack={() => leaveLesson(lesson, lesson.practice ? "practice" : "worlds")}
+              backLabel={worldBackLabel ?? (lesson.practice ? "Back to Practice Playground" : undefined)}
+              nextLabel={worldNextLabel}
+              onDoneForNow={stopWorldTrail}
               onRecord={event => record(lesson, event)} onNext={() => continueOuting(lesson)} />
             : <MissionPlayer key={lesson.key} mission={lesson.mission} trail={lesson.title} introduced={lesson.introduced}
             initialHelp={lesson.puzzle ? lesson.puzzle.replay ? undefined : puzzleHelp(active, lesson.mission.id, lesson.puzzle)
               : active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
-            nextLabel={lesson.puzzle ? lesson.puzzle.position === 2 ? "Finish puzzles" : "Next puzzle" : undefined}
-            back={lesson.puzzle ? "Back to Daily Puzzles" : lesson.source === "journey" ? "Back to journey" : lesson.source === "vision" ? "Leave round" : lesson.source === "parentVision" ? "Back to Vision practice" : lesson.source === "daily" ? "Back to daily adventure" : lesson.source === "worlds" ? "Back to worlds" : lesson.practice ? "Back to Practice Playground" : lesson.source === "practice" ? "Back to practice" : "Back to Adventure"}
+            nextLabel={worldNextLabel ?? (lesson.puzzle ? lesson.puzzle.position === 2 ? "Finish puzzles" : "Next puzzle" : undefined)}
+            back={worldBackLabel ?? (lesson.puzzle ? "Back to Daily Puzzles" : lesson.source === "journey" ? "Back to journey" : lesson.source === "vision" ? "Leave round" : lesson.source === "parentVision" ? "Back to Vision practice" : lesson.source === "daily" ? "Back to daily adventure" : lesson.source === "worlds" ? "Back to worlds" : lesson.practice ? "Back to Practice Playground" : lesson.source === "practice" ? "Back to practice" : "Back to Adventure")}
             journey={nextJourneyMarker ? {
               nextTitle: nextJourneyMarker,
               lengthReached: false, outingProgress: active.journey.outingProgress,
@@ -559,8 +617,8 @@ export default function Home() {
               last: lesson.source === "parentVision" || lesson.visionCursor === visionRoundSize - 1,
               mode: lesson.source === "parentVision" ? "parent" : "round",
             } : undefined}
-            onBack={() => show(lesson.source === "journey" ? "journey" : lesson.source === "trail" ? "today" :
-              lesson.source === "parentVision" ? "vision" : lesson.source === "playground" ? "practice" : lesson.source, lesson.journeyDeparture)}
+            onBack={() => leaveLesson(lesson, lesson.source === "journey" ? "journey" : lesson.source === "trail" ? "today" :
+              lesson.source === "parentVision" ? "vision" : lesson.source === "playground" ? "practice" : lesson.source)}
             onRecord={event => record(lesson, event)} onNext={() => continueOuting(lesson)}
             onPrizeViewed={(id, resetId) => acknowledgePrize(lesson.profileId, id, resetId)} />
             : screen === "grownups" ? <><GrownUps key={`${active?.id}-${refreshKey}`} state={state} temporary={temporary} profile={active} onStore={persist} onProfiles={() => show("profiles")}
@@ -591,12 +649,18 @@ export default function Home() {
             : screen === "journey" ? <JourneyMap profile={active} departure={journeyDeparture} onContinue={() => void startCurrentJourney()}
               onSelect={selectJourneyStop} onReplay={() => void replayTheJourney()} onExplore={() => show("worlds")}
               onDoneForNow={() => void stopJourneyForNow()} />
-            : screen === "worlds" ? <Worlds profile={active} world={world} onWorld={setWorld} onStart={m => start(m, "worlds")}
-              sessionId={visit} onAdventure={() => show("today")} onVision={() => show("vision")} onNotation={() => show("notation")} />
-            : screen === "notation" ? <NotationLobby profile={active} onStage={stage => void notationStage(stage)} onStart={m => start(m, "notation")} />
-            : screen === "vision" ? <Vision profile={active} onStart={() => void startVision()} onParentTarget={target => start(parentVisionMission(target), "parentVision")}
+            : screen === "worlds" ? <Worlds profile={active} world={world.name} onWorld={name => {
+              const selected = worldDefinitions.find(definition => definition.name === name);
+              if (!selected) throw new Error(`Unknown world: ${name}`);
+              selectWorld(selected.id);
+            }} onStart={m => start(m, "worlds")}
+              trail={<WorldTrail profile={active} worldId={world.id} onWorld={selectWorld} onStart={activity => startWorldActivity(world.id, activity)}
+                onBeginnerJourney={() => show("journey")} onVision={() => openWorldLobby("vision")} onNotation={() => openWorldLobby("notation")} />}
+              sessionId={visit} onAdventure={() => show("today")} onVision={() => openWorldLobby("vision")} onNotation={() => openWorldLobby("notation")} />
+            : screen === "notation" ? <>{backToWorldLobby}<NotationLobby profile={active} onStage={stage => void notationStage(stage)} onStart={m => start(m, "notation")} /></>
+            : screen === "vision" ? <>{backToWorldLobby}<Vision profile={active} onStart={() => void startVision()} onParentTarget={target => start(parentVisionMission(target), "parentVision")}
               onLab={() => show("vision-lab")}
-              onOrient={side => void orient(side)} onCoordinates={shown => void coordinates(shown)} onToday={() => show("today")} />
+              onOrient={side => void orient(side)} onCoordinates={shown => void coordinates(shown)} onToday={() => show("today")} /></>
             : screen === "vision-lab" ? <VisionLabLobby profile={active} clock={visit ? { sessionId: visit, today: localDate() } : undefined}
               onStart={card => start(missionById(card.id), "vision-lab")} onBack={() => show("vision")} />
             : screen === "daily" ? <Daily profile={active} onWorlds={() => show("worlds")} onStart={() => {

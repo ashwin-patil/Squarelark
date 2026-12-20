@@ -74,8 +74,8 @@ test("all playable worlds expose their full activities without empty future dest
       await expect(group.getByRole("heading", { level: 4 })).toHaveText(topics);
     }
     if (world === "Vision Valley") {
-      await expect(button(page, "Open Vision practice")).toBeEnabled();
-      await expect(button(page, "Open Read the Move")).toBeEnabled();
+      await expect(activities.getByRole("button", { name: "Open Vision practice", exact: true })).toBeEnabled();
+      await expect(activities.getByRole("button", { name: "Open Read the Move", exact: true })).toBeEnabled();
       continue;
     }
     await expect(missions.first()).toBeEnabled();

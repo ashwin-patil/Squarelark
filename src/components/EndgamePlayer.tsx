@@ -10,13 +10,17 @@ import { Icon, Listen, PieceArt, titleCase } from "./FieldGuide";
 import type { AttemptEvent, PlayerCallbacks, RecordAcceptance } from "./MissionPlayer";
 import { lessonAwardLabels, MoveFeedback, moveResultDescription, narrateMoveResult, RewardUpdates } from "./MoveFeedback";
 
-type Props = PlayerCallbacks & { mission: EndgameMission | MastersMission; trail: string; backLabel: string; resume?: string };
+type Props = PlayerCallbacks & {
+  mission: EndgameMission | MastersMission; trail: string; backLabel: string; resume?: string;
+  nextLabel?: string; onDoneForNow?: () => void;
+};
 type Result = ReturnType<ReturnType<typeof endgameTurn | typeof mastersTurn>["play"]>;
 type Submission = { event: AttemptEvent; result: Result };
 const describe = (move: Move) => `${notationPieceNames[move.piece]} from ${move.from} to ${move.to}${
   move.promotion ? `, choose ${notationPieceNames[move.promotion]}` : ""}.`;
 
-export default function EndgamePlayer({ mission, trail, backLabel, resume, initialHelp = "independent", onBack, onNext, onRecord, onHelp, onPrizeViewed }: Props) {
+export default function EndgamePlayer({ mission, trail, backLabel, resume, initialHelp = "independent", onBack, onNext, onRecord,
+  onHelp, onPrizeViewed, nextLabel = "Continue", onDoneForNow }: Props) {
   const masters = mission.kind === "masters";
   const [first, setFirst] = useState<Extract<Result, { outcome: "progress" }> | undefined>(() => {
     if (!masters || !resume) return;
@@ -166,7 +170,8 @@ export default function EndgamePlayer({ mission, trail, backLabel, resume, initi
         <LessonCompanion mood={done ? "celebrate" : retry ? "error" : "calm"} />
         {done ? <LessonSuccess title={masters ? "Puzzle solved!" : "Endgame explored!"} headingRef={success} headingDescription={moveResultDescription(labels)}>
           <MoveFeedback result={{ art: "lantern", text: feedback.text }} awards={labels} />
-          <LessonAction onClick={onNext}>Continue</LessonAction>
+          <LessonAction onClick={onNext}>{nextLabel}</LessonAction>
+          {onDoneForNow && <button type="button" className="text-action" onClick={onDoneForNow}>Done for now</button>}
           <RewardUpdates awards={awards} onPrizeViewed={onPrizeViewed} />
         </LessonSuccess> : <>
           {!retry && <LessonPrompt title={`${progress ? other : titleCase(side)} to move`}>{prompt}</LessonPrompt>}

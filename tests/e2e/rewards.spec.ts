@@ -186,8 +186,8 @@ test("SQ-15 AC-02: a verified revisit pays exactly one persisted recall bonus", 
   state = play(play(state, "knight-01"), "knight-02");
   await open(page, state);
   await openPractice(page, "Explore worlds");
-  await page.getByRole("button", { name: /Straight & Diagonal Kingdom/ }).press("Enter");
-  const mission = page.getByRole("button", { name: /A different diagonal/ });
+  await page.getByRole("group", { name: "Worlds" }).getByRole("button", { name: /Straight & Diagonal Kingdom/ }).press("Enter");
+  const mission = page.getByRole("region", { name: "Activities in Straight & Diagonal Kingdom" }).getByRole("button", { name: /A different diagonal/ });
   const solve = async () => {
     await mission.press("Enter");
     for (const name of ["b6", "c5", "d4", "e3", "f2"]) await square(page, name).press("Enter");
@@ -212,8 +212,8 @@ test("SQ-15 AC-02: Read latest and retry save the original solve without stale r
   state = play(play(state, "knight-01"), "knight-02");
   await open(page, state);
   await openPractice(page, "Explore worlds");
-  await page.getByRole("button", { name: /Straight & Diagonal Kingdom/ }).click();
-  await page.getByRole("button", { name: /A different diagonal/ }).click();
+  await page.getByRole("group", { name: "Worlds" }).getByRole("button", { name: /Straight & Diagonal Kingdom/ }).click();
+  await page.getByRole("region", { name: "Activities in Straight & Diagonal Kingdom" }).getByRole("button", { name: /A different diagonal/ }).click();
   for (const name of ["b6", "c5", "d4", "e3", "f2"]) await square(page, name).click();
 
   const saved = await page.evaluate(readProgress);
