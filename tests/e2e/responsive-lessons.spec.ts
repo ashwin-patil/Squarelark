@@ -131,10 +131,16 @@ test("AC-01/02: pawn and distractor precede teaching, and both result actions fi
   await expect(page.locator(".lesson-guide .rule-book")).toHaveAttribute("open", "");
   await pawn.tap();
   await checkResult(page, "Next: Pawn parcel path");
-  const rewards = page.getByRole("list", { name: "New explorer rewards" });
-  await expect(rewards).toContainText("Lark Stars");
-  await inViewport(rewards.getByRole("listitem").filter({ hasText: /\+\d+ Lark Stars/ }), "earned stars");
   await page.screenshot({ path: test.info().outputPath("recognition-result.png") });
+  const rewards = page.getByRole("list", { name: "New explorer rewards" });
+  await expect(rewards).toContainText("+10 Lark Stars");
+  await inViewport(rewards.getByRole("listitem").filter({ hasText: /\+\d+ Lark Stars/ }), "earned stars");
+  const reveal = button(page, "Reveal daily sticker");
+  await expect(reveal).toBeVisible();
+  await inViewport(reveal, "optional daily sticker before scrolling");
+  await expect(rewards).toContainText("Little Explorer");
+  await expect(page.getByText("You found it after another try.")).toBeVisible();
+  await expect(button(page, "Close sticker")).toHaveCount(0);
   await button(page, "Done for now").press("Enter");
   await expect(button(page, "Pawn parcel path, Current stop, recommended next")).toHaveAttribute("aria-current", "step");
 });
@@ -180,6 +186,7 @@ test("AC-02: both actions fit at all 43 results on the new explorer route", asyn
         }
         if (stop === journeyStops.at(-1)) {
           await expect(primary).toHaveText("Replay adventure");
+          await expect(result.getByText("You explored the whole Journey! That celebrates your practice, not a chess level.")).toBeVisible();
           await page.screenshot({ path: testInfo.outputPath("final-result.png") });
           await done.tap();
         } else {

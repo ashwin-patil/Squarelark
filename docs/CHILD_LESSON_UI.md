@@ -65,6 +65,19 @@ After a saved success, focus moves to the result heading and the browser brings 
 | AC-03 | The specs measure the first board, frame, pawn and **Check path** at six CSS viewport sizes in Chromium and WebKit. Review regressions check the Practice Back and Listen bounds at 673×500 and playable trace cells of at least 32 CSS pixels at 667×375 and 568×320. At both short sizes, they complete the trace from the focused heading using Tab and arrows, or by scrolling and tapping, under both motion preferences. Compare the viewport captures with the [pre-fix screenshots](https://github.com/ashwin-patil/Squarelark/issues/46#issuecomment-7860696809). Emulation does not establish physical-device or pinch-zoom behavior. |
 | AC-04 | Pending caregiver review. On a physical phone in portrait and landscape, have an explorer enter, play, continue and stop without prompting. Check legibility and zoom, and record the reviewer role, tested revision and decision. |
 
+## SQ-32 win rewards
+
+The result groups newly saved Stars and progress toward the next Star rank beside the win. A regular cheer, comeback, outing, new badge or rank, completed world, and Journey graduation have different short reactions. The Journey finish celebrates exploring the route, not reaching a chess level. A replay or temporary result can still celebrate a correct move without claiming it earned saved rewards.
+
+A new daily sticker shows a sealed thumbnail. **Reveal daily sticker** takes focus to the sticker name; **Close sticker** acknowledges it. Revealing alone does not mark it viewed. **Next** and **Done for now** are still available, and Treasure's Sticker book keeps anything you did not close. The reveal uses the already-earned sticker for that day. No sound plays automatically, and reduced motion keeps the same words, art, and choices without animation.
+
+| [SQ-32](https://github.com/ashwin-patil/Squarelark/issues/87) | Evidence and review |
+|---|---|
+| AC-01 | [Responsive results](../tests/e2e/responsive-lessons.spec.ts) measure the Stars, sticker reveal and both navigation actions before test scroll. [Reward units](../tests/app/reward-progress.test.ts), [reward scenarios](../tests/e2e/rewards.spec.ts) and [move feedback](../tests/e2e/move-feedback.spec.ts) differentiate saved assisted and independent awards, comeback, bonuses, replay and temporary play. |
+| AC-02 | The route browser scenario measures every result and captures rank, transition and graduation. Reward scenarios exercise the optional reveal with keyboard and reduced motion; Treasure Traders exercises touch. The paired first-win captures and milestone examples are linked from the PR. |
+| AC-03 | Reward scenarios cover leaving before acknowledgment, reload, offline return and failed saves. The [League](../tests/e2e/mini-chess-league.spec.ts) and [full chess](../tests/e2e/full-chess.spec.ts) unscored regressions are unchanged. |
+| AC-04 | Caregiver decision pending. Review the first win, a comeback, a sticker reveal, and graduation on a phone. Check that a child can stop without pressure, tell effort from chess mastery, and understand where an unopened sticker goes. Record caregiver role, revision and decision in the PR. |
+
 ## SQ-09 chess companions
 
 [ChessCompanion](../src/components/ChessCompanion.tsx) accepts a piece and a `normal`, `encouragement`, or `celebration` reaction. Use it beside a lesson's feedback, not in place of its live region or chess pieces. The illustration is decorative, the character and rule remain visible, and the reaction is shown in words as well as in the face. The art is static and never covers the board. The component does not decide whether a move is legal, whether a result was saved, or what to play next.

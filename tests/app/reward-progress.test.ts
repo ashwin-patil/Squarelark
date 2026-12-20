@@ -6,7 +6,7 @@ import { celebrationsFor } from "../../src/celebrations";
 import { DailySticker } from "../../src/components/DailySticker";
 import { visionCatalog, worldDefinitions } from "../../src/engine";
 import { beginVision, ensureDailyPuzzles, saveEvent, saveLearning } from "../../src/learning";
-import { acceptedLessonAwards, castleProgress } from "../../src/rewardProgress";
+import { acceptedLessonAwards, castleProgress, rewardMoment } from "../../src/rewardProgress";
 import { awardDetails, rankProgressFor } from "../../src/stars";
 import { explorer, play, returning, start, visit } from "../fixtures/recall";
 
@@ -22,6 +22,7 @@ describe("SQ-15 AC-02: display saved reward changes", () => {
     const before = saved.profiles[0], after = first.state.profiles[0];
     expect(acceptedLessonAwards(before, after, input.id, first.newAwards)).toMatchObject({
       knightKeepsake: true, stars: 5, prize: { eventId: input.id },
+      rankProgress: { rank: "Little Explorer", remaining: 45 },
       bestStreak: 1, newTower: "Movement Forest", world: { id: "jumps", explored: 1 },
     });
     const duplicate = await saveEvent(first.state, id, input);
@@ -29,20 +30,39 @@ describe("SQ-15 AC-02: display saved reward changes", () => {
     saved = first.state;
     const next = await saveEvent(saved, id, { ...input, id: "repeat" });
     expect(acceptedLessonAwards(after, next.state.profiles[0], "repeat", next.newAwards)).toMatchObject({
-      knightKeepsake: false, stars: 0, prize: undefined, bestStreak: undefined, newTower: undefined, world: undefined,
+      knightKeepsake: false, stars: 0, prize: undefined, rankProgress: undefined, bestStreak: undefined, newTower: undefined, world: undefined,
     });
   });
 
   it("shows a real rank change and separate worlds without turning them into extra trail towers", () => {
     const state = play(play(explorer(), "fork-01"), "fork-02");
     const before = state.profiles[0], after = play(state, "fork-03", returning).profiles[0];
-    expect(acceptedLessonAwards(before, after, after.history.at(-1)!.id, awardDetails(after, before.stars.awards.length))?.newRank)
-      .toBe("Pawn Pioneer");
+    const awards = acceptedLessonAwards(before, after, after.history.at(-1)!.id, awardDetails(after, before.stars.awards.length));
+    expect(awards).toMatchObject({ newRank: "Pawn Pioneer", rankProgress: { rank: "Pawn Pioneer" }, badgeIds: ["fork"] });
+    expect(rewardMoment(awards)).toBe("award");
     const profile = play(play(explorer(), "rook-01"), "knight-01").profiles[0];
     expect(castleProgress(profile).towers).toEqual(["Movement Forest"]);
     expect(castleProgress(profile).worlds.filter(w => w.explored > 0).map(w => [w.id, w.explored])).toEqual([
       ["lines", 1], ["jumps", 1],
     ]);
+  });
+
+  it("celebrates only a comeback in the current visit and distinguishes larger completion moments", () => {
+    const miss = play(explorer(), "piece-04", visit, { outcome: "wrong-answer" });
+    const result = (state: ReturnType<typeof explorer>, session = visit) => {
+      const before = state.profiles[0], after = play(state, "piece-04", session).profiles[0];
+      return acceptedLessonAwards(before, after, after.history.at(-1)!.id, awardDetails(after, before.stars.awards.length));
+    };
+    const comeback = result(miss);
+    expect(comeback).toMatchObject({ stars: 10, comeback: true });
+    expect(rewardMoment(comeback)).toBe("comeback");
+    expect(rewardMoment(result(miss, returning))).toBe("correct");
+    expect(rewardMoment(result(play(miss, "piece-04")))).toBe("correct");
+    expect(rewardMoment(comeback, "outing")).toBe("outing");
+    if (!comeback?.world) throw new Error("Expected the pawn board's world");
+    const worldFinish = { ...comeback, world: { ...comeback.world, explored: comeback.world.total } };
+    expect(rewardMoment(worldFinish)).toBe("world");
+    expect(rewardMoment(worldFinish, "journey")).toBe("journey");
   });
 
   it("uses the current rank floor and the next ledger threshold, with no next rank at the top", () => {
@@ -85,9 +105,10 @@ describe("SQ-15 AC-02: display saved reward changes", () => {
   it("renders a new sticker as readable text and a keyboard action without acknowledging it on arrival", () => {
     const prize = celebrationsFor(play(explorer(), "knight-01").profiles[0]).dailyPrizes[0];
     const onViewed = vi.fn(async () => true);
-    const onArrival = renderToStaticMarkup(createElement(DailySticker, { prize, onViewed, openOnArrival: true }));
-    expect(onArrival).toContain("<strong>Castle flag</strong>");
-    expect(onArrival).toContain("Close sticker</button>");
+    const onArrival = renderToStaticMarkup(createElement(DailySticker, { prize, onViewed, compact: true }));
+    expect(onArrival).toContain('aria-label="Reveal daily sticker"');
+    expect(onArrival).not.toContain("Castle flag");
+    expect(onArrival).not.toContain("Close sticker");
     const inBook = renderToStaticMarkup(createElement(DailySticker, { prize, onViewed }));
     expect(inBook).toContain(`aria-label="Open sticker earned ${start}"`);
     expect(inBook).not.toContain("Castle flag");

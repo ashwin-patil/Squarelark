@@ -7,7 +7,6 @@ import { academyGame, evaluateOpeningMove, type MoveKey, type OpeningCard } from
 import type { LessonRewards } from "../rewardProgress";
 import { Board } from "./board/Board";
 import { LessonAction, LessonCompanion, LessonFeedback, LessonPrompt, LessonSaveRetry, LessonSuccess } from "./ChildLesson";
-import { DailySticker } from "./DailySticker";
 import { Icon, Listen, PieceArt, titleCase } from "./FieldGuide";
 import type { AttemptEvent, PlayerCallbacks } from "./MissionPlayer";
 import { lessonAwardLabels, MoveFeedback, RewardUpdates } from "./MoveFeedback";
@@ -157,7 +156,6 @@ export default function OpeningAcademyPlayer({ card, mission, trail, backLabel, 
   }
 
   const labels = lessonAwardLabels(awards);
-  const prize = awards?.prize;
   const helpLabel = help === "independent" ? "Get a hint" : "Show me";
   return <section className="activity board-activity" aria-label="Opening Academy activity">
     <div className="lesson-bar">
@@ -206,8 +204,7 @@ export default function OpeningAcademyPlayer({ card, mission, trail, backLabel, 
           {replayAllowed && <button type="button" className="secondary" onClick={() => {
             setRound(begin(card)); setAwards(null); heading.current?.focus();
           }}>Replay board</button>}
-          <RewardUpdates awards={awards} />
-          {prize && <DailySticker prize={prize} openOnArrival onViewed={() => onPrizeViewed(prize.id, prize.resetId)} />}
+          <RewardUpdates awards={awards} onPrizeViewed={onPrizeViewed} />
         </LessonSuccess>}
       </aside>
     </div>

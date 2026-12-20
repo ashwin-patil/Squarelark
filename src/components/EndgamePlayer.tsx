@@ -6,7 +6,6 @@ import { notationPieceNames } from "../moveFeedback";
 import { notationPosition } from "../notation";
 import { Board } from "./board/Board";
 import { LessonAction, LessonCompanion, LessonFeedback, LessonPrompt, LessonSaveRetry, LessonSuccess } from "./ChildLesson";
-import { DailySticker } from "./DailySticker";
 import { Icon, Listen, PieceArt, titleCase } from "./FieldGuide";
 import type { AttemptEvent, PlayerCallbacks, RecordAcceptance } from "./MissionPlayer";
 import { lessonAwardLabels, MoveFeedback, moveResultDescription, narrateMoveResult, RewardUpdates } from "./MoveFeedback";
@@ -61,7 +60,6 @@ export default function EndgamePlayer({ mission, trail, backLabel, resume, initi
   const prompt = choosing ? "Choose a new piece." : progress ? "Watch one possible reply." : turn.instruction;
   const awards = saved?.awards ?? null;
   const labels = lessonAwardLabels(awards);
-  const prize = awards?.prize;
   const listen = done ? narrateMoveResult(feedback, awards)
     : [progress ? other : titleCase(side), prompt, context, feedback?.text, cue].filter(Boolean).join(" ");
   useEffect(() => {
@@ -169,8 +167,7 @@ export default function EndgamePlayer({ mission, trail, backLabel, resume, initi
         {done ? <LessonSuccess title={masters ? "Puzzle solved!" : "Endgame explored!"} headingRef={success} headingDescription={moveResultDescription(labels)}>
           <MoveFeedback result={{ art: "lantern", text: feedback.text }} awards={labels} />
           <LessonAction onClick={onNext}>Continue</LessonAction>
-          <RewardUpdates awards={awards} />
-          {prize && <DailySticker prize={prize} openOnArrival onViewed={() => onPrizeViewed(prize.id, prize.resetId)} />}
+          <RewardUpdates awards={awards} onPrizeViewed={onPrizeViewed} />
         </LessonSuccess> : <>
           {!retry && <LessonPrompt title={`${progress ? other : titleCase(side)} to move`}>{prompt}</LessonPrompt>}
           {!retry && <p>{context}</p>}

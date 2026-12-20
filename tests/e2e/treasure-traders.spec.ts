@@ -124,6 +124,7 @@ test("SQ-19 AC-03: the rook hint describes the pile without relying on its layou
   await button(page, "5 tokens").tap();
   await expect(heading(page, "Treasure explored!")).toBeFocused();
   await expect(page.getByRole("list", { name: "New explorer rewards" })).toContainText("+5 Lark Stars");
+  await button(page, "Reveal daily sticker").tap();
   await button(page, "Close sticker").tap();
   await expect(page.getByText("In your sticker book")).toBeVisible();
   expect((await page.evaluate(readProgress)).profiles[0].viewedPrizeIds).toHaveLength(1);
@@ -176,7 +177,7 @@ test("SQ-19 AC-02: a midnight exchange earns rewards on Finish, not prediction o
   await createExplorer(page);
   await openCard(page, "The tower's pile");
   await button(page, "5 tokens").tap();
-  await expect(page.getByText("New daily sticker")).toBeVisible();
+  await expect(button(page, "Reveal daily sticker")).toBeVisible();
   await button(page, "Continue").tap();
   await card(page, "Free Cookie: pick either").tap();
   await button(page, /Predict capture: White rook on a2 takes the pawn on a5/).tap();
@@ -193,7 +194,8 @@ test("SQ-19 AC-02: a midnight exchange earns rewards on Finish, not prediction o
   const [profile] = (await page.evaluate(readProgress)).profiles;
   expect(profile.history).toHaveLength(2);
   expect(profile.history[1]).toMatchObject({ id, timestamp: finish, localDate: "2028-03-02", activityId: "treasure-free-choices" });
-  await expect(page.getByText("New daily sticker")).toBeVisible();
+  await expect(button(page, "Reveal daily sticker")).toBeVisible();
+  await button(page, "Reveal daily sticker").tap();
   await expect(page.locator("time")).toHaveAttribute("datetime", "2028-03-02");
 });
 

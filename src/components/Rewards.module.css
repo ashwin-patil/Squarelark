@@ -46,6 +46,39 @@
   margin: 0 0 .35rem;
 }
 
+.stickerReveal {
+  display: inline-flex;
+  align-items: center;
+  text-align: start;
+  gap: .45rem;
+  min-height: 2.75rem;
+  padding: .2rem .55rem .2rem .25rem;
+  border: 1px dashed #9d6932;
+  border-radius: .55rem;
+  background: #fff8e4;
+  color: #54390f;
+}
+
+.stickerReveal strong { margin-inline-start: .25rem; text-decoration: underline; }
+.stickerSeal {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: .35rem;
+  background: #ffdc82;
+}
+
+.stickerUnwrap { animation: unwrap 320ms ease-out both; }
+@keyframes unwrap {
+  from { transform: scale(.8) rotate(-8deg); opacity: .6; }
+  to { transform: none; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stickerUnwrap { animation: none; }
+}
+
 .world strong,
 .world small {
   display: block;

@@ -7,7 +7,6 @@ import { isMatch, mixedAnswers, mixedPrompts, mixedResult, type MixedMission } f
 import { notationPosition } from "../notation";
 import { Board } from "./board/Board";
 import { LessonAction, LessonCompanion, LessonFeedback, LessonPrompt, LessonSaveRetry, LessonSuccess } from "./ChildLesson";
-import { DailySticker } from "./DailySticker";
 import { Icon, Listen, titleCase } from "./FieldGuide";
 import type { AttemptEvent, PlayerCallbacks, RecordAcceptance } from "./MissionPlayer";
 import { lessonAwardLabels, MoveFeedback, moveResultDescription, narrateMoveResult, RewardUpdates } from "./MoveFeedback";
@@ -53,7 +52,6 @@ export default function PositionPlayer({ mission, trail, backLabel, nextLabel, i
     : !done && help === "hinted" ? mission.hint : undefined;
   const awards = accepted?.awards ?? null;
   const labels = lessonAwardLabels(awards);
-  const prize = awards?.prize;
   const instruction = mission.kind === "mixed" ? mixedPrompts[mission.goal] : mission.instruction;
   const introduction = mission.kind === "defense" ? mission.introduction :
     mission.goal === "gain" ? "Count a capture now or on your next turn. What if they take back?" :
@@ -159,8 +157,7 @@ export default function PositionPlayer({ mission, trail, backLabel, nextLabel, i
         {done && <LessonSuccess title={mission.kind === "defense" ? "Defense explored!" : match ? "Pattern spotted!" : "Puzzle solved!"} headingRef={success} headingDescription={moveResultDescription(labels)}>
           <MoveFeedback result={{ art: "lantern", text: resultText }} awards={labels} />
           <LessonAction onClick={onNext}>{nextLabel ?? "Continue"}</LessonAction>
-          <RewardUpdates awards={awards} />
-          {prize && <DailySticker prize={prize} openOnArrival onViewed={() => onPrizeViewed(prize.id, prize.resetId)} />}
+          <RewardUpdates awards={awards} onPrizeViewed={onPrizeViewed} />
         </LessonSuccess>}
       </aside>
     </div>

@@ -8,7 +8,6 @@ import {
 import type { Learner } from "../learning";
 import { describeNotation, notationPieceNames } from "../moveFeedback";
 import type { LessonRewards } from "../rewardProgress";
-import { DailySticker } from "./DailySticker";
 import { type AttemptEvent, type JourneyCelebration, type PlayerCallbacks } from "./MissionPlayer";
 import { Board, type IllegalMoveVisual, type MoveAnimation } from "./board/Board";
 import { pieceRuleCues, type BoardPoint } from "./board/geometry";
@@ -295,9 +294,9 @@ export default function NotationPlayer({ mission: m, backLabel, practiceLabel, i
     ? `Try together: ${solution.from} to ${solution.to}${solution.promotion ? `, promote to ${titleCase(notationPieceNames[solution.promotion])}` : ""}.${question ? ` Then choose: ${question.answer}.` : ""}`
     : help === 1 ? `Look at the ${solution.piece === "p" ? "pawn's file" : "piece letter"}, then find the destination at the end of the move. ${m.hint}` : null;
   const awardLabels = lessonAwardLabels(awards);
-  const prize = awards?.prize;
+  const rewardContext = journey?.complete ? "journey" : journey?.lengthReached ? "outing" : undefined;
   const firstMoveCue = `${topic.lesson} ${helpCue ?? `Play ${m.san}. ${instruction}`}`;
-  const listenText = result ? narrateMoveResult(result, awards) : message?.retry ? message.text
+  const listenText = result ? narrateMoveResult(result, awards, rewardContext) : message?.retry ? message.text
     : moved && question && help === helpAtQuestionEntry ? question.prompt
       : !moved && (m.guided || help === 0) ? firstMoveCue : helpCue ?? `Play ${m.san}. ${instruction}`;
   return <section className="activity board-activity notation-activity">
@@ -366,14 +365,13 @@ export default function NotationPlayer({ mission: m, backLabel, practiceLabel, i
               {journey.nextWorld && journey.nextWorld !== "Foundation garden" && <p>Next activity: {journey.nextTitle}.</p>}
               {journey.lengthReached && <p>Your {journey.outingLength}-stop outing is complete. You can stop here or deliberately continue.</p>}
               <div className="actions-row"><LessonAction onClick={onNext}>{journey.lengthReached ? "Keep going" : `Next: ${journey.nextTitle}`} <Icon name="arrow" size={16} /></LessonAction>
-                <button className="text-action" onClick={onDoneForNow}>Done for now</button></div>
-              <p className="play-note">You can also swipe left here to go next. The Next button works with keyboard and touch.</p></>
+                <button className="text-action" onClick={onDoneForNow}>Done for now</button></div></>
             : <div className="actions-row">
               <LessonAction onClick={onNext}>{practiceLabel ? "Continue" : index < examples.length - 1 ? "Next example" : "Finish section"}</LessonAction>
               <button className="text-action" onClick={onBack}>Done for now</button>
             </div>}
-          <RewardUpdates awards={awards} />
-          {prize && <DailySticker prize={prize} openOnArrival onViewed={() => onPrizeViewed(prize.id, prize.resetId)} />}
+          <RewardUpdates awards={awards} onPrizeViewed={onPrizeViewed} journey={rewardContext} />
+          {journey && !journey.complete && <p className="play-note">You can also swipe left here to go next. The Next button works with keyboard and touch.</p>}
         </LessonSuccess>}
         {m.setup.length > 0 && <details className="rule-book" open={m.topic === "en-passant"}><summary>Moves already played</summary><p>{m.setup.join(" · ")}</p>
           {m.topic === "en-passant" && <p>Last move: {m.setup.at(-1)}. The capture is available only on this turn.</p>}</details>}

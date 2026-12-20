@@ -58,6 +58,7 @@ test("SQ-18 AC-02: saved Lab rewards are visible, narrated, and acknowledgeable"
   await expect(updates).toContainText("New daily sticker");
   await button(page, "Listen").click();
   expect(await page.evaluate(() => Reflect.get(window, "labSpeech"))).toMatch(/Lark Stars.*New daily sticker/);
+  await button(page, "Reveal daily sticker").click();
   await button(page, "Close sticker").click();
   await expect(page.getByText("In your sticker book")).toBeVisible();
   expect((await page.evaluate(readProgress)).profiles[0].viewedPrizeIds).toHaveLength(1);
