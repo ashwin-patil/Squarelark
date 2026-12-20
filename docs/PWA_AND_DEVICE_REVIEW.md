@@ -58,6 +58,8 @@ certify every host or real device. Final revision-bound results belong to the PR
 
 ## Full chess device check
 
+For the matched SQ-36 retest, use the [adult timing worksheet and anonymous ledger](evaluation/10_SQ36_MATCHED_RETEST.md#ac-02--physical-device-and-adult-timing). It describes how to reach repeatable positions using ordinary play, distinguish cold launch from move timings, and record missing coverage.
+
 For [SQ-27](MINI_CHESS_LEAGUE.md#sq-27-evidence), use physical Android/Chrome and iPad/Safari first, including older supported hardware, then desktop web. Record model, OS, browser version and revision. Capture cold launch separately. Reuse a fixed set of at least 30 opening, crowded middlegame and endgame positions per difficulty per device. Use a local performance trace to time input through visible feedback (p95 target at most 100 ms) and completed learner move through visible opponent reply (p95 at most 1 s). Report sustained timings and sample counts separately from cold start. Verify the 500 ms search cutoff and offline play. Do not collect child data. Emulation is not hardware evidence.
 
 Compare clean base and candidate production exports with the same Node toolchain: sum gzip level 9 bytes separately for every `ASSETS` URL in `out/sw.js` (map `/` to `index.html`, counting both URLs). Include worker chunks and notices. The incremental budget is 100 KiB, not a limit on the whole app.
