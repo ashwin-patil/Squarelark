@@ -25,6 +25,7 @@ export const dailyPuzzlesSchema = z.record(daySchema, dailyPuzzleSetSchema);
 export type DailyPuzzleSet = z.infer<typeof dailyPuzzleSetSchema>;
 
 const starterIds = ["square-01", "place-01", "place-02"] as const;
+const fallbackStarters = [...starterIds, "file-01", "rank-01"] as const;
 const difficulty = { introductory: 0, standard: 1, challenge: 2 };
 const puzzleId = (profileId: string, day: string) => `puzzles:${day}:${profileId}`;
 
@@ -47,7 +48,7 @@ function eligible(exercise: Exercise, includeSavedPieceChoices = false, guided =
 
 export const dailyPuzzleCatalog = curriculum.recommendedOrder.flatMap(conceptId =>
   curriculum.forConcept(conceptId)
-    .filter(exercise => eligible(exercise) || eligible(exercise, false, true) || starterIds.some(id => id === exercise.activityId))
+    .filter(exercise => eligible(exercise) || eligible(exercise, false, true) || fallbackStarters.some(id => id === exercise.activityId))
     .map(exercise => missionById(exercise.activityId)),
 );
 
@@ -87,8 +88,13 @@ export function adaptiveDailyBoards(profile: Learner, today: string, id: string)
       (profile.pendingHelp[exercise.activityId] ?? "independent") === "independent");
   })[0];
   const used = new Set([transfer, reinforcement].flatMap(item => item ? [item.activityId] : []));
+  const nextStarter = () => fallbackStarters.find(id => {
+    if (used.has(id)) return false;
+    const exercise = curriculum.lookup({ activityId: id, contentVersion: 1 });
+    return exercise.variant.kind === "guided" || !reinforced.has(exercise.conceptId);
+  });
   function choose(candidate: Exercise | undefined, purpose: Purpose): Step {
-    const activityId = candidate?.activityId ?? starterIds.find(starter => !used.has(starter));
+    const activityId = candidate?.activityId ?? nextStarter();
     if (!activityId) throw new Error("Missing Daily Puzzles starter activity.");
     used.add(activityId);
     return { activityId, contentVersion: 1, purpose: candidate ? purpose : "starter" };
@@ -99,7 +105,7 @@ export function adaptiveDailyBoards(profile: Learner, today: string, id: string)
     (profile.pendingHelp[exercise.activityId] ?? "independent") === "independent" &&
     history.some(event => event.activityId === exercise.activityId && independentEvents.has(event.id)));
   const preferred = reinforcement ?? familiar[0];
-  const warmUpId = preferred?.activityId ?? starterIds.find(starter => !used.has(starter));
+  const warmUpId = preferred?.activityId ?? nextStarter();
 
   const cutoff = new Date(`${today}T00:00:00Z`);
   cutoff.setUTCDate(cutoff.getUTCDate() - 7);
@@ -123,10 +129,12 @@ export function adaptiveDailyBoards(profile: Learner, today: string, id: string)
       const guide = byId.get(offer.reason.eventId)!;
       if (offer.reason.kind !== "assisted" || guide.outcome !== "completed" || guide.localDate >= today ||
           curriculum.lookup(guide).variant.kind !== "guided") continue;
-      const beforeGuide = history.slice(0, history.indexOf(guide)).findLast(event =>
-        event.assistance === "demonstrated" && event.diagnostic !== "progress" &&
-        curriculum.lookup(event).conceptId === offer.conceptId);
-      if (!beforeGuide || curriculum.lookup(beforeGuide).variant.kind === "guided") continue;
+      const beforeGuide = history.slice(0, history.indexOf(guide)).findLast(event => {
+        const exercise = curriculum.lookup(event);
+        return event.diagnostic !== "progress" && (event.diagnostic || event.outcome === "completed") &&
+          exercise.conceptId === offer.conceptId && exercise.variant.kind !== "guided";
+      });
+      if (beforeGuide?.assistance !== "demonstrated") continue;
       const exercises = curriculum.forConcept(offer.conceptId);
       const changed = [curriculum.lookup(offer), ...exercises].find(exercise =>
         exercise.activityId !== excludedId && available(exercise) && !seen.has(exercise.activityId) &&
@@ -200,7 +208,7 @@ export function validateDailyPuzzles(profile: Learner, clearedBySolve: ReadonlyM
       set.steps.some((step, i) => {
         const exercise = curriculum.lookup(step);
         return step.purpose === "reinforcement" ? i !== 0 || !eligible(exercise, false, true) :
-          step.purpose === "starter" ? !starterIds.some(id => id === step.activityId) :
+          step.purpose === "starter" ? !fallbackStarters.some(id => id === step.activityId) :
           !eligible(exercise, true) || (step.purpose === "warm-up" ? i !== 0 :
             step.purpose === "detective" ? i !== 1 : step.purpose === "try-again" ?
               i !== 1 || exercise.variant.kind === "transfer" : i !== 2 || exercise.variant.kind !== "transfer");

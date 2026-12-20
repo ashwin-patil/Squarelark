@@ -232,14 +232,16 @@ const outingLabels: Record<OutingRole, string> = {
   practice: "Board practice", puzzle: "Puzzle",
 };
 
-export function Daily({ profile, saved, plan, onStart, onWorlds, onBack }: {
+export function Daily({ profile, saved, plan, refreshed, onStart, onWorlds, onBack }: {
   profile: Learner; saved: Learner["adventure"]; plan?: AdventurePlan;
+  refreshed?: boolean;
   onStart: () => void; onWorlds: () => void; onBack: () => void;
 }) {
   const a = saved ?? plan;
   const cursor = saved?.cursor ?? 0;
   const complete = !!a && cursor === a.missionIds.length;
   return <><PageTitle eyebrow="A little of each" title="Daily adventure">An optional short outing for {profile.name}. Try one stop, or a few, at your own pace.</PageTitle>
+    {refreshed && <p role="status">A new day started. Here are today’s stops. Start when you’re ready.</p>}
     {!a ? <div className="paper"><h2>No outing started yet</h2><p className="lede">Resume play in grown-up settings to open this explorer’s adventure.</p></div> :
       <div className="spread"><section className="paper"><p className="eyebrow"><Icon name={complete ? "flag" : "trail"} size={16} /> {complete ? "At the trailhead" : "Your route"}</p>
         <h2>{complete ? "Adventure complete!" : missionById(a.missionIds[cursor]).title}</h2>

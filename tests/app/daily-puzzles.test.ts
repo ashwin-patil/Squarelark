@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Puzzles } from "../../src/components/ExplorerPages";
 import { currentPracticeTurn } from "../../src/practice";
+import { curriculum } from "../../src/curriculumMap";
 import { dailyPuzzleCatalog, dailyPuzzleSetFor, type DailyPuzzleSet } from "../../src/dailyPuzzles";
 import { correctMovementTrace, exactTargets, missionById, validateCatalog } from "../../src/engine";
 import { adventurePlanFor, beginPractice, createProfile, ensureDailyPuzzles, exportBackup, importBackup, localDate, recordEvent, resetProfile, retainHelp, validateState } from "../../src/learning";
@@ -71,6 +72,7 @@ describe("SQ-35 AC-02: adaptive returns", () => {
         puzzleResetId: state.profiles[0].journey.resetId,
       });
     }
+    state = play(state, "move-rook-01", { ...returning, sessionId: "world" });
     const profile = state.profiles[0];
     expect(profile.history[1].assistance).toBe("demonstrated");
     expect(recallFor(profile, future).concepts.find(item => item.conceptId === "movement.rook"))
@@ -80,6 +82,18 @@ describe("SQ-35 AC-02: adaptive returns", () => {
     expect(next.steps[2].purpose).not.toBe("transfer");
     expect(dailyPuzzleSetFor(profile, {}, returning.today).steps.map(step => step.activityId)).not.toContain("move-rook-03");
     expect(validateState(state)).toEqual(state);
+  });
+
+  it("fills a thin set without immediately testing the concept being reinforced", () => {
+    const state = play(explorer(), "place-01", visit, { assistance: "demonstrated" });
+    const saved = ensureDailyPuzzles(state, state.activeId!, returning.today, returning.sessionId);
+    const profile = saved.profiles[0];
+    const set = profile.puzzles![returning.today];
+    expect(set.steps[0]).toMatchObject({ activityId: "square-01", purpose: "reinforcement" });
+    expect(new Set(activityIds(set)).size).toBe(3);
+    expect(set.steps.slice(1).map(step => curriculum.lookup(step).conceptId)).not.toContain("board.coordinates");
+    const restored = importBackup(exportBackup(saved), saved.revision);
+    expect(restored.profiles[0].puzzles![returning.today]).toEqual(set);
   });
 });
 

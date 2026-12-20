@@ -67,6 +67,7 @@ export default function Home() {
   const [state, setState] = useState<LearningState | null>(null);
   const current = useRef<LearningState | null>(null);
   const [screen, setScreen] = useState<Screen>("profiles");
+  const [adventurePreview, setAdventurePreview] = useState<{ day: string; refreshed?: true }>();
   const [journeyDeparture, setJourneyDeparture] = useState<JourneyDeparture>();
   const [world, setWorld] = useState<string>(worldDefinitions[0].name);
   const [evidence, setEvidence] = useState<string | null>(null);
@@ -131,6 +132,7 @@ export default function Home() {
     if (next !== "lesson") { ongoing.current = null; setOuting(null); }
     if (next !== "journal") setJournalEntry(undefined);
     if (next !== "practice") setPracticePick(undefined);
+    if (next === "daily") setAdventurePreview({ day: localDate() });
     setJourneyDeparture(departure);
     focusMain.current = true; setScreen(next);
   }
@@ -436,11 +438,11 @@ export default function Home() {
   const compare = lesson?.source === "worlds" && lesson.mission.kind === "strategy" && lesson.mission.role === "compare" ? lesson.mission : undefined;
   const strategyNext = compare && strategyMissions.find(board => board.idea === compare.idea && board.role === "apply");
   const viewedPuzzle = puzzleDay ? active?.puzzles?.[puzzleDay] : undefined;
-  const today = localDate();
+  const previewDay = adventurePreview?.day ?? localDate();
   const savedAdventure = active?.adventure;
   const viewedAdventure = savedAdventure && (active.settings.paused ||
-    savedAdventure.cursor < savedAdventure.missionIds.length || savedAdventure.localDate === today ||
-    active.history.findLast(e => e.sessionId === savedAdventure.id && e.outcome === "completed")?.localDate === today)
+    savedAdventure.cursor < savedAdventure.missionIds.length || savedAdventure.localDate === previewDay ||
+    active.history.findLast(e => e.sessionId === savedAdventure.id && e.outcome === "completed")?.localDate === previewDay)
     ? savedAdventure : null;
   const journeyNext = active && lesson?.source === "journey" && lesson.journeyPosition !== undefined
     ? stopsFor(active.journey)[lesson.journeyPosition + 1] : undefined;
@@ -601,9 +603,17 @@ export default function Home() {
             : screen === "vision-lab" ? <VisionLabLobby profile={active} clock={visit ? { sessionId: visit, today: localDate() } : undefined}
               onStart={card => start(missionById(card.id), "vision-lab")} onBack={() => show("vision")} />
             : screen === "daily" ? <Daily profile={active} saved={viewedAdventure}
-              plan={!active.settings.paused && !viewedAdventure ? adventurePlanFor(active, today) : undefined}
+              plan={!active.settings.paused && !viewedAdventure ? adventurePlanFor(active, previewDay) : undefined}
+              refreshed={adventurePreview?.refreshed}
               onWorlds={() => show("worlds")} onBack={() => show("today")} onStart={async () => {
-                if (!viewedAdventure && !await persist(s => ensureAdventure(s, active.id, today))) return;
+                if (!viewedAdventure) {
+                  const day = localDate();
+                  if (day !== previewDay) {
+                    setAdventurePreview({ day, refreshed: true });
+                    return;
+                  }
+                  if (!await persist(s => ensureAdventure(s, active.id, day))) return;
+                }
                 const p = activeLearner(current.current), a = p?.adventure;
                 if (a && a.cursor < a.missionIds.length) start(missionById(a.missionIds[a.cursor]), "daily", p);
               }} />

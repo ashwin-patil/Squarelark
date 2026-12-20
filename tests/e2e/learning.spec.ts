@@ -29,7 +29,9 @@ async function world(p: Page, name: string) {
   await p.getByRole("group", { name: "Worlds" }).getByRole("button", { name: new RegExp(name) }).click();
 }
 async function solvePiece(p: Page) {
-  const title = await p.locator("main h1").innerText();
+  const pieceHeading = p.getByRole("heading", { level: 1, name: /^Meet the (knight|rook|bishop|pawn|queen|king)$/ });
+  await expect(pieceHeading).toBeVisible();
+  const title = await pieceHeading.innerText();
   const piece = /^Meet the (knight|rook|bishop|pawn|queen|king)$/.exec(title)?.[1];
   if (!piece) throw new Error(`Expected a piece foundation, got ${title}`);
   await button(p, `Black ${piece}`).click();
@@ -81,6 +83,21 @@ test("daily outing resumes, finishes, and links mastery to independent journal e
 
 test.describe("SQ-35 adaptive outing", () => {
   test.use({ timezoneId: "UTC" });
+  test("AC-03: reopens a stale preview for today before saving any stop", async ({ page }) => {
+    await page.clock.setFixedTime(new Date("2028-02-28T23:59:00Z"));
+    await newExplorer(page, "Robin");
+    await button(page, "See daily adventure").click();
+    await expect(heading(page, "Daily adventure")).toBeVisible();
+    const before = await page.evaluate(readProgress);
+    await page.clock.setFixedTime(new Date("2028-02-29T00:01:00Z"));
+    await button(page, "Start daily adventure").click();
+    await expect(page.getByRole("status").filter({ hasText: "A new day started" })).toBeVisible();
+    expect(await page.evaluate(readProgress)).toEqual(before);
+    await button(page, "Start daily adventure").click();
+    await expect(page.getByRole("heading", { name: /^Meet the / })).toBeVisible();
+    expect((await page.evaluate(readProgress)).profiles[0].adventure?.localDate).toBe("2028-02-29");
+  });
+
   test("AC-03: preview is optional and a guided stop returns offline the next day", async ({ page, context }) => {
     const state = play(play(explorer(), "place-01"), "move-rook-02", undefined, { assistance: "demonstrated" });
     await page.clock.setFixedTime(new Date("2028-02-29T12:00:00Z"));

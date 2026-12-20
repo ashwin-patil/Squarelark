@@ -2,10 +2,10 @@
 
 ## Unreleased
 
-- Preview or skip a [short Daily Adventure](docs/DAILY_PUZZLES.md#adaptive-daily-adventure-sq-35), then return to saved stops at your own pace. New Daily recommendations offer guided review after Show me and keep a familiar defender after a miss unless independent practice supports a swap.
 - Show earned Stars, rank progress and an optional daily sticker reveal beside the win. Celebrate comebacks, outings, new milestones, worlds and [Journey graduation](docs/CHILD_LESSON_UI.md#sq-32-win-rewards) without changing awards or asking players to stay.
 - Keep **Listen** playing when requested immediately after a promotion, hint or demonstration in [Read the Move](docs/CHILD_LESSON_UI.md#sq-37-listen-as-soon-as-the-cue-changes).
 - Separate [catalog validation and exhaustive route replay](docs/CONTENT_AND_RULES.md#authoring-and-provenance) into two engine tests with unchanged assertions and timeouts.
+- Preview or skip a [short Daily Adventure](docs/DAILY_PUZZLES.md#adaptive-daily-adventure-sq-35), then return to saved stops at your own pace. New Daily recommendations offer guided review after Show me and keep a familiar defender after a miss unless independent practice supports a swap.
 - Put the shape clue and first piece choices before the detailed lesson guide. Keep the tracing board and **Check path** together on short landscape screens or let the page scroll rather than shrinking the cells on very short screens. Keep **Back to Practice Playground** and **Listen** in view, and show completed results and their next/stop actions without dismissing rewards.
 - Show [Ready for offline play](docs/PWA_AND_DEVICE_REVIEW.md) only when the current tab is controlled and its offline files are confirmed. If confirmation stalls, stay online, save and reload.
 - Play [full chess on this device](docs/MINI_CHESS_LEAGUE.md) in League stages 8–10. Try a guided opening, ask for an idea or play either color independently against two local opponents. Pause in the open page; no game, rating or learning credit is saved.
