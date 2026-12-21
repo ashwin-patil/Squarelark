@@ -2,11 +2,12 @@ import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { celebrationsFor } from "../../src/celebrations";
 import { playableWorld } from "../../src/engine";
 import { journeyStops } from "../../src/journey";
-import { finishJourneyOuting, starsFor, type LearningState } from "../../src/learning";
+import { createProfile, exportBackup, finishJourneyOuting, importBackup, starsFor, type LearningState } from "../../src/learning";
+import { contrastRatio } from "../fixtures/contrast";
 import { openPractice } from "../fixtures/navigation";
 import { expectOfflineReady, openForOfflinePlay } from "../fixtures/offline";
 import { beforePrizeReceipts, readProgress, seedProgress } from "../fixtures/progress";
-import { explorer, play, visit } from "../fixtures/recall";
+import { explorer, play, returning, visit } from "../fixtures/recall";
 
 test.use({ reducedMotion: "reduce", timezoneId: "UTC" });
 
@@ -63,6 +64,173 @@ async function holdStickerWrite(page: Page, fail = false, releaseEvent = "releas
     };
   }, { fail, releaseEvent });
 }
+
+test("#119 AC-01/02: a restored, paused profile shares Treasure evidence without awarding on entry", async ({ page }, info) => {
+  let state = play(explorer(), "piece-04", visit, { journeyPosition: 0 });
+  for (const id of ["knight-01", "rook-01", "rook-02"]) state = play(state, id, returning);
+  state = play(state, "rook-03", { ...visit, today });
+  const scout = state.profiles[0];
+  scout.settings.paused = true;
+  await open(page, importBackup(exportBackup(state), 8));
+  const before = await page.evaluate(readProgress);
+  const profile = button(page, "Profile");
+  await profile.press("Enter");
+  await expect(profile).toHaveAttribute("aria-current", "page");
+  await expect(page.locator("#page-title")).toBeFocused();
+  await expect(page.getByText("Your owl buddy")).toBeVisible();
+  await expect(page.getByText(/Play is paused for Scout/)).toBeVisible();
+  await expect(button(page, "Reset learning progress")).toHaveCount(0);
+  const totals = starsFor(scout, today);
+  await expect(page.getByText(`${totals.rank} · ${totals.lifetime} total Lark Stars · ${totals.daily} today`)).toBeVisible();
+  await expect(page.getByRole("progressbar", { name: /Progress to/ })).toBeVisible();
+  await expect(page.getByRole("progressbar", { name: "Journey stops explored" })).toHaveAttribute("value", "1");
+  await expect(page.getByRole("progressbar", { name: "Straight & Diagonal Kingdom activities explored" })).toHaveAttribute("value", "3");
+  await expect(page.getByText("First knight trophy", { exact: true })).toBeVisible();
+  const streak = page.locator("header .practice-streak");
+  await expect(streak).toContainText("Streak: 3");
+  await screenshot(page, info, "paused-explorer-profile");
+  await page.clock.setFixedTime(new Date("2028-03-02T00:00:00Z"));
+  await expect(page.getByText(/total Lark Stars · 0 today/)).toBeVisible();
+  await expect(streak).toContainText("Streak: 3");
+  await page.clock.setFixedTime(new Date("2028-03-03T00:00:00Z"));
+  await expect(streak).toContainText("Streak: 0");
+  await expect(page.getByText(/Current streak: 0 practice days/)).toBeVisible();
+  await expect(page.getByText(/Personal best: 3 practice days/)).toBeVisible();
+  const sticker = button(page, `Open sticker earned ${today}`);
+  await sticker.press("Enter");
+  await expect(button(page, "Close sticker")).toBeVisible();
+  expect(await page.evaluate(readProgress)).toEqual(before);
+  await treasure(page);
+  await expect(sticker).toBeVisible();
+  await profile.click();
+  await sticker.click();
+  await button(page, "Close sticker").click();
+  await expect(page.getByText("In your sticker book")).toBeVisible();
+  await button(page, "See evidence for Rook traveler").press("Enter");
+  await expect(page.locator(".history-list li")).toHaveCount(scout.badges.find(b => b.id === "rook")!.evidence.length);
+  const saved = (await page.evaluate(readProgress)).profiles[0];
+  expect(saved.viewedPrizeIds).toHaveLength(1);
+  expect(saved.stars).toEqual(scout.stars);
+});
+
+test("#119 AC-01/03: offline board choices survive reload and switching without mixing explorers", { tag: "@offline" }, async ({ page, context }) => {
+  const scout = play(explorer(), "knight-01", { ...visit, today });
+  await open(page, createProfile(scout, "Fern", "frog"));
+  await expectOfflineReady(page);
+  await context.setOffline(true);
+  const profile = button(page, "Profile");
+  await profile.click();
+  await expect(page.getByText("Your frog buddy")).toBeVisible();
+  await expect(page.getByText("No stickers collected yet.")).toBeVisible();
+  await expect(page.getByText(/0 total Lark Stars · 0 today/)).toBeVisible();
+  await expect(page.locator("header .practice-streak")).toContainText("Streak: 0");
+  await expect(button(page, "Meadow")).toHaveAttribute("aria-pressed", "true");
+  await button(page, "Lake").press("Enter");
+  await expect(button(page, "Lake")).toHaveAttribute("aria-pressed", "true");
+  await page.reload();
+  await openPractice(page, "Vision practice");
+  await button(page, "Start round").tap();
+  await expect(profile).toHaveCount(0);
+  await expect(square(page, "a4")).toHaveCSS("background-color", "rgb(231, 245, 255)");
+  await expect(square(page, "b4")).toHaveCSS("background-color", "rgb(131, 168, 200)");
+  await button(page, "Leave round").tap();
+  await button(page, "Switch profile: Fern").click();
+  await expect(profile).toHaveCount(0);
+  await button(page, "Scout").click();
+  await profile.click();
+  await expect(button(page, "Meadow")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("header .practice-streak")).toContainText("Streak: 1");
+  await expect(button(page, `Open sticker earned ${today}`)).toBeVisible();
+  await button(page, "Orchard").tap();
+  await expect(button(page, "Orchard")).toHaveAttribute("aria-pressed", "true");
+  await button(page, "Switch profile: Scout").click();
+  await button(page, "Fern").click();
+  await profile.click();
+  await expect(button(page, "Lake")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("First knight trophy", { exact: true })).toHaveCount(0);
+  await button(page, "Restore default (Meadow)").click();
+  await expect(button(page, "Meadow")).toHaveAttribute("aria-pressed", "true");
+  const [first, second] = (await page.evaluate(readProgress)).profiles;
+  expect(first).toEqual({ ...scout.profiles[0], boardTheme: "orchard" });
+  expect(second.boardTheme).toBe("meadow");
+  expect(second.vision.round?.cursor).toBe(0);
+});
+
+for (const theme of ["Meadow", "Lake", "Orchard"]) {
+  test(`#119 AC-03: ${theme} preview, coordinates, keyboard focus and hints on both sides`, async ({ page }, info) => {
+    await open(page);
+    await button(page, "Profile").click();
+    const choice = button(page, theme);
+    await choice.press("Enter");
+    await expect(choice).toHaveAttribute("aria-pressed", "true");
+    const preview = await choice.locator("[data-board-theme] > span").evaluateAll(cells =>
+      cells.map(cell => getComputedStyle(cell).backgroundColor));
+    const pieces = await choice.locator("[data-board-theme] svg").evaluateAll(art => art.map(piece => getComputedStyle(piece).stroke));
+    expect(pieces).toHaveLength(2);
+    expect(new Set(preview).size).toBe(2);
+    for (const color of pieces) for (const fill of preview) expect(contrastRatio(color, fill)).toBeGreaterThanOrEqual(3);
+    await openPractice(page, "Vision practice");
+    await button(page, "Start round").click();
+    for (const side of ["White", "Black"]) {
+      if (side === "Black") await button(page, "Black-facing").click();
+      const board = page.getByRole("group", { name: `Chessboard, ${side}-facing` });
+      await expect(board.locator(".rank, .file")).toHaveCount(16);
+      const labels = await board.locator(".rank, .file").evaluateAll(nodes => nodes.map(node => ({
+        ink: getComputedStyle(node).color, fill: getComputedStyle(node.parentElement!).backgroundColor,
+      })));
+      expect(new Set(labels.map(l => l.fill))).toEqual(new Set(preview));
+      for (const { ink, fill } of labels) expect(contrastRatio(ink, fill)).toBeGreaterThanOrEqual(4.5);
+      const first = board.getByRole("button").first();
+      await first.press("ArrowRight");
+      for (const square of [board.getByRole("button").nth(1), first]) {
+        await expect(square).toBeFocused();
+        const colors = await square.evaluate(node => [getComputedStyle(node).outlineColor, getComputedStyle(node).backgroundColor]);
+        expect(contrastRatio(colors[0], colors[1])).toBeGreaterThanOrEqual(3);
+        await square.press("ArrowLeft");
+      }
+    }
+    await button(page, "Get a hint").click();
+    await expect(page.locator(".axis-clue")).toHaveCount(2);
+    const hint = await page.locator(".axis-clue").first().evaluate(node => [getComputedStyle(node).color, getComputedStyle(node).backgroundColor]);
+    expect(contrastRatio(hint[0], hint[1])).toBeGreaterThanOrEqual(4.5);
+    await screenshot(page, info, `${theme}-black-facing-hint`);
+  });
+}
+
+test("#119 AC-03: a rejected theme write leaves the selected board and saved state intact", async ({ page }) => {
+  await open(page);
+  await button(page, "Profile").click();
+  const before = await page.evaluate(readProgress);
+  await page.evaluate(() => {
+    const { put } = IDBObjectStore.prototype;
+    IDBObjectStore.prototype.put = function () {
+      IDBObjectStore.prototype.put = put;
+      throw new DOMException("Test board theme failure", "QuotaExceededError");
+    };
+  });
+  await button(page, "Lake").press("Enter");
+  await expect(page.getByRole("alert").filter({ hasText: "Change not saved." })).toBeVisible();
+  await expect(button(page, "Meadow")).toHaveAttribute("aria-pressed", "true");
+  expect(await page.evaluate(readProgress)).toEqual(before);
+  await button(page, "Lake").press("Enter");
+  await expect(button(page, "Lake")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText(/Change not saved/)).toHaveCount(0);
+});
+
+test("#119 AC-01/03: a temporary explorer can use a theme for this visit only", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "indexedDB", { get() { throw new DOMException("Storage denied", "SecurityError"); } });
+  });
+  await open(page);
+  await button(page, "Profile").click();
+  await expect(page.getByText("Temporary play — not saved.")).toBeVisible();
+  await expect(page.getByText("Stickers are only collected in saved play.")).toBeVisible();
+  await button(page, "Orchard").tap();
+  await expect(button(page, "Orchard")).toHaveAttribute("aria-pressed", "true");
+  await page.reload();
+  await expect(page.getByTestId("create-profile")).toBeVisible();
+  await expect(button(page, "Profile")).toHaveCount(0);
+});
 
 test("SQ-15 AC-02/03: Treasure keeps legacy and interrupted stickers; keyboard Done works offline", { tag: "@offline" }, async ({ page, context }, info) => {
   let state = explorer();

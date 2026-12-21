@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { endgameConcept } from "../endgame";
 import { advancedAdvice } from "../advanced";
 import { mastersStart, mastersTopic } from "../masters";
@@ -6,13 +6,14 @@ import { strategyIdeas, strategyIdeaNames } from "../strategy";
 import { badgeCriteria, challengeTopics, isFluency, missionById, skillName, skills, towerTrails, visionRoundSize, worldDefinitions, type Kind, type Mission } from "../engine";
 import { foundationTopics, pieceTopics } from "../curriculum";
 import { boardSquares, isDark, squares, type Orientation } from "../game";
-import { localDate, milestoneRules, practice, starsFor, type AdventurePlan, type Learner, type LearningEvent, type OutingRole } from "../learning";
-import { celebrationsFor } from "../celebrations";
+import { boardThemes, localDate, milestoneRules, practice, starsFor, type AdventurePlan, type BoardTheme, type Learner, type LearningEvent, type OutingRole } from "../learning";
+import { celebrationsFor, currentStreakFor } from "../celebrations";
+import { stopsFor } from "../journey";
 import { castleProgress } from "../rewardProgress";
 import { rankProgressFor } from "../stars";
 import type { DailyPuzzleSet } from "../dailyPuzzles";
 import { openingCardFor, openingTopic, openingTopicNames } from "../openingAcademy";
-import { CoordinateLabelsToggle, firstKnight, Icon, OrientationPicker, PieceArt, titleCase } from "./FieldGuide";
+import { Avatar, CoordinateLabelsToggle, displayName, firstKnight, Icon, OrientationPicker, PieceArt, titleCase } from "./FieldGuide";
 import { DailySticker } from "./DailySticker";
 import rewardStyles from "./Rewards.module.css";
 export { JourneyMap } from "./journey-map/JourneyMap";
@@ -347,30 +348,96 @@ function CastleArt({ towers, pennant, lights }: { towers: number; pennant: boole
     <path d="M166 135v-13q11-20 23 0v13zm-42 15q14-12 42-16h23q-21 8-24 16z" fill="#b3976a" />
   </svg>;
 }
-export function Castle({ profile, temporary, stickerWritePending, onEvidence, onJournal, onPrizeViewed }: {
+type RewardProps = {
   profile: Learner; temporary: boolean; stickerWritePending: boolean;
-  onEvidence: (id: string) => void; onJournal: () => void; onPrizeViewed: (id: string) => Promise<boolean>;
+  onEvidence: (id: string) => void; onPrizeViewed: (id: string) => Promise<boolean>;
+};
+
+export function PracticeStreak({ profile }: { profile: Learner }) {
+  const today = useLocalDay();
+  const days = useMemo(() => currentStreakFor(profile, today), [profile, today]);
+  return <span className="practice-streak">
+    <span className="sr-only">Current practice </span>Streak: {days}<span className="sr-only"> {days === 1 ? "day" : "days"}</span>
+  </span>;
+}
+
+function BoardThemes({ theme, onTheme }: { theme: BoardTheme; onTheme: (theme: BoardTheme) => void }) {
+  return <section className="paper section-gap" aria-labelledby="theme-heading">
+    <h2 id="theme-heading">Board theme</h2>
+    <div className={rewardStyles.themes}>{boardThemes.map(name =>
+      <button key={name} type="button" className="secondary" aria-pressed={theme === name}
+        onClick={() => { if (theme !== name) onTheme(name); }}>
+        <span className={rewardStyles.preview} data-board-theme={name} aria-hidden="true">
+          <span><PieceArt piece="pawn" /></span><span className="black-piece"><PieceArt piece="knight" /></span>
+          <span /><span />
+        </span>
+        {titleCase(name)}{theme === name && <Icon name="check" size={16} />}
+      </button>,
+    )}</div>
+    <button type="button" className="text-action" disabled={theme === "meadow"} onClick={() => onTheme("meadow")}>
+      Restore default (Meadow)
+    </button>
+  </section>;
+}
+
+export function ExplorerRewards({ screen, onTheme, onJournal, ...props }: RewardProps & {
+  screen: "profile" | "castle"; onTheme: (theme: BoardTheme) => void; onJournal: () => void;
 }) {
+  const { profile, temporary } = props;
+  const route = stopsFor(profile.journey);
   const { towers, worlds } = castleProgress(profile);
   const { bestStreak, dailyPrizes } = celebrationsFor(profile);
-  const today = useLocalDay();
-  const { daily, lifetime, rank } = starsFor(profile, today);
-  const rankProgress = rankProgressFor(lifetime);
-  const viewed = new Set(profile.viewedPrizeIds);
   const pennant = !!firstKnight && !!profile.completed[firstKnight.id];
+  const stars = <StarProgress profile={profile} temporary={temporary} bestStreak={bestStreak} />;
+  const stickers = <StickerBook {...props} dailyPrizes={dailyPrizes} />;
+  if (screen === "profile") return <div className={rewardStyles.profile}>
+    <PageTitle eyebrow="Explorer profile" title={displayName(profile)}>
+      <span className="buddy-greeting"><Avatar animal={profile.avatar} /> Your {profile.avatar} buddy</span>
+    </PageTitle>
+    <div className="spread">
+      {stars}
+      <section className="field-note">
+        <p className="eyebrow"><Icon name="trail" size={16} /> Adventure</p><h2>Your Journey</h2>
+        <p>{profile.journey.cursor} of {route.length} stops explored on this trip</p>
+        <progress className={rewardStyles.journey} value={profile.journey.cursor} max={route.length} aria-label="Journey stops explored" />
+        <p>{route[profile.journey.cursor] ? `Next: ${route[profile.journey.cursor].title}` : "You explored the whole route!"}</p>
+      </section>
+    </div>
+    <BoardThemes theme={profile.boardTheme ?? "meadow"} onTheme={onTheme} />
+    {stickers}
+    <TrophyShelf pennant={pennant} />
+    <WorldProgress worlds={worlds} />
+    <Badges {...props} />
+  </div>;
   return <><PageTitle eyebrow="The treasure room" title="Your castle">A place for keepsakes, earned skills, and the paths you’ve explored.</PageTitle>
     <div className="actions-row"><button className="secondary" onClick={onJournal}><Icon name="book" size={17} /> Practice journal</button></div>
     <section className="castle-banner field-note"><div><p className="eyebrow"><Icon name="castle" size={16} /> {profile.name}’s keep</p>
       <h2>{towers.length ? "Look what you’ve built" : "A little castle awaits"}</h2><p className="lede">Towers count six classic trails, not worlds: board and notation, pieces, routes, pawn races, interactions and tactics. Each earned skill lights a window.</p>
       <p className="play-note">{towers.length} of {towerTrails.length} trail towers · {profile.badges.length} of {skills.length} badge windows{pennant && " · Knight Trail pennant"}</p></div>
       <CastleArt towers={towers.length} pennant={pennant} lights={profile.badges.length} /></section>
-    <section className="paper section-gap"><p className="eyebrow"><Icon name="trophy" size={16} /> Keepsakes</p><h2>Trophy shelf</h2>
+    <TrophyShelf pennant={pennant} />
+    <div className="section-gap">{stars}</div>
+    <WorldProgress worlds={worlds} />
+    {stickers}
+    <Badges {...props} />
+  </>;
+}
+
+function TrophyShelf({ pennant }: { pennant: boolean }) {
+  return <section className="paper section-gap"><p className="eyebrow"><Icon name="trophy" size={16} /> Keepsakes</p><h2>Trophy shelf</h2>
       {pennant ? <ul className={rewardStyles.shelf}><li className={rewardStyles.trophy}>
         <span className={rewardStyles.trophyArt}><Icon name="trophy" size={30} /></span>
         <div><strong>First knight trophy</strong><p>From your first Hungry Knight solve. It flies a golden pennant on your castle.</p></div>
       </li></ul> : <p>Your first Hungry Knight trophy will have a place here.</p>}
-    </section>
-    <section className="paper section-gap"><p className="eyebrow"><Icon name="spark" size={16} /> Participation</p><h2>Lark Stars and rank</h2>
+    </section>;
+}
+
+function StarProgress({ profile, temporary, bestStreak }: Pick<RewardProps, "profile" | "temporary"> & { bestStreak: number }) {
+  const today = useLocalDay();
+  const { daily, lifetime, rank } = starsFor(profile, today);
+  const rankProgress = rankProgressFor(lifetime);
+  const streak = currentStreakFor(profile, today);
+  return <section className="paper"><p className="eyebrow"><Icon name="spark" size={16} /> Participation</p><h2>Lark Stars and rank</h2>
       <p className="lede"><strong>{rank}</strong> · {lifetime} total Lark Stars · {daily} today</p>
       {rankProgress.next && <div className={rewardStyles.rank}>
         <p>Next rank: <strong>{rankProgress.next.rank}</strong> at {rankProgress.next.minimum} Lark Stars.</p>
@@ -378,17 +445,26 @@ export function Castle({ profile, temporary, stickerWritePending, onEvidence, on
           aria-label={`Progress to ${rankProgress.next.rank}`} />
       </div>}
       <p>Lark Stars don’t unlock worlds or measure mastery.</p>
+      <p><strong>Current streak:</strong> {streak} practice {streak === 1 ? "day" : "days"} in a row.</p>
       <p><strong>Personal best:</strong> {bestStreak ? `${bestStreak} practice ${bestStreak === 1 ? "day" : "days"} in a row` : "No practice days yet"}.
         {temporary ? " This best is only for this visit." : " Your best stays yours after a break."}</p>
-    </section>
-    <section className="paper section-gap"><p className="eyebrow"><Icon name="flag" size={16} /> Places explored</p><h2>World progress</h2>
+    </section>;
+}
+
+function WorldProgress({ worlds }: Pick<ReturnType<typeof castleProgress>, "worlds">) {
+  return <section className="paper section-gap"><p className="eyebrow"><Icon name="flag" size={16} /> Places explored</p><h2>World progress</h2>
       <p className="lede">Each world counts its own activities once. These are separate from the six trail towers.</p>
       <ul className={rewardStyles.worlds}>{worlds.map(world => <li className={rewardStyles.world} key={world.id}>
         <strong>{world.name}</strong><small>{world.explored} of {world.total} activities explored</small>
         <progress value={world.explored} max={world.total} aria-label={`${world.name} activities explored`} />
       </li>)}</ul>
-    </section>
-    <section className="paper section-gap"><p className="eyebrow"><Icon name="book" size={16} /> Daily finds</p><h2>Sticker book</h2>
+    </section>;
+}
+
+function StickerBook({ profile, temporary, stickerWritePending, onPrizeViewed, dailyPrizes }:
+  RewardProps & Pick<ReturnType<typeof celebrationsFor>, "dailyPrizes">) {
+  const viewed = new Set(profile.viewedPrizeIds);
+  return <section className="paper section-gap"><p className="eyebrow"><Icon name="book" size={16} /> Daily finds</p><h2>Sticker book</h2>
       {temporary ? <p>Stickers are only collected in saved play.</p> : <>
         <p className="lede">Your first solve of a day adds a sticker, with or without help. There’s no hurry to look.</p>
         {stickerWritePending && <p className="play-note">You can close another sticker when saving finishes.</p>}
@@ -397,8 +473,11 @@ export function Castle({ profile, temporary, stickerWritePending, onEvidence, on
             waitingToSave={stickerWritePending} onViewed={() => onPrizeViewed(prize.id)} /></li>,
         )}</ul> : <p>No stickers collected yet.</p>}
       </>}
-    </section>
-    <section className="paper section-gap"><p className="eyebrow"><Icon name="spark" size={16} /> Skills</p><h2>Mastery badges</h2>
+    </section>;
+}
+
+function Badges({ profile, temporary, onEvidence }: RewardProps) {
+  return <><section className="paper section-gap"><p className="eyebrow"><Icon name="spark" size={16} /> Skills</p><h2>Mastery badges</h2>
       <p className="lede">Earn each badge by solving three different activities for its skill independently, across at least two sessions. Hints and demonstrations still count as practice.</p>
       <ul className="badge-grid">{skills.map(s => { const badge = profile.badges.find(b => b.id === s.id); return <li key={s.id} className={badge ? "badge earned" : "badge"}>
         <div className="crest"><Icon name={badge ? "trophy" : "spark"} size={21} /></div><div><strong>{s.name}</strong><small>{badge ? "Earned" : "Still exploring"}</small><p>{badgeCriteria(s.id)}</p>

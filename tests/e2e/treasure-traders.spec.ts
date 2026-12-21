@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { beginPractice, createProfile, emptyState, type LearningState } from "../../src/learning";
+import { contrastRatio } from "../fixtures/contrast";
 import { openPractice } from "../fixtures/navigation";
 import { readProgress, seedProgress } from "../fixtures/progress";
 
@@ -103,15 +104,9 @@ for (const [orientation, title] of [
         background: getComputedStyle(element.parentElement!).backgroundColor,
       };
     }));
-    const luminance = (color: string) => {
-      const [r, g, b] = color.match(/\d+/g)!.slice(0, 3).map(Number).map(value => value / 255)
-        .map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
-      return r * 0.2126 + g * 0.7152 + b * 0.0722;
-    };
     expect(new Set(paints.map(({ background }) => background)).size).toBe(2);
     for (const { label, color, background } of paints) {
-      const [dark, light] = [luminance(color), luminance(background)].sort((a, b) => a - b);
-      expect((light + 0.05) / (dark + 0.05), `${label}: ${color} against ${background}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(color, background), `${label}: ${color} against ${background}`).toBeGreaterThanOrEqual(4.5);
     }
   });
 }

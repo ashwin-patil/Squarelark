@@ -61,7 +61,9 @@ Movement ribbons have their own journal labels and participation records; they d
 
 **Trophies and castle towers** mark trail milestones. **Badge windows** link to mastery evidence in the Practice journal. **World progress** counts activities explored in each world, not trail towers. [Lark Stars and ranks](LARK_STARS.md) celebrate progress and do not unlock activities or measure chess ability.
 
-**Practice days and stickers:** Treasure shows your best-ever run of consecutive practice days. Opening the app alone does not count, and breaks never take away that best run or an earned prize. Your first solve on a local day earns one sticker, even with help. Use **Done for now** whenever you want; a sticker you haven't closed will be waiting in Treasure. Older qualifying solves fill the sticker book without replaying old surprise screens.
+**Your profile:** Choose **Profile** at the top, separate from the buddy switcher and **Grown-ups**. See today’s and lifetime Stars, rank progress, Journey stops, worlds, trophies, stickers and badge evidence. Choose a board preview or **Restore default (Meadow)**. The theme follows this explorer offline and survives a learning reset. During lessons and League play, the streak stays visible without a Profile shortcut that could interrupt play.
+
+**Practice days and stickers:** The current streak counts consecutive local days with recorded child practice, even without a solve. Opening the app and grown-up Vision prompts don’t count. Yesterday’s run still shows today. Breaks never take away your personal best or an earned prize. Your first solve on a local day earns one sticker, even with help. Use **Done for now** whenever you want; a sticker you haven't closed will be waiting in **Profile** and **Treasure**. Older qualifying solves fill the sticker book without replaying old surprise screens.
 
 ## 🔒 Keep progress safe
 

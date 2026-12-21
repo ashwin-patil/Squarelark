@@ -14,7 +14,8 @@
 | **Start small** | In **Adventure**, tap **Play** or **Continue**. The **Journey map** shows where you are. Find other worlds and Vision under **Practice**. |
 | **Notice, then try** | Read or listen to the instruction. Tap a square, or use arrow keys and Enter. |
 | **Ask for help** | Use a hint or demonstration. Help is part of learning, not a mistake. |
-| **Look back** | Open **Treasure** for trophies, badge evidence, Stars and the sticker book, or visit the **Practice journal**. Try a familiar activity again when you want. |
+| **Look back** | Open **Profile** at the top for your buddy, Stars, rank, Journey, worlds and sticker book. **Treasure** still has your castle, trophies, badge evidence and **Practice journal**. |
+| **Choose board colors** | In **Profile**, try **Meadow**, **Lake** or **Orchard**. Each buddy keeps their own choice. **Restore default (Meadow)** brings the original board back. |
 | **Take a break** | Finish a stop or leave and return. Earned practice milestones do not disappear. |
 
 **Practice Playground:** Under **Practice**, choose **Quick Play** or **Big Adventure** for an optional set. The times (about 5 or 10 minutes) are estimates and vary by learner; there is no timer, and smaller sets can finish sooner. A suggestion can revisit a concept after difficulty or bring back a skill for recall. A new explorer gets a gentle starter, not a judgment. A child can pick a favorite world, piece or skill instead.
@@ -72,7 +73,9 @@ Choose **Practice → Daily Puzzles** for three short boards at your own pace. T
 
 **Skill readiness:** Open **Grown-ups** for the selected explorer. **Recent skill examples** separates work with support, completions that did not count as independent recall (such as a quick correction), independent work, and remembering after a gap. Older records may not say enough; an empty history is not a judgment. Lark Stars are rewards, not evidence of readiness. Practice days show participation; badges are separate milestones. None of these is a competitive rank or clinical score.
 
-**Take breaks freely:** A first solve on a local day adds one sticker, even with a hint. Reveal it beside the win or let it wait in Treasure. Closing the sticker marks it viewed; leaving it open does not. The best run of consecutive practice days stays on display even after a break. Try asking “What did you discover?” rather than asking a child to play to keep a streak. Finishing the Journey celebrates exploring the route, not mastering chess.
+**Take breaks freely:** The streak at the top counts practice days in a row. Yesterday’s run still shows today. After a longer break, your personal best and rewards stay yours. Try asking “What did you discover?” rather than asking a child to play to keep a streak. Finishing the Journey celebrates exploring the route, not mastering chess.
+
+**Stickers:** A first solve on a local day adds one sticker, even with a hint. Reveal it beside the win or let it wait in **Profile** or **Treasure**. Closing the sticker marks it viewed; leaving it open does not.
 
 **Choose a short revisit:** Read **Suggested next practice** or **Ready to revisit**. Open the journal reason to see the specific saved attempt behind it, or open Quick Play with the suggestion or a matching skill selected. An unfinished set is not replaced without confirmation. These practice sets do not move the Adventure stop; pausing still lets you read the journal.
 

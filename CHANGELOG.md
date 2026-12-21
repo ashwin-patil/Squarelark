@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Open [Profile](docs/LARK_STARS.md#explorer-profile-119) to find your Stars, rank, Journey, worlds, stickers and badges together. See your current practice streak at the top, keep your best after breaks and choose Meadow, Lake or Orchard boards for each explorer.
 - Check first-completion credit and the full Stars row at all 43 Journey results. The [matched retest worksheet](docs/evaluation/10_SQ36_MATCHED_RETEST.md) now separates RC1 from later checks and explains how adults can verify tap-to-frame timing locally.
 - Add the [SQ-36 matched retest worksheet](docs/evaluation/10_SQ36_MATCHED_RETEST.md) for automated route evidence, adult device timing and voluntary caregiver observations. The matched route check compares displayed Lark Stars with saved awards; physical and human review remain pending.
 
