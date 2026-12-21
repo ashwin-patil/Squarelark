@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Bring the home Field Guide to the [README](README.md), use the castle-and-star mark on every game page and keep the lark cheering. The [captioned pawn walkthrough](docs/media/first-trip.md) now ends with ideas for exploring chess beyond Squarelark.
 - Check first-completion credit and the full Stars row at all 43 Journey results. The [matched retest worksheet](docs/evaluation/10_SQ36_MATCHED_RETEST.md) now separates RC1 from later checks and explains how adults can verify tap-to-frame timing locally.
 - Add the [SQ-36 matched retest worksheet](docs/evaluation/10_SQ36_MATCHED_RETEST.md) for automated route evidence, adult device timing and voluntary caregiver observations. The matched route check compares displayed Lark Stars with saved awards; physical and human review remain pending.
 
