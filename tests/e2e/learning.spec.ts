@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { openJournal, openPractice } from "../fixtures/navigation";
 import { expectOfflineReady, openForOfflinePlay } from "../fixtures/offline";
 import { readFile } from "node:fs/promises";
-import { createProfile, emptyState, replayJourney, type LearningState } from "../../src/learning";
+import { createProfile, emptyState, exportBackup, replayJourney, type LearningState } from "../../src/learning";
 import { classicStart, readProgress, seedProgress } from "../fixtures/progress";
 import { explorer, play } from "../fixtures/recall";
 
@@ -190,6 +190,137 @@ test("world missions use selection, blockers, forks and pawn turns without revea
   await openJournal(page);
   const entry = page.locator(".history-list li").filter({ hasText: "Watch the tower" }).filter({ hasText: "Completed" });
   await expect(entry).toContainText("With a demonstration");
+});
+
+async function installVoices(page: Page, initiallyEmpty = false) {
+  await page.addInitScript(empty => {
+    const us = { name: "Brook", lang: "en-US", localService: true, voiceURI: "local:brook" };
+    const gb = { name: "Willow", lang: "en-GB", localService: true, voiceURI: "local:willow" };
+    const excluded = [{ ...gb, localService: false }, { ...us, lang: "fr-FR" }];
+    const calls: string[] = [];
+    let voices = empty ? [] : [...excluded, us, gb];
+    const synth = Object.assign(new EventTarget(), {
+      getVoices: () => voices,
+      cancel: () => calls.push("cancel"),
+      speak: ({ voice, text, lang, rate }: SpeechSynthesisUtterance) => {
+        calls.push(`${voice?.localService}:${voice?.voiceURI}:${lang}:${rate}:${text}`);
+      },
+    });
+    Object.defineProperties(window, {
+      speechSynthesis: { value: synth },
+      SpeechSynthesisUtterance: { value: class { constructor(public text: string) {} } },
+      voiceCalls: { value: calls },
+      changeVoices: { value: (count: number) => {
+        voices = [...excluded, ...[us, gb].slice(0, count)];
+        synth.dispatchEvent(new Event("voiceschanged"));
+      } },
+    });
+  }, initiallyEmpty);
+}
+
+const changeVoices = (page: Page, count: number) => page.evaluate(count => {
+  if (!("changeVoices" in window) || typeof window.changeVoices !== "function") throw new Error("Missing voice fixture");
+  window.changeVoices(count);
+}, count);
+const voiceCalls = (page: Page) => page.evaluate((): string[] => {
+  const calls = "voiceCalls" in window && window.voiceCalls;
+  if (!Array.isArray(calls) || !calls.every(call => typeof call === "string")) throw new Error("Missing voice fixture");
+  return calls;
+});
+
+test("#118 AC-01/02: preview waits for a tap, tracks available local voices and returns to Automatic", async ({ page }) => {
+  await installVoices(page, true);
+  await page.goto("/");
+  await grownups(page);
+  const settings = page.getByRole("region", { name: "Listen voice" });
+  const picker = settings.getByLabel("Offline English voice");
+  await expect(settings).toContainText("No local English voice");
+  await expect(button(page, "Preview voice")).toHaveCount(0);
+  await changeVoices(page, 2);
+  await expect(picker.locator("option")).toHaveText(["Automatic: Brook (en-US)", "Brook (en-US)", "Willow (en-GB)"]);
+  await picker.selectOption({ label: "Willow (en-GB)" });
+  expect((await voiceCalls(page)).filter(call => call !== "cancel")).toEqual([]);
+  await button(page, "Preview voice").press("Enter");
+  expect((await voiceCalls(page)).at(-1)).toMatch(/^true:local:willow:en-GB:0\.9:.*g1.*f3.*e4/);
+  await button(page, "Stop audio").press("Enter");
+  expect((await voiceCalls(page)).at(-1)).toBe("cancel");
+  await button(page, "Preview voice").tap();
+  await changeVoices(page, 1);
+  await expect(settings).toContainText("Using Automatic");
+  expect((await voiceCalls(page)).at(-1)).toBe("cancel");
+  await button(page, "Preview voice").tap();
+  expect((await voiceCalls(page)).at(-1)).toContain("true:local:brook:en-US:");
+  await changeVoices(page, 0);
+  await expect(settings).toContainText("No local English voice");
+  await picker.selectOption("");
+  await changeVoices(page, 2);
+  await expect(picker).toHaveValue("");
+  expect((await voiceCalls(page)).filter(call => call !== "cancel")).toHaveLength(3);
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => { throw new DOMException("Storage full", "QuotaExceededError"); };
+  });
+  await picker.selectOption({ label: "Willow (en-GB)" });
+  await expect(settings).toContainText("Voice choice not saved");
+  await button(page, "Preview voice").tap();
+  expect((await voiceCalls(page)).at(-1)).toContain("true:local:willow:en-GB:");
+});
+
+test("#118 AC-02/03: offline Listen remembers the voice outside backups and reads the current lesson", { tag: "@offline" }, async ({ page, context }, info) => {
+  await installVoices(page);
+  await openForOfflinePlay(page);
+  await page.getByTestId("create-profile").click();
+  await expect(button(page, "Practice")).toBeVisible();
+  const before = await page.evaluate(readProgress);
+  await grownups(page);
+  await expectOfflineReady(page);
+  await context.setOffline(true);
+  await page.getByLabel("Offline English voice").selectOption({ label: "Willow (en-GB)" });
+  const downloading = page.waitForEvent("download");
+  await button(page, "Download backup").click();
+  const path = info.outputPath("voice-free-backup.json");
+  await (await downloading).saveAs(path);
+  expect(JSON.parse(await readFile(path, "utf8"))).toEqual(JSON.parse(exportBackup(before)));
+  await page.reload();
+  await openPractice(page, "Read the Move");
+  await page.getByLabel("Learning stage").selectOption("basics");
+  await page.locator(".mission-link").filter({ has: page.getByText("The d-file start", { exact: true }) }).click();
+  const progress = await page.evaluate(readProgress);
+  expect((await voiceCalls(page)).filter(call => call !== "cancel")).toEqual([]);
+  await button(page, "Listen").tap();
+  const initial = (await voiceCalls(page)).at(-1);
+  expect(initial).toMatch(/^true:local:willow:en-GB:0\.9:.*file.*rank/i);
+  await button(page, "Stop audio").tap();
+  await button(page, "Listen").tap();
+  expect((await voiceCalls(page)).slice(-3)).toEqual(["cancel", "cancel", initial]);
+  expect(await page.evaluate(readProgress)).toEqual(progress);
+  await button(page, "Get a hint").tap();
+  const hint = await page.locator(".hint-message").innerText();
+  expect((await voiceCalls(page)).at(-1)).toBe("cancel");
+  await button(page, "Listen").tap();
+  expect((await voiceCalls(page)).at(-1)).toBe(`true:local:willow:en-GB:0.9:${hint}`);
+  await button(page, "Stop audio").tap();
+  await changeVoices(page, 0);
+  await button(page, "Listen").tap();
+  await expect(page.getByText(/No local English voice/)).toBeVisible();
+  expect((await voiceCalls(page)).at(-1)).toBe("cancel");
+  await changeVoices(page, 1);
+  await button(page, "Listen").tap();
+  await expect(page.getByText(/Using Automatic/)).toBeVisible();
+  expect((await voiceCalls(page)).at(-1)).toBe(`true:local:brook:en-US:0.9:${hint}`);
+  await button(page, "Stop audio").tap();
+  await page.evaluate(() => {
+    const speak = speechSynthesis.speak;
+    speechSynthesis.speak = utterance => {
+      speechSynthesis.speak = speak;
+      throw new Error(`Failed to play ${utterance.lang}`);
+    };
+  });
+  await button(page, "Listen").tap();
+  await expect(page.getByText(/Audio couldn’t play/)).toBeVisible();
+  await expect(page.locator(".hint-message")).toHaveText(hint);
+  await button(page, "Listen").tap();
+  await button(page, "Back to Read the Move").tap();
+  expect((await voiceCalls(page)).at(-1)).toBe("cancel");
 });
 
 test("grown-up changes protect unrelated explorers and require confirmation before backup replacement", async ({ page }, testInfo) => {

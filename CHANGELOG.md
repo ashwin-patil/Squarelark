@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- [Preview and choose an offline English voice](docs/PLAY_GUIDE.md#choose-a-listen-voice) in Grown-ups for everyone using this browser. Listen keeps the words visible if speech is unavailable, and explorer backups leave the voice choice behind.
 - Check first-completion credit and the full Stars row at all 43 Journey results. The [matched retest worksheet](docs/evaluation/10_SQ36_MATCHED_RETEST.md) now separates RC1 from later checks and explains how adults can verify tap-to-frame timing locally.
 - Add the [SQ-36 matched retest worksheet](docs/evaluation/10_SQ36_MATCHED_RETEST.md) for automated route evidence, adult device timing and voluntary caregiver observations. The matched route check compares displayed Lark Stars with saved awards; physical and human review remain pending.
 
