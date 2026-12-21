@@ -80,6 +80,23 @@ After a saved success, focus moves to the result heading and the browser brings 
 | AC-03 | The specs measure the first board, frame, pawn and **Check path** at six CSS viewport sizes in Chromium and WebKit. Review regressions check the Practice Back and Listen bounds at 673×500 and playable trace cells of at least 32 CSS pixels at 667×375 and 568×320. At both short sizes, they complete the trace from the focused heading using Tab and arrows, or by scrolling and tapping, under both motion preferences. Compare the viewport captures with the [pre-fix screenshots](https://github.com/ashwin-patil/Squarelark/issues/46#issuecomment-7860696809). Emulation does not establish physical-device or pinch-zoom behavior. |
 | AC-04 | Pending caregiver review. On a physical phone in portrait and landscape, have an explorer enter, play, continue and stop without prompting. Check legibility and zoom, and record the reviewer role, tested revision and decision. |
 
+## Tablet boards and Practice controls
+
+In **Practice**, the destinations sit above the Playground. The pickers have labels above them. Quick Play and Big Adventure keep their own activity counts when the buttons stack. In **Grown-ups → Skill progress**, expand a Puzzle Masters row to see its evidence or an explanation of why there isn't any yet. **Ready to revisit** is a separate section.
+
+The [board layout](../src/app/globals.css) leaves room below the board for the prompt and actions on portrait tablets, dropping the decorative meadow first. On wider screens it reserves a readable side column and sizes the board against the remaining width and the small viewport height. [League](../src/components/MiniChessLeague.tsx) opens at its **Leave board** and **Listen** row, so the tabs above don't push the bottom rank off screen. Like [full chess](../src/components/FullChess.tsx), it keeps all four promotion choices and Cancel together on a portrait tablet. Short screens, enlarged text and longer instructions can still require scrolling; don't shrink the cells to fit every secondary control.
+
+For [#116](https://github.com/ashwin-patil/Squarelark/issues/116), run `npm run build` then `node node_modules/@playwright/test/cli.js test responsive-layout.spec.ts`. Compare the [responsive layout spec](../tests/e2e/responsive-layout.spec.ts) PNG and JSON pairs by engine, CSS viewport and name in the browser results. The baseline is [b2f2486](https://github.com/ashwin-patil/Squarelark/commit/b2f2486358a1e914ff38eb176fe77a27e177eb8c); use the same spec against the baseline build for comparison, expecting the new layout assertions to fail.
+
+| Criterion | Evidence |
+|---|---|
+| AC-01 | [Practice Playground](../src/components/PracticePlayground.tsx): `practice-suggested` and `practice-skill` show time estimates and single activities. Check the destination gap, button tops, caption descriptions, touch targets and keyboard focus. |
+| AC-02 | [Caregiver skills](../src/components/CaregiverSkills.tsx): `skills-{empty,evidence}-{closed,open}` covers a long synthetic name, summary targets, action spacing and keyboard expansion. |
+| AC-03 | `trace`, `puzzle`, `league`, `game` record entry scroll, board/frame and control rectangles, and center hits for all 64 squares. In Chromium and WebKit the playable edge (rounded CSS px) grew from 465 to 641 at 768×1024, 526 to 590 at 1024×768 and 526 to 642 at 1180×820. At 360×800 it stayed 326. Compare `promotion` and the [short landscape and 43-result checks](../tests/e2e/responsive-lessons.spec.ts) as well. |
+| AC-04 | Independent review pending. Compare phone, portrait and landscape tablet, and 1440×900 desktop captures for balance, clipping, readable labels and focus. Check zoom, touch, keyboard and reduced motion on real devices; emulation is not hardware validation. |
+
+The guide diagrams and [walkthrough poster and film](media/first-trip.md) need no layout refresh: the board is cropped independently of the page, and at 0:34 the film shows the Daily Puzzles list, not the Practice or caregiver controls.
+
 ## SQ-32 win rewards
 
 The result groups newly saved Stars and progress toward the next Star rank beside the win. A regular cheer, comeback, outing, new badge or rank, completed world, and Journey graduation have different short reactions. The Journey finish celebrates exploring the route, not reaching a chess level. A replay or temporary result can still celebrate a correct move without claiming it earned saved rewards.

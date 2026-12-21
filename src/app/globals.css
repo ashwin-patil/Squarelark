@@ -71,7 +71,30 @@ fieldset, legend { margin: 0; padding: 0; border: 0; min-width: 0; }
 .explorer-picker { margin-top: 0; margin-bottom: 1.2rem; }
 .buddy-greeting { display: flex; align-items: center; gap: .5rem; margin-bottom: .4rem; }
 .buddy-greeting .avatar-art { width: 2rem; flex-shrink: 0; }
-.practice-destinations { display: flex; flex-wrap: wrap; gap: .5rem; }
+.practice-destinations { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .65rem; margin-bottom: 1.15rem; }
+.practice-destinations + .paper h2 + p { margin-top: .55rem; }
+.practice-filters label { display: grid; gap: .4rem; min-width: 0; color: var(--forest); font-weight: 650; }
+.practice-filters select { font-weight: 400; }
+.practice-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr)); align-items: start; gap: 1rem; }
+.practice-actions button { width: 100%; }
+.practice-actions p { margin-top: .4rem; text-align: center; color: var(--muted); font-size: .9rem; }
+.caregiver-skills h3 { margin: 1.4rem 0 .55rem; padding-top: 1.15rem; border-top: 1px solid var(--line); }
+.caregiver-skills p + p { margin-top: .55rem; }
+.caregiver-skills details { margin-top: .65rem; border: 1px solid var(--line); border-radius: .65rem; }
+.caregiver-skills summary {
+  min-height: 44px;
+  padding: .75rem .9rem;
+  border-radius: inherit;
+  background: #f1f3e8;
+  color: var(--forest);
+  font-weight: 600;
+  line-height: 1.45;
+  cursor: pointer;
+}
+.caregiver-skills details > p { padding: .75rem .9rem; }
+.caregiver-skills ul { padding-inline: 1.5rem .75rem; }
+.caregiver-skills li + li { margin-top: .9rem; }
+.caregiver-skills .text-action { text-align: start; }
 .paper, .field-note { min-width: 0; border: 1px solid var(--line); border-radius: 1rem; padding: clamp(1.15rem, 2.6vw, 1.9rem); }
 .paper { background: var(--paper); box-shadow: 0 2px 0 rgb(76 82 48 / .045); }
 .field-note { background: #edf0e3; border-color: #cdd7c5; }
@@ -332,6 +355,9 @@ fieldset, legend { margin: 0; padding: 0; border: 0; min-width: 0; }
   .lesson-layout { grid-template-columns: minmax(0, .72fr) minmax(0, 1fr); }
 }
 @media (max-width: 42rem) {
+  .practice-destinations { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .practice-destinations .secondary { padding-inline: .5rem; }
+  .practice-filters label { width: 100%; }
   .frame { width: calc(100% - 1.5rem); }
   .mast-inner { min-height: 3.75rem; }
   .wordmark { font-size: 1.5rem; }
@@ -547,6 +573,7 @@ aside[aria-label="Offline and installation"] { color: var(--muted); font-size: .
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
+  scroll-margin-block-start: .65rem;
   gap: .5rem .85rem;
   margin-bottom: .75rem;
 }
@@ -650,11 +677,10 @@ aside[aria-label="Offline and installation"] { color: var(--muted); font-size: .
 
 @media (min-width: 56rem) {
   .board-activity {
-    --board-size: clamp(23rem, min(54vw, calc(100svh - 10.5rem)), 34rem);
+    --board-size: clamp(23rem, calc(100svh - 10rem), 45rem);
   }
   .board-stage {
-    grid-template-columns: var(--board-size) minmax(17.5rem, 23.5rem);
-    justify-content: center;
+    grid-template-columns: minmax(0, var(--board-size)) minmax(18rem, 1fr);
     gap: 1.15rem;
   }
   .coach-panel { padding: .95rem 1.1rem; }
@@ -662,10 +688,10 @@ aside[aria-label="Offline and installation"] { color: var(--muted); font-size: .
 
 @media (max-width: 55.99rem) and (min-width: 42.01rem) {
   .board-activity {
-    --board-size: clamp(23rem, min(84vw, calc(100svh - 27.5rem)), 30rem);
+    --board-size: clamp(23rem, calc(100svh - 23rem), 44rem);
   }
-  .board-activity .meadow-scene svg { max-height: 4.1rem; }
-  .vision-activity .meadow-scene { display: none; }
+  .board-activity .meadow-scene { display: none; }
+  .promotion-choices { width: 100%; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 0; }
 }
 
 @media (max-width: 42rem) {
@@ -691,6 +717,7 @@ aside[aria-label="Offline and installation"] { color: var(--muted); font-size: .
 }
 
 @media (min-width: 42.01rem) {
+  .main:has(.board-activity) { padding-top: .65rem; }
   .piece-activity .lesson-layout { grid-template-columns: minmax(0, 1.3fr) minmax(0, .85fr); }
 }
 
