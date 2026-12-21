@@ -23,7 +23,9 @@ After any activity, return to **Adventure** or leave and resume from the Practic
 
 ## 👪 Parent view: "How do I help?"
 
-**Set up Grown-ups before handing over the device**, even if you already have explorers. Whoever goes first can set the six-digit PIN for everyone in this browser. Enter it twice, write down the one-time recovery code shown once, then confirm you saved it separately. Keep it private and away from the device. If you forget the PIN, **Grown-ups → Forgot PIN?** works offline with that code. Save the replacement before finishing. Losing both leaves **no in-app reset**. [How to change the PIN and protect backups](PLAY_GUIDE.md#-keep-progress-safe).
+**Set up Grown-ups before handing over the device**, even if you already have explorers. Whoever goes first can set the six-digit PIN for everyone in this browser. Print the [blank chess card](../public/recovery-card.svg) or get paper first. Enter the PIN twice, copy the one-time code by hand while it's shown, then confirm you saved it separately. Keep the card private and away from the device. Don't write your PIN on it.
+
+If you forget the PIN, **Grown-ups → Forgot PIN?** works offline with that code. Write the replacement on a fresh card. Destroy the old card only after finishing. Losing both the PIN and code leaves **no in-app reset**. [How to change the PIN and protect backups](PLAY_GUIDE.md#-keep-progress-safe).
 
 | When | A useful action | Avoid |
 |---|---|---|

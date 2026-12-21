@@ -34,12 +34,14 @@ The static host is a delivery dependency, not a learning-record API. Shared-brow
 
 | Criterion | Source and review evidence |
 |---|---|
-| AC-01 | [Gate UI](../src/components/CaregiverGate.tsx), [form, lifecycle and explorer scenarios](../tests/e2e/caregiver-gate.spec.ts), [retry tests](../tests/app/caregiver-gate.test.ts). Human usability review pending. |
+| AC-01 | [Gate UI](../src/components/CaregiverGate.tsx), [form, lifecycle and explorer scenarios](../tests/e2e/caregiver-gate.spec.ts), [blank card and retry tests](../tests/app/caregiver-gate.test.ts). Human usability review pending. |
 | AC-02 | [Gate storage and verification](../src/caregiverGate.ts), [capability, contention and offline scenarios](../tests/e2e/caregiver-gate.spec.ts), [temporary backup and stale tabs](../tests/e2e/learning.spec.ts). |
 | AC-03 | [Real setup and unlock fixture](../tests/fixtures/grownups.ts), [rotation, failure and backup isolation](../tests/app/caregiver-gate.test.ts), [offline recovery with Stars](../tests/e2e/caregiver-gate.spec.ts), [independent confirmations](../tests/e2e/learning.spec.ts). |
 | AC-04 | [Family guidance](FAMILY_GUIDE.md), [recovery steps](PLAY_GUIDE.md#-keep-progress-safe), [adult device checklist](PWA_AND_DEVICE_REVIEW.md#needs-human-review-checklist). Requires independent human review. |
 
-Record exact commands, results and revision with the change, never credentials. The [backup illustration](images/backup-flow.svg) now names the PIN. The remaining guide diagrams and [First Trip sequence](media/first-trip.md) do not describe the old prompt. No walkthrough or poster edit is needed for that sequence; full film inspection belongs to [#120](https://github.com/ashwin-patil/Squarelark/issues/120). Historical evaluation captures stay unchanged.
+The [printable chess card](../public/recovery-card.svg) is a static asset in the [offline build](../scripts/build.mjs), not a generated export. Setup, change and recovery offer it before revealing a code. The [offline scenario](../tests/e2e/caregiver-gate.spec.ts) compares downloaded bytes with the blank file without reporting their contents. Never include credentials or a completed card in evidence.
+
+Record exact commands, results and revision with the change. The [backup illustration](images/backup-flow.svg) now names the PIN. The remaining guide diagrams and [First Trip sequence](media/first-trip.md) do not describe the old prompt. No walkthrough or poster edit is needed for that sequence; full film inspection belongs to [#120](https://github.com/ashwin-patil/Squarelark/issues/120). Historical evaluation captures stay unchanged.
 
 ## 3. From an attempt to saved progress
 

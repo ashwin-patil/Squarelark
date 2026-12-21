@@ -1,4 +1,5 @@
 import { randomInt } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { finishGate, gateKey, gateMessage, prepareGate, readGate, verifyGate } from "../../src/caregiverGate";
 import { createProfile, deleteProfile, exportBackup, importBackup, resetProfile, starsFor } from "../../src/learning";
@@ -27,6 +28,14 @@ afterEach(() => {
 });
 
 describe("device caregiver gate (#124)", () => {
+  it("AC-01/03: the printable card has eight blank groups and no code, PIN, scripts or outside resources", async () => {
+    const card = await readFile("public/recovery-card.svg", "utf8");
+    expect(card.match(/<use href="#group"/g)?.length).toBe(8);
+    const words = card.replace(/<[^>]+>/g, " ");
+    expect(/\b\d{6}\b|(?:[0-9a-f]{4}[-\s]*){8}/i.test(words)).toBe(false);
+    expect(/<script|<foreignObject|<image|\bon\w+\s*=|href="(?!#)|url\((?!#)/i.test(card)).toBe(false);
+  });
+
   it("AC-01: validates both entries and requires separate acknowledgement before any write", async () => {
     const first = pin();
     await expect(prepareGate(null, first.slice(1), first, signal)).rejects.toThrow(/six digits/);

@@ -120,9 +120,14 @@ export default function CaregiverGate<T>({ settings: Settings, settingsProps, on
       <form key={`${version}-${step}`} className="paper gate" autoComplete="off" onSubmit={submit}>
       <h2 tabIndex={-1} ref={heading}>{titles[step]}</h2>
       {step === "setup" && <p>A grown-up should do this first, before handing over the device. Anyone here can set the first PIN, even for existing explorers. Choose six digits you don’t use elsewhere.</p>}
+      {(step === "setup" || step === "change" || step === "recover") && <>
+        <p>Before you start, print a blank chess card or get some paper. You’ll write the {gate ? "replacement" : "one-time"} code by hand.</p>
+        <a className="secondary" href="/recovery-card.svg" download>Download blank recovery card</a>
+      </>}
       {step === "save" && pending ? <>
-        <p>Shown only now. Write this down and keep it somewhere private, separate from this device. It isn’t in explorer backups.</p>
+        <p>Shown only now. Copy all eight groups by hand onto {gate ? "a fresh card" : "your card"} or paper. Check each group. Don’t add your PIN.</p>
         <code className="recovery-code">{pending.code}</code>
+        <p>Keep it private, away from this device. It isn’t in explorer backups.{gate && " Destroy the old card only after you finish."}</p>
         <label className="save-code"><input type="checkbox" checked={saved} disabled={busy}
           onChange={event => setSaved(event.target.checked)} /> I saved the recovery code separately</label>
       </> : step !== "blocked" && <>

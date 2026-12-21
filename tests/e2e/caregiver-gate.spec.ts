@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 import { gateKey } from "../../src/caregiverGate";
 import { createProfile, starsFor } from "../../src/learning";
 import { confirmSaved, enterSecret, gateTest as test, newPin, syntheticPin } from "../fixtures/grownups";
@@ -9,6 +10,7 @@ import { explorer, play, start } from "../fixtures/recall";
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const enter = (page: Page) => button(page, "Grown-ups").click();
 const code = (page: Page) => page.locator(".recovery-code");
+const card = (page: Page) => page.getByRole("link", { name: "Download blank recovery card" });
 const different = (pin: string) => `${(Number(pin[0]) + 1) % 10}${pin.slice(1)}`;
 
 async function unlock(page: Page, pin: string) {
@@ -28,6 +30,7 @@ test("AC-01: setup before play requires confirmation; leaving, cancel, reload an
   await page.goto("/");
   await expect(page.getByTestId("create-profile")).toBeVisible();
   await expect(button(page, "Forgot PIN?")).toHaveCount(0);
+  await expect(card(page)).toHaveCount(0);
   await enter(page);
   await newPin(page, pin, different(pin));
   await expect(page.getByRole("alert")).toContainText("do not match");
@@ -87,9 +90,18 @@ test("AC-01/02/03: offline change and one-time recovery preserve both explorers 
   await expectOfflineReady(page);
   await context.setOffline(true);
   await enter(page);
+  await expect(card(page)).toHaveAttribute("href", "/recovery-card.svg");
+  const downloading = page.waitForEvent("download");
+  await card(page).click();
+  const blank = await readFile("public/recovery-card.svg", "utf8");
+  const downloaded = await readFile(await (await downloading).path(), "utf8");
+  expect(downloaded === blank).toBe(true);
   await newPin(page, first);
+  await expect(page.getByText(/Copy all eight groups by hand/)).toBeVisible();
+  await expect(card(page)).toHaveCount(0);
   await confirmSaved(page);
   await button(page, "Change PIN").click();
+  await expect(card(page)).toHaveAttribute("href", "/recovery-card.svg");
   await enterSecret(page, "Current PIN", first);
   await newPin(page, second);
   const recovery = await code(page).innerText();
@@ -103,9 +115,11 @@ test("AC-01/02/03: offline change and one-time recovery preserve both explorers 
   await unlock(page, second);
   await button(page, "Lock settings").click();
   await button(page, "Forgot PIN?").click();
+  await expect(card(page)).toHaveAttribute("href", "/recovery-card.svg");
   await expect(page.getByText(/there is no in-app reset/)).toBeVisible();
   await enterSecret(page, "One-time recovery code", recovery);
   await newPin(page, third);
+  await expect(page.getByText(/Destroy the old card only after you finish/)).toBeVisible();
   const replacement = await code(page).innerText();
   expect(replacement !== recovery).toBe(true);
   await confirmSaved(page);
