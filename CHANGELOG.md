@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Replace the Grown-ups arithmetic question with a [local caregiver PIN](docs/PLAY_GUIDE.md#-keep-progress-safe) shared across explorers. Save the one-time recovery code separately before finishing. Changing or recovering the PIN offline replaces the code without changing progress or backups.
+- Give [tablet boards](docs/CHILD_LESSON_UI.md#tablet-boards-and-practice-controls) more room while keeping instructions and controls in reach. Align Practice choices with their activity counts and separate Skill progress actions, puzzle summaries and revisit suggestions.
 - Check first-completion credit and the full Stars row at all 43 Journey results. The [matched retest worksheet](docs/evaluation/10_SQ36_MATCHED_RETEST.md) now separates RC1 from later checks and explains how adults can verify tap-to-frame timing locally.
 - Add the [SQ-36 matched retest worksheet](docs/evaluation/10_SQ36_MATCHED_RETEST.md) for automated route evidence, adult device timing and voluntary caregiver observations. The matched route check compares displayed Lark Stars with saved awards; physical and human review remain pending.
 
