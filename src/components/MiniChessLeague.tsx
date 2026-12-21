@@ -97,7 +97,10 @@ function LeagueBoard({ index, knownMovement, onLeave, onRestart, onNext }: Board
   const speech = leaving ? "Leave this board? Your moves will not be saved." :
     result ? result.join(" ") : [label(stage), announcement, stage.goal, stars, rules, message, cues?.explanation, cue].join(" ");
 
-  useEffect(() => { heading.current?.focus(); }, []);
+  useEffect(() => {
+    heading.current?.focus();
+    heading.current?.closest(".lesson-bar")?.scrollIntoView({ block: "start" });
+  }, []);
   useEffect(() => {
     if (turn.result) outcome.current?.focus();
     else if (promotion || leaving) action.current?.focus();
@@ -173,7 +176,7 @@ function LeagueBoard({ index, knownMovement, onLeave, onRestart, onNext }: Board
             {index + 1 < leagueStages.length && <button className="secondary" onClick={onNext}>Next stage</button>}
             <button className="secondary" onClick={onLeave}>Done for now</button>
           </div>
-        </> : promotion ? <div className="pieces" role="group" aria-label="Choose promotion">
+        </> : promotion ? <div className="pieces promotion-choices" role="group" aria-label="Choose promotion">
           {promotions.map(type => <button key={type} ref={type === "q" ? action : undefined}
             className={`piece-choice ${side === "Black" ? "black-piece" : ""}`} onClick={() => play(promotion + type)}>
             <PieceArt piece={notationPieceNames[type]} />{titleCase(notationPieceNames[type])}

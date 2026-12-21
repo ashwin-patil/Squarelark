@@ -52,6 +52,21 @@ In **Read the Move**, choose **Listen** as soon as a promotion result, hint or d
 
 For [SQ-37](https://github.com/ashwin-patil/Squarelark/issues/94), [notation feedback](../tests/e2e/notation-feedback.spec.ts) records the activation and every speech call in `notation-speech-order.json` (AC-01). The last call before Stop must be the displayed guidance or the Queen result with its earned rewards. The same scenarios and [companion tests](../tests/e2e/movement.spec.ts) cover touch, keyboard, missing voice, interruptions, replay, save retry and exit (AC-02). For AC-03, record independent diagnosis review and any physical-device check on the PR with reviewer role, revision, device/browser, local voice and result or pending status. The spy cannot establish audible playback.
 
+## Submitted board answers
+
+[Board](../src/components/board/Board.tsx) takes an explicit [answer](../src/moveFeedback.ts) from the player after the attempt is accepted. A locked board, selection, hint or available move is not a grade. An incomplete set gets one cross beside the submission, not crosses on potentially correct choices or checks revealing a partial solution. A correct set gets checks on the submitted squares. The top-right corner replaces the trace number on the graded square; the center, file and rank corners stay available. [BoardOverlay](../src/components/board/BoardOverlay.tsx) draws only the attempted route for a path error. A rule warning uses an exclamation mark, not the wrong-answer cross.
+
+Answers without an evaluated board location keep their text and lesson result instead of marking an unrelated square: piece and verdict buttons, notation follow-up questions, Pattern Twins, strategy plans, Treasure Traders, passes, no-move answers and lines ending with a computer reply. Free exploration, League and full games have no answer badges. No new result is stored.
+
+| [#117](https://github.com/ashwin-patil/Squarelark/issues/117) | Synthetic evidence and review |
+|---|---|
+| AC-01 | [Trace styles](../src/app/globals.css), [movement](../tests/e2e/movement.spec.ts) and [fluency](../tests/e2e/movement-fluency.spec.ts): compare straight, diagonal and knight guides, replays and ink on phone Chromium and tablet WebKit. The flippable copy boards cover both orientations, reduced motion and increased contrast; forced colors are exercised on Chromium. Legacy pattern lessons are White-facing only. |
+| AC-02 | [Evaluator cases](../tests/app/move-feedback.test.ts), [board input](../tests/e2e/board-input.spec.ts), [fluency](../tests/e2e/movement-fluency.spec.ts), [Vision Lab](../tests/e2e/vision-lab.spec.ts) and [defense](../tests/e2e/defense.spec.ts): compare single and set submissions, incomplete ribbons, two real jumps, illegal input and a legal miss. |
+| AC-03 | [Save retry, focus and Next](../tests/e2e/move-feedback.spec.ts), [profile re-entry](../tests/e2e/foundations.spec.ts), [promotion and reply](../tests/e2e/endgame.spec.ts) and [opening replay](../tests/e2e/opening-academy.spec.ts): no final mark while waiting for a save, choosing or changing turns. |
+| AC-04 | Independent review pending. Compare the same synthetic activities before and after on each device, including `incomplete-knight-route`, `completed-knight-route`, `notation-rule-retry`, `notation-result`, and the flipped copy boards. Check partial sets, rule warnings, keyboard focus, clues, coordinates, pieces and the transition between moves. Record revisions, device, input, reviewer and decision on the PR. |
+
+The guide diagrams in `docs/images` do not depict these board overlays. [First Trip](media/first-trip.md#capture-sources) uses the board feedback from `14ce4ba`: compare the pawn trace at 0:15 with the result at 0:18, and the neutral b4 selection at 0:27 with the checked answer at 0:29. The [matched board crops](https://github.com/ashwin-patil/Squarelark/pull/127#issuecomment-7903760247) and [full-page examples](https://github.com/ashwin-patil/Squarelark/pull/127#issuecomment-7903553623) compare `343ed01` with `7c6a52f`, not later revisions. Archived evaluation captures are unchanged.
+
 ## SQ-29 responsive lessons and results
 
 On entry, a piece lesson describes the shape before the choices and leaves the full introduction, companion rules, **Listen**, hint and retry available. On a short landscape screen, a tracing board sits beside its prompt and **Check path**; long labels like **Back to Practice Playground** can wrap without crowding **Listen**. At narrow widths the lesson stacks. When height is tight, the board keeps a usable size where width allows and the page scrolls to the controls; there is no fixed height or zoom restriction on the content.
@@ -64,6 +79,23 @@ After a saved success, focus moves to the result heading and the browser brings 
 | AC-02 | The specs play the 40-stop piece-first journey through all 43 results, including the four Vision markers, world transitions and final replay/stop. The tests check rectangles after result focus and before acting, and capture the first result and its earned stars. |
 | AC-03 | The specs measure the first board, frame, pawn and **Check path** at six CSS viewport sizes in Chromium and WebKit. Review regressions check the Practice Back and Listen bounds at 673×500 and playable trace cells of at least 32 CSS pixels at 667×375 and 568×320. At both short sizes, they complete the trace from the focused heading using Tab and arrows, or by scrolling and tapping, under both motion preferences. Compare the viewport captures with the [pre-fix screenshots](https://github.com/ashwin-patil/Squarelark/issues/46#issuecomment-7860696809). Emulation does not establish physical-device or pinch-zoom behavior. |
 | AC-04 | Pending caregiver review. On a physical phone in portrait and landscape, have an explorer enter, play, continue and stop without prompting. Check legibility and zoom, and record the reviewer role, tested revision and decision. |
+
+## Tablet boards and Practice controls
+
+In **Practice**, the destinations sit above the Playground. The pickers have labels above them. Quick Play and Big Adventure keep their own activity counts when the buttons stack. In **Grown-ups → Skill progress**, expand a Puzzle Masters row to see its evidence or an explanation of why there isn't any yet. **Ready to revisit** is a separate section.
+
+The [board layout](../src/app/globals.css) leaves room below the board for the prompt and actions on portrait tablets, dropping the decorative meadow first. On wider screens it reserves a readable side column and sizes the board against the remaining width and the small viewport height. [League](../src/components/MiniChessLeague.tsx) opens at its **Leave board** and **Listen** row, so the tabs above don't push the bottom rank off screen. Like [full chess](../src/components/FullChess.tsx), it keeps all four promotion choices and Cancel together on a portrait tablet. Short screens, enlarged text and longer instructions can still require scrolling; don't shrink the cells to fit every secondary control.
+
+For [#116](https://github.com/ashwin-patil/Squarelark/issues/116), run `npm run build` then `node node_modules/@playwright/test/cli.js test responsive-layout.spec.ts`. Compare the [responsive layout spec](../tests/e2e/responsive-layout.spec.ts) PNG and JSON pairs by engine, CSS viewport and name in the browser results. The baseline is [b2f2486](https://github.com/ashwin-patil/Squarelark/commit/b2f2486358a1e914ff38eb176fe77a27e177eb8c); use the same spec against the baseline build for comparison, expecting the new layout assertions to fail.
+
+| Criterion | Evidence |
+|---|---|
+| AC-01 | [Practice Playground](../src/components/PracticePlayground.tsx): `practice-suggested` and `practice-skill` show time estimates and single activities. Check the destination gap, button tops, caption descriptions, touch targets and keyboard focus. |
+| AC-02 | [Caregiver skills](../src/components/CaregiverSkills.tsx): `skills-{empty,evidence}-{closed,open}` covers a long synthetic name, summary targets, action spacing and keyboard expansion. |
+| AC-03 | `trace`, `puzzle`, `league`, `game` record entry scroll, board/frame and control rectangles, and center hits for all 64 squares. In Chromium and WebKit the playable edge (rounded CSS px) grew from 465 to 641 at 768×1024, 526 to 590 at 1024×768 and 526 to 642 at 1180×820. At 360×800 it stayed 326. Compare `promotion` and the [short landscape and 43-result checks](../tests/e2e/responsive-lessons.spec.ts) as well. |
+| AC-04 | Independent review pending. Compare phone, portrait and landscape tablet, and 1440×900 desktop captures for balance, clipping, readable labels and focus. Check zoom, touch, keyboard and reduced motion on real devices; emulation is not hardware validation. |
+
+The guide diagrams and [walkthrough poster and film](media/first-trip.md) need no layout refresh: the board is cropped independently of the page, and at 0:34 the film shows the Daily Puzzles list, not the Practice or caregiver controls.
 
 ## SQ-32 win rewards
 

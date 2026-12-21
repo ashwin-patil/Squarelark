@@ -2,6 +2,7 @@ import { useCallback, useRef, useState, type KeyboardEvent } from "react";
 import { type Action, type Mission, type Position } from "../../engine";
 import { boardSquares, isDark, squares, type Orientation } from "../../game";
 import type { MoveCues } from "../../guidedMoveCues";
+import type { BoardAnswer } from "../../moveFeedback";
 import { Icon, PieceArt, titleCase } from "../FieldGuide";
 import { findGuidePathForSquare } from "./geometry";
 import {
@@ -16,6 +17,15 @@ import { useBoardGesture, type DraggingCallbacks, type DrawingCallbacks } from "
 export type { IllegalMoveVisual, MoveAnimation, ReplayGuide, TraceErrorVisual } from "./BoardOverlay";
 export type { DraggingCallbacks, DrawingCallbacks } from "./useBoardGesture";
 
+export function AnswerMark({ status }: { status: BoardAnswer["status"] }) {
+  return <span className="answer-mark" data-answer={status} data-testid={status === "wrong" ? "error-marker" : undefined} aria-hidden="true">
+    <svg viewBox="0 0 20 20" focusable="false">
+      <path d={status === "correct" ? "M4 10l4 4 8-9" : "M5 5l10 10M15 5L5 15"}
+        fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  </span>;
+}
+
 export function Board({
   mission,
   position,
@@ -26,6 +36,7 @@ export function Board({
   onSquare,
   orientation,
   marker,
+  answer,
   clue,
   showCoordinates = true,
   selectionPuzzle,
@@ -53,6 +64,7 @@ export function Board({
   onSquare: (square: string) => void;
   orientation?: Orientation;
   marker?: string;
+  answer?: BoardAnswer;
   clue?: string;
   showCoordinates?: boolean;
   selectionPuzzle: boolean;
@@ -73,7 +85,8 @@ export function Board({
 }) {
   const effectiveOrientation: Orientation = orientation ?? "white";
   const cues = mission.kind === "league" && !done ? mission.cues : undefined;
-  const errorSquare = traceError?.badSquare ?? illegalMove?.to ?? attackedSquare;
+  const errorSquare = illegalMove?.to ?? attackedSquare;
+  const ruleCue = traceError?.ruleCue ?? illegalMove?.ruleCue;
   const order = boardSquares(effectiveOrientation);
   const [focusSquare, setFocusSquare] = useState(
     orientation ? "" : position.actor || (mission.kind === "coordinate" ? mission.region[0] : squares[0]),
@@ -163,6 +176,7 @@ export function Board({
           const destination = cues?.destinations.get(s);
           const takenPawn = cues?.enPassant?.pawn === s;
           const shape = takenPawn || destination === "capture" ? "ring" : destination ? "dot" : undefined;
+          const verdict = answer?.squares.includes(s) ? answer.status : undefined;
           const previous = lastMove?.from === s ? "from" : lastMove?.to === s ? "to" : undefined;
           const fileClue = showCoordinates && i >= 56 && clue?.[0] === s[0];
           const rankClue = showCoordinates && i % 8 === 0 && clue?.[1] === s[1];
@@ -186,6 +200,8 @@ export function Board({
             fileClue && "highlighted file label",
             rankClue && "highlighted rank label",
             marker === s && "marker placed",
+            verdict === "correct" && "correct answer",
+            verdict === "wrong" && "try again",
             drawing && chosen && `ribbon step ${selected.indexOf(s)}`,
           ].filter(Boolean).join(", ");
 
@@ -218,16 +234,14 @@ export function Board({
             {showCoordinates && i % 8 === 0 && <span className={`rank${rankClue ? " axis-clue" : ""}`} aria-hidden="true">{s[1]}</span>}
             {showCoordinates && i >= 56 && <span className={`file${fileClue ? " axis-clue" : ""}`} aria-hidden="true">{s[0]}</span>}
             {shape && <span data-move-cue={shape} aria-hidden="true" />}
-            {marker === s
-              ? <span className="placed-marker"><Icon name="check" size={21} /></span>
-              : piece
-                ? <span className={`piece-slot${isDragOrigin ? " ghosted" : ""}${isAnimatingLanding ? " landing-hidden" : ""}`}><PieceArt piece={piece.type} /></span>
-                : target
-                  ? <span className="square-star"><Icon name="spark" size={24} /></span>
-                  : null}
+            {piece
+              ? <span className={`piece-slot${isDragOrigin ? " ghosted" : ""}${isAnimatingLanding ? " landing-hidden" : ""}`}><PieceArt piece={piece.type} /></span>
+              : target
+                ? <span className="square-star"><Icon name="spark" size={24} /></span>
+                : null}
             {dots.includes(s) && <span className="demo-dot" />}
-            {chosen && selectionPuzzle && <span className="square-check"><Icon name="check" size={12} /></span>}
-            {drawing && chosen && selected.indexOf(s) > 0 && <span className="trace-step" aria-hidden="true">{selected.indexOf(s)}</span>}
+            {verdict ? <AnswerMark status={verdict} />
+              : drawing && chosen && selected.indexOf(s) > 0 && <span className="trace-step" aria-hidden="true">{selected.indexOf(s)}</span>}
           </button>;
         })}
 
@@ -250,5 +264,6 @@ export function Board({
         />
       </div>
     </div>
+    {ruleCue && <div className="board-rule-pill" role="presentation" data-testid="board-error-cue">{ruleCue}</div>}
   </div>;
 }

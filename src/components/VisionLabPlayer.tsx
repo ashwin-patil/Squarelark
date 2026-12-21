@@ -5,11 +5,12 @@ import type { Mission, Position } from "../engine";
 import { boardSquares, isDark } from "../game";
 import { pieceNames, type Piece } from "../movementGeometry";
 import type { Learner } from "../learning";
+import { boardAnswer, type BoardAnswer } from "../moveFeedback";
 import { visionLabRecommendation } from "../recall";
 import type { LessonRewards } from "../rewardProgress";
 import { visionLab, type VisionCard } from "../visionLab";
 import { beginVisionLab, evaluateVisionLab, strongerVisionHelp, visionLabTransition, visionLabView, type VisionLabState } from "../visionLabPlay";
-import { Board } from "./board/Board";
+import { AnswerMark, Board } from "./board/Board";
 import { LessonSaveRetry } from "./ChildLesson";
 import { Listen, PieceArt, titleCase } from "./FieldGuide";
 import type { AttemptEvent, PlayerCallbacks } from "./MissionPlayer";
@@ -67,8 +68,9 @@ function PatternBoard({ pieces, orientation }: { pieces: readonly Piece[]; orien
 
 const placements = (pieces: readonly Piece[]) => pieces.map(p => `${p.color} ${p.type} on ${p.square}`).join("; ");
 
-export function VisionLabBoard({ card, boardMission, view, locked, showCoordinates, onSquare, onPattern }: {
+export function VisionLabBoard({ card, boardMission, view, locked, showCoordinates, onSquare, onPattern, answer }: {
   card: VisionCard; boardMission: Mission; view: LabView; locked: boolean; showCoordinates?: boolean;
+  answer?: BoardAnswer;
   onSquare: (square: string) => void; onPattern?: (id: "a" | "b" | "c") => void;
 }) {
   const patternId = useId();
@@ -100,7 +102,7 @@ export function VisionLabBoard({ card, boardMission, view, locked, showCoordinat
     <Board key={view.phase === "observe" || view.phase === "show" ? view.phase : "play"}
       mission={boardMission} position={position} orientation={card.orientation} selected={view.selected}
       marked={view.marked} selectionPuzzle={view.phase !== "observe"} done={locked} onSquare={onSquare}
-      showCoordinates={showCoordinates} />
+      showCoordinates={showCoordinates} answer={answer} />
     <p id="board-help" className="board-help">
       {view.phase === "observe" ? "Look at the pieces. Use arrow keys to explore the board." : "Tap a square, or use arrow keys and Enter."}
     </p>
@@ -146,6 +148,7 @@ function VisionLabRound({ card, boardMission, initialHelp = "independent", onHel
   const [pending, setPending] = useState<AttemptEvent | null>(null);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
+  const [answer, setAnswer] = useState<BoardAnswer>();
   const [awards, setAwards] = useState<LessonRewards | null>(null);
   const busy = useRef(false), heading = useRef<HTMLHeadingElement>(null);
   const player = useRef<HTMLElement>(null);
@@ -169,12 +172,14 @@ function VisionLabRound({ card, boardMission, initialHelp = "independent", onHel
 
   function apply(input: Parameters<typeof visionLabTransition>[2]) {
     if (busy.current || pending) return;
+    setAnswer(undefined);
     setNotice("");
     setState(current => visionLabTransition(card, current, input));
   }
 
   async function help(mode: "hinted" | "demonstrated") {
     if (!open || busy.current) return;
+    setAnswer(undefined);
     busy.current = true;
     setSaving(true);
     setNotice("");
@@ -189,6 +194,7 @@ function VisionLabRound({ card, boardMission, initialHelp = "independent", onHel
 
   async function submit(event: AttemptEvent) {
     if (busy.current) return;
+    setAnswer(undefined);
     busy.current = true;
     setSaving(true);
     setNotice("");
@@ -198,6 +204,7 @@ function VisionLabRound({ card, boardMission, initialHelp = "independent", onHel
         setPending(event);
       } else {
         setPending(null);
+        setAnswer(boardAnswer(event.outcome, card.kind === "rebuild" ? view.board.map(p => p.square) : view.selected[0]));
         if (event.outcome === "completed") {
           setAwards(accepted.awards);
           setState(current => visionLabTransition(card, current, { type: "completed" }));
@@ -227,7 +234,7 @@ function VisionLabRound({ card, boardMission, initialHelp = "independent", onHel
     <p>{instruction}</p>
     <p className={styles.orientation}>{orientation}</p>
     {focus && <p>{focus}</p>}
-    <VisionLabBoard card={card} boardMission={boardMission} view={view} locked={!open} showCoordinates={showCoordinates}
+    <VisionLabBoard card={card} boardMission={boardMission} view={view} locked={!open} showCoordinates={showCoordinates} answer={answer}
       onSquare={square => { if (open) apply({ type: "square", square, piece }); }}
       onPattern={id => { if (open) apply({ type: "pattern", id }); }} />
     {card.kind === "rebuild" && state.phase === "answer" && <div className={styles.palette}>
@@ -244,7 +251,7 @@ function VisionLabRound({ card, boardMission, initialHelp = "independent", onHel
     </div>}
     {hint && <p role="status">Hint: {hint}</p>}
     {shown && <p role="status">{shown}</p>}
-    {notice && <p role="status">{notice}</p>}
+    {notice && <p role="status">{answer?.status === "wrong" && !answer.squares.length && <AnswerMark status="wrong" />} {notice}</p>}
     <Listen text={listenText}
       interruptKey={["ready", "observe", "answer", "show", "complete"].indexOf(state.phase)} />
     {pending && <LessonSaveRetry onRetry={() => void submit(pending)} />}

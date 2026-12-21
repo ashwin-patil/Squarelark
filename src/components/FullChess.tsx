@@ -218,7 +218,7 @@ function Game({ setup, knownMovement, onLeave, exitGuard, replay }: Omit<Props, 
               : openingStop ? <>
                 <button className="primary" onClick={() => dispatch({ type: "continue" })}>Continue with help</button>
                 <button className="secondary" onClick={done}>Done for now</button>
-              </> : <div className="pieces" role="group" aria-label="Choose promotion">
+              </> : <div className="pieces promotion-choices" role="group" aria-label="Choose promotion">
                 {(["q", "r", "b", "n"] as const).map(p => <button key={p} className={`piece-choice ${side === "black" ? "black-piece" : ""}`}
                   onClick={() => dispatch({ type: "move", code: `${promotion}${p}` })}>
                   <PieceArt piece={names[p]} />{titleCase(names[p])}
