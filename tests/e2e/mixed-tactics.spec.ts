@@ -110,7 +110,9 @@ test("SQ-21 AC-02: defend with a different move from the demonstration in reduce
   // A vertical SVG path has zero bounding width even when painted.
   const arrow = page.getByTestId("answer-arrow");
   await expect(arrow).toHaveAttribute("d", "M550 634 L550 576");
-  await expect(arrow).toHaveCSS("stroke-width", "11px");
+  await expect(arrow).toHaveCSS("stroke-width", "9px");
+  await expect(page.locator(".answer-guide").filter({ has: arrow })).toHaveCSS("opacity", "0.75");
+  await expect(page.locator("[data-answer]")).toHaveCount(0);
   await expect(page.locator("svg").filter({ has: arrow })).toBeVisible();
   await square(page, "h2").tap();
   await square(page, "h3").tap();
