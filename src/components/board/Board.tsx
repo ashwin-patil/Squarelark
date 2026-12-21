@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState, type KeyboardEvent } from "react";
 import { type Action, type Mission, type Position } from "../../engine";
 import { boardSquares, isDark, squares, type Orientation } from "../../game";
+import type { MoveCues } from "../../guidedMoveCues";
 import { Icon, PieceArt, titleCase } from "../FieldGuide";
 import { findGuidePathForSquare } from "./geometry";
 import {
@@ -43,7 +44,7 @@ export function Board({
   onReplayDone,
   onInteract,
 }: {
-  mission: Mission | { kind: "league" };
+  mission: Mission | { kind: "league"; cues?: MoveCues };
   position: Position;
   selected: string[];
   marked: string[];
@@ -71,6 +72,7 @@ export function Board({
   onInteract?: () => void;
 }) {
   const effectiveOrientation: Orientation = orientation ?? "white";
+  const cues = mission.kind === "league" && !done ? mission.cues : undefined;
   const errorSquare = traceError?.badSquare ?? illegalMove?.to ?? attackedSquare;
   const order = boardSquares(effectiveOrientation);
   const [focusSquare, setFocusSquare] = useState(
@@ -158,6 +160,9 @@ export function Board({
           const outside = mission.kind === "coordinate" && !mission.region.includes(s);
           const target = marked.includes(s);
           const chosen = selected.includes(s);
+          const destination = cues?.destinations.get(s);
+          const takenPawn = cues?.enPassant?.pawn === s;
+          const shape = takenPawn || destination === "capture" ? "ring" : destination ? "dot" : undefined;
           const previous = lastMove?.from === s ? "from" : lastMove?.to === s ? "to" : undefined;
           const fileClue = showCoordinates && i >= 56 && clue?.[0] === s[0];
           const rankClue = showCoordinates && i % 8 === 0 && clue?.[1] === s[1];
@@ -174,6 +179,10 @@ export function Board({
             attackedSquare === s && "attacked square",
             previous && `last move ${previous}`,
             chosen && "selected",
+            destination === "move" && "possible move",
+            destination === "capture" && "possible capture",
+            destination === "en passant" && `capture en passant on ${s}, taking the pawn on ${cues?.enPassant?.pawn}`,
+            takenPawn && `can be taken en passant by landing on ${cues?.enPassant?.to}`,
             fileClue && "highlighted file label",
             rankClue && "highlighted rank label",
             marker === s && "marker placed",
@@ -199,7 +208,7 @@ export function Board({
               piece?.color === "black" && "black-piece",
               outside && "outside",
               isDragOrigin && "drag-origin",
-              isDragHover && (isHoverCapture ? "drag-hover-capture" : "drag-hover-empty"),
+              isDragHover && (mission.kind === "league" ? "drag-hover-square" : isHoverCapture ? "drag-hover-capture" : "drag-hover-empty"),
               errorSquare === s && "error-square",
             ].filter(Boolean).join(" ")}
             onFocus={() => setFocusSquare(s)}
@@ -208,6 +217,7 @@ export function Board({
           >
             {showCoordinates && i % 8 === 0 && <span className={`rank${rankClue ? " axis-clue" : ""}`} aria-hidden="true">{s[1]}</span>}
             {showCoordinates && i >= 56 && <span className={`file${fileClue ? " axis-clue" : ""}`} aria-hidden="true">{s[0]}</span>}
+            {shape && <span data-move-cue={shape} aria-hidden="true" />}
             {marker === s
               ? <span className="placed-marker"><Icon name="check" size={21} /></span>
               : piece

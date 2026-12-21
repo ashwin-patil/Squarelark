@@ -12,6 +12,7 @@ import {
 } from "../learning";
 import { isVisionJourneyStop, stopsFor, journeyWorld, type JourneyStop } from "../journey";
 import { acceptedLessonAwards } from "../rewardProgress";
+import { recallWithEvidence } from "../recall";
 import { Avatar, Hero, Icon, ProfilePicker, SidePractice, Today, displayName } from "../components/FieldGuide";
 import { Castle, Daily, Journal, JourneyMap, Puzzles, Vision, Worlds } from "../components/ExplorerPages";
 import { savedPuzzleSetFor, type DailyPuzzleSet, type PuzzleProvenance } from "../dailyPuzzles";
@@ -633,6 +634,7 @@ export default function Home() {
               onJourney={() => void startCurrentJourney()} onJourneyMap={() => show("journey")}
               onDoneForNow={() => void stopJourneyForNow()} onDaily={() => show("daily")} />
             : screen === "league" ? <MiniChessLeague key={`${active.id}-${refreshKey}`} paused={active.settings.paused} exitGuard={gameExit}
+              knownMovement={visit ? recallWithEvidence(active, { sessionId: visit, today: localDate() }).knownMovement : new Set()}
               onBack={() => show("practice")} />
             : screen === "practice" ? <><div className="lesson-top page-heading"><h1 id="page-title" tabIndex={-1}>Practice</h1>
               <p className="lede">Pick a detour. Your place in Adventure stays the same.</p></div>

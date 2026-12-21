@@ -265,6 +265,23 @@ fieldset, legend { margin: 0; padding: 0; border: 0; min-width: 0; }
 .square.target::before, .square.selected::before { content: ""; position: absolute; inset: 5%; border: 2px dashed #9e6c1e; border-radius: 16%; pointer-events: none; }
 .square.selected::before { border: 3px solid var(--forest); background: rgb(255 253 230 / .38); }
 .square.drag-origin::after { content: ""; position: absolute; inset: 8%; border: 2px dashed var(--forest); border-radius: 16%; opacity: .55; pointer-events: none; }
+.square.drag-hover-square { outline: 2px dashed var(--forest); outline-offset: -3px; }
+.square [data-move-cue] {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  color: var(--forest);
+  box-shadow: 0 0 0 1px #fffceb;
+}
+.square [data-move-cue="dot"] { width: 23%; aspect-ratio: 1; background: currentColor; }
+.square [data-move-cue="ring"] {
+  inset: 4%;
+  border: clamp(2px, .4vw, 3px) solid;
+  box-shadow: 0 0 0 1px #fffceb, inset 0 0 0 1px #fffceb;
+}
+.square:has([data-move-cue="ring"]) :is(.rank, .file) { text-shadow: 0 0 2px #fffceb, 0 0 2px #fffceb; }
+.square [data-move-cue] ~ .square-star { inset: 55% 55% 9% 9%; }
+.square [data-move-cue] ~ .square-star svg { width: 100%; height: 100%; }
 .square.drag-hover-empty::after {
   content: "";
   position: absolute;
@@ -388,6 +405,7 @@ fieldset, legend { margin: 0; padding: 0; border: 0; min-width: 0; }
   .square.selected { outline: 3px solid Highlight; outline-offset: -4px; }
   .square { border: 1px solid ButtonText; }
   .demo-dot, .filled { background: Highlight; forced-color-adjust: none; }
+  .square [data-move-cue] { color: ButtonText; forced-color-adjust: none; box-shadow: none; }
 }
 
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

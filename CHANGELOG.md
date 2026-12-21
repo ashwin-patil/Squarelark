@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Show dots for empty destinations and rings around capturable pieces in [guided Mini Chess League play](docs/MINI_CHESS_LEAGUE.md#dots-and-rings) after the explorer has solved movement for that piece independently. Stage 10 and assessed activities stay free of these cues.
 - Check first-completion credit and the full Stars row at all 43 Journey results. The [matched retest worksheet](docs/evaluation/10_SQ36_MATCHED_RETEST.md) now separates RC1 from later checks and explains how adults can verify tap-to-frame timing locally.
 - Add the [SQ-36 matched retest worksheet](docs/evaluation/10_SQ36_MATCHED_RETEST.md) for automated route evidence, adult device timing and voluntary caregiver observations. The matched route check compares displayed Lark Stars with saved awards; physical and human review remain pending.
 

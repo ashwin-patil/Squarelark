@@ -43,6 +43,8 @@ The grown-up **Daily adventure and journey length** setting controls when the ro
 
 Open **Practice → Play: Mini Chess League** to [take turns or play a local opponent](MINI_CHESS_LEAGUE.md). Boards 1–7 are short pass-and-play games. In stages 8–10, choose a color and try a guided opening, optional help or your own moves. Pause while the page stays open. Leaving, switching profiles or reloading discards the game without moving your Adventure stop.
 
+In **League stages 1–9**, try selecting a piece after you've solved a movement activity for it on your own. A **dot** shows an empty square you can move to. A **ring** shows a piece you can take. Try asking, “Which move would you like to try, and why?” These marks show choices, not the best move. You can always play without them. For a game without clues, choose **10. Play my way**.
+
 ## Read the Move at your pace
 
 The stage selector is saved per explorer. Each teaching section has 3-5 examples: try the first together with an arrow, then read varied moves yourself. **Next example** stays within that short section; **Finish section** returns to the choices. Once a stage is explored, **Try next stage** is an invitation, not an automatic jump. **Done for now** and the back button let you stop; completed work remains saved. Reload resumes from the first unfinished example, not a half-played board.
