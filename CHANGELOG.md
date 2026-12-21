@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Soften board ribbons, arrowheads and replay guides. [Board feedback](docs/CHILD_LESSON_UI.md#submitted-board-answers) now distinguishes selections, rule warnings and checked answers, with a corner check only for a finished solution and a cross for a submitted miss.
+- Bring the home Field Guide to the [README](README.md), use the castle-and-star mark on every game page and keep the lark cheering. The [captioned pawn walkthrough](docs/media/first-trip.md) now ends with ideas for exploring chess beyond Squarelark.
 - Give [tablet boards](docs/CHILD_LESSON_UI.md#tablet-boards-and-practice-controls) more room while keeping instructions and controls in reach. Align Practice choices with their activity counts and separate Skill progress actions, puzzle summaries and revisit suggestions.
 - Check first-completion credit and the full Stars row at all 43 Journey results. The [matched retest worksheet](docs/evaluation/10_SQ36_MATCHED_RETEST.md) now separates RC1 from later checks and explains how adults can verify tap-to-frame timing locally.
 - Add the [SQ-36 matched retest worksheet](docs/evaluation/10_SQ36_MATCHED_RETEST.md) for automated route evidence, adult device timing and voluntary caregiver observations. The matched route check compares displayed Lark Stars with saved awards; physical and human review remain pending.
