@@ -1,7 +1,7 @@
 import type { Move, PieceSymbol } from "chess.js";
 import type { Piece } from "./engine";
 import { activities } from "./game";
-import type { Learner } from "./learning";
+import type { Learner, RecordInput } from "./learning";
 
 type AwardState = Pick<Learner, "completed"> & { badges: readonly Pick<Learner["badges"][number], "id">[] };
 type MoveDetails = { piece: Piece["type"]; to: string; captured?: Piece["type"] };
@@ -9,6 +9,21 @@ const firstKnight = activities.find(activity => activity.kind === "knight");
 export type MoveResult = { text: string } & (
   { art: "piece"; piece: Piece["type"] } | { art: "lantern" | "basket" | "ribbon" }
 );
+
+export type BoardAnswer = { status: "correct" | "wrong"; squares: readonly string[] };
+
+export function boardAnswer(outcome: RecordInput["outcome"], attempt?: string | readonly string[]): BoardAnswer | undefined {
+  if (!attempt || !attempt.length) return;
+  if (outcome === "completed") return { status: "correct", squares: typeof attempt === "string" ? [attempt] : attempt };
+  if (outcome === "wrong-answer" || outcome === "bad-trace") {
+    // An exact-set miss grades the set, not each selected square. Even a correct subset can be incomplete.
+    return { status: "wrong", squares: typeof attempt === "string" ? [attempt] : [] };
+  }
+}
+
+export function legalMoveRetry(cue: string) {
+  return `That move is legal, but it misses the goal. ${cue}`;
+}
 
 export function acceptedAwards(before: AwardState, after: AwardState, activityId: string) {
   const badgeIds = new Set(before.badges.map(badge => badge.id));

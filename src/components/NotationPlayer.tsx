@@ -6,7 +6,7 @@ import {
   notationStageNames, notationStages, notationTopic, notationTopics, type NotationStage,
 } from "../notation";
 import type { Learner } from "../learning";
-import { describeNotation, notationPieceNames } from "../moveFeedback";
+import { boardAnswer, describeNotation, notationPieceNames, type BoardAnswer } from "../moveFeedback";
 import type { LessonRewards } from "../rewardProgress";
 import { type AttemptEvent, type JourneyCelebration, type PlayerCallbacks } from "./MissionPlayer";
 import { Board, type IllegalMoveVisual, type MoveAnimation } from "./board/Board";
@@ -91,6 +91,7 @@ export default function NotationPlayer({ mission: m, backLabel, nextLabel, pract
   const [message, setMessage] = useState<LessonMessage | null>(null);
   const [pending, setPending] = useState<{ event: AttemptEvent; accept: () => void } | null>(null);
   const [illegalMove, setIllegalMove] = useState<IllegalMoveVisual | null>(null);
+  const [answer, setAnswer] = useState<BoardAnswer>();
   const [moveAnimation, setMoveAnimation] = useState<MoveAnimation | null>(null);
   const [invalidStreak, setInvalidStreak] = useState(0);
   const [speechVersion, setSpeechVersion] = useState(0);
@@ -155,7 +156,7 @@ export default function NotationPlayer({ mission: m, backLabel, nextLabel, pract
     void submit({ event, accept });
   }
 
-  function showIllegalFeedback(from: string, to: string, input: "tap" | "drag" | "keyboard", customCue?: string) {
+  function showIllegalFeedback(from: string, to: string, input: "tap" | "drag" | "keyboard") {
     const piece = position.pieces.find(p => p.square === from);
     if (!piece) return;
     if (errorTimer.current !== null) window.clearTimeout(errorTimer.current);
@@ -164,7 +165,7 @@ export default function NotationPlayer({ mission: m, backLabel, nextLabel, pract
       from,
       to,
       piece,
-      ruleCue: customCue ?? pieceRuleCues[piece.type],
+      ruleCue: pieceRuleCues[piece.type],
       input,
     });
     errorTimer.current = window.setTimeout(() => {
@@ -180,6 +181,7 @@ export default function NotationPlayer({ mission: m, backLabel, nextLabel, pract
     const outcome = !move ? "illegal-move" : !correct ? "wrong-answer" : question ? "progress" : "completed";
     record(outcome, () => {
       setPromotions([]);
+      setAnswer(boardAnswer(outcome, move?.to));
       if (correct && move) {
         if (errorTimer.current !== null) window.clearTimeout(errorTimer.current);
         setIllegalMove(null);
@@ -201,14 +203,7 @@ export default function NotationPlayer({ mission: m, backLabel, nextLabel, pract
         }
       } else {
         setInvalidStreak(n => n + 1);
-        if (meta) {
-          showIllegalFeedback(
-            meta.from,
-            meta.to,
-            meta.input,
-            move ? `${move.san} is legal — look for ${m.san}` : undefined,
-          );
-        }
+        if (!move && meta) showIllegalFeedback(meta.from, meta.to, meta.input);
         const attemptedPiece = meta && position.pieces.find(piece => piece.square === meta.from);
         setMessage({ retry: true, text: move ? `That legal move is ${move.san}, not ${m.san}. ${notationRetryCue(move, solution, m.topic === "disambiguation")}`
           : `That move is not legal here. ${attemptedPiece ? `${pieceRuleCues[attemptedPiece.type]}.` : "Choose the piece named by the move."}` });
@@ -231,6 +226,7 @@ export default function NotationPlayer({ mission: m, backLabel, nextLabel, pract
 
   function choose(square: string) {
     if (busy.current || pending || moved || done) return;
+    setAnswer(undefined);
     setIllegalMove(null);
     const piece = position.pieces.find(piece => piece.square === square);
     if (piece?.color === position.turn) { setSelected([square]); setPromotions([]); setMessage({ text: `${piece.type} on ${square} selected. Choose its destination.` }); return; }
@@ -244,6 +240,7 @@ export default function NotationPlayer({ mission: m, backLabel, nextLabel, pract
     try {
       if (await onHelp(help === 0 ? "hinted" : "demonstrated")) {
         setHelp(help === 0 ? 1 : 2);
+        setAnswer(undefined);
         setInvalidStreak(0);
         setIllegalMove(null);
         setMessage(null);
@@ -251,7 +248,9 @@ export default function NotationPlayer({ mission: m, backLabel, nextLabel, pract
     } finally { busy.current = false; }
   }
   function restart() {
+    if (busy.current) return;
     setSpeechVersion(version => version + 1);
+    setAnswer(undefined);
     if (errorTimer.current !== null) window.clearTimeout(errorTimer.current);
     setIllegalMove(null);
     setMoveAnimation(null);
@@ -272,6 +271,7 @@ export default function NotationPlayer({ mission: m, backLabel, nextLabel, pract
     pieceAt: (sq: string) => position.pieces.find(piece => piece.square === sq),
     canDrag: canDragSquare,
     onSelectStart: (sq: string) => {
+      setAnswer(undefined);
       setIllegalMove(null);
       setPromotions([]);
       setSelected([sq]);
@@ -318,6 +318,7 @@ export default function NotationPlayer({ mission: m, backLabel, nextLabel, pract
           done={!open}
           onSquare={choose}
           selectionPuzzle={false}
+          answer={answer}
           answerPaths={!moved && revealed ? [[solution.from, solution.to]] : []}
           illegalMove={illegalMove}
           moveAnimation={moveAnimation}

@@ -164,14 +164,20 @@ test("SQ-24 AC-02: defend a promotion first, cancel freely and underpromote afte
   await move(page, "f2", "f1");
   await button(page, "Queen").tap();
   await expect(page.getByText(/other king can take/i)).toBeVisible();
+  await expect(square(page, "f1").locator('[data-answer="wrong"]')).toBeVisible();
   await button(page, "Try again").tap();
+  await expect(page.locator("[data-answer]")).toHaveCount(0);
   await move(page, "e3", "e2");
+  await expect(button(page, "Show reply")).toBeFocused();
+  await expect(page.locator("[data-answer]")).toHaveCount(0);
   await button(page, "Show reply").tap();
   await expect(square(page, "g3")).toHaveAccessibleName(/white king/);
+  await expect(page.locator("[data-answer]")).toHaveCount(0);
   await move(page, "f2", "f1");
   await button(page, "Rook").tap();
   await expect(success(page)).toBeVisible();
   await expect(square(page, "f1")).toHaveAccessibleName(/black rook/);
+  await expect(square(page, "f1").locator('[data-answer="correct"]')).toBeVisible();
   expect((await page.evaluate(readProgress)).profiles[0].history.map(e => [e.diagnostic, e.assistance]))
     .toEqual([["wrong-answer", "independent"], ["progress", "hinted"], ["solved", "hinted"]]);
 });

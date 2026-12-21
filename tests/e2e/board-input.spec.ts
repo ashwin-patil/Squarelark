@@ -98,7 +98,7 @@ for (const [label, width, height, minSquare] of [
   });
 }
 
-test("UI-03: Tracing replays gold guide on tap and shows visual error cues across piece rules", async ({ page }) => {
+test("UI-03: Tracing replays gold guide on tap and shows visual error cues across piece rules", async ({ page }, info) => {
   await createExplorer(page, "Ribbon artist");
   await openWorld(page, "Jumping Island");
 
@@ -106,18 +106,28 @@ test("UI-03: Tracing replays gold guide on tap and shows visual error cues acros
   await openMissionCard(page, "Knight ribbon trail");
   await square(page, "f5").tap();
   await expect(page.getByTestId("replay-guide")).toBeVisible();
+  await expect(page.locator("[data-answer]")).toHaveCount(0);
 
   await tracePath(page, ["d4", "e4", "f4"]);
   await button(page, "Check path").click();
   await expect(page.getByTestId("invalid-trace-visual")).toHaveCount(1);
   await expect(page.getByTestId("error-marker")).toBeVisible();
+  await expect(square(page, "f4").locator('[data-answer="wrong"]')).toBeVisible();
+  await expect(page.locator(".error-node")).toHaveCount(3);
+  await expect(page.locator(".error-path")).toHaveAttribute("d", "M350 450 L450 450 L536 450");
+  await info.attach("incomplete-knight-route", { body: await page.locator(".board-wrap").screenshot(), contentType: "image/png" });
   await expect(page.getByTestId("board-error-cue")).toBeVisible();
   await expect(button(page, "Continue")).toHaveCount(0);
 
   await tracePath(page, ["d4", "f4", "f5"]);
   await expect(page.getByTestId("invalid-trace-visual")).toHaveCount(0);
+  await expect(page.locator("[data-answer]")).toHaveCount(0);
   await button(page, "Check path").click();
   await expect(heading(page, "Nicely explored!")).toBeVisible();
+  await expect(square(page, "f5").locator('[data-answer="correct"]')).toHaveCSS("pointer-events", "none");
+  await expect(square(page, "f5").locator(".trace-step")).toHaveCount(0);
+  await expect(page.locator(".moving-piece")).toHaveCount(0);
+  await info.attach("completed-knight-route", { body: await page.locator(".board-wrap").screenshot(), contentType: "image/png" });
 
   // Rook: diagonal trace shows visual mistake feedback.
   await button(page, "Back to worlds").click();
@@ -149,6 +159,7 @@ test("UI-04..07: Drag-and-drop moves, illegal visual return, help nudge, pawn re
   for (let miss = 0; miss < 3; miss++) {
     await dragPiece(page, "d4", "f4");
     await expect(page.getByTestId("illegal-move-visual")).toHaveCount(1);
+    await expect(page.locator("[data-answer], .error-path")).toHaveCount(0);
     await expect(page.getByTestId("error-marker")).toBeVisible();
     await expect(page.getByTestId("board-error-cue")).toContainText(/in an L/i);
     await expect(square(page, "d4")).toHaveAccessibleName(/white knight/);
