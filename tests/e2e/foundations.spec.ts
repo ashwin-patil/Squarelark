@@ -180,9 +180,11 @@ test("vision keeps canonical placements, assistance, orientation and round progr
   await expect(page.getByText(/No local English voice is available|Audio isn’t available/)).toBeVisible();
   await square(page, "b4").tap();
   await expect(page.getByText(/That was b4/)).toBeVisible();
+  await expect(square(page, "b4").locator('[data-answer="wrong"]')).toBeVisible();
   await expect(button(page, "Next marker")).toHaveCount(0);
   await button(page, "Get a hint").tap();
   await expect(square(page, "a1")).toHaveAccessibleName(/highlighted file label/);
+  await expect(page.locator("[data-answer]")).toHaveCount(0);
   await expect(square(page, "a4")).not.toHaveAccessibleName(/highlighted goal/);
   await button(page, "Black-facing").tap();
   await expect(heading(page, "Find a4")).toBeVisible();
@@ -213,7 +215,10 @@ test("vision keeps canonical placements, assistance, orientation and round progr
   await expect(heading(page, "Round complete!")).toBeVisible();
   await button(page, "Play another round").tap();
   await expect(heading(page, "Find h1")).toBeVisible();
+  await square(page, "a4").tap();
+  await expect(square(page, "a4").locator('[data-answer="wrong"]')).toBeVisible();
   await button(page, "Leave round").tap();
+  await expect(page.locator("[data-answer]")).toHaveCount(0);
   await expect(button(page, "Done for now")).toHaveCount(0);
   await button(page, "Back to Adventure").tap();
   await openJournal(page, "tap");
@@ -233,6 +238,7 @@ test("vision keeps canonical placements, assistance, orientation and round progr
   await openPractice(page, "Vision practice", "tap");
   await button(page, "Resume round").tap();
   await expect(heading(page, "Find h1")).toBeVisible();
+  await expect(page.locator("[data-answer]")).toHaveCount(0);
 });
 
 for (const side of ["White", "Black"]) {
@@ -290,6 +296,7 @@ for (const side of ["White", "Black"]) {
     await free.getByRole("button", { name: `${side}-facing`, exact: true }).click();
     await expect(free.locator(".rank, .file")).toHaveCount(0);
     await free.getByRole("button", { name: /^a4,/ }).tap();
+    await expect(free.locator("[data-answer]")).toHaveCount(0);
     await free.getByRole("button", { name: /^File and rank labels:/ }).click();
     await expect(free.locator(".rank, .file")).toHaveCount(16);
     await expect(free.getByText("Marker on a4.")).toBeVisible();

@@ -67,6 +67,11 @@ for (const lesson of lessons) {
       await button(page, `Continue ${lesson.piece}`).click();
       await expect(companion).toHaveAttribute("data-reaction", "normal");
       await expect(page.getByTestId("pattern-arrow")).toHaveCount(index === 0 ? lesson.arrows : 0);
+      if (index === 0) {
+        const pattern = page.getByTestId("pattern-arrow").first();
+        await expect(pattern).toHaveCSS("opacity", /^0\.[1-9]/);
+        await expect(pattern).not.toHaveCSS("stroke-dasharray", "none");
+      }
       if (lesson.piece === "King") await expect(page.getByText("Empty-board pattern only. King safety comes later.")).toBeVisible();
       if (index === 2) {
         await square(page, "h8").tap();
@@ -74,6 +79,8 @@ for (const lesson of lessons) {
         await tapPath(page, path.slice(0, 1));
         await button(page, "Check selection").click();
         await expect(page.getByText(/Have another look/)).toBeVisible();
+        await expect(page.locator('.ribbon-readout [data-answer="wrong"]')).toBeVisible();
+        await expect(page.locator(".board [data-answer]")).toHaveCount(0);
         await expect(companion).toHaveAttribute("data-reaction", "encouragement");
         await tapPath(page, path.slice(1));
       } else await tapPath(page, path);

@@ -1,6 +1,32 @@
 import { Chess } from "chess.js";
 import { describe, expect, it } from "vitest";
-import { acceptedAwards, describeMove, describeNotation, recognitionRetry } from "../../src/moveFeedback";
+import { acceptedAwards, boardAnswer, describeMove, describeNotation, recognitionRetry } from "../../src/moveFeedback";
+import { classifyTraceMistake } from "../../src/components/board/geometry";
+import { exactTargets, missionById } from "../../src/engine";
+
+describe("117: submitted board answers", () => {
+  it("does not score legality, progress, race outcomes or an answer with no board square", () => {
+    for (const outcome of ["illegal-move", "progress", "unsolved"] as const) {
+      expect(boardAnswer(outcome, "e3")).toBeUndefined();
+    }
+    expect(boardAnswer("completed")).toBeUndefined();
+    expect(boardAnswer("wrong-answer", "e3")).toEqual({ status: "wrong", squares: ["e3"] });
+    expect(boardAnswer("completed", "e4")).toEqual({ status: "correct", squares: ["e4"] });
+  });
+
+  it("never labels a correct subset wrong or discloses a missing destination", () => {
+    const mission = missionById("move-knight-03");
+    const grade = (selection: string[]) => boardAnswer(exactTargets(mission, selection) ? "completed" : "wrong-answer", selection);
+    expect(grade(["b5"])).toEqual({ status: "wrong", squares: [] });
+    expect(grade(["f3", "b5"])).toEqual({ status: "correct", squares: ["f3", "b5"] });
+  });
+
+  it("marks an attempted divergence, not the next unplayed step", () => {
+    const route = [["d4", "e4", "f4", "f5"]];
+    const miss = classifyTraceMistake("knight", ["d4", "e4", "e5", "e6"], route, "d4");
+    expect(boardAnswer("bad-trace", miss.badSquare)).toEqual({ status: "wrong", squares: ["e5"] });
+  });
+});
 
 describe("accepted lesson awards", () => {
   const before = { completed: {}, badges: [{ id: "knight" }] };
