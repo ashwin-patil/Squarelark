@@ -262,6 +262,22 @@ class PolicyTests(unittest.TestCase):
         result = evaluate(make_payload(), base_config())
         self.assertEqual(result, {"changed_paths": 3, "criteria": 2})
 
+    def test_only_literal_root_license_is_mapped_as_documentation(self) -> None:
+        config = base_config()
+        payload = make_payload()
+        for snapshot in payload.values():
+            snapshot["files"] = [{"path": "LICENSE", "status": "added", "previous_path": None}]
+        self.assertEqual(evaluate(payload, config), {"changed_paths": 1, "criteria": 2})
+        self.assertIn("LICENSE", config["paths"]["documentation"])
+
+        for path in ("NOTICE", "LICENSE.md", "license", "other/LICENSE", "LICENSE/extra"):
+            for snapshot in payload.values():
+                snapshot["files"][0]["path"] = path
+            with self.subTest(path=path), self.assertRaisesRegex(
+                VerificationError, "no configured surface mapping"
+            ):
+                evaluate(payload, config)
+
     def test_explicit_application_surfaces_pass_in_evaluator_and_cli(self) -> None:
         payload = make_payload()
         application_paths = [

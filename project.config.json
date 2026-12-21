@@ -29,6 +29,7 @@
     "documentation": [
       "README.md",
       "AGENTS.md",
+      "LICENSE",
       "docs/**"
     ],
     "tests": [
