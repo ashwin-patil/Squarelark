@@ -1,11 +1,12 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { kinds, type Kind } from "../engine";
 import {
   BACKUP_MAX_BYTES, deleteProfile, exportBackup, importBackup, introduce, loadLearning, renameProfile, resetProfile, updateProfile,
   type Learner, type LearningState,
 } from "../learning";
 import { Avatar, Icon, titleCase } from "./FieldGuide";
-import { kindNames, PageTitle } from "./ExplorerPages";
+import { kindNames } from "./ExplorerPages";
+import CaregiverGate, { type GateControls } from "./CaregiverGate";
 import CaregiverSkills from "./CaregiverSkills";
 import type { caregiverProgress } from "../caregiverProgress";
 
@@ -24,10 +25,12 @@ type Props = {
 };
 type Confirmation = { kind: "reset" | "delete"; revision: number } | { kind: "restore"; backup: LearningState; revision: number };
 
-export default function GrownUps({ profile: p, state, temporary, onStore, onProfiles, onJournal,
-  onSkillEvidence, onSkillPractice, clock, onCastle, onReplaced }: Props) {
-  const [unlocked, setUnlocked] = useState(false);
-  const [answer, setAnswer] = useState("");
+export default function GrownUps(props: Props) {
+  return <CaregiverGate onCancel={props.onProfiles} settings={Settings} settingsProps={props} />;
+}
+
+function Settings({ profile: p, state, temporary, onStore, onProfiles, onJournal, lock, changePin, isCurrent,
+  onSkillEvidence, onSkillPractice, clock, onCastle, onReplaced }: Props & GateControls) {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [name, setName] = useState(p?.name ?? "");
@@ -40,12 +43,9 @@ export default function GrownUps({ profile: p, state, temporary, onStore, onProf
   const fileVersion = useRef(0);
   const panel = useRef<HTMLHeadingElement>(null);
   const confirmation = useRef<HTMLHeadingElement>(null);
-  function gate(e: FormEvent) {
-    e.preventDefault();
-    if (answer.trim() !== "7") { setError("Not quite. Add three and four to open the grown-up area."); return; }
-    setError(""); setUnlocked(true); requestAnimationFrame(() => panel.current?.focus());
-  }
+  useEffect(() => { panel.current?.focus(); }, []);
   async function save(change: (s: LearningState) => LearningState, message: string) {
+    if (!isCurrent()) return;
     setError(""); setNotice("");
     if (await onStore(change)) setNotice(message);
   }
@@ -54,9 +54,11 @@ export default function GrownUps({ profile: p, state, temporary, onStore, onProf
     requestAnimationFrame(() => confirmation.current?.focus());
   }
   async function download(temporaryPlay = false) {
+    if (!isCurrent()) return;
     setError(""); setNotice(""); setDownloading(true);
     try {
       const backup = exportBackup(temporaryPlay ? state : await loadLearning());
+      if (!isCurrent()) return;
       const link = document.createElement("a");
       const url = URL.createObjectURL(new Blob([backup], { type: "application/json" }));
       link.href = url; link.download = temporaryPlay ? "squarelark-temporary-explorers.json" : "squarelark-explorers.json";
@@ -75,14 +77,14 @@ export default function GrownUps({ profile: p, state, temporary, onStore, onProf
     setReading(true);
     try {
       const text = await file.text();
-      if (token !== fileVersion.current) return;
+      if (token !== fileVersion.current || !isCurrent()) return;
       const backup = importBackup(text, revision);
       prepare({ kind: "restore", revision, backup });
     } catch { if (token === fileVersion.current) setError("This file is not a valid Squarelark backup. Nothing was replaced."); }
     finally { if (token === fileVersion.current) setReading(false); }
   }
   async function confirmAction() {
-    if (!confirm) return;
+    if (!confirm || !isCurrent()) return;
     const action = confirm;
     const ok = await onStore(current => {
       if (current.revision !== action.revision) throw new Error("The explorers changed. Cancel and review the action again.");
@@ -95,15 +97,10 @@ export default function GrownUps({ profile: p, state, temporary, onStore, onProf
     if (action.kind === "restore" || action.kind === "delete") { onReplaced(); return; }
     setNotice(`${p?.name}’s learning progress was reset. Other explorers were not changed.`);
   }
-  return <><PageTitle eyebrow="Behind the field guide" title="Grown-up area">
-    {unlocked ? "Manage this device’s explorers and their learning records." : "A small step to keep little taps away from settings. This is not a password or a privacy lock."}
-  </PageTitle>
-    {!unlocked ? <form className="paper gate" onSubmit={gate}><p className="eyebrow"><Icon name="device" size={16} /> Grown-ups only</p>
-      <label className="form-label" htmlFor="gate-answer">What is 3 plus 4?</label>
-      <input id="gate-answer" autoComplete="off" inputMode="numeric" value={answer} onChange={e => setAnswer(e.target.value)} />
-      <button className="primary" type="submit">Open grown-up settings</button></form> :
-      <><section className="paper"><p className="eyebrow"><Icon name="book" size={16} /> Local explorers</p><h2 ref={panel} tabIndex={-1}>{p ? `Settings for ${p.name}` : "Choose or create an explorer"}</h2>
+  return <><section className="paper"><p className="eyebrow"><Icon name="book" size={16} /> Local explorers</p><h2 ref={panel} tabIndex={-1}>{p ? `Settings for ${p.name}` : "Choose or create an explorer"}</h2>
         <p className="lede">Anyone using this browser can switch explorers. Clearing its storage can erase all profiles.</p>
+        <div className="actions-row"><button className="secondary" onClick={lock}>Lock settings</button>
+          <button className="text-action" onClick={changePin}>Change PIN</button></div>
         <div className="actions-row"><button className="secondary" onClick={onProfiles}>Choose or create explorer</button>
           {p && <><button className="text-action" onClick={onJournal}>View learning history</button><button className="text-action" onClick={onCastle}>View badge evidence</button></>}</div>
       </section>
@@ -151,7 +148,7 @@ export default function GrownUps({ profile: p, state, temporary, onStore, onProf
           confirm.kind === "reset" ? "Clears this explorer’s history, earned rewards, and adventure. Keeps the nickname, buddy, and play settings." : "Removes this explorer and all their learning records from this device."}</p>
         <div className="actions-row"><button className="secondary" onClick={() => setConfirm(null)}>Cancel</button><button className="primary" onClick={() => void confirmAction()}>
           {confirm.kind === "restore" ? "Confirm replace all" : confirm.kind === "reset" ? "Confirm reset" : "Confirm delete"}</button></div>
-      </section>}</>}
+      </section>}
     {notice && <p className="settings-notice" role="status">{notice}</p>}
     {error && <p className="storage-warning section-gap" role="alert">{error}</p>}
   </>;

@@ -23,13 +23,15 @@ After any activity, return to **Adventure** or leave and resume from the Practic
 
 ## 👪 Parent view: "How do I help?"
 
+**Set up Grown-ups before handing over the device**, even if you already have explorers. Whoever goes first can set the six-digit PIN for everyone in this browser. Enter it twice, write down the one-time recovery code shown once, then confirm you saved it separately. Keep it private and away from the device. If you forget the PIN, **Grown-ups → Forgot PIN?** works offline with that code. Save the replacement before finishing. Losing both leaves **no in-app reset**. [How to change the PIN and protect backups](PLAY_GUIDE.md#-keep-progress-safe).
+
 | When | A useful action | Avoid |
 |---|---|---|
 | **Before play** | Choose the correct explorer. Start with four stops; change the next outing length in **Grown-ups** if useful. | Treating a longer session as automatically better. |
 | **During play** | Ask "What do you notice?" or "What might happen next?" Let the child choose. | Pointing out the answer, then treating it as independent understanding. |
 | **When stuck** | Invite a hint or demonstration, revisit a familiar world, or pause play. | Speed pressure or withholding help to protect a badge. |
 | **After play** | Ask for one explanation. Look at assistance and evidence in the journal, not just the reward count. | Comparing children or treating badges as a standardized ability score. |
-| **On a shared device** | Switch explorers deliberately. Download a private backup before clearing browser data. | Assuming profiles or the arithmetic settings challenge are privacy locks. |
+| **On a shared device** | Lock settings before handing it back. Switch explorers deliberately and keep a private backup. | Treating the PIN as a privacy lock. It doesn't encrypt records or prevent switching explorers. |
 
 The app records its own hints/demonstrations, **not all help given by another person**. If you supplied an answer, interpret an "independent" app record with that context.
 

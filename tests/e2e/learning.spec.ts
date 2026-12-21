@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { gateTest, grownups } from "../fixtures/grownups";
 import { openJournal, openPractice } from "../fixtures/navigation";
 import { expectOfflineReady, openForOfflinePlay } from "../fixtures/offline";
 import { readFile } from "node:fs/promises";
@@ -20,11 +21,6 @@ async function startTrail(p: Page) {
   await openTrail(p);
   await p.getByTestId("continue-knight-trail").click();
 }
-async function grownups(p: Page) {
-  await button(p, "Grown-ups").click();
-  await p.getByLabel("What is 3 plus 4?").fill("7");
-  await button(p, "Open grown-up settings").click();
-}
 async function world(p: Page, name: string) {
   await openPractice(p, "Explore worlds");
   await p.getByRole("group", { name: "Worlds" }).getByRole("button", { name: new RegExp(name) }).click();
@@ -39,7 +35,7 @@ async function solvePiece(p: Page) {
   await expect(heading(p, "Nicely explored!")).toBeVisible();
 }
 
-test("daily outing resumes, finishes, and links mastery to independent journal entries", async ({ page }, testInfo) => {
+gateTest("daily outing resumes, finishes, and links mastery to independent journal entries", async ({ page }, testInfo) => {
   await newExplorer(page, "Robin");
   await grownups(page);
   await page.getByLabel("Daily adventure and journey length").selectOption("5");
@@ -192,7 +188,7 @@ test("world missions use selection, blockers, forks and pawn turns without revea
   await expect(entry).toContainText("With a demonstration");
 });
 
-test("grown-up changes protect unrelated explorers and require confirmation before backup replacement", async ({ page }, testInfo) => {
+gateTest("grown-up changes protect unrelated explorers and require confirmation before backup replacement", async ({ page }, testInfo) => {
   await newExplorer(page, "Acorn");
   await startTrail(page);
   await button(page, "Knight").click();
@@ -251,7 +247,7 @@ test("help alone does not count as practice and survives leaving and refreshing 
   await expect(page.locator(".history-list li").filter({ hasText: "Completed" })).toContainText("With a hint");
 });
 
-test("a stale mission remains retryable without overwriting another tab's changes", async ({ page, context }) => {
+gateTest("a stale mission remains retryable without overwriting another tab's changes", async ({ page, context }) => {
   await newExplorer(page, "Jay");
   await startTrail(page);
   const other = await context.newPage(); await other.goto("/");
@@ -269,7 +265,7 @@ test("a stale mission remains retryable without overwriting another tab's change
   await expect(page.locator(".history-list li").filter({ hasText: "Completed" })).toHaveCount(1);
 });
 
-test("a nickname edit in another tab keeps a first-stop journey answer retryable", async ({ page, context }) => {
+gateTest("a nickname edit in another tab keeps a first-stop journey answer retryable", async ({ page, context }) => {
   await newExplorer(page, "Fern");
   await page.getByTestId("continue-journey").click();
   const other = await context.newPage();
@@ -288,7 +284,7 @@ test("a nickname edit in another tab keeps a first-stop journey answer retryable
 });
 
 for (const route of ["classic", "replayed", "new", "hinted"]) {
-  test(`reading a reset in another tab closes the ${route} journey at the same cursor`, async ({ page, context }) => {
+  gateTest(`reading a reset in another tab closes the ${route} journey at the same cursor`, async ({ page, context }) => {
     await page.goto("/");
     await expect(page.getByTestId("create-profile")).toBeVisible();
     if (route === "classic") await page.evaluate(seedProgress, classicStart);
@@ -331,7 +327,7 @@ for (const route of ["classic", "replayed", "new", "hinted"]) {
   });
 }
 
-test("backup from a stale tab includes another tab's saved progress and new explorers", async ({ page, context }, testInfo) => {
+gateTest("backup from a stale tab includes another tab's saved progress and new explorers", async ({ page, context }, testInfo) => {
   await newExplorer(page, "Zoë 🦉");
   await grownups(page);
   const other = await context.newPage();
@@ -356,7 +352,7 @@ test("backup from a stale tab includes another tab's saved progress and new expl
   await expect(button(page, "Switch profile: Wren")).toBeVisible();
 });
 
-test("oversized backups report an error without downloading or replacing explorers", async ({ page }) => {
+gateTest("oversized backups report an error without downloading or replacing explorers", async ({ page }) => {
   await newExplorer(page, "Acorn");
   await startTrail(page);
   await button(page, "Knight").click();
@@ -398,7 +394,7 @@ test("oversized backups report an error without downloading or replacing explore
   await expect(button(page, "Switch profile: Acorn")).toBeVisible();
 });
 
-test("unavailable storage is explicit and temporary play can be rescued without claiming to be saved", async ({ page }, testInfo) => {
+gateTest("unavailable storage is explicit and temporary play can be rescued without claiming to be saved", async ({ page }, testInfo) => {
   await page.addInitScript(() => {
     Object.defineProperty(window, "indexedDB", { get() { throw new DOMException("Storage denied", "SecurityError"); } });
   });

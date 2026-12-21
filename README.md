@@ -77,7 +77,7 @@ In the **Little Explorer** worlds, meet each piece, trace paths and choose reach
 | Profiles, activity history and rewards in this browser's IndexedDB. | Explicit JSON backup download and confirmed restore. | No automatic sync. Clearing browser data or storage eviction can erase progress. |
 | App files cached separately for offline play. | Optional installation and local voice availability. | Installation does not guarantee permanent storage or offline speech. |
 
-Shared-device profiles and the grown-up entry challenge are **not privacy locks**. Restore replaces all explorers; it does not merge them. Backups have a 10 MB limit. See [backup and recovery actions](docs/PLAY_GUIDE.md#-keep-progress-safe).
+Before sharing the device, open **Grown-ups**, set a caregiver PIN and save the one-time recovery code separately. They stay out of backups. Losing both means **no in-app reset**. The PIN deters casual settings changes; it is not a privacy lock. Restore replaces all explorers; it does not merge them. Backups have a 10 MB limit. See [backup and recovery actions](docs/PLAY_GUIDE.md#-keep-progress-safe).
 
 ## 🛠️ Run locally
 

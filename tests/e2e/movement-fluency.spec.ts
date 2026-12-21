@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { gateTest, grownups } from "../fixtures/grownups";
 import { openJournal, openPractice } from "../fixtures/navigation";
 import { readProgress, seedProgress } from "../fixtures/progress";
 import { explorer, play } from "../fixtures/recall";
@@ -170,7 +171,7 @@ test("SQ-30 AC-01: the straight track stays neutral on entry and reopening", asy
   await expect(page.getByTestId("chess-companion")).toContainText(/rook.*straight/i);
 });
 
-test("SQ-30 AC-01: favorite piece and preselected skill save no identity puzzles", async ({ page }) => {
+gateTest("SQ-30 AC-01: favorite piece and preselected skill save no identity puzzles", async ({ page }) => {
   const past = { today: "2025-02-28", sessionId: "earlier-visit" };
   const started = play(explorer(), "fluency-rook-copy", past);
   const state = play(started, "move-rook-02", past, { outcome: "bad-trace" });
@@ -191,9 +192,7 @@ test("SQ-30 AC-01: favorite piece and preselected skill save no identity puzzles
   await expect(button(page, "Start activity")).toBeVisible();
   const original = await checkSaved();
 
-  await button(page, "Grown-ups").tap();
-  await page.getByLabel("What is 3 plus 4?").fill("7");
-  await button(page, "Open grown-up settings").tap();
+  await grownups(page);
   await button(page, "Practise Rook").tap();
   await expect(page.getByLabel("Practice by")).toHaveValue("skill");
   await expect(page.getByLabel("Pick a skill")).toHaveValue("movement.rook");

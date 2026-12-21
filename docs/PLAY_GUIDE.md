@@ -29,7 +29,7 @@
 | **On the board** | Drag a piece to a destination square, tap the piece and its destination, or use arrow keys to focus and Enter to choose. An illegal move shows a brief on-board visual cue and returns the piece to its square; after three misses, **Get a hint** gently pulses to offer help. Follow each mission's objective. |
 | **Help** | Use hints, demonstrations or Listen where available. Text remains available without speech. |
 | **Treasure** | See your castle, trophies, badges, Lark Stars rank, world progress and sticker book, or open the **Practice journal**. |
-| **Grown-ups** | Use the header button, including from the explorer picker. The small arithmetic challenge for settings and recovery prevents accidental taps, not unauthorized access. |
+| **Grown-ups** | Use the header button, including from the explorer picker. A [caregiver PIN](#-keep-progress-safe) protects settings and backups, not normal play. |
 
 Reload opens **Adventure** for the selected explorer. The recommended journey place, unfinished Knight Trail, Daily adventure stop and Vision round are saved per explorer. The unfinished activity board itself is not restored: transient moves/selections start fresh, while requested help and recorded progress remain. Journey stops advance only when completed through the journey; exploring another activity does not move its place. Turning the Vision board changes where a square appears, not its name: `a4` stays `a4`. For a parent prompt, choose the coordinate before handing over, then say it aloud; the learner-facing board keeps the answer hidden until placement. Free-board markers are temporary and do not enter the journal. Listen is optional.
 
@@ -65,7 +65,15 @@ Movement ribbons have their own journal labels and participation records; they d
 
 ## 🔒 Keep progress safe
 
-![Backup flow: open Grown-ups, download the latest saved explorers, keep the JSON file privately, select it to restore, and explicitly confirm replacement of all explorers. Credit: GitHub @ashwin-patil.](images/backup-flow.svg)
+**First visit, including after an upgrade:** A grown-up should open **Grown-ups** before sharing the device. Anyone can set the first PIN. Enter the same six digits twice; don't reuse your device PIN. Write down the one-time recovery code **now**. It is shown only once. Keep it private and separate from the device, check **I saved the recovery code separately**, then **Finish and open settings**. One PIN covers all explorers in this browser, not other browsers or devices.
+
+**Returning:** Enter the PIN to open settings. Three incorrect attempts pause PIN and recovery checks for 30 seconds, not play. **Lock settings** before handing the device back. Leaving, switching explorers, reloading or putting the app in the background locks it too. A paused explorer stays paused until a grown-up resumes play.
+
+**Change or recover offline:** Use **Change PIN** with the current PIN, or **Forgot PIN?** with the latest recovery code. Enter and confirm the new PIN. Save the new code separately and confirm as above. Only finishing replaces the old PIN and code; cancelling leaves the old pair working. Nothing happens to learning history or Stars. If the code is lost but you know the PIN, change the PIN to get another code. **If you lose both, there is no in-app reset.** An explorer backup doesn't contain or replace either one.
+
+This is a deterrent, not encryption or proof of age. Anyone with browser or device access may be able to change local data. Use a trusted, non-private browser: private sessions may discard the PIN and progress when closed. If secure browser features or local settings storage are unavailable, settings and downloads stay locked. Check permissions without clearing site data.
+
+![Backup flow: set or enter the PIN in Grown-ups, download the latest saved explorers, keep the JSON file privately, select it to restore, and explicitly confirm replacement of all explorers. Credit: GitHub @ashwin-patil.](images/backup-flow.svg)
 
 | Situation | Action |
 |---|---|
@@ -73,7 +81,7 @@ Movement ribbons have their own journal labels and participation records; they d
 | Before updating | Keep the old backup separately. An older app cannot read the new saved format. See [upgrade and rollback](CONTENT_AND_RULES.md#backup-safety). |
 | Restoring a backup | Review first: restore **replaces all explorers**, not just the selected one. It does not merge histories. |
 | Another tab changed progress | Use **Read latest saved progress**, review the updated state, then retry. Do not assume the old tab has the latest data. |
-| **Temporary play — not saved** appears | Use **Download temporary-play backup** to rescue this tab's unsaved play before reloading. Existing saved explorers are separate. |
+| **Temporary play — not saved** appears | If the PIN still works, use **Download temporary-play backup** to rescue this tab's unsaved play before reloading. Existing saved explorers are separate. |
 | Backup exceeds 10 MB | The action reports an error without trimming local history. Do not clear browser data: no usable export was created. |
 | Reset/delete | Read the confirmation. Reset keeps nickname/avatar/settings; deletion removes that explorer. Other explorers remain. |
 

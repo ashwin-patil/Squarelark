@@ -1,0 +1,167 @@
+import { expect, type Page } from "@playwright/test";
+import { gateKey } from "../../src/caregiverGate";
+import { createProfile, starsFor } from "../../src/learning";
+import { confirmSaved, enterSecret, gateTest as test, newPin, syntheticPin } from "../fixtures/grownups";
+import { expectOfflineReady, openForOfflinePlay } from "../fixtures/offline";
+import { readProgress, seedProgress } from "../fixtures/progress";
+import { explorer, play, start } from "../fixtures/recall";
+
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const enter = (page: Page) => button(page, "Grown-ups").click();
+const code = (page: Page) => page.locator(".recovery-code");
+const different = (pin: string) => `${(Number(pin[0]) + 1) % 10}${pin.slice(1)}`;
+
+async function unlock(page: Page, pin: string) {
+  await enterSecret(page, "Caregiver PIN", pin);
+  await page.keyboard.press("Enter");
+}
+
+async function locked(page: Page) {
+  await expect(page.getByLabel("Caregiver PIN", { exact: true })).toBeVisible();
+  await expect(button(page, "Download backup")).toHaveCount(0);
+  await expect(button(page, "Delete explorer")).toHaveCount(0);
+  await expect(code(page)).toHaveCount(0);
+}
+
+test("AC-01: setup before play requires confirmation; leaving, cancel, reload and background relock", async ({ page }) => {
+  const pin = syntheticPin();
+  await page.goto("/");
+  await expect(page.getByTestId("create-profile")).toBeVisible();
+  await expect(button(page, "Forgot PIN?")).toHaveCount(0);
+  await enter(page);
+  await newPin(page, pin, different(pin));
+  await expect(page.getByRole("alert")).toContainText("do not match");
+  await newPin(page, pin);
+  await expect(button(page, "Finish and open settings")).toBeDisabled();
+  await expect(button(page, "Download backup")).toHaveCount(0);
+  await button(page, "Cancel").click();
+  expect(await page.evaluate(key => localStorage.getItem(key) === null, gateKey)).toBe(true);
+  await enter(page);
+  await newPin(page, pin);
+  await confirmSaved(page);
+  await expect(code(page)).toHaveCount(0);
+  await button(page, "Choose or create explorer").click();
+  await page.getByTestId("create-profile").click();
+  await expect(page.getByTestId("continue-journey")).toBeEnabled();
+  await enter(page);
+  await locked(page);
+  await unlock(page, pin.slice(1));
+  await expect(page.getByRole("alert")).toContainText("six PIN digits");
+  await unlock(page, different(pin));
+  await expect(page.getByRole("alert")).toContainText("did not match");
+  await locked(page);
+  await unlock(page, pin);
+  await button(page, "Reset learning progress").click();
+  await expect(button(page, "Confirm reset")).toBeVisible();
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    Reflect.deleteProperty(document, "hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await locked(page);
+  await unlock(page, pin);
+  await expect(button(page, "Lock settings")).toBeVisible();
+  await expect(button(page, "Confirm reset")).toHaveCount(0);
+  await button(page, "Change PIN").click();
+  await button(page, "Cancel").click();
+  await locked(page);
+  await unlock(page, pin);
+  await button(page, "Adventure").click();
+  await enter(page);
+  await locked(page);
+  await unlock(page, pin);
+  await expect(button(page, "Lock settings")).toBeVisible();
+  await page.reload();
+  await enter(page);
+  await locked(page);
+});
+
+test("AC-01/02/03: offline change and one-time recovery preserve both explorers and earned Stars", async ({ page, context }) => {
+  const first = syntheticPin(), second = different(first), third = different(second);
+  const state = createProfile(play(explorer(), "piece-01"), "Fern", "frog");
+  expect(starsFor(state.profiles[0], start).lifetime).toBeGreaterThan(0);
+  await openForOfflinePlay(page);
+  await page.evaluate(seedProgress, state);
+  await page.reload();
+  await expectOfflineReady(page);
+  await context.setOffline(true);
+  await enter(page);
+  await newPin(page, first);
+  await confirmSaved(page);
+  await button(page, "Change PIN").click();
+  await enterSecret(page, "Current PIN", first);
+  await newPin(page, second);
+  const recovery = await code(page).innerText();
+  await confirmSaved(page);
+  await button(page, "Switch profile: Fern").click();
+  await button(page, "Scout").click();
+  await enter(page);
+  await locked(page);
+  await unlock(page, first);
+  await expect(page.getByRole("alert")).toContainText("did not match");
+  await unlock(page, second);
+  await button(page, "Lock settings").click();
+  await button(page, "Forgot PIN?").click();
+  await expect(page.getByText(/there is no in-app reset/)).toBeVisible();
+  await enterSecret(page, "One-time recovery code", recovery);
+  await newPin(page, third);
+  const replacement = await code(page).innerText();
+  expect(replacement !== recovery).toBe(true);
+  await confirmSaved(page);
+  await page.reload();
+  await enter(page);
+  await button(page, "Forgot PIN?").click();
+  await enterSecret(page, "One-time recovery code", recovery);
+  await newPin(page, first);
+  await expect(page.getByRole("alert")).toContainText("did not match");
+  await expect(code(page)).toHaveCount(0);
+  await button(page, "Cancel").click();
+  await unlock(page, third);
+  await expect(button(page, "Download backup")).toBeVisible();
+  expect((await page.evaluate(readProgress)).profiles).toEqual(state.profiles);
+});
+
+test("AC-02: another tab completing setup invalidates a draft and changing the PIN revokes open settings", async ({ page, context }) => {
+  const first = syntheticPin(), next = different(first);
+  await page.goto("/");
+  const other = await context.newPage();
+  await other.goto("/");
+  await enter(page);
+  await newPin(page, first);
+  await expect(code(page)).toBeVisible();
+  await enter(other);
+  await newPin(other, next);
+  await confirmSaved(other);
+  await locked(page);
+  await unlock(page, next);
+  await expect(button(page, "Download backup")).toBeVisible();
+  await button(other, "Change PIN").click();
+  await enterSecret(other, "Current PIN", next);
+  await newPin(other, first);
+  await confirmSaved(other);
+  await locked(page);
+});
+
+for (const missing of ["crypto", "read", "write"] as const) {
+  test(`AC-02: failed ${missing} leaves settings closed without blocking play`, async ({ page }) => {
+    await page.addInitScript(mode => {
+      if (mode === "crypto") Object.defineProperty(crypto, "subtle", { value: undefined });
+      else Object.defineProperty(Storage.prototype, mode === "read" ? "getItem" : "setItem", {
+        value() { throw new DOMException("Storage denied", "SecurityError"); },
+      });
+    }, missing);
+    await page.goto("/");
+    await enter(page);
+    if (missing === "write") {
+      await newPin(page, syntheticPin());
+      await page.getByLabel("I saved the recovery code separately").check();
+      await button(page, "Finish and open settings").click();
+    }
+    await expect(page.getByRole("alert")).toContainText("settings are locked");
+    await expect(button(page, "Download backup")).toHaveCount(0);
+    await button(page, "Cancel").click();
+    await page.getByTestId("create-profile").click();
+    await expect(page.getByTestId("continue-journey")).toBeEnabled();
+  });
+}
