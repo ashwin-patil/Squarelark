@@ -73,6 +73,19 @@ For [SQ-27](MINI_CHESS_LEAGUE.md#sq-27-evidence), use physical Android/Chrome an
 
 Compare clean base and candidate production exports with the same Node toolchain: sum gzip level 9 bytes separately for every `ASSETS` URL in `out/sw.js` (map `/` to `index.html`, counting both URLs). Include worker chunks and notices. The incremental budget is 100 KiB, not a limit on the whole app.
 
+## Offline narration evidence
+
+For [#118](https://github.com/ashwin-patil/Squarelark/issues/118), use the [family setup steps](PLAY_GUIDE.md#choose-a-listen-voice). The automated checks use synthetic voices; they cannot establish what a device offers or how a voice sounds.
+
+| Criterion | Implementation and evidence |
+|---|---|
+| AC-01 | [Picker](../src/components/VoiceSettings.tsx) and [voice filtering](../src/voices.ts): [unit cases](../tests/app/voices.test.ts) and [preview scenario](../tests/e2e/learning.spec.ts) cover late discovery, local English locales, explicit play/stop, removal and Automatic. |
+| AC-02 | [Preference](../src/voices.ts): the same tests cover blocked storage and unavailable choices. The [offline scenario](../tests/e2e/learning.spec.ts) compares a real download with the pre-selection explorer backup, then reloads offline. |
+| AC-03 | [Listen](../src/components/FieldGuide.tsx): the [offline lesson](../tests/e2e/learning.spec.ts) checks voice identity against a remote twin, replay, progress, hint text, failure, fallback and exit. [Notation speech order](../tests/e2e/notation-feedback.spec.ts) checks cancellation before rapid promotion, hint and demonstration playback. |
+| AC-04 | **iPad Safari: untested. Android Chrome: untested.** Independent listening and approval pending. On each physical device, compare Automatic and available alternatives offline using the preview and actual lessons. Record revision, date, reviewer, OS/browser, voice/locale, how `g1`, `f3` and `e4` sound, pace, clarity, preference and whether Stop and exit silence speech. Mark unavailable combinations unsupported and untried ones untested; keep subjective judgments separate from automated results. |
+
+Media impact: the [guide illustrations](images/) describe settings and optional local speech without showing the picker. The [First Trip poster and silent walkthrough](media/first-trip.md) cover play, not voice setup or playback. Idle Listen is unchanged; no current example needs replacement for this change. Archived evaluation screenshots remain historical.
+
 ## Needs-human-review checklist
 
 - [ ] SQ-38 AC-04 (pending): on physical phone Chrome and tablet Safari, record installation availability, first Ready, disconnected relaunch and saved-lesson continuation. Reconnect, leave an old lesson open during an update, verify it still works, then close all app windows and check the new version and saved progress offline. Record both revisions, device, OS, browser version, date, reviewer and outcomes separately; independent review is still required.

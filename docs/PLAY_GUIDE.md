@@ -45,6 +45,14 @@ The grown-up **Daily adventure and journey length** setting controls when the ro
 
 Open **Practice → Play: Mini Chess League** to [take turns or play a local opponent](MINI_CHESS_LEAGUE.md). Boards 1–7 are short pass-and-play games. In stages 8–10, choose a color and try a guided opening, optional help or your own moves. Pause while the page stays open. Leaving, switching profiles or reloading discards the game without moving your Adventure stop.
 
+## Choose a Listen voice
+
+In **Grown-ups → Listen voice**, pick a name and language (for example, `en-GB` for British English). Tap **Preview voice** to hear the sample or **Stop audio** to stop it. Changing the selection does not start speech. The choice applies to **Listen** for every explorer in this browser, even offline. It is not part of a backup. If the choice cannot be saved, it lasts only until reload.
+
+**Automatic** uses the first local English voice the browser offers. If your choice disappears, Listen uses Automatic until it returns. If no local English voice is available or playback fails, the words stay on screen. Listening never answers a puzzle.
+
+For more options, connect first and use the device's own settings. On iPad, search Settings for **Spoken Content** or **Read & Speak**, then **Voices → English**. On Android, search Settings for **Text-to-speech output**, then open the speech engine's settings and look for **Install voice data**. If offered, download an enhanced offline English voice. Reopen Squarelark and try **Preview voice** offline. Menu names vary. The browser may offer fewer voices than the system, or none, and a download does not guarantee more natural speech.
+
 ## Read the Move at your pace
 
 The stage selector is saved per explorer. Each teaching section has 3-5 examples: try the first together with an arrow, then read varied moves yourself. **Next example** stays within that short section; **Finish section** returns to the choices. Once a stage is explored, **Try next stage** is an invitation, not an automatic jump. **Done for now** and the back button let you stop; completed work remains saved. Reload resumes from the first unfinished example, not a half-played board.
