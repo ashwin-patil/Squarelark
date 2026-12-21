@@ -2,7 +2,7 @@ import { Chess, type Move } from "chess.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { endgameTurn, type EndgameMission } from "../endgame";
 import { mastersTurn, type MastersMission } from "../masters";
-import { notationPieceNames } from "../moveFeedback";
+import { boardAnswer, legalMoveRetry, notationPieceNames } from "../moveFeedback";
 import { notationPosition } from "../notation";
 import { Board } from "./board/Board";
 import { LessonAction, LessonCompanion, LessonFeedback, LessonPrompt, LessonSaveRetry, LessonSuccess } from "./ChildLesson";
@@ -53,6 +53,7 @@ export default function EndgamePlayer({ mission, trail, backLabel, resume, initi
   const choosing = promotions.length > 0;
   const boardLocked = locked || !!feedback || choosing;
   const played = feedback && "move" in feedback ? feedback.move : undefined;
+  const feedbackText = feedback?.outcome === "wrong-answer" ? legalMoveRetry(feedback.text) : feedback?.text;
   const position = useMemo(() => notationPosition(played ? new Chess(played.after) : turn.game), [played, turn]);
   const pieceAt = (square: string) => position.pieces.find(p => p.square === square);
   const example = !feedback && help === "demonstrated" ? turn.answers[0] : undefined;
@@ -65,7 +66,7 @@ export default function EndgamePlayer({ mission, trail, backLabel, resume, initi
   const awards = saved?.awards ?? null;
   const labels = lessonAwardLabels(awards);
   const listen = done ? narrateMoveResult(feedback, awards)
-    : [progress ? other : titleCase(side), prompt, context, feedback?.text, cue].filter(Boolean).join(" ");
+    : [progress ? other : titleCase(side), prompt, context, feedbackText, cue].filter(Boolean).join(" ");
   useEffect(() => {
     if (done) success.current?.focus();
     else if (feedback || choosing) action.current?.focus();
@@ -159,6 +160,7 @@ export default function EndgamePlayer({ mission, trail, backLabel, resume, initi
         <Board mission={mission} position={position} orientation={side} done={boardLocked} onSquare={choose}
           onInteract={() => setSpeechVersion(version => version + 1)}
           selectionPuzzle={false} selected={selected ? [selected] : []}
+          answer={feedback && boardAnswer(feedback.outcome, played?.to)}
           marked={played ? [played.to] : first ? [first.reply.to] : turn.escapes}
           patterns={progress ? [[progress.reply.from, progress.reply.to]] : []}
           answerPaths={example ? [[example.from, example.to]] : []}
@@ -184,7 +186,7 @@ export default function EndgamePlayer({ mission, trail, backLabel, resume, initi
             </button>)}
             <button className="secondary" disabled={locked} onClick={event => resumeBoard(event.detail === 0)}>Cancel</button>
           </div>}
-          <LessonFeedback message={feedback ? { text: feedback.text, retry } : null}>
+          <LessonFeedback message={feedbackText ? { text: feedbackText, retry } : null}>
             {cue && <p className="hint-message">{cue}</p>}
           </LessonFeedback>
           {(progress || retry) && <LessonAction ref={action} onClick={event => resumeBoard(event.detail === 0)}>

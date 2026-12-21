@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Mission } from "../engine";
+import { boardAnswer, type BoardAnswer } from "../moveFeedback";
 import { notationPosition } from "../notation";
 import { academyGame, evaluateOpeningMove, type MoveKey, type OpeningCard } from "../openingAcademy";
 import type { LessonRewards } from "../rewardProgress";
@@ -17,7 +18,7 @@ type Props = PlayerCallbacks & {
 };
 type Round = { history: readonly MoveKey[]; step: number; phase: "intro" | "turn" | "reply" | "complete"; purpose: string };
 type Submission = {
-  event: AttemptEvent; next?: Round; feedback?: string;
+  event: AttemptEvent; next?: Round; feedback?: string; attempted?: string;
 };
 
 const begin = (card: OpeningCard): Round => ({
@@ -31,6 +32,7 @@ export default function OpeningAcademyPlayer({ card, mission, trail, backLabel, 
   const [round, setRound] = useState(() => begin(card));
   const [selected, setSelected] = useState<string>();
   const [feedback, setFeedback] = useState("");
+  const [verdict, setVerdict] = useState<BoardAnswer>();
   const [helpError, setHelpError] = useState(false);
   const [saving, setSaving] = useState(false);
   const [pending, setPending] = useState<Submission>();
@@ -87,6 +89,7 @@ export default function OpeningAcademyPlayer({ card, mission, trail, backLabel, 
       const saved = await onRecord(submission.event);
       if (!saved) { setPending(submission); return; }
       setPending(undefined);
+      setVerdict(boardAnswer(submission.event.outcome, submission.attempted));
       setFeedback(submission.feedback ?? "");
       setSelected(undefined);
       if (submission.next) {
@@ -96,8 +99,8 @@ export default function OpeningAcademyPlayer({ card, mission, trail, backLabel, 
     } finally { busy.current = false; setSaving(false); }
   }
 
-  function record(outcome: AttemptEvent["outcome"], next?: Round, message?: string) {
-    void save({ event: { id: crypto.randomUUID(), now: new Date(), outcome, assistance: help }, next, feedback: message });
+  function record(outcome: AttemptEvent["outcome"], next?: Round, message?: string, attempted?: string) {
+    void save({ event: { id: crypto.randomUUID(), now: new Date(), outcome, assistance: help }, next, feedback: message, attempted });
   }
 
   async function askHelp() {
@@ -108,34 +111,35 @@ export default function OpeningAcademyPlayer({ card, mission, trail, backLabel, 
     try {
       const saved = await onHelp(mode);
       setHelpError(!saved);
-      if (saved) setShownHelp(mode);
+      if (saved) { setVerdict(undefined); setShownHelp(mode); }
     } finally { busy.current = false; setSaving(false); }
   }
 
   function answer(key: string) {
     if (!turnOpen || busy.current) return;
     if (card.kind === "setup") {
-      if (key === card.answer) record("completed", { ...round, phase: "complete" });
-      else record("wrong-answer", undefined, "Look at the pieces and colors again.");
+      const attempted = sideChoice ? undefined : key;
+      if (key === card.answer) record("completed", { ...round, phase: "complete" }, undefined, attempted);
+      else record("wrong-answer", undefined, "Look at the pieces and colors again.", attempted);
       return;
     }
     const result = evaluateOpeningMove(card, round.step, game, key);
     if (result.outcome === "illegal") {
       record("illegal-move", undefined, "That move isn't legal on this board.");
     } else if (result.outcome === "danger") {
-      record("wrong-answer", undefined, threat ? "The queen and bishop can still team up for mate. Stop that threat first."
-        : "That move lets the other team give mate. Find a safer move.");
+      record("wrong-answer", undefined, threat ? "That move is legal. The queen and bishop can still team up for mate. Stop that threat first."
+        : "That move is legal, but it lets the other team give mate. Find a safer move.", key.slice(2));
     } else if (result.outcome === "try-again") {
       record("wrong-answer", undefined, card.kind === "copy"
         ? "That move is legal, but this example follows the arrow."
-        : threat ? "That avoids mate for now. Can you guard the pawn or block an attack?"
-          : "That move is legal. Look for one that does this card's job.");
+        : threat ? "That legal move avoids mate for now. Can you guard the pawn or block an attack?"
+          : "That move is legal. Look for one that does this card's job.", key.slice(2));
     } else {
       const next: Round = { ...round, history: [...round.history, result.answer.move],
         phase: step?.reply ? "reply" : "complete", purpose: result.answer.purpose };
       setSelected(undefined);
       setFeedback("");
-      if (next.phase === "complete") record("completed", next);
+      if (next.phase === "complete") record("completed", next, undefined, key.slice(2));
       else setRound(next);
     }
   }
@@ -152,6 +156,7 @@ export default function OpeningAcademyPlayer({ card, mission, trail, backLabel, 
 
   function choose(square: string) {
     if (!turnOpen) return;
+    setVerdict(undefined);
     if (card.kind === "setup") { if (card.task !== "first" && card.squares.some(s => s === square)) answer(square); return; }
     if (selected === square) setSelected(undefined);
     else if (position.pieces.some(piece => piece.square === square && piece.color === facing)) setSelected(square);
@@ -171,6 +176,7 @@ export default function OpeningAcademyPlayer({ card, mission, trail, backLabel, 
         <Board mission={mission} position={position} orientation={facing} done={!turnOpen || sideChoice}
           onSquare={choose} selected={selected ? [selected] : setupAnswer ? [setupAnswer] : []} marked={marked}
           selectionPuzzle={card.kind === "setup"} showCoordinates={false} attackedSquare={threat}
+          answer={verdict}
           patterns={[...threatPaths, ...(replyPath ? [replyPath] : [])]} answerPaths={answerMove ? [route(answerMove)] : []} />
         <p id="board-help" className="board-help">{card.kind === "setup" ? "Look at the pieces and square colors."
           : "Tap a piece and its new square, or use arrow keys and Enter."}</p>
@@ -206,7 +212,7 @@ export default function OpeningAcademyPlayer({ card, mission, trail, backLabel, 
           <LessonAction onClick={onNext}>{nextLabel}</LessonAction>
           {onDoneForNow && <button type="button" className="text-action" onClick={onDoneForNow}>Done for now</button>}
           {replayAllowed && <button type="button" className="secondary" onClick={() => {
-            setRound(begin(card)); setAwards(null); heading.current?.focus();
+            setRound(begin(card)); setVerdict(undefined); setAwards(null); heading.current?.focus();
           }}>Replay board</button>}
           <RewardUpdates awards={awards} onPrizeViewed={onPrizeViewed} />
         </LessonSuccess>}
