@@ -221,11 +221,11 @@ export function BoardOverlay({
         <marker id={`${arrowId}-answer`} viewBox="0 0 12 12" refX="9" refY="6" markerWidth="6.8" markerHeight="6.8" orient="auto">
           <path d="M1.5 1.8 L10.5 6 L1.5 10.2 Z" fill="#d98916" />
         </marker>
-        <marker id={`${arrowId}-drawn`} viewBox="0 0 12 12" refX="9" refY="6" markerWidth="6.2" markerHeight="6.2" orient="auto">
-          <path d="M1.5 1.8 L10.5 6 L1.5 10.2 Z" fill="#174f84" />
+        <marker id={`${arrowId}-drawn`} viewBox="0 0 12 12" refX="9" refY="6" markerWidth="5.4" markerHeight="5.4" orient="auto">
+          <path d="M1.5 1.8 L10.5 6 L1.5 10.2 Z" fill="var(--trace-blue)" />
         </marker>
         <marker id={`${arrowId}-error`} viewBox="0 0 12 12" refX="9" refY="6" markerWidth="6.2" markerHeight="6.2" orient="auto">
-          <path d="M1.5 1.8 L10.5 6 L1.5 10.2 Z" fill="#bf3b2b" />
+          <path d="M1.5 1.8 L10.5 6 L1.5 10.2 Z" fill="var(--error-red)" />
         </marker>
       </defs>
 
@@ -244,7 +244,7 @@ export function BoardOverlay({
 
       {answerPaths.map((path, index) => {
         const d = squaresToSvgPath(path, orientation, 26, 16);
-        return <g key={`answer-${index}-${path.join("-")}`}>
+        return <g className="answer-guide" key={`answer-${index}-${path.join("-")}`}>
           <path className="answer-arrow-halo" d={d} />
           <path data-testid="answer-arrow" className="answer-arrow" d={d} markerEnd={`url(#${arrowId}-answer)`} />
         </g>;
@@ -260,11 +260,11 @@ export function BoardOverlay({
       </g>}
 
       {drawnPath.length >= 2 && !drawnIsError && <g className="drawn-group">
-        <path className="drawn-path-halo" d={squaresToSvgPath(drawnPath, orientation, 14, 0)} />
+        <path className="drawn-path-halo" d={squaresToSvgPath(drawnPath, orientation, 24)} />
         <path
           data-testid="drawn-path"
           className="drawn-path"
-          d={squaresToSvgPath(drawnPath, orientation, 14, 0)}
+          d={squaresToSvgPath(drawnPath, orientation, 24)}
           markerEnd={`url(#${arrowId}-drawn)`}
         />
         {drawnPath.slice(0, -1).map((sq, i) => {
@@ -286,23 +286,21 @@ export function BoardOverlay({
         })}
       </g>}
 
-      {illegalMove && <g className="illegal-move-group" data-testid="illegal-move-visual">
-        <path
-          className="error-path"
-          d={squaresToSvgPath([illegalMove.from, illegalMove.to], orientation, 24, 18)}
-          markerEnd={`url(#${arrowId}-error)`}
-        />
-      </g>}
-
-      {badPoint && <g className="error-badge" transform={`translate(${badPoint.x} ${badPoint.y})`} data-testid="error-marker">
-        <circle r="21" fill="#bf3b2b" stroke="#fffdf5" strokeWidth="4" />
-        <path d="M-8 -8 L8 8 M8 -8 L-8 8" stroke="#fffdf5" strokeWidth="4.5" strokeLinecap="round" />
-      </g>}
-
       {/* Live pointer ink tip updated imperatively via rAF */}
-      <path ref={liveTipPathRef} className="live-tip-path" d="" style={{ opacity: 0 }} />
-      <circle ref={liveTipDotRef} className="live-tip-dot" r="10" cx="0" cy="0" style={{ opacity: 0 }} />
+      <g className="live-ink">
+        <path ref={liveTipPathRef} className="live-tip-path" d="" style={{ opacity: 0 }} />
+        <circle ref={liveTipDotRef} className="live-tip-dot" r="10" cx="0" cy="0" style={{ opacity: 0 }} />
+      </g>
     </svg>
+
+    {badPoint && <svg className="board-arrows board-warning" viewBox="0 0 800 800" aria-hidden="true" focusable="false">
+      <g transform={`translate(${badPoint.x} ${badPoint.y})`} data-testid="error-marker">
+        <g transform="translate(30 -30)" data-testid={illegalMove ? "illegal-move-visual" : undefined}>
+          <circle r="17" fill="#784408" stroke="#fffdf5" strokeWidth="3" />
+          <path d="M0 -9V1 M0 8v.1" stroke="#fffdf5" strokeWidth="5" strokeLinecap="round" />
+        </g>
+      </g>
+    </svg>}
 
     {/* Captured piece fade-out layer */}
     {capturedPoint && moveAnimation?.captured && <div
@@ -351,11 +349,5 @@ export function BoardOverlay({
     >
       {activeDrag && <PieceArt piece={activeDrag.piece.type} />}
     </div>
-
-    {/* Visual rule-cue pill for invalid trace or illegal move */}
-    {(traceError?.ruleCue || illegalMove?.ruleCue) && <div className="board-rule-pill" role="presentation" data-testid="board-error-cue">
-      <span className="pill-x" aria-hidden="true">×</span>
-      <span>{traceError?.ruleCue ?? illegalMove?.ruleCue}</span>
-    </div>}
   </>;
 }
