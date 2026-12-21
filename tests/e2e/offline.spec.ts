@@ -10,18 +10,41 @@ async function startTrail(page: Page) {
   await page.getByTestId("continue-knight-trail").click();
 }
 
+async function expectCastleMarks(page: Page) {
+  for (const region of [page.getByRole("banner"), page.getByRole("contentinfo")]) {
+    const mark = region.locator(".brand-mark");
+    await expect(mark).toBeVisible();
+    await expect(mark).toHaveAttribute("aria-hidden", "true");
+    await expect(mark).toHaveCSS("background-image", `url("${new URL("/icon.svg", page.url())}")`);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+}
+
 test.beforeEach(async ({ context }) => { await observeOffline(context); });
 
 test("production cache reloads and completes a saved explorer's mission offline", async ({ page, context }) => {
   await page.goto("/");
   await page.getByRole("textbox").fill("Offline explorer");
+  await expectCastleMarks(page);
   await page.getByTestId("create-profile").click();
   await expectOfflineReady(page);
   await context.setOffline(true);
   await page.reload();
   await expectOfflineReady(page);
   await expect(page.getByRole("button", { name: "Switch profile: Offline explorer" })).toBeVisible();
+  await expectCastleMarks(page);
+  const assets = await page.evaluate(async () => {
+    const icon = new Image();
+    icon.src = "/icon.svg";
+    await icon.decode();
+    const names = (await caches.keys()).filter(name => name.startsWith("squarelark-"));
+    const files = await Promise.all(names.map(async name => (await caches.open(name)).keys()));
+    return files.flat().map(request => new URL(request.url).pathname);
+  });
+  expect(assets).toContain("/icon.svg");
+  expect(assets.filter(path => /\/docs\/|\/hero(-phone)?\.png|\/first-trip\./.test(path))).toEqual([]);
   await startTrail(page);
+  await expectCastleMarks(page);
   await page.getByRole("button", { name: "Queen", exact: true }).click();
   await expect(page.getByText(/That’s the queen/)).toBeVisible();
   await page.getByRole("button", { name: "Get a hint", exact: true }).click();

@@ -501,7 +501,7 @@ export default function Home() {
   const nextJourneyMarker = lesson?.source === "journey" && lesson.visionCursor !== undefined &&
     lesson.visionCursor < visionRoundSize - 1 ? `Marker ${lesson.visionCursor + 2} of ${visionRoundSize}` : undefined;
   return <><a className="skip" href="#main">Skip to adventure</a>
-    <header className="mast"><div className="frame mast-inner"><div className="wordmark"><span className="brand-mark"><Icon name="bird" size={31} /></span>Squarelark</div>
+    <header className="mast"><div className="frame mast-inner"><div className="wordmark"><span className="brand-mark" aria-hidden="true" />Squarelark</div>
       <div className="mast-actions">{active && screen !== "profiles" && <button className="switcher" disabled={saving} onClick={() => depart(() => show("profiles"))} aria-label={`Switch profile: ${displayName(active)}`}>
         <Avatar animal={active.avatar} /><span>{displayName(active)}</span><svg width="12" height="9" viewBox="0 0 12 9" aria-hidden="true"><path d="m2 2 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="2" /></svg>
       </button>}
@@ -693,6 +693,6 @@ export default function Home() {
         </>}
       </fieldset>
     </main>
-    <footer className="frame footer"><span><Icon name="bird" size={17} /> Squarelark field guide</span><span><Icon name="device" size={14} /> {temporary ? "Temporary play" : "On this device only"}</span></footer>
+    <footer className="frame footer"><span><span className="brand-mark" aria-hidden="true" /> Squarelark field guide</span><span><Icon name="device" size={14} /> {temporary ? "Temporary play" : "On this device only"}</span></footer>
   </>;
 }
