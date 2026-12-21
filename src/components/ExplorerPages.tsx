@@ -242,7 +242,7 @@ function FreeVisionBoard({ showCoordinates, onCoordinates, paused }: {
         aria-pressed={marker === square} onClick={() => setMarker(square)}>
         {showCoordinates && index % 8 === 0 && <span className="rank" aria-hidden="true">{square[1]}</span>}
         {showCoordinates && index >= 56 && <span className="file" aria-hidden="true">{square[0]}</span>}
-        {marker === square && <span className="placed-marker"><Icon name="check" size={21} /></span>}
+        {marker === square && <span className="placed-marker" aria-hidden="true"><Icon name="spark" size={21} /></span>}
       </button>)}
     </div>
     <p className="play-note" aria-live="polite">{marker ? `Marker on ${marker}.` : "Choose any square to place a marker."}</p>

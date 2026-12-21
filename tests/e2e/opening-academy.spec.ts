@@ -52,8 +52,10 @@ test("SQ-22 AC-02: setup cues and copied moves need no notation; review and repl
   await expect(page.getByText("No moves yet.")).toBeHidden();
   await move(page, "d2", "d4");
   await expect(page.getByText(/legal, but this example/)).toBeVisible();
+  await expect(square(page, "d4").locator('[data-answer="wrong"]')).toBeVisible();
   await move(page, "e2", "e4");
   await expect(square(page, "e4")).toHaveAccessibleName(/white pawn/);
+  await expect(page.locator("[data-answer]")).toHaveCount(0);
   await expect(square(page, "e7")).toHaveAccessibleName(/black pawn/);
   await button(page, "Watch Black reply").tap();
   await expect(square(page, "e5")).toHaveAccessibleName(/black pawn/);
@@ -61,10 +63,12 @@ test("SQ-22 AC-02: setup cues and copied moves need no notation; review and repl
   await button(page, "Watch Black reply").tap();
   await move(page, "f1", "c4");
   await expect(success(page)).toBeFocused();
+  await expect(square(page, "c4").locator('[data-answer="correct"]')).toBeVisible();
   await page.getByText("Move names (optional)", { exact: true }).tap();
   await expect(page.getByText("1. e4 e5 2. Nf3 Nc6 3. Bc4", { exact: true })).toBeVisible();
   await button(page, "Replay board").tap();
   await expect(square(page, "e2")).toHaveAccessibleName(/white pawn/);
+  await expect(page.locator("[data-answer]")).toHaveCount(0);
   await expect(page.getByTestId("answer-arrow")).toHaveCount(1);
   expect((await page.evaluate(readProgress)).profiles[0].history.filter(e => e.activityId === "opening-italian")
     .map(e => [e.diagnostic, e.assistance])).toEqual([["wrong-answer", "demonstrated"], ["solved", "demonstrated"]]);
@@ -86,6 +90,7 @@ test("SQ-22 AC-02: setup preserves real colors and only reveals the queen's answ
   await expect(square(page, "d1")).not.toHaveAccessibleName(/highlighted goal|selected/);
   await button(page, "Show me").tap();
   await expect(square(page, "d1")).toHaveAccessibleName(/selected/);
+  await expect(page.locator("[data-answer], .square-check")).toHaveCount(0);
   await expect(square(page, "e1")).not.toHaveAccessibleName(/highlighted goal|selected/);
   await square(page, "d1").tap();
   await expect(success(page)).toBeFocused();

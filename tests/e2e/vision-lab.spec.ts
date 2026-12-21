@@ -110,11 +110,15 @@ test("SQ-18 AC-02: the visible moved rook is not the answer", async ({ page }) =
   await expect(square(page, "d2")).toHaveAccessibleName(/^d2, (light|dark) square$/);
   await expect(square(page, "d5")).toHaveAccessibleName(/white rook/);
   await square(page, "d5").press("Enter");
+  await expect(page.locator("[data-answer], .square-check")).toHaveCount(0);
   await button(page, "Check answer").press("Enter");
   await expect(page.getByText("Not quite. Look again and try a different answer.")).toBeVisible();
+  await expect(square(page, "d5").locator('[data-answer="wrong"]')).toBeVisible();
   await square(page, "d2").press("Enter");
+  await expect(page.locator("[data-answer]")).toHaveCount(0);
   await button(page, "Check answer").press("Enter");
   await expect(heading(page, "Nicely explored!")).toBeVisible();
+  await expect(square(page, "d2").locator('[data-answer="correct"]')).toBeVisible();
 });
 
 test("SQ-18 AC-02: voluntarily reveal and hide, rebuild by keyboard without audio, then replay with a demonstration", async ({ page }) => {
