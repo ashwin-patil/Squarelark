@@ -1,7 +1,27 @@
 import { expect, test, type Locator } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 import { journeyStops } from "../../src/journey";
 import { createProfile, emptyState, recordEvent } from "../../src/learning";
 import { seedProgress } from "../fixtures/progress";
+
+test("#120 AC-01: the README links one responsive Field Guide to the credited profile", async ({ page, baseURL }) => {
+  const readme = await readFile("README.md", "utf8");
+  const intro = readme.split("<h1")[0];
+  await page.route("**/docs/images/hero*.png", route => {
+    const file = new URL(route.request().url()).pathname.split("/").pop();
+    return route.fulfill({ path: `docs/images/${file}` });
+  });
+  await page.setContent(`<meta name="viewport" content="width=device-width"><base href="${baseURL}">${intro}`);
+  const link = page.getByRole("link", { name: /Your first chess moves, at your pace.*@ashwin-patil/ });
+  await expect(link).toHaveAttribute("href", "https://github.com/ashwin-patil");
+  const image = page.getByRole("img");
+  await expect(image).toHaveCount(1);
+  await image.evaluate((img: HTMLImageElement) => img.decode());
+  const phone = page.viewportSize()!.width <= 650;
+  expect(await image.evaluate((img: HTMLImageElement) => new URL(img.currentSrc).pathname))
+    .toBe(phone ? "/docs/images/hero-phone.png" : "/docs/images/hero.png");
+  await expect(image).toBeInViewport({ ratio: 1 });
+});
 
 async function aboveFold(control: Locator, height: number) {
   await expect(control).toBeVisible();
