@@ -84,25 +84,25 @@ export default function PracticePlayground({ profile, clock, initialPick, onChoo
   return <section className="paper" aria-labelledby="practice-playground">
     <h2 id="practice-playground" tabIndex={-1} ref={heading}>Practice Playground</h2>
     <p>{quick.suggestion.label} Stop whenever you like. Times are estimates, not timers.</p>
-    <div className="actions-row">
-      <label>Practice by{" "}<select disabled={paused} value={kind} onChange={event => {
+    <div className="actions-row practice-filters">
+      <label>Practice by<select disabled={paused} value={kind} onChange={event => {
         const next = picks.find(pick => pick === event.target.value);
         if (next) { setKind(next); setChoice(""); }
       }}>
         <option value="suggested">Suggestion</option><option value="world">Favorite world</option>
         <option value="piece">Favorite piece</option><option value="skill">Favorite skill</option>
       </select></label>
-      {kind !== "suggested" && <label>Pick a {kind}{" "}<select disabled={paused} value={id} onChange={event => setChoice(event.target.value)}>
+      {kind !== "suggested" && <label>Pick a {kind}<select disabled={paused} value={id} onChange={event => setChoice(event.target.value)}>
         {options.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}
       </select></label>}
     </div>
-    <div className="actions-row section-gap">
-      <div><button className="primary" disabled={paused} onClick={() => void choose(quick.activityIds)}>
+    <div className="practice-actions section-gap">
+      <div><button className="primary" aria-describedby="quick-duration" disabled={paused} onClick={() => void choose(quick.activityIds)}>
         <Icon name="leaf" size={16} /> Quick Play
-      </button><p>{quick.activityIds.length} {quick.activityIds.length === 1 ? "activity" : "activities"}{quick.activityIds.length >= 4 ? " · about 5 minutes" : ""}</p></div>
-      <div><button className="secondary" disabled={paused} onClick={() => void choose(big.activityIds)}>
+      </button><p id="quick-duration">{quick.activityIds.length} {quick.activityIds.length === 1 ? "activity" : "activities"}{quick.activityIds.length >= 4 ? " · about 5 minutes" : ""}</p></div>
+      <div><button className="secondary" aria-describedby="big-duration" disabled={paused} onClick={() => void choose(big.activityIds)}>
         <Icon name="trail" size={16} /> Big Adventure
-      </button><p>{big.activityIds.length} {big.activityIds.length === 1 ? "activity" : "activities"}{big.activityIds.length >= 8 ? " · about 10 minutes" : ""}</p></div>
+      </button><p id="big-duration">{big.activityIds.length} {big.activityIds.length === 1 ? "activity" : "activities"}{big.activityIds.length >= 8 ? " · about 10 minutes" : ""}</p></div>
       <button className="secondary" onClick={onAdventure}>Back to Adventure</button>
       {choosing && checkpoint && <button className="secondary" onClick={keepCurrent}>Keep current set</button>}
     </div>

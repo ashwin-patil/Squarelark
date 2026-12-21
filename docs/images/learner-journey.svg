@@ -16,19 +16,19 @@
 <text x="50" y="173" font-size="16" font-weight="400" fill="#3f5c50">Pick a buddy</text>
 <text x="50" y="195" font-size="16" font-weight="400" fill="#3f5c50">Nickname optional</text>
 <rect x="246" y="116" width="184" height="116" rx="14" fill="#ffffff" stroke="#b3c5b7"/>
-<text x="264" y="147" font-size="19" font-weight="650" fill="#1d4739">2  Foundations</text>
-<text x="264" y="173" font-size="16" font-weight="400" fill="#3f5c50">Meet the pieces</text>
-<text x="264" y="195" font-size="16" font-weight="400" fill="#3f5c50">Explore squares</text>
+<text x="264" y="147" font-size="19" font-weight="650" fill="#1d4739">2  Adventure</text>
+<text x="264" y="173" font-size="16" font-weight="400" fill="#3f5c50">Meet the pawn</text>
+<text x="264" y="195" font-size="16" font-weight="400" fill="#3f5c50">Trace its path</text>
 <rect x="460" y="116" width="184" height="116" rx="14" fill="#ffffff" stroke="#b3c5b7"/>
-<text x="478" y="147" font-size="19" font-weight="650" fill="#1d4739">3  Knight Trail</text>
-<text x="478" y="173" font-size="16" font-weight="400" fill="#3f5c50">Learn the L jump</text>
-<text x="478" y="195" font-size="16" font-weight="400" fill="#3f5c50">Try guided stops</text>
+<text x="478" y="147" font-size="19" font-weight="650" fill="#1d4739">3  Journey map</text>
+<text x="478" y="173" font-size="16" font-weight="400" fill="#3f5c50">Explore squares</text>
+<text x="478" y="195" font-size="16" font-weight="400" fill="#3f5c50">Meet more pieces</text>
 <rect x="674" y="116" width="184" height="116" rx="14" fill="#ffffff" stroke="#b3c5b7"/>
-<text x="692" y="147" font-size="19" font-weight="650" fill="#1d4739">4  Explore</text>
+<text x="692" y="147" font-size="19" font-weight="650" fill="#1d4739">4  Practice</text>
 <text x="692" y="173" font-size="16" font-weight="400" fill="#3f5c50">Daily adventures</text>
 <text x="692" y="195" font-size="16" font-weight="400" fill="#3f5c50">Replay worlds</text>
 <rect x="888" y="116" width="184" height="116" rx="14" fill="#ffffff" stroke="#b3c5b7"/>
-<text x="906" y="147" font-size="19" font-weight="650" fill="#1d4739">5  Reflect</text>
+<text x="906" y="147" font-size="19" font-weight="650" fill="#1d4739">5  Treasure</text>
 <text x="906" y="173" font-size="16" font-weight="400" fill="#3f5c50">History + rewards</text>
 <text x="906" y="195" font-size="16" font-weight="400" fill="#3f5c50">Choose what is next</text>
 <path d="M32 277H1072" stroke="#d3ddcf"/>

@@ -11,23 +11,23 @@
 <text x="50" y="139" font-size="19" font-weight="650" fill="#1d4739">Choose an explorer · See your current practice streak at the top</text>
 <text x="50" y="165" font-size="16" font-weight="400" fill="#3f5c50">Open Profile for Stars, progress, stickers and board themes. Use the buddy switcher to change explorers.</text>
 <rect x="32" y="226" width="328" height="112" rx="14" fill="#ffffff" stroke="#b3c5b7"/>
-<text x="50" y="257" font-size="19" font-weight="650" fill="#1d4739">Today</text>
-<text x="50" y="283" font-size="16" font-weight="400" fill="#3f5c50">Guided first Knight Trail</text>
-<text x="50" y="305" font-size="16" font-weight="400" fill="#3f5c50">Pieces, squares and knight jumps</text>
+<text x="50" y="257" font-size="19" font-weight="650" fill="#1d4739">Adventure</text>
+<text x="50" y="283" font-size="16" font-weight="400" fill="#3f5c50">Start with a pawn</text>
+<text x="50" y="305" font-size="16" font-weight="400" fill="#3f5c50">Play or open the Journey map</text>
 <rect x="388" y="226" width="328" height="112" rx="14" fill="#ffffff" stroke="#b3c5b7"/>
-<text x="406" y="257" font-size="19" font-weight="650" fill="#1d4739">Daily adventure</text>
-<text x="406" y="283" font-size="16" font-weight="400" fill="#3f5c50">A saved set of 4 or 5 activities</text>
-<text x="406" y="305" font-size="16" font-weight="400" fill="#3f5c50">Finish, pause or explore again</text>
+<text x="406" y="257" font-size="19" font-weight="650" fill="#1d4739">Practice</text>
+<text x="406" y="283" font-size="16" font-weight="400" fill="#3f5c50">Try a Daily adventure</text>
+<text x="406" y="305" font-size="16" font-weight="400" fill="#3f5c50">or choose Daily Puzzles</text>
 <rect x="744" y="226" width="328" height="112" rx="14" fill="#ffffff" stroke="#b3c5b7"/>
-<text x="762" y="257" font-size="19" font-weight="650" fill="#1d4739">Explore worlds</text>
+<text x="762" y="257" font-size="19" font-weight="650" fill="#1d4739">Practice: Explore worlds</text>
 <text x="762" y="283" font-size="16" font-weight="400" fill="#3f5c50">Choose a topic</text>
 <text x="762" y="305" font-size="16" font-weight="400" fill="#3f5c50">Replay at your own pace</text>
 <rect x="32" y="368" width="328" height="112" rx="14" fill="#ffffff" stroke="#b3c5b7"/>
-<text x="50" y="399" font-size="19" font-weight="650" fill="#1d4739">Practice journal</text>
+<text x="50" y="399" font-size="19" font-weight="650" fill="#1d4739">Treasure: Practice journal</text>
 <text x="50" y="425" font-size="16" font-weight="400" fill="#3f5c50">Activity history + assistance</text>
 <text x="50" y="447" font-size="16" font-weight="400" fill="#3f5c50">Practice-day and week totals</text>
 <rect x="388" y="368" width="328" height="112" rx="14" fill="#ffffff" stroke="#b3c5b7"/>
-<text x="406" y="399" font-size="19" font-weight="650" fill="#1d4739">Treasure room</text>
+<text x="406" y="399" font-size="19" font-weight="650" fill="#1d4739">Treasure</text>
 <text x="406" y="425" font-size="16" font-weight="400" fill="#3f5c50">Participation keepsakes</text>
 <text x="406" y="447" font-size="16" font-weight="400" fill="#3f5c50">Badges link to learning evidence</text>
 <rect x="744" y="368" width="328" height="112" rx="14" fill="#ffffff" stroke="#b3c5b7"/>

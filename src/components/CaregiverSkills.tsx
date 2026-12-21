@@ -39,7 +39,7 @@ const exampleLabels = {
 export default function CaregiverSkills({ profile, clock, onEvidence, onPractice }: Props) {
   const { skills, due, recommendation, recommendationEvidence } = caregiverProgress(profile, clock);
   const events = new Map(profile.history.map(event => [event.id, event]));
-  return <section className="paper section-gap" aria-labelledby="caregiver-skills">
+  return <section className="paper section-gap caregiver-skills" aria-labelledby="caregiver-skills">
     <h2 id="caregiver-skills">Skill progress for {profile.name}</h2>
     <p className="lede">Skill readiness describes what this explorer has shown on these activities. It is not a chess rating, rank, or test result.
       Lark Stars are rewards, practice days show participation, and badges mark separate milestones.</p>
