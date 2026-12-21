@@ -6,13 +6,13 @@ import {
 import { type Orientation } from "../game";
 import type { Assistance, RecordInput } from "../learning";
 import { fluencyAnswers, matchesFluencyAnswer, relocateFluencyPiece } from "../movementFluency";
-import { describeMove, recognitionRetry, type MoveResult } from "../moveFeedback";
+import { boardAnswer, describeMove, recognitionRetry, type BoardAnswer, type MoveResult } from "../moveFeedback";
 import type { LessonRewards } from "../rewardProgress";
 import { ChessCompanion, companionCue } from "./ChessCompanion";
 import { CoordinateLabelsToggle, Icon, Listen, MeadowScene, OrientationPicker, PieceArt, pieceClues, titleCase } from "./FieldGuide";
 import { lessonAwardLabels, moveResultDescription, MoveFeedback, narrateMoveResult, RewardUpdates } from "./MoveFeedback";
 import {
-  Board,
+  AnswerMark, Board,
   type IllegalMoveVisual,
   type MoveAnimation,
   type ReplayGuide,
@@ -85,6 +85,7 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
   const [awards, setAwards] = useState<LessonRewards | null>(null);
   const [pending, setPending] = useState<{ event: AttemptEvent; accept: () => void } | null>(null);
   const [traceError, setTraceError] = useState<TraceErrorVisual | null>(null);
+  const [answer, setAnswer] = useState<BoardAnswer>();
   const [illegalMove, setIllegalMove] = useState<IllegalMoveVisual | null>(null);
   const [moveAnimation, setMoveAnimation] = useState<MoveAnimation | null>(null);
   const [replayGuide, setReplayGuide] = useState<ReplayGuide | null>(null);
@@ -164,6 +165,7 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
       errorTimer.current = null;
     }
     queuedReply.current = null;
+    setAnswer(undefined);
     setTraceError(null);
     setIllegalMove(null);
     setMoveAnimation(null);
@@ -210,6 +212,7 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
     if (path.length < 2) return;
     interruptCompanionSpeech();
     setCompanionRetry(false);
+    setAnswer(undefined);
     setTraceError(null);
     setReplayGuide({ id: ++fxId.current, path });
     setMessage(`Follow the gold path from ${path.join(" to ")}, then trace it yourself.`);
@@ -232,6 +235,8 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
   async function submit(action: NonNullable<typeof pending>) {
     if (busy.current) return;
     if (companionPiece) interruptGuide();
+    setAnswer(undefined);
+    setTraceError(null);
     busy.current = true;
     try {
       const accepted = await onRecord(action.event);
@@ -259,11 +264,13 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
   function check(answers: string[]) {
     if (fluency && task) {
       const won = matchesFluencyAnswer(fluency, answers);
+      const outcome = won ? "completed" : "wrong-answer";
       const detail = task.kind === "identify" ? `You found ${answers.join(" and ")}.`
         : task.kind === "blocker" ? `The piece on ${answers[0]} stops the line first.`
           : task.kind === "legal" ? `That's right. ${m.hint}`
             : `Your ${fluency.piece} can reach ${answers.join(", ")}.`;
-      record(won ? "completed" : "wrong-answer", () => {
+      record(outcome, () => {
+        if (!choosesOffBoard) setAnswer(boardAnswer(outcome, multi ? answers : answers[0]));
         if (task.kind === "blocker") setSelected(answers);
         setInvalidStreak(n => won ? 0 : n + 1);
         setMessage(won ? "" : "Have another look. You can revise your answer and try again.");
@@ -271,6 +278,7 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
       return;
     }
     const won = exactTargets(m, answers);
+    const outcome = won ? "completed" : "wrong-answer";
     const squares = answers.join(", ");
     const result: MoveResult = m.kind === "movement"
       ? { art: "ribbon", text: `Your ${m.piece} can reach ${squares} in one move.` }
@@ -284,7 +292,8 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
             : m.kind === "coordinate" && m.objective === "file" ? "A file goes up and down. Look for the squares in that column."
               : m.kind === "coordinate" && m.objective === "rank" ? "A rank goes across. Look for the squares in that row."
                 : "Match the file letter and rank number where they cross.";
-    record(won ? "completed" : "wrong-answer", () => {
+    record(outcome, () => {
+      setAnswer(boardAnswer(outcome, m.kind === "coordinate" && m.objective === "square" && answers.length === 1 ? answers[0] : answers));
       if (won) setInvalidStreak(0);
       else setInvalidStreak(n => n + 1);
       setMessage(won ? "" : vision ? retry : `Have another look. ${retry}`);
@@ -315,6 +324,10 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
       : { art: "lantern", text: "You passed when your piece could not move." };
     record(next.result === "won" ? "completed" : next.result === "playing" ? "progress" : "unsolved", () => {
       clearTransientVisuals();
+      if ("from" in a) {
+        if (next.result === "won") setAnswer(boardAnswer("completed", a.to));
+        else if (next.result === "lost" && m.kind !== "pawn") setAnswer(boardAnswer("wrong-answer", a.to));
+      }
       setInvalidStreak(0);
       setPosition(next);
       setSelected([]);
@@ -370,17 +383,21 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
         setMessage(`First landing: ${to}. Now choose the second landing.`);
         return;
       }
-      const won = matchesFluencyAnswer(fluency, task.kind === "route" ? [fluency.from, from, to] : [from, to]);
-      record(won ? "completed" : "wrong-answer", () => {
+      const attempt = task.kind === "route" ? [fluency.from, from, to] : [from, to];
+      const won = matchesFluencyAnswer(fluency, attempt);
+      const outcome = won ? "completed" : "wrong-answer";
+      record(outcome, () => {
         if (won) applyMove();
         else if (task.kind === "route") {
           clearTransientVisuals();
+          setTraceError({ path: attempt, badSquare: to });
           setPosition(initialPosition(m));
           setSelected([]);
         }
+        if (won || task.kind !== "route") setAnswer(boardAnswer(outcome, to));
         setInvalidStreak(n => won ? 0 : n + 1);
-        setMessage(won ? "" : task.kind === "route" ? "That route missed the goal. The piece is back at its start."
-          : "That move does not open the path yet. Try another move.");
+        setMessage(won ? "" : task.kind === "route" ? "Both moves are legal. That route missed the goal. The piece is back at its start."
+          : "That move is legal, but it does not open the path yet. Try another move.");
       }, { art: "ribbon", text: task.kind === "route" ? `You reached ${to} in two moves.` : `The line to ${"to" in task ? task.to : to} is open.` });
       return;
     }
@@ -402,7 +419,7 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
         : piece && pieceRuleCues[piece.type];
     setSelected([from]);
     setInvalidStreak(n => n + 1);
-    setMessage(`That move doesn’t quite fit. ${cue ? `${cue}. ` : ""}Try another square.`);
+    setMessage(`That move doesn’t quite fit. It isn’t legal here. ${cue ? `${cue}. ` : ""}Try another square.`);
     if (piece) {
       if (errorTimer.current !== null) window.clearTimeout(errorTimer.current);
       setIllegalMove({
@@ -422,6 +439,7 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
 
   function chooseSquare(s: string) {
     if (!open || busy.current) return;
+    setAnswer(undefined);
     setIllegalMove(null);
     setTraceError(null);
     setReplayGuide(null);
@@ -463,6 +481,7 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
     }
   }
   function restart() {
+    if (busy.current) return;
     interruptCompanionSpeech();
     clearTransientVisuals();
     setPosition(initialPosition(m));
@@ -481,6 +500,7 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
     record(won ? "completed" : fluency ? "wrong-answer" : "bad-trace", () => {
       if (won) {
         clearTransientVisuals();
+        setAnswer(boardAnswer("completed", selected.at(-1)));
         setInvalidStreak(0);
         const actor = position.pieces.find(p => p.square === m.from);
         if (actor) {
@@ -514,6 +534,7 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
         setHelp(help === 0 ? 1 : 2);
         setInvalidStreak(0);
         setCompanionRetry(false);
+        setAnswer(undefined);
         setIllegalMove(null);
         setTraceError(null);
         setMessage("");
@@ -533,6 +554,8 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
     pieceAt: (sq: string) => position.pieces.find(p => p.square === sq),
     canDrag: canDragSquare,
     onSelectStart: (sq: string) => {
+      setAnswer(undefined);
+      setTraceError(null);
       setIllegalMove(null);
       setSelected([sq]);
     },
@@ -589,7 +612,7 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
     {hint}
     {position.result === "lost" && <p>{m.kind === "pawn" ? "Black reached the far bank first."
       : m.kind === "interaction" || m.kind === "tactic" ? `That move is legal, but it doesn’t make the ${challengeName?.toLowerCase()} yet.`
-        : "The goal is still waiting."} This counts as practice. Restart to try a new path.</p>}
+        : "That move is legal, but the goal is still waiting."} This counts as practice. Restart to try a new path.</p>}
     {position.result === "draw" && <p>This race is a draw. Your practice counts. Restart to try a different path.</p>}
   </>}</div>;
 
@@ -652,6 +675,7 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
           orientation={vision?.orientation ?? (fluency ? orientation : undefined)}
           showCoordinates={vision?.showCoordinates}
           marker={vision && done ? targets[0] : undefined}
+          answer={traceError ? boardAnswer("bad-trace", traceError.badSquare) : answer}
           clue={vision && help === 1 && m.kind === "coordinate" ? m.value : undefined}
           patterns={patternPaths}
           answerPaths={answerPaths}
@@ -722,7 +746,10 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
           }}>Clear path</button>
         </div>}
         {multi && !done && <div className="selection-bar">
-          <span className="ribbon-readout" aria-live="polite">{selected.length ? `Marked: ${selected.join(", ")}` : "Nothing marked yet"}</span>
+          <span className="ribbon-readout" aria-live="polite">
+            {answer?.status === "wrong" && !answer.squares.length && <><AnswerMark status="wrong" /> Revise this set. </>}
+            {selected.length ? `Marked: ${selected.join(", ")}` : "Nothing marked yet"}
+          </span>
           <button className="primary" disabled={!selected.length || !open} onClick={() => check(selected)}>Check selection</button>
         </div>}
         {options.some(a => "pass" in a) && !done && <button className="secondary" disabled={!open} onClick={() => move({ pass: true })}>Pass turn</button>}

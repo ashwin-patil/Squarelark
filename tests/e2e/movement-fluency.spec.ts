@@ -3,6 +3,7 @@ import { gateTest, grownups } from "../fixtures/grownups";
 import { openJournal, openPractice } from "../fixtures/navigation";
 import { readProgress, seedProgress } from "../fixtures/progress";
 import { explorer, play } from "../fixtures/recall";
+import { squaresToSvgPath } from "../../src/components/board/geometry";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const square = (page: Page, name: string) => page.getByTestId(`square-${name}`);
@@ -57,6 +58,42 @@ async function recordSpeech(page: Page, available = true) {
 
 test.use({ reducedMotion: "reduce" });
 
+for (const [name, world, path] of [
+  ["Two steps from home", /Chess Playground/, ["e2", "e3", "e4"]],
+  ["Down a diagonal", /Straight & Diagonal Kingdom/, ["g7", "f6", "e5", "d4"]],
+  ["Draw one jump", /Jumping Island/, ["b1", "b2", "b3", "c3"]],
+] as const) {
+  test(`117 AC-01: ${name} keeps the guide, replay and input distinct when flipped`, async ({ page, browserName }, info) => {
+    await createExplorer(page);
+    await openBoard(page, world, name);
+    const board = page.locator(".board");
+    await expect(board.locator(".board-arrows")).toHaveCSS("pointer-events", "none");
+    for (const side of ["white", "black"] as const) {
+      if (side === "black") {
+        await button(page, "Clear path").tap();
+        await button(page, "Black-facing").tap();
+        await page.emulateMedia({ reducedMotion: "reduce", contrast: "more", forcedColors: browserName === "chromium" ? "active" : "none" });
+      }
+      await expect(page.getByTestId("answer-arrow")).toHaveAttribute("d", squaresToSvgPath(path, side, 26, 16));
+      await expect(page.getByTestId("answer-arrow")).not.toHaveCSS("stroke-dasharray", "none");
+      await button(page, "Replay guide").tap();
+      const replay = page.getByTestId("replay-guide");
+      await expect(replay.locator(".replay-arrow")).toHaveAttribute("d", squaresToSvgPath(path, side, 18, 12));
+      await expect(replay).toHaveCSS("opacity", /^0\.[1-9]/);
+      for (const s of path) await square(page, s).tap();
+      await expect(page.locator("[data-answer]")).toHaveCount(0);
+      await expect(page.getByTestId("drawn-path")).toHaveAttribute("d", squaresToSvgPath(path, side, 24));
+      await expect(page.getByTestId("drawn-path")).toHaveCSS("stroke-dasharray", "none");
+      await expect(board.locator(".drawn-group .drawn-node")).toHaveCount(path.length - 1);
+      await expect(board.locator(".drawn-group [marker-end]")).toHaveCount(1);
+      for (const layer of [".drawn-group", ".live-ink", ".answer-guide"]) {
+        await expect(board.locator(layer)).toHaveCSS("opacity", /^0\.[1-9]/);
+      }
+      await info.attach(`${name}-${side}`, { body: await board.screenshot(), contentType: "image/png" });
+    }
+  });
+}
+
 test("SQ-17 AC-02: replay a guide, revise a touched knight shortcut, and save one assisted solve", async ({ page }) => {
   await createExplorer(page);
   const name = "Draw one jump";
@@ -91,7 +128,7 @@ test("SQ-17 AC-02: replay a guide, revise a touched knight shortcut, and save on
   ]);
 });
 
-test("SQ-17 AC-02: flip a crowded Black pawn board and revise a keyboard answer after saved help", async ({ page }) => {
+test("SQ-17 AC-02: flip a crowded Black pawn board and revise a keyboard answer after saved help", async ({ page }, info) => {
   await createExplorer(page);
   const name = "One step or a capture";
   await openBoard(page, /Chess Playground/, name);
@@ -107,9 +144,14 @@ test("SQ-17 AC-02: flip a crowded Black pawn board and revise a keyboard answer 
   await expect(square(page, "b7")).toHaveAccessibleName(/black pawn/);
   await square(page, "b6").tap();
   await square(page, "a6").tap();
+  await expect(page.locator("[data-answer], .square-check")).toHaveCount(0);
   await button(page, "Check selection").tap();
   await expect(page.getByText(/You can revise your answer/)).toBeVisible();
+  await expect(page.locator('.ribbon-readout [data-answer="wrong"]')).toBeVisible();
+  await expect(page.locator(".board [data-answer]")).toHaveCount(0);
+  await info.attach("revise-the-set", { body: await page.locator(".board-stage").screenshot(), contentType: "image/png" });
   await square(page, "a6").tap();
+  await expect(page.locator("[data-answer]")).toHaveCount(0);
   await square(page, "b7").focus();
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("ArrowUp");
@@ -117,6 +159,8 @@ test("SQ-17 AC-02: flip a crowded Black pawn board and revise a keyboard answer 
   await page.keyboard.press("Enter");
   await button(page, "Check selection").press("Enter");
   await expect(title(page, "Nicely explored!")).toBeFocused();
+  for (const s of ["b6", "c6"]) await expect(square(page, s).locator('[data-answer="correct"]')).toBeVisible();
+  await info.attach("completed-set", { body: await page.locator(".board").screenshot(), contentType: "image/png" });
   const [profile] = (await page.evaluate(readProgress)).profiles;
   expect(profile.completed["fluency-pawn-short-start"]).toBe("hinted");
   expect(profile.history.filter(event => event.activityId === "fluency-pawn-short-start")
@@ -134,13 +178,27 @@ test("SQ-17 AC-02: use two real knight landings on an unfamiliar board without a
   await square(page, "d7").tap();
   await expect(page.getByText("First landing: d7. Now choose the second landing.")).toBeVisible();
   await expect(square(page, "d7")).toHaveAccessibleName(/black knight/);
+  await expect(page.locator("[data-answer]")).toHaveCount(0);
   expect((await page.evaluate(readProgress)).profiles[0].history).toHaveLength(0);
   await square(page, "e5").tap();
   await expect(title(page, "Nicely explored!")).toBeVisible();
   await expect(square(page, "e5")).toHaveAccessibleName(/black knight/);
+  await expect(square(page, "e5").locator('[data-answer="correct"]')).toBeVisible();
   expect((await page.evaluate(readProgress)).profiles[0].history).toMatchObject([
     { activityId: "fluency-knight-two-jumps", outcome: "completed", assistance: "independent", skills: ["movement-knight"] },
   ]);
+});
+
+test("117 AC-02/03: a legal two-jump miss shows only the submitted route until retry", async ({ page }) => {
+  await createExplorer(page);
+  await openBoard(page, /Jumping Island/, "Two jumps to e5");
+  for (const s of ["b8", "d7", "f6"]) await square(page, s).tap();
+  await expect(page.getByText(/Both moves are legal/)).toBeVisible();
+  await expect(page.locator(".error-path")).toHaveAttribute("d", squaresToSvgPath(["b8", "d7", "f6"], "white", 14));
+  await expect(square(page, "f6").locator('[data-answer="wrong"]')).toBeVisible();
+  await expect(page.locator("[data-testid=illegal-move-visual], .answer-arrow")).toHaveCount(0);
+  await square(page, "b8").press("Enter");
+  await expect(page.locator("[data-answer], .error-path")).toHaveCount(0);
 });
 
 test("SQ-30 AC-01: the straight track stays neutral on entry and reopening", async ({ page }) => {

@@ -74,8 +74,12 @@ test("SQ-20 AC-03: distinguish a pinned helper from a legal defender", async ({ 
   await openBoard(page, "Guardian Forest", "A friend on the line");
   await move(page, "a1", "a3");
   await expect(page.getByText(/cannot take back/i)).toBeVisible();
+  await expect(square(page, "a3").locator('[data-answer="wrong"]')).toBeVisible();
+  await expect(page.locator(".error-path, .board-warning")).toHaveCount(0);
   await move(page, "a1", "c1");
   await expect(success(page)).toBeVisible();
+  await expect(square(page, "c1").locator('[data-answer="correct"]')).toBeVisible();
+  await expect(page.locator('[data-answer="wrong"]')).toHaveCount(0);
   await expect(page.getByText(/c1 can take back/i)).toBeVisible();
   expect((await page.evaluate(readProgress)).profiles[0].history.map(e => [e.diagnostic, e.assistance]))
     .toEqual([["wrong-answer", "independent"], ["solved", "hinted"]]);

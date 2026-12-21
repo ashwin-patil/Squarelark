@@ -1,10 +1,17 @@
 <p align="center">
-  <img src="docs/images/project-mark.svg" width="180" alt="Squarelark provisional castle-and-star project mark, credited to GitHub @ashwin-patil">
+  <a href="https://github.com/ashwin-patil">
+    <picture>
+      <source media="(max-width: 650px)" srcset="docs/images/hero-phone.png">
+      <img src="docs/images/hero.png" width="100%" alt="The Squarelark field guide: Your first chess moves, at your pace. A cream knight looks out over a winding path to a sunlit tower. GitHub profile: @ashwin-patil.">
+    </picture>
+  </a>
 </p>
 
 <h1 align="center">Squarelark</h1>
-<p align="center"><strong>Your first chess moves, at your pace.</strong></p>
-<p align="center">A chess adventure for phones and tablets. Start with one piece, not a whole game.</p>
+
+Curious about chess? Start with one piece on your phone or tablet. Find the pawn, try a move and see what patterns you can spot.
+
+Squarelark is a playful first step for kids, not professional chess training. If you want to explore more, try a real board with a friend, ask a coach or find lessons and puzzles at your level in a larger chess app.
 
 <p align="center">
   <a href="#license"><img alt="License: no project license declared" src="https://img.shields.io/badge/license-none_declared-73553B"></a>
@@ -27,7 +34,7 @@
 
 [![Watch the walkthrough: a white pawn follows a path from d2 to the star on d4](docs/media/first-trip.png)](docs/media/first-trip.mp4?raw=true)
 
-**[Watch a pawn's first trip (captioned MP4, 48 seconds)](docs/media/first-trip.mp4?raw=true)** · [Read the story with descriptions of the moves](docs/media/first-trip.md)
+**[Watch a pawn's first trip (captioned MP4, 60 seconds)](docs/media/first-trip.mp4?raw=true)** · [Read the story with descriptions of the moves](docs/media/first-trip.md)
 
 **[Pawn parcel path](docs/CONNECTED_JOURNEY.md).** Find the pawn by its round head, then trace from **d2** through **d3** to the star on **d4**. Why can it go that far? It's the pawn's first move, and both squares ahead are empty.
 
@@ -113,7 +120,7 @@ Hosting requires separate approval. Technical delivery requirements are in [offl
 | Reviewers and contributors | [Evidence, delivery process and contribution guidance](docs/README.md#review-and-contribute) |
 | Product planning | [Original PRD and current capabilities](https://github.com/ashwin-patil/Squarelark/issues/1) · [Merged MVP and acceptance evidence](https://github.com/ashwin-patil/Squarelark/pull/3) |
 
-**Status:** The expanded MVP is merged, and the owner accepted its browser/screenshot evidence. Physical-device qualification, assistive-technology testing and observed learner studies are not claimed. Public deployment and final brand/legal clearance remain separate decisions. The project mark above is the existing provisional application icon, not an approved final logo.
+**Status:** The expanded MVP is merged, and the owner accepted its browser/screenshot evidence. Physical-device qualification, assistive-technology testing and observed learner studies are not claimed. Public deployment and final brand/legal clearance remain separate decisions. The [castle-and-star app icon](public/icon.svg) remains provisional.
 
 ## License
 

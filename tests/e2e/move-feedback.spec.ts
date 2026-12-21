@@ -260,6 +260,8 @@ test("AC-01: Vision waits for the accepted a4 write, then advances one marker on
   await button(page, "Vision practice, Current stop, recommended next").click();
   await square(page, "b4").tap();
   await expect(page.getByText(/That was b4.*file.*rank/)).toBeVisible();
+  await expect(square(page, "b4").locator('[data-answer="wrong"]')).toBeVisible();
+  await expect(page.locator(".error-path, .answer-arrow")).toHaveCount(0);
   await expect(result(page)).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Marker placed on a4!" })).toHaveCount(0);
   const before = await page.evaluate(readProgress);
@@ -269,12 +271,14 @@ test("AC-01: Vision waits for the accepted a4 write, then advances one marker on
   await expect(result(page)).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Marker placed on a4!" })).toHaveCount(0);
   await expect(square(page, "a4")).not.toHaveAccessibleName(/marker placed/i);
+  await expect(page.locator("[data-answer]")).toHaveCount(0);
   await expect(button(page, "Next: Marker 2 of 4")).toHaveCount(0);
   expect(await page.evaluate(readProgress)).toEqual(before);
   await button(page, "Retry saving this action").press("Enter");
   await expect(result(page)).toContainText(/lantern.*a4/i);
   await expect(page.getByRole("heading", { name: "Marker placed on a4!" })).toBeVisible();
   await expect(square(page, "a4")).toHaveAccessibleName(/marker placed/i);
+  await expect(square(page, "a4").locator('[data-answer="correct"]')).toBeVisible();
   const after = await page.evaluate(readProgress);
   expect(after.profiles[0].vision.round?.cursor).toBe(1);
   expect(after.profiles[0].history.slice(before.profiles[0].history.length).map(event => event.outcome)).toEqual(["completed"]);
@@ -284,6 +288,7 @@ test("AC-01: Vision waits for the accepted a4 write, then advances one marker on
   await expect(button(page, "Next: Marker 2 of 4")).toBeVisible();
   await touch(result(page), -150, 0);
   await expect(page.getByRole("heading", { name: "Find b4" })).toBeVisible();
+  await expect(page.locator("[data-answer]")).toHaveCount(0);
   await expect(result(page)).toHaveCount(0);
 });
 
@@ -323,8 +328,10 @@ test("AC-02: the new result stays visible at a world boundary until the named Ne
   await seedJourney(page, journeyStops.findIndex(stop => stop.id === "place-01"));
   await button(page, "Continue anyway").click();
   await square(page, "b4").tap();
+  await expect(page.locator("[data-answer], .square-check")).toHaveCount(0);
   await button(page, "Check selection").tap();
   await expect(result(page)).toContainText("b4");
+  await expect(square(page, "b4")).toHaveAccessibleName(/correct answer/);
   await expect(success(page)).toContainText("Straight & Diagonal Kingdom");
   await button(page, "Next: Meet the rook").press("Enter");
   await expect(page.getByRole("heading", { name: "Meet the rook" })).toBeVisible();
@@ -343,9 +350,12 @@ test("AC-01/02/03: silent notation names the rule and preserves a static result 
   await square(page, "e2").tap();
   await square(page, "e3").tap();
   await expect(page.getByText(/That legal move is e3, not e4.*e4.*destination/i)).toBeVisible();
+  await expect(square(page, "e3").locator('[data-answer="wrong"]')).toBeVisible();
+  await expect(page.locator(".error-path, [data-testid=illegal-move-visual], .board-rule-pill")).toHaveCount(0);
   await expect(result(page)).toHaveCount(0);
   await evidence(page, info, "notation-rule-retry");
   await button(page, "Restart board").click();
+  await expect(page.locator("[data-answer]")).toHaveCount(0);
   await square(page, "e2").press("Enter");
   await rejectNextWrite(page);
   await square(page, "e4").press("Enter");
