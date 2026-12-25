@@ -45,6 +45,8 @@ The grown-up **Daily adventure and journey length** setting controls when the ro
 
 Open **Practice → Play: Mini Chess League** to [take turns or play a local opponent](MINI_CHESS_LEAGUE.md). Boards 1–7 are short pass-and-play games. In stages 8–10, choose a color and try a guided opening, optional help or your own moves. Pause while the page stays open. Leaving, switching profiles or reloading discards the game without moving your Adventure stop.
 
+In **League stages 1–9**, try selecting a piece after you've solved a movement activity for it on your own. A **dot** shows an empty square you can move to. A **ring** shows a piece you can take. Try asking, “Which move would you like to try, and why?” These marks show choices, not the best move. You can always play without them. For a game without clues, choose **10. Play my way**.
+
 ## Choose a Listen voice
 
 In **Grown-ups → Listen voice**, pick a name and language (for example, `en-GB` for British English). Tap **Preview voice** to hear the sample or **Stop audio** to stop it. Changing the selection does not start speech. The choice applies to **Listen** for every explorer in this browser, even offline. It is not part of a backup. If the choice cannot be saved, it lasts only until reload.

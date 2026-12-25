@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type Ref } from "react";
 import type { Stage } from "../fullChess";
+import { guidedMoveCues, type KnownMovement } from "../guidedMoveCues";
 import FullChess, { fullStages, type ExitGuard } from "./FullChess";
 import { leagueStages, leagueTurn, type LeagueResult, type LeagueStage } from "../miniChessLeague";
 import { notationPieceNames } from "../moveFeedback";
@@ -26,14 +27,16 @@ function finish(result: LeagueResult) {
   }
 }
 
-export default function MiniChessLeague({ onBack, paused, exitGuard }: { onBack: () => void; paused: boolean; exitGuard: Ref<ExitGuard> }) {
+export default function MiniChessLeague({ onBack, paused, exitGuard, knownMovement }: {
+  onBack: () => void; paused: boolean; exitGuard: Ref<ExitGuard>; knownMovement: KnownMovement;
+}) {
   const [index, setIndex] = useState<number>();
   const [full, setFull] = useState<Stage>();
   const [run, setRun] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, [index, full]);
-  if (full && !paused) return <FullChess stage={full} exitGuard={exitGuard} onLeave={() => setFull(undefined)} />;
-  if (index !== undefined && !paused) return <LeagueBoard key={`${index}-${run}`} index={index}
+  if (full && !paused) return <FullChess stage={full} knownMovement={knownMovement} exitGuard={exitGuard} onLeave={() => setFull(undefined)} />;
+  if (index !== undefined && !paused) return <LeagueBoard key={`${index}-${run}`} index={index} knownMovement={knownMovement}
     onLeave={() => setIndex(undefined)} onRestart={() => setRun(n => n + 1)} onNext={() => setIndex(index + 1)} />;
 
   return <section>
@@ -60,9 +63,9 @@ export default function MiniChessLeague({ onBack, paused, exitGuard }: { onBack:
   </section>;
 }
 
-type BoardProps = { index: number; onLeave: () => void; onRestart: () => void; onNext: () => void };
+type BoardProps = { index: number; knownMovement: KnownMovement; onLeave: () => void; onRestart: () => void; onNext: () => void };
 
-function LeagueBoard({ index, onLeave, onRestart, onNext }: BoardProps) {
+function LeagueBoard({ index, knownMovement, onLeave, onRestart, onNext }: BoardProps) {
   const stage = leagueStages[index];
   const [line, setLine] = useState<string[]>([]);
   const turn = useMemo(() => leagueTurn(stage, line), [stage, line]);
@@ -80,6 +83,7 @@ function LeagueBoard({ index, onLeave, onRestart, onNext }: BoardProps) {
   const side = titleCase(turn.position.turn);
   const result = turn.result && finish(turn.result);
   const locked = !!result || !!promotion || leaving;
+  const cues = locked ? undefined : guidedMoveCues(turn, selected, knownMovement);
   const pieceAt = (square: string) => turn.position.pieces.find(piece => piece.square === square);
   const own = (square: string) => pieceAt(square)?.color === turn.position.turn;
   const example = hint && !locked ? turn.moves.find(move => move.startsWith(selected ?? "")) ?? turn.moves[0] : undefined;
@@ -91,7 +95,7 @@ function LeagueBoard({ index, onLeave, onRestart, onNext }: BoardProps) {
       : "No kings or check. White pawns go toward rank 8, Black pawns toward rank 1.";
   const stars = stage.kind === "collect" ? `Stars this round: White ${turn.score.white}, Black ${turn.score.black}.` : "";
   const speech = leaving ? "Leave this board? Your moves will not be saved." :
-    result ? result.join(" ") : [label(stage), announcement, stage.goal, stars, rules, message, cue].join(" ");
+    result ? result.join(" ") : [label(stage), announcement, stage.goal, stars, rules, message, cues?.explanation, cue].join(" ");
 
   useEffect(() => {
     heading.current?.focus();
@@ -147,11 +151,12 @@ function LeagueBoard({ index, onLeave, onRestart, onNext }: BoardProps) {
     <div className="board-stage">
       <div ref={board} className="play play-stage">
         {!result && <p role="status" aria-atomic="true"><strong>{announcement}</strong> {message} {stars}</p>}
-        <Board mission={{ kind: "league" }} position={turn.position} orientation="white" done={locked}
+        <Board mission={{ kind: "league", cues }} position={turn.position} orientation="white" done={locked}
           onInteract={() => setSpeechVersion(version => version + 1)}
           onSquare={choose} selected={selected ? [selected] : []} marked={turn.targets} selectionPuzzle={false}
           answerPaths={example ? [[example.slice(0, 2), example.slice(2, 4)]] : []}
           dragging={{ pieceAt, canDrag: square => !locked && own(square), onSelectStart: setSelected, onDrop: move }} />
+        {cues && <p className="board-help" role="status">{cues.explanation}</p>}
         <p className="board-help" id="board-help">Tap a piece and its destination, drag, or use arrows and Enter. Take turns on this board.</p>
       </div>
       <aside className="coach-panel paper">

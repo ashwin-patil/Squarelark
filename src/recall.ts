@@ -238,8 +238,8 @@ export function recallFor(profile: Learner, clock: Clock) {
 }
 
 export function recallWithEvidence(profile: Learner, clock: Clock) {
-  const { concepts, queue, independentEvents } = projectRecall(profile, clock);
-  return { concepts, queue, independentEvents };
+  const { concepts, queue, independentEvents, knownMovement } = projectRecall(profile, clock);
+  return { concepts, queue, independentEvents, knownMovement };
 }
 
 export function advancedEvidence(profile: Learner, clock: Clock) {
@@ -354,5 +354,5 @@ function projectRecall(profile: Learner, clock: Clock, evidenceThrough?: string)
       ...choice,
     }];
   });
-  return { concepts, queue, seen, independent: attempts.independent, independentEvents: attempts.independentEvents, transfers: attempts.transfers };
+  return { concepts, queue, seen, knownMovement, independent: attempts.independent, independentEvents: attempts.independentEvents, transfers: attempts.transfers };
 }
