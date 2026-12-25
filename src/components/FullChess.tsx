@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useImperativeHandle, useReducer, useRef, useState, type Dispatch, type Ref } from "react";
 import { act, canPlay, coaching, opponentTurn, startGame, type Action, type Match, type Setup, type Stage, type Turn } from "../fullChess";
 import { orientations } from "../game";
+import { guidedMoveCues, type KnownMovement } from "../guidedMoveCues";
 import { searchBudget } from "../localOpponent";
 import { notationPieceNames as names } from "../moveFeedback";
 import { Board } from "./board/Board";
@@ -9,7 +10,7 @@ import styles from "./FullChess.module.css";
 
 export const fullStages = [
   { stage: 8, title: "Start together", goal: "Try four turns with a tip each time. Then stop or play on." },
-  { stage: 9, title: "Play with help", goal: "Ask about the last move or see one idea when you want." },
+  { stage: 9, title: "Play with help", goal: "See moves for pieces you know. Ask about the last move or see one idea." },
   { stage: 10, title: "Play my way", goal: "Play without tips. Switch to help any time." },
 ] as const;
 const opponents = {
@@ -17,9 +18,9 @@ const opponents = {
   think: { name: "Professor Owl", animal: "owl", label: "Think ahead" },
 } as const;
 export type ExitGuard = (leave: () => void) => void;
-type Props = { stage: Stage; onLeave: () => void; exitGuard: Ref<ExitGuard> };
+type Props = { stage: Stage; knownMovement: KnownMovement; onLeave: () => void; exitGuard: Ref<ExitGuard> };
 
-export default function FullChess({ stage, onLeave, exitGuard }: Props) {
+export default function FullChess({ stage, knownMovement, onLeave, exitGuard }: Props) {
   const [side, setSide] = useState<Setup["side"]>("white");
   const [level, setLevel] = useState<Setup["level"]>("friendly");
   const [generation, setGeneration] = useState(0);
@@ -28,7 +29,7 @@ export default function FullChess({ stage, onLeave, exitGuard }: Props) {
   useEffect(() => { heading.current?.focus(); }, []);
   const start = () => setGeneration(n => n + 1);
   if (generation) return <Game key={generation} setup={{ stage, side, level, generation }}
-    exitGuard={exitGuard} onLeave={onLeave} replay={start} />;
+    knownMovement={knownMovement} exitGuard={exitGuard} onLeave={onLeave} replay={start} />;
   return <section className={`paper ${styles.setup}`}>
     <p className="eyebrow">Full chess · Stage {stage}</p>
     <h1 id="page-title" tabIndex={-1} ref={heading}>{choice.title}</h1>
@@ -106,7 +107,7 @@ function useOpponent(match: Match, dispatch: Dispatch<Action>) {
   }, [match, dispatch]);
 }
 
-function Game({ setup, onLeave, exitGuard, replay }: Omit<Props, "stage"> & { setup: Setup; replay: () => void }) {
+function Game({ setup, knownMovement, onLeave, exitGuard, replay }: Omit<Props, "stage"> & { setup: Setup; replay: () => void }) {
   const [match, dispatch] = useReducer(act, setup, startGame);
   const [tipShown, setTipShown] = useState(false);
   // A reply and Done can land in one render without ever mounting the opening tip.
@@ -123,17 +124,18 @@ function Game({ setup, onLeave, exitGuard, replay }: Omit<Props, "stage"> & { se
   const { position, stage, side, paused, leaving, result, failed, promotion, openingStop } = match;
   const last = match.history.at(-1);
   const locked = !canPlay(match) || !!promotion || position.turn !== side;
+  const cues = locked ? undefined : guidedMoveCues(match, selected, knownMovement);
   const opponent = opponents[match.level];
   const { text, example } = coaching(match);
   const summary = stage === 8 && !tipShown ? "Guided game. No tip shown yet." :
-    match.assisted ? "Guidance used." : "No guidance used.";
+    match.assisted || tipShown ? "Guidance used." : "No guidance used.";
   const status = result ? "" : `${titleCase(position.turn)} to move. ${match.check ? "Check! " : ""}${
     !canPlay(match) ? "" : position.turn === side ? "Your turn." : `${opponent.name} is thinking.`}`;
   const recent = last ? `Last move: ${names[last.piece]} from ${last.from} to ${last.to}${last.promotion ? ` (${names[last.promotion]})` : ""}.` : "";
   const prompt = leaving ? "Leave this game? Your moves will not be saved." : result ? result :
     paused ? "Game paused." : failed ? "Your opponent couldn’t move. Retry or choose Done." :
     openingStop ? "Four turns together! This is a stopping point, not a win." : promotion ? "Choose a new piece." : "";
-  const read = prompt ? `${prompt} ${summary}` : [status, recent, message, text].join(" ");
+  const read = prompt ? `${prompt} ${summary}` : [status, recent, message, cues?.explanation, text].join(" ");
   const pieceAt = (square: string) => position.pieces.find(p => p.square === square);
   const own = (square: string) => pieceAt(square)?.color === side;
 
@@ -193,11 +195,12 @@ function Game({ setup, onLeave, exitGuard, replay }: Omit<Props, "stage"> & { se
         <div role="status" aria-atomic="true" className={styles.turn}>
           <strong>{status}</strong><p>{recent} {message}</p>
         </div>
-        <Board mission={{ kind: "league" }} position={position} orientation={side} done={locked} onSquare={choose}
+        <Board mission={{ kind: "league", cues }} position={position} orientation={side} done={locked} onSquare={choose}
           lastMove={last}
           onInteract={() => setSpeech(n => n + 1)} selected={selected ? [selected] : []} marked={[]} selectionPuzzle={false}
           answerPaths={example ? [[example.from, example.to]] : []}
           dragging={{ pieceAt, canDrag: square => !locked && own(square), onSelectStart: setSelected, onDrop: move }} />
+        {cues && <p className="board-help" role="status" ref={recordTip}>{cues.explanation}</p>}
       </div>
       <aside className="coach-panel paper" ref={panel}>
         {prompt ? <>
