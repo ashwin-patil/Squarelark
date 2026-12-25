@@ -83,7 +83,10 @@ const previousV6ProfileSchema = previousV5ProfileSchema.extend({
 const previousV6StateSchema = previousV5StateSchema.extend({
   version: z.literal(6), profiles: z.array(previousV6ProfileSchema),
 });
+export const boardThemes = ["meadow", "lake", "orchard"] as const;
+export type BoardTheme = typeof boardThemes[number];
 const profileSchema = previousV6ProfileSchema.extend({
+  boardTheme: z.enum(boardThemes).optional(),
   history: z.array(eventSchema), stars: starsSchema, viewedPrizeIds: z.array(z.string().min(1)),
 });
 const stateSchema = previousV6StateSchema.extend({
