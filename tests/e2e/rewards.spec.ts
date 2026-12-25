@@ -113,6 +113,21 @@ test("#119 AC-01/02: a restored, paused profile shares Treasure evidence without
   expect(saved.stars).toEqual(scout.stars);
 });
 
+test("#119 AC-01/04: the lesson streak and switcher share one row on a short phone", async ({ page }) => {
+  const name = "EvergreenMeadowExplorerX";
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open(page, createProfile(explorer(), name, "frog"));
+  await page.getByTestId("continue-journey").tap();
+  const mast = page.getByRole("banner");
+  await expect(mast.getByRole("button", { name: "Profile", exact: true })).toHaveCount(0);
+  await expect(mast.locator(".practice-streak")).toBeVisible();
+  const switcher = button(page, `Switch profile: ${name}`);
+  await expect(switcher).toBeVisible();
+  expect((await switcher.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+  expect((await mast.locator(".mast-inner").boundingBox())!.height).toBeLessThanOrEqual(60);
+  expect(await mast.evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
 test("#119 AC-01/03: offline board choices survive reload and switching without mixing explorers", { tag: "@offline" }, async ({ page, context }) => {
   const scout = play(explorer(), "knight-01", { ...visit, today });
   await open(page, createProfile(scout, "Fern", "frog"));

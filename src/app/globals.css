@@ -405,6 +405,11 @@ fieldset, legend { margin: 0; padding: 0; border: 0; min-width: 0; }
   .footer { gap: .4rem; }
   .footer span { font-size: .68rem; }
 }
+@media (max-width: 21.5rem) {
+  .mast-inner[data-lesson], .mast-inner[data-lesson] .wordmark { column-gap: .2rem; }
+  .mast-inner[data-lesson] .mast-actions { flex-basis: auto; }
+  .mast-inner[data-lesson] .switcher span { display: none; }
+}
 @media (forced-colors: active) {
   .avatar-choice.chosen, .piece-choice.indicated, .square.target { outline: 2px dashed Highlight; outline-offset: -4px; }
   .square.selected { outline: 3px solid Highlight; outline-offset: -4px; }
