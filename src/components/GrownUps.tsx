@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { downloadBlob } from "../download";
 import { kinds, type Kind } from "../engine";
 import {
   BACKUP_MAX_BYTES, deleteProfile, exportBackup, importBackup, introduce, loadLearning, renameProfile, resetProfile, updateProfile,
@@ -60,10 +61,8 @@ function Settings({ profile: p, state, temporary, onStore, onProfiles, onJournal
     try {
       const backup = exportBackup(temporaryPlay ? state : await loadLearning());
       if (!isCurrent()) return;
-      const link = document.createElement("a");
-      const url = URL.createObjectURL(new Blob([backup], { type: "application/json" }));
-      link.href = url; link.download = temporaryPlay ? "squarelark-temporary-explorers.json" : "squarelark-explorers.json";
-      document.body.append(link); link.click(); link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadBlob(new Blob([backup], { type: "application/json" }),
+        temporaryPlay ? "squarelark-temporary-explorers.json" : "squarelark-explorers.json");
       setNotice(temporaryPlay ? "Temporary-play backup download requested. It contains only this tab's unsaved explorers. Keep it somewhere private."
         : "Backup download requested. Keep it somewhere private.");
     } catch (error) {

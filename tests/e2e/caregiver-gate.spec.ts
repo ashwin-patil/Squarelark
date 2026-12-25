@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
 import { gateKey } from "../../src/caregiverGate";
 import { createProfile, starsFor } from "../../src/learning";
 import { confirmSaved, enterSecret, gateTest as test, newPin, syntheticPin } from "../fixtures/grownups";
@@ -9,6 +10,7 @@ import { explorer, play, start } from "../fixtures/recall";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const enter = (page: Page) => button(page, "Grown-ups").click();
+const gateAlert = (page: Page) => page.locator("form.gate").getByRole("alert");
 const code = (page: Page) => page.locator(".recovery-code");
 const card = (page: Page) => page.getByRole("link", { name: "Download blank recovery card" });
 const different = (pin: string) => `${(Number(pin[0]) + 1) % 10}${pin.slice(1)}`;
@@ -34,7 +36,7 @@ test("AC-01: setup before play requires confirmation; leaving, cancel, reload an
   await expect(card(page)).toHaveCount(0);
   await enter(page);
   await newPin(page, pin, different(pin));
-  await expect(page.getByRole("alert")).toContainText("do not match");
+  await expect(gateAlert(page)).toContainText("do not match");
   await newPin(page, pin);
   await expect(button(page, "Finish and open settings")).toBeDisabled();
   await expect(button(page, "Download backup")).toHaveCount(0);
@@ -50,9 +52,9 @@ test("AC-01: setup before play requires confirmation; leaving, cancel, reload an
   await enter(page);
   await locked(page);
   await unlock(page, pin.slice(1));
-  await expect(page.getByRole("alert")).toContainText("six PIN digits");
+  await expect(gateAlert(page)).toContainText("six PIN digits");
   await unlock(page, different(pin));
-  await expect(page.getByRole("alert")).toContainText("did not match");
+  await expect(gateAlert(page)).toContainText("did not match");
   await locked(page);
   await unlock(page, pin);
   await button(page, "Reset learning progress").click();
@@ -81,7 +83,33 @@ test("AC-01: setup before play requires confirmation; leaving, cancel, reload an
   await locked(page);
 });
 
-test("AC-01/02/03: offline change and one-time recovery preserve both explorers and earned Stars", async ({ page, context }) => {
+test("AC-01/03: the blank card downloads offline and fits all eight groups in print", { tag: "@offline" }, async ({ page, context }, info) => {
+  await openForOfflinePlay(page);
+  await context.setOffline(true);
+  await enter(page);
+  await expect(card(page)).toHaveAttribute("href", "/recovery-card.svg");
+  const downloading = page.waitForEvent("download");
+  await card(page).click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toBe("recovery-card.svg");
+  const file = info.outputPath("blank.svg");
+  await download.saveAs(file);
+  expect((await readFile(file)).equals(await readFile("public/recovery-card.svg"))).toBe(true);
+  await page.emulateMedia({ media: "print" });
+  await page.goto(pathToFileURL(file).href);
+  const groups = page.locator('use[href="#group"]');
+  await expect(groups).toHaveCount(8);
+  expect(await page.locator("text, use").evaluateAll(items => {
+    const card = document.documentElement.getBoundingClientRect();
+    return items.every(item => {
+      const box = item.getBoundingClientRect();
+      return box.width > 0 && box.height > 0 && box.left >= card.left && box.right <= card.right &&
+        box.top >= card.top && box.bottom <= card.bottom;
+    });
+  })).toBe(true);
+});
+
+test("AC-01/02/03: offline change and one-time recovery preserve both explorers and earned Stars", { tag: "@offline" }, async ({ page, context }) => {
   const first = syntheticPin(), second = different(first), third = different(second);
   const state = createProfile(play(explorer(), "piece-01"), "Fern", "frog");
   expect(starsFor(state.profiles[0], start).lifetime).toBeGreaterThan(0);
@@ -91,12 +119,6 @@ test("AC-01/02/03: offline change and one-time recovery preserve both explorers 
   await expectOfflineReady(page);
   await context.setOffline(true);
   await enter(page);
-  await expect(card(page)).toHaveAttribute("href", "/recovery-card.svg");
-  const downloading = page.waitForEvent("download");
-  await card(page).click();
-  const blank = await readFile("public/recovery-card.svg", "utf8");
-  const downloaded = await readFile(await (await downloading).path(), "utf8");
-  expect(downloaded === blank).toBe(true);
   await newPin(page, first);
   await expect(page.getByText(/Copy all eight groups by hand/)).toBeVisible();
   await expect(card(page)).toHaveCount(0);
@@ -112,7 +134,7 @@ test("AC-01/02/03: offline change and one-time recovery preserve both explorers 
   await enter(page);
   await locked(page);
   await unlock(page, first);
-  await expect(page.getByRole("alert")).toContainText("did not match");
+  await expect(gateAlert(page)).toContainText("did not match");
   await unlock(page, second);
   await button(page, "Lock settings").click();
   await button(page, "Forgot PIN?").click();
@@ -129,7 +151,7 @@ test("AC-01/02/03: offline change and one-time recovery preserve both explorers 
   await button(page, "Forgot PIN?").click();
   await enterSecret(page, "One-time recovery code", recovery);
   await newPin(page, first);
-  await expect(page.getByRole("alert")).toContainText("did not match");
+  await expect(gateAlert(page)).toContainText("did not match");
   await expect(code(page)).toHaveCount(0);
   await button(page, "Cancel").click();
   await unlock(page, third);
@@ -173,7 +195,7 @@ for (const missing of ["crypto", "read", "write"] as const) {
       await page.getByLabel("I saved the recovery code separately").check();
       await button(page, "Finish and open settings").click();
     }
-    await expect(page.getByRole("alert")).toContainText("settings are locked");
+    await expect(gateAlert(page)).toContainText("settings are locked");
     await expect(button(page, "Download backup")).toHaveCount(0);
     await button(page, "Cancel").click();
     await page.getByTestId("create-profile").click();

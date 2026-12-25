@@ -31,3 +31,11 @@ response with its own URL can drop that fragment even when the script returns
 without overriding the request URL](../../scripts/service-worker.js). Exercise
 an actual [opponent turn after offline relaunch](../../tests/e2e/full-chess.spec.ts),
 not just cache membership.
+
+Check offline downloads through the actual link, too. In tablet WebKit the
+blank card downloaded online, but the same `download` link produced no file
+offline even though the page could fetch the cached SVG. [Fetch the asset
+and download a Blob](../../src/components/CaregiverGate.tsx), then [compare
+the downloaded bytes and open the file offline](../../tests/e2e/caregiver-gate.spec.ts).
+Use only blank assets for diagnostics. Keep traces and failure snapshots off
+for [forms that handle credentials](../../tests/fixtures/grownups.ts).

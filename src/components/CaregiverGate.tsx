@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef, useState, type ComponentType, type FormEvent } from "react";
+import { useLayoutEffect, useRef, useState, type ComponentType, type FormEvent, type MouseEvent } from "react";
 import {
   currentGate, finishGate, gateKey, gateMessage, prepareGate, readGate, verifyGate, type PendingGate,
 } from "../caregiverGate";
+import { downloadBlob } from "../download";
 import { PageTitle } from "./ExplorerPages";
 
 export type GateControls = { lock: () => void; changePin: () => void; isCurrent: () => boolean };
@@ -70,6 +71,20 @@ export default function CaregiverGate<T>({ settings: Settings, settingsProps, on
     requestAnimationFrame(() => heading.current?.focus());
   }
 
+  async function downloadCard(event: MouseEvent<HTMLAnchorElement>) {
+    event.preventDefault();
+    const link = event.currentTarget;
+    try {
+      // WebKit can bypass the offline service worker for a direct download.
+      const response = await fetch(link.href);
+      if (!response.ok) throw new Error("Card unavailable");
+      const blank = await response.blob();
+      if (link.isConnected) downloadBlob(blank, "recovery-card.svg");
+    } catch {
+      if (link.isConnected) setError("The blank card could not be downloaded. Try again or use a piece of paper.");
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || document.hidden) return;
@@ -122,7 +137,7 @@ export default function CaregiverGate<T>({ settings: Settings, settingsProps, on
       {step === "setup" && <p>A grown-up should do this first, before handing over the device. Anyone here can set the first PIN, even for existing explorers. Choose six digits you don’t use elsewhere.</p>}
       {(step === "setup" || step === "change" || step === "recover") && <>
         <p>Before you start, print a blank chess card or get some paper. You’ll write the {gate ? "replacement" : "one-time"} code by hand.</p>
-        <a className="secondary" href="/recovery-card.svg" download>Download blank recovery card</a>
+        <a className="secondary" href="/recovery-card.svg" download onClick={downloadCard}>Download blank recovery card</a>
       </>}
       {step === "save" && pending ? <>
         <p>Shown only now. Copy all eight groups by hand onto {gate ? "a fresh card" : "your card"} or paper. Check each group. Don’t add your PIN.</p>
