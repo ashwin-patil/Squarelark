@@ -80,8 +80,9 @@ for (const cue of ["promotion", "hint", "demonstration"] as const) {
     }
 
     const selector = cue === "promotion" ? "#move-result-description" : ".hint-message";
+    await button(page, "Listen").tap();
     // Click in the first microtask after the new cue commits, without a Playwright round trip.
-    await button(page, "Listen").evaluate((listen, { selector, cue }) => {
+    await button(page, "Stop audio").evaluate((listen, { selector, cue }) => {
       if (!(listen instanceof HTMLButtonElement)) throw new Error("Expected a Listen button.");
       const calls = "notationSpeechCalls" in window && window.notationSpeechCalls;
       if (!Array.isArray(calls)) throw new Error("Missing speech spy.");
@@ -106,6 +107,7 @@ for (const cue of ["promotion", "hint", "demonstration"] as const) {
       expect(displayed).toMatch(cue === "hint" ? /destination|file/ : /d2 to d4/);
       expect(calls.at(-1)).toBe(displayed);
     }
+    expect(calls.at(-4)).toBe("cancel");
     expect(calls.at(-3)).toBe(`Listen: ${displayed}`);
     expect(calls.at(-2)).toBe("cancel");
     await button(page, "Stop audio").tap();
