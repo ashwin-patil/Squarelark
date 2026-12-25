@@ -3,14 +3,16 @@ import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { gateKey } from "../../src/caregiverGate";
 import { createProfile, starsFor } from "../../src/learning";
-import { confirmSaved, enterSecret, gateTest as test, newPin, syntheticPin } from "../fixtures/grownups";
+import {
+  confirmSaved, enterSecret, expectGateVisible, expectSaveRequired, gateTest as test, grownups, newPin, syntheticPin,
+} from "../fixtures/grownups";
 import { expectOfflineReady, openForOfflinePlay } from "../fixtures/offline";
 import { readProgress, seedProgress } from "../fixtures/progress";
 import { explorer, play, start } from "../fixtures/recall";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const enter = (page: Page) => button(page, "Grown-ups").click();
-const gateAlert = (page: Page) => page.locator("form.gate").getByRole("alert");
+const gateAlert = (page: Page, hasText: string) => page.locator("form.gate").getByRole("alert").filter({ hasText });
 const code = (page: Page) => page.locator(".recovery-code");
 const card = (page: Page) => page.getByRole("link", { name: "Download blank recovery card" });
 const different = (pin: string) => `${(Number(pin[0]) + 1) % 10}${pin.slice(1)}`;
@@ -21,11 +23,11 @@ async function unlock(page: Page, pin: string) {
 }
 
 async function locked(page: Page) {
-  await expect(page.getByLabel("Caregiver PIN", { exact: true })).toBeVisible();
+  await expectGateVisible(page.getByLabel("Caregiver PIN", { exact: true }));
   await expect(page.getByRole("region", { name: "Listen voice" })).toHaveCount(0);
   await expect(button(page, "Download backup")).toHaveCount(0);
   await expect(button(page, "Delete explorer")).toHaveCount(0);
-  await expect(code(page)).toHaveCount(0);
+  await expect.poll(() => code(page).count()).toBe(0);
 }
 
 test("AC-01: setup before play requires confirmation; leaving, cancel, reload and background relock", async ({ page }) => {
@@ -36,25 +38,25 @@ test("AC-01: setup before play requires confirmation; leaving, cancel, reload an
   await expect(card(page)).toHaveCount(0);
   await enter(page);
   await newPin(page, pin, different(pin));
-  await expect(gateAlert(page)).toContainText("do not match");
+  await expectGateVisible(gateAlert(page, "do not match"));
   await newPin(page, pin);
-  await expect(button(page, "Finish and open settings")).toBeDisabled();
-  await expect(button(page, "Download backup")).toHaveCount(0);
+  await expectSaveRequired(page);
+  await expect.poll(() => button(page, "Download backup").count()).toBe(0);
   await button(page, "Cancel").click();
   expect(await page.evaluate(key => localStorage.getItem(key) === null, gateKey)).toBe(true);
   await enter(page);
   await newPin(page, pin);
   await confirmSaved(page);
-  await expect(code(page)).toHaveCount(0);
+  await expect.poll(() => code(page).count()).toBe(0);
   await button(page, "Choose or create explorer").click();
   await page.getByTestId("create-profile").click();
   await expect(page.getByTestId("continue-journey")).toBeEnabled();
   await enter(page);
   await locked(page);
   await unlock(page, pin.slice(1));
-  await expect(gateAlert(page)).toContainText("six PIN digits");
+  await expectGateVisible(gateAlert(page, "six PIN digits"));
   await unlock(page, different(pin));
-  await expect(gateAlert(page)).toContainText("did not match");
+  await expectGateVisible(gateAlert(page, "did not match"));
   await locked(page);
   await unlock(page, pin);
   await button(page, "Reset learning progress").click();
@@ -81,6 +83,30 @@ test("AC-01: setup before play requires confirmation; leaving, cancel, reload an
   await page.reload();
   await enter(page);
   await locked(page);
+});
+
+test("AC-01/02: unlock does not steal the first nickname edit in another tab", async ({ page, context }) => {
+  await page.goto("/");
+  await page.getByTestId("create-profile").click();
+  await expect(page.getByTestId("continue-journey")).toBeEnabled();
+  const other = await context.newPage();
+  await other.goto("/");
+  await other.evaluate(() => {
+    const observer = new MutationObserver(() => {
+      const field = document.querySelector<HTMLInputElement>("#edit-name");
+      if (!field) return;
+      observer.disconnect();
+      field.focus();
+      field.select();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  });
+  await grownups(other);
+  await other.keyboard.insertText("Fern");
+  await expect(other.getByLabel("Nickname", { exact: true })).toHaveValue("Fern");
+  await button(other, "Save explorer details").click();
+  await expect(other.getByRole("heading", { name: "Settings for Fern" })).toBeVisible();
+  expect((await page.evaluate(readProgress)).profiles[0].name).toBe("Fern");
 });
 
 test("AC-01/03: the blank card downloads offline and fits all eight groups in print", { tag: "@offline" }, async ({ page, context }, info) => {
@@ -120,8 +146,8 @@ test("AC-01/02/03: offline change and one-time recovery preserve both explorers 
   await context.setOffline(true);
   await enter(page);
   await newPin(page, first);
-  await expect(page.getByText(/Copy all eight groups by hand/)).toBeVisible();
-  await expect(card(page)).toHaveCount(0);
+  await expectGateVisible(page.getByText(/Copy all eight groups by hand/));
+  await expect.poll(() => card(page).count()).toBe(0);
   await confirmSaved(page);
   await button(page, "Change PIN").click();
   await expect(card(page)).toHaveAttribute("href", "/recovery-card.svg");
@@ -134,7 +160,7 @@ test("AC-01/02/03: offline change and one-time recovery preserve both explorers 
   await enter(page);
   await locked(page);
   await unlock(page, first);
-  await expect(gateAlert(page)).toContainText("did not match");
+  await expectGateVisible(gateAlert(page, "did not match"));
   await unlock(page, second);
   await button(page, "Lock settings").click();
   await button(page, "Forgot PIN?").click();
@@ -142,7 +168,7 @@ test("AC-01/02/03: offline change and one-time recovery preserve both explorers 
   await expect(page.getByText(/there is no in-app reset/)).toBeVisible();
   await enterSecret(page, "One-time recovery code", recovery);
   await newPin(page, third);
-  await expect(page.getByText(/Destroy the old card only after you finish/)).toBeVisible();
+  await expectGateVisible(page.getByText(/Destroy the old card only after you finish/));
   const replacement = await code(page).innerText();
   expect(replacement !== recovery).toBe(true);
   await confirmSaved(page);
@@ -151,8 +177,8 @@ test("AC-01/02/03: offline change and one-time recovery preserve both explorers 
   await button(page, "Forgot PIN?").click();
   await enterSecret(page, "One-time recovery code", recovery);
   await newPin(page, first);
-  await expect(gateAlert(page)).toContainText("did not match");
-  await expect(code(page)).toHaveCount(0);
+  await expectGateVisible(gateAlert(page, "did not match"));
+  await expect.poll(() => code(page).count()).toBe(0);
   await button(page, "Cancel").click();
   await unlock(page, third);
   await expect(button(page, "Download backup")).toBeVisible();
@@ -166,7 +192,7 @@ test("AC-02: another tab completing setup invalidates a draft and changing the P
   await other.goto("/");
   await enter(page);
   await newPin(page, first);
-  await expect(code(page)).toBeVisible();
+  await expectGateVisible(code(page));
   await enter(other);
   await newPin(other, next);
   await confirmSaved(other);
@@ -195,8 +221,8 @@ for (const missing of ["crypto", "read", "write"] as const) {
       await page.getByLabel("I saved the recovery code separately").check();
       await button(page, "Finish and open settings").click();
     }
-    await expect(gateAlert(page)).toContainText("settings are locked");
-    await expect(button(page, "Download backup")).toHaveCount(0);
+    await expectGateVisible(gateAlert(page, "settings are locked"));
+    await expect.poll(() => button(page, "Download backup").count()).toBe(0);
     await button(page, "Cancel").click();
     await page.getByTestId("create-profile").click();
     await expect(page.getByTestId("continue-journey")).toBeEnabled();

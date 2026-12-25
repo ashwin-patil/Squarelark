@@ -38,4 +38,7 @@ offline even though the page could fetch the cached SVG. [Fetch the asset
 and download a Blob](../../src/components/CaregiverGate.tsx), then [compare
 the downloaded bytes and open the file offline](../../tests/e2e/caregiver-gate.spec.ts).
 Use only blank assets for diagnostics. Keep traces and failure snapshots off
-for [forms that handle credentials](../../tests/fixtures/grownups.ts).
+for [forms that handle credentials](../../tests/fixtures/grownups.ts). A
+failed Playwright locator matcher can include page text in its own ARIA
+context even with the fallback page snapshot disabled. Poll a boolean or
+count instead and probe failures with a non-secret placeholder.

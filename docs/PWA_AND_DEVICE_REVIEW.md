@@ -47,7 +47,7 @@ did not eliminate the original server's intermittent connection failures.
 `tests/test_preview_server.py` exercises a 24-connection burst before the accept
 loop resumes. Playwright retains failed-test traces, including console and network
 events, in `test-results/` and the hosted `squarelark-browser-evidence` artifact.
-Use [`gateTest` and `grownups(page)`](../tests/fixtures/grownups.ts) for cases that enter credentials. These cases exclude automatic traces and failure page snapshots to keep PINs and one-time codes out of artifacts. Keep any manual captures outside the credential flow.
+Use [`gateTest` and `grownups(page)`](../tests/fixtures/grownups.ts) for cases that enter credentials. The fixture disables traces and fallback failure snapshots. Locator assertions can still attach their own accessibility snapshots: while a PIN or code may be present, use `expectGateVisible` or poll only non-sensitive state. Test failure artifacts with inert placeholder text, never credentials. Keep any manual captures outside the credential flow.
 No retries, skipped cases, longer timeouts or relaxed assertions are used.
 
 At original revision `6cb70b0ca7f759b378157a92a9abf524affde8f6`, a full

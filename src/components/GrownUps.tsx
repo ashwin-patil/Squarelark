@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { downloadBlob } from "../download";
 import { kinds, type Kind } from "../engine";
 import {
@@ -45,7 +45,7 @@ function Settings({ profile: p, state, temporary, onStore, onProfiles, onJournal
   const fileVersion = useRef(0);
   const panel = useRef<HTMLHeadingElement>(null);
   const confirmation = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { panel.current?.focus(); }, []);
+  useLayoutEffect(() => { panel.current?.focus(); }, []);
   async function save(change: (s: LearningState) => LearningState, message: string) {
     if (!isCurrent()) return;
     setError(""); setNotice("");
