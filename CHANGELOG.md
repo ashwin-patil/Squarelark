@@ -2,10 +2,11 @@
 
 ## Unreleased
 
+- Adopt the [MIT License](LICENSE) for original work owned by Squarelark. Link the [README badge and separate third-party notices](README.md#license) and declare MIT in npm metadata while keeping the package private.
 - Open [Profile](docs/LARK_STARS.md#explorer-profile-119) to find your Stars, rank, Journey, worlds, stickers and badges together. See your current practice streak at the top, keep your best after breaks and choose Meadow, Lake or Orchard boards for each explorer.
 - [Preview and choose an offline English voice](docs/PLAY_GUIDE.md#choose-a-listen-voice) in Grown-ups for everyone using this browser. Listen keeps the words visible if speech is unavailable, and explorer backups leave the voice choice behind.
 - Soften board ribbons, arrowheads and replay guides. [Board feedback](docs/CHILD_LESSON_UI.md#submitted-board-answers) now distinguishes selections, rule warnings and checked answers, with a corner check only for a finished solution and a cross for a submitted miss.
-- Classify only the exact root `LICENSE` path as [documentation for PR Policy](docs/setup-and-configuration.md#path-mappings-and-trusted-base-policy). This does not add a license.
+- Classify only the exact root `LICENSE` path as [documentation for PR Policy](docs/setup-and-configuration.md#path-mappings-and-trusted-base-policy).
 - Bring the home Field Guide to the [README](README.md), use the castle-and-star mark on every game page and keep the lark cheering. The [captioned pawn walkthrough](docs/media/first-trip.md) now ends with ideas for exploring chess beyond Squarelark.
 - Give [tablet boards](docs/CHILD_LESSON_UI.md#tablet-boards-and-practice-controls) more room while keeping instructions and controls in reach. Align Practice choices with their activity counts and separate Skill progress actions, puzzle summaries and revisit suggestions.
 - Check first-completion credit and the full Stars row at all 43 Journey results. The [matched retest worksheet](docs/evaluation/10_SQ36_MATCHED_RETEST.md) now separates RC1 from later checks and explains how adults can verify tap-to-frame timing locally.
