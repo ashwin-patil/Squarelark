@@ -14,7 +14,7 @@ Curious about chess? Start with one piece on your phone or tablet. Find the pawn
 Squarelark is a playful first step for kids, not professional chess training. If you want to explore more, try a real board with a friend, ask a coach or find lessons and puzzles at your level in a larger chess app.
 
 <p align="center">
-  <a href="#license"><img alt="License: no project license declared" src="https://img.shields.io/badge/license-none_declared-73553B"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-73553B"></a>
   <a href="https://github.com/ashwin-patil/Squarelark/actions/workflows/verify.yml?query=branch%3Amain"><img alt="Verify: live test and build status on main" src="https://github.com/ashwin-patil/Squarelark/actions/workflows/verify.yml/badge.svg?branch=main"></a>
   <a href="tsconfig.json"><img alt="Language: TypeScript" src="https://img.shields.io/badge/language-TypeScript-3178C6"></a>
   <a href="next.config.ts"><img alt="Framework: Next.js" src="https://img.shields.io/badge/framework-Next.js-222222"></a>
@@ -124,4 +124,6 @@ Hosting requires separate approval. Technical delivery requirements are in [offl
 
 ## License
 
-No project license has been declared for Squarelark. The [chess.js dependency](public/chess-js-license.txt) and the [GitHub icon in the illustrated guides](docs/images/THIRD_PARTY_NOTICES.txt) have their own terms; neither licenses this project. The guide illustrations credit [@ashwin-patil](https://github.com/ashwin-patil) in their footers.
+The [MIT License](LICENSE) covers Squarelark's original code, curriculum, artwork, documentation and walkthrough to the extent the project owns them.
+
+Third-party work keeps its own terms. See the [chess.js BSD-2-Clause notice](public/chess-js-license.txt) and the [GitHub Octicons MIT notice](docs/images/THIRD_PARTY_NOTICES.txt). The GitHub mark in the illustrations and walkthrough credits [@ashwin-patil](https://github.com/ashwin-patil) and does not imply GitHub endorsement.
