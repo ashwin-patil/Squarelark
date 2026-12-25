@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add a [reproducible Practice baseline and offline question generator](docs/PRACTICE_VARIANTS.md) for 21 independent coordinate and movement exercises. Live selections and saved progress are unchanged.
 - Show dots for empty destinations and rings around capturable pieces in [guided Mini Chess League play](docs/MINI_CHESS_LEAGUE.md#dots-and-rings) after the explorer has solved movement for that piece independently. Stage 10 and assessed activities stay free of these cues.
 - Adopt the [MIT License](LICENSE) for original work owned by Squarelark. Link the [README badge and separate third-party notices](README.md#license) and declare MIT in npm metadata while keeping the package private.
 - Open [Profile](docs/LARK_STARS.md#explorer-profile-119) to find your Stars, rank, Journey, worlds, stickers and badges together. See your current practice streak at the top, keep your best after breaks and choose Meadow, Lake or Orchard boards for each explorer.

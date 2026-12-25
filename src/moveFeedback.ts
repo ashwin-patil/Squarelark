@@ -1,5 +1,5 @@
 import type { Move, PieceSymbol } from "chess.js";
-import type { Piece } from "./engine";
+import type { Mission, Piece } from "./engine";
 import { activities } from "./game";
 import type { Learner, RecordInput } from "./learning";
 
@@ -11,6 +11,19 @@ export type MoveResult = { text: string } & (
 );
 
 export type BoardAnswer = { status: "correct" | "wrong"; squares: readonly string[] };
+
+export function describeTargets(m: Mission, answers: string[]): MoveResult {
+  const squares = answers.join(", ");
+  return m.kind === "movement"
+    ? { art: "ribbon", text: `Your ${m.piece} can reach ${squares} in one move.` }
+    : m.kind === "danger"
+      ? { art: "lantern", text: `You spotted the pieces under attack on ${squares}.` }
+      : { art: "lantern", text: answers.length === 1 ? `You lit the lantern on ${squares}.` : `You lit the lanterns on ${squares}.` };
+}
+
+export function describeTrace(piece: Piece["type"], to: string): MoveResult {
+  return { art: "ribbon", text: `Your ${piece} followed the path to ${to}.` };
+}
 
 export function boardAnswer(outcome: RecordInput["outcome"], attempt?: string | readonly string[]): BoardAnswer | undefined {
   if (!attempt || !attempt.length) return;

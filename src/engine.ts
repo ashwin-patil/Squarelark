@@ -473,6 +473,14 @@ export function movementPaths(m: Pick<MovementMission, "piece" | "from">, to: st
   const piece: Piece = { type: m.piece, square: m.from, color: "white" };
   return legalMoves(piece, [piece]).includes(to) ? illustratedMove(piece, to) : [];
 }
+export function movementDemoText(m: MovementMission, targets: string[]) {
+  return m.objective === "trace"
+    ? `Follow ${movementPaths(m, m.choices[0])[0].join(", ")}. Then check your path.`
+    : `The movement arrows lead to ${targets.join(", ")}. Mark these stars, then check.`;
+}
+export function targetDemoText(targets: string[], multi: boolean) {
+  return `Look for ${targets.join(", ")}.${multi ? " Select those squares, then check." : " Tap the star."}`;
+}
 export function movementDemonstration(m: MovementMission): string[][] {
   const piece: Piece = { type: m.piece, square: m.from, color: "white" };
   const paths = legalMoves(piece, [piece]).map(to => movementPaths(m, to)[0]);
@@ -498,6 +506,12 @@ export const exactTargets = (m: Mission, selection: string[]) => {
   const targets = targetSquares(m);
   return new Set(selection).size === selection.length && targets.length === selection.length && targets.every(s => selection.includes(s));
 };
+export function validBoardObjective(m: Extract<Mission, { kind: "coordinate" }> | MovementMission) {
+  if (m.kind === "coordinate") return new Set(m.region).size === m.region.length && targetSquares(m).length > 0;
+  const count = targetSquares(m).length;
+  return new Set(m.choices).size === m.choices.length && !m.choices.includes(m.from) && count > 0 &&
+    (m.objective === "trace" ? m.choices.length === 1 : m.choices.length === 4 && count < m.choices.length);
+}
 export function initialPosition(m: Mission): Position {
   if (isFluency(m)) {
     const pieces = m.occupants.map(p => ({ ...p }));
@@ -596,12 +610,8 @@ export function validateCatalog(input: unknown): Mission[] {
       const card = openingCardFor(m.id);
       if (m.title !== card.title || m.instruction !== card.prompt || m.hint !== card.hint) throw new Error(`Opening activity copy mismatch: ${m.id}`);
     }
-    if (m.kind === "coordinate" && (new Set(m.region).size !== m.region.length || !targetSquares(m).length)) throw new Error(`Invalid board objective: ${m.id}`);
-    if (m.kind === "movement" && (
-      new Set(m.choices).size !== m.choices.length || m.choices.includes(m.from) || !targetSquares(m).length ||
-      m.objective === "trace" && m.choices.length !== 1 ||
-      m.objective === "destinations" && (m.choices.length !== 4 || targetSquares(m).length === m.choices.length)
-    )) throw new Error(`Invalid movement objective: ${m.id}`);
+    if (m.kind === "coordinate" && !validBoardObjective(m)) throw new Error(`Invalid board objective: ${m.id}`);
+    if (m.kind === "movement" && !validBoardObjective(m)) throw new Error(`Invalid movement objective: ${m.id}`);
     if ("pieces" in m) {
       if (new Set(m.pieces.map(p => p.square)).size !== m.pieces.length) throw new Error(`Overlapping pieces: ${m.id}`);
       if ("from" in m && !m.pieces.some(p => p.square === m.from && p.color === "white" &&
