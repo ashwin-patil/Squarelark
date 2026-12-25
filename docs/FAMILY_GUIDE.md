@@ -37,6 +37,8 @@ If you forget the PIN, **Grown-ups → Forgot PIN?** works offline with that cod
 
 The app records its own hints/demonstrations, **not all help given by another person**. If you supplied an answer, interpret an "independent" app record with that context.
 
+**If Listen sounds robotic**, open **Grown-ups → Listen voice**. Pick an English voice and tap **Preview voice** to hear how it says chess squares. Try another or choose **Automatic**. [Finding more offline voices](PLAY_GUIDE.md#choose-a-listen-voice) depends on the device and browser.
+
 For [SQ-06 AC-03](https://github.com/ashwin-patil/Squarelark/issues/25), observe whether an emerging reader finds the first activity within one minute and notices a stopping point without prompting. Record elapsed time, where help was needed, and the stopping cue they noticed without identifying the child. **Pending human observation**; browser automation does not measure this.
 
 ## 🌱 Which skills are practiced, and how?

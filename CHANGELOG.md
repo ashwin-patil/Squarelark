@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Replace the Grown-ups arithmetic question with a [local caregiver PIN](docs/PLAY_GUIDE.md#-keep-progress-safe) shared across explorers. Print a [blank chess card](public/recovery-card.svg) and confirm you saved the one-time code separately. Changing or recovering the PIN offline replaces the code without changing progress or backups.
+- [Preview and choose an offline English voice](docs/PLAY_GUIDE.md#choose-a-listen-voice) in Grown-ups for everyone using this browser. Listen keeps the words visible if speech is unavailable, and explorer backups leave the voice choice behind.
 - Soften board ribbons, arrowheads and replay guides. [Board feedback](docs/CHILD_LESSON_UI.md#submitted-board-answers) now distinguishes selections, rule warnings and checked answers, with a corner check only for a finished solution and a cross for a submitted miss.
 - Classify only the exact root `LICENSE` path as [documentation for PR Policy](docs/setup-and-configuration.md#path-mappings-and-trusted-base-policy). This does not add a license.
 - Bring the home Field Guide to the [README](README.md), use the castle-and-star mark on every game page and keep the lark cheering. The [captioned pawn walkthrough](docs/media/first-trip.md) now ends with ideas for exploring chess beyond Squarelark.

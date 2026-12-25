@@ -20,6 +20,7 @@ async function unlock(page: Page, pin: string) {
 
 async function locked(page: Page) {
   await expect(page.getByLabel("Caregiver PIN", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Listen voice" })).toHaveCount(0);
   await expect(button(page, "Download backup")).toHaveCount(0);
   await expect(button(page, "Delete explorer")).toHaveCount(0);
   await expect(code(page)).toHaveCount(0);

@@ -8,7 +8,9 @@
 
 ![System map: a static host delivers the UI and production service worker; browser-local components handle game rules and learning, with separate IndexedDB records and cached app files. Backups are explicit user-managed JSON files. Credit: GitHub @ashwin-patil.](images/system-map.svg)
 
-Cached files enable offline delivery, IndexedDB retains explorers, and a separate localStorage entry holds caregiver verification data. A normal app-cache update does not delete learning records or settings. Browser data cleanup can remove all three. The backup file leaves browser storage only through a user-requested download; no backup-upload service exists.
+**Local storage:** cached files enable offline delivery; IndexedDB retains explorers. Separate `localStorage` entries hold caregiver verification data and the Listen preference. A normal app-cache update does not delete learning records or settings. Browser data cleanup can remove them all. Explorer backups exclude both device settings and leave the browser only through a user-requested download; no backup-upload service exists.
+
+The [Listen preference](../src/voices.ts) stores one selected voice identifier at `squarelark.listen.voice`, never a voice inventory or an explorer field. After unlock, [Grown-ups](../src/components/VoiceSettings.tsx) refreshes the list on `voiceschanged`. Preview and lessons resolve the choice against the current local English list on each request; they never submit an utterance without an explicit matching voice.
 
 ## 2. Component map
 
