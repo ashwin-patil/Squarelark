@@ -11,7 +11,7 @@ type DailyPrize = {
   cosmeticId: typeof cosmetics[number];
 };
 
-export function celebrationsFor(profile: Learner) {
+function practiceDaysFor(profile: Learner) {
   const practiceDays = new Map<string, string | undefined>();
   for (const event of profile.history) {
     if (isParentVision(event.activityId)) continue;
@@ -21,9 +21,26 @@ export function celebrationsFor(profile: Learner) {
     }
   }
 
+  return practiceDays;
+}
+
+export function currentStreakFor(profile: Learner, today: string) {
+  const days = practiceDaysFor(profile);
+  const date = new Date(today);
+  const previousDay = () => date.setUTCDate(date.getUTCDate() - 1);
+  if (!days.has(today)) previousDay();
+  let streak = 0;
+  while (days.has(date.toISOString().slice(0, 10))) {
+    streak++;
+    previousDay();
+  }
+  return streak;
+}
+
+export function celebrationsFor(profile: Learner) {
   let bestStreak = 0, consecutive = 0, previousDay = -Infinity;
   const dailyPrizes: DailyPrize[] = [];
-  const days = [...practiceDays].sort(([a], [b]) => a.localeCompare(b));
+  const days = [...practiceDaysFor(profile)].sort(([a], [b]) => a.localeCompare(b));
   for (const [localDate, eventId] of days) {
     // Treat the saved local date as a calendar day, regardless of DST or the current device zone.
     const day = Date.parse(localDate) / dayMs;

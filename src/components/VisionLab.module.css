@@ -102,7 +102,7 @@
   height: 100%;
 }
 
-.light { background: #f5e4bd; }
-.dark { background: #a4bf9e; }
+.light { background: var(--sq-light); }
+.dark { background: var(--sq-dark); }
 .black { --piece-fill: #64596e; --piece-line: #261e30; }
 .black svg { filter: drop-shadow(0 0 1px #fffceb); }
