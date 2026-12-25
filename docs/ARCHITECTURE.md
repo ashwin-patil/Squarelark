@@ -8,7 +8,9 @@
 
 ![System map: a static host delivers the UI and production service worker; browser-local components handle game rules and learning, with separate IndexedDB records and cached app files. Backups are explicit user-managed JSON files. Credit: GitHub @ashwin-patil.](images/system-map.svg)
 
-**Two stores, two jobs:** cached files enable offline delivery; IndexedDB retains explorers. A normal app-cache update does not delete learning records. Browser data cleanup can remove both. The backup file leaves browser storage only through a user-requested download; no backup-upload service exists.
+**Local storage:** cached files enable offline delivery; IndexedDB retains explorers. A normal app-cache update does not delete learning records. Browser data cleanup can remove both. The backup file leaves browser storage only through a user-requested download; no backup-upload service exists.
+
+The [Listen preference](../src/voices.ts) is separate: one selected voice identifier in `localStorage`, never a voice inventory or an explorer field. [Grown-ups](../src/components/VoiceSettings.tsx) refreshes the list on `voiceschanged`. Preview and lessons resolve the choice against the current local English list on each request; they never submit an utterance without an explicit matching voice.
 
 ## 2. Component map
 

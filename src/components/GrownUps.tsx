@@ -7,6 +7,7 @@ import {
 import { Avatar, Icon, titleCase } from "./FieldGuide";
 import { kindNames, PageTitle } from "./ExplorerPages";
 import CaregiverSkills from "./CaregiverSkills";
+import VoiceSettings from "./VoiceSettings";
 import type { caregiverProgress } from "../caregiverProgress";
 
 type Props = {
@@ -107,6 +108,7 @@ export default function GrownUps({ profile: p, state, temporary, onStore, onProf
         <div className="actions-row"><button className="secondary" onClick={onProfiles}>Choose or create explorer</button>
           {p && <><button className="text-action" onClick={onJournal}>View learning history</button><button className="text-action" onClick={onCastle}>View badge evidence</button></>}</div>
       </section>
+      <VoiceSettings />
       {p && clock && <CaregiverSkills profile={p} clock={clock} onEvidence={onSkillEvidence} onPractice={onSkillPractice} />}
       {p && <><div className="spread settings-spread"><section className="paper"><h2>Explorer details</h2>
         <form className="settings-form" onSubmit={e => { e.preventDefault(); void save(s => renameProfile(s, p.id, name, avatar), "Explorer details saved."); }}>

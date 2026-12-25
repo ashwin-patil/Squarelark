@@ -4,6 +4,7 @@ import type { Piece as BoardPiece, Mission } from "../engine";
 import { foundationTopics, recommend } from "../curriculum";
 import { classicStops, destinationFor, isVisionJourneyStop, stopsFor, journeyWorld } from "../journey";
 import type { Learner as Profile, LearningState as State } from "../learning";
+import { localVoices, readVoicePreference, resolveVoice } from "../voices";
 
 type Piece = BoardPiece["type"];
 type Activity = (typeof activities)[number];
@@ -293,26 +294,25 @@ export function CoordinateLabelsToggle({ shown, onChange, disabled }: {
     onClick={() => onChange(!shown)}>File and rank labels: {shown ? "on" : "off"}</button>;
 }
 
-export function Listen({ text, interruptKey }: { text: string; interruptKey?: number }) {
+export function Listen({ text, interruptKey, label = "Listen" }: { text: string; interruptKey?: number; label?: string }) {
   const [notice, setNotice] = useState("");
   const [active, setActive] = useState<{ speech: SpeechSynthesisUtterance; text: string; interruptKey: number } | null>(null);
   const playing = active !== null && active.text === text && active.interruptKey === interruptKey;
   // Cancel the old cue during commit, before Listen can start the new one.
   useLayoutEffect(() => {
-    return () => { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); };
+    return () => window.speechSynthesis?.cancel();
   }, [text, interruptKey]);
   function speak() {
-    if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
-      setNotice("Audio isn’t available here. You can read the words on this page."); return;
-    }
     try {
-      window.speechSynthesis.cancel();
+      window.speechSynthesis?.cancel();
       if (playing) {
         setActive(null);
         return;
       }
-      const voice = window.speechSynthesis.getVoices().find(v => v.localService && v.lang.startsWith("en"));
-      if (!voice) { setNotice("No local English voice is available. You can read the words on this page."); return; }
+      const preference = readVoicePreference();
+      const { selected, notice } = resolveVoice(localVoices(), preference.id);
+      if (!selected) { setNotice(`${notice} You can read the words on this page.`); return; }
+      const { voice } = selected;
       const speech = new SpeechSynthesisUtterance(text);
       speech.voice = voice; speech.lang = voice.lang; speech.rate = .9;
       const finish = () => setActive(current => current?.speech === speech ? null : current);
@@ -324,11 +324,11 @@ export function Listen({ text, interruptKey }: { text: string; interruptKey?: nu
         if (interruptKey !== undefined) finish();
         if (event.error !== "interrupted" && event.error !== "canceled") setNotice("Audio couldn’t play. You can read the words on this page.");
       };
-      setNotice(""); window.speechSynthesis.speak(speech);
+      setNotice(notice || preference.notice); window.speechSynthesis.speak(speech);
     } catch {
       if (interruptKey !== undefined) setActive(null);
       setNotice("Audio couldn’t play. You can read the words on this page.");
     }
   }
-  return <div className="listen"><button type="button" className="text-action" onClick={speak}><Icon name="sound" size={17} /> {playing ? "Stop audio" : "Listen"}</button>{notice && <span role="status">{notice}</span>}</div>;
+  return <div className="listen"><button type="button" className="text-action" onClick={speak}><Icon name="sound" size={17} /> {playing ? "Stop audio" : label}</button>{notice && <span role="status">{notice}</span>}</div>;
 }
