@@ -64,6 +64,19 @@ Post-upgrade attempts cannot drop recorded help on a board until its completion,
 
 `savePrizeViewed` is a revision-checked acknowledgement of an earned sticker for one explorer. Closing an open sticker acknowledges it; leaving a lesson, opening Treasure or restoring a backup does not. Temporary play cannot collect stickers. A pending acknowledgement does not prevent leaving a journey lesson or opening the journal. A failed write leaves the sticker available and keeps the failed sticker acknowledgement visible even if the outing itself saves. A stale callback after reset or replacement cannot mark the new explorer's prize viewed. Backups preserve earned history and viewed markers. Older profiles without `viewedPrizeIds` fill the sticker book from dated solves with those stickers already marked viewed; an explicit empty array preserves genuinely unviewed prizes.
 
+## Explorer profile (#119)
+
+The current streak counts the run ending today or, if today has no qualifying practice, yesterday. Walk backward over saved local date labels, not elapsed hours. Future dates do not extend or hide the current run. The personal best and sticker book still use the full eligible history. Opening Profile is read-only; only **Close sticker** writes a receipt.
+
+| ID | Implementation and evidence |
+|---|---|
+| AC-01 | [Navigation](../src/app/page.tsx) and [shared Profile and Treasure sections](../src/components/ExplorerPages.tsx). [Reward scenarios](../tests/e2e/rewards.spec.ts) cover fresh, paused, restored, temporary and switched explorers, journal evidence, and saved state before and after an explicit close. |
+| AC-02 | [Streak selector](../src/celebrations.ts), [calendar cases](../tests/app/celebrations.test.ts) and [live rollover scenario](../tests/e2e/rewards.spec.ts). Compare the current run and best after midnight and a break. |
+| AC-03 | [Palette rules](../src/app/globals.css), [backup behavior](CONTENT_AND_RULES.md#backup-safety), [save tests](../tests/app/learning.test.ts) and [browser scenarios](../tests/e2e/rewards.spec.ts) for isolation, failure, reload, preview, focus, hints and coordinates. Visually inspect both piece colors, light and dark squares, trace, hints, status and capture rings in both orientations for every theme. |
+| AC-04 | The [short-phone check](../tests/e2e/rewards.spec.ts) keeps the lesson header within 60 CSS pixels at 320px wide. The compact buddy switcher retains its full accessible name. **Human review pending:** On phone and tablet, try touch, keyboard and enlarged text. Check long names, board room, preview labels, the separate switcher and settings, and that participation, personal best and mastery feel distinct without pressure. |
+
+The [field guide header](images/field-guide.svg) reflects Profile. The reward diagram still describes the same credit rules. The [walkthrough](media/first-trip.md) crops omit the header and use the original board; no poster, film or archived evaluation screenshots changed for this feature.
+
 ## SQ-14 acceptance evidence
 
 | ID | Evidence |

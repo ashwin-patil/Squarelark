@@ -1,12 +1,12 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { celebrationsFor } from "../../src/celebrations";
+import { celebrationsFor, currentStreakFor } from "../../src/celebrations";
 import {
   createProfile, deleteProfile, exportBackup, importBackup, loadLearning, resetProfile, saveEvent, saveLearning, savePrizeViewed,
   type LearningState, type RecordInput,
 } from "../../src/learning";
 import { seedProgress, saves } from "../fixtures/progress";
-import { explorer, returning, start } from "../fixtures/recall";
+import { explorer, play, returning, start, visit } from "../fixtures/recall";
 
 const solve = (id: string, localTime = `${start}T12:00:00`, options: Partial<RecordInput> = {}): RecordInput => ({
   id, activityId: "knight-01", sessionId: "visit", outcome: "completed", assistance: "independent",
@@ -15,6 +15,40 @@ const solve = (id: string, localTime = `${start}T12:00:00`, options: Partial<Rec
 const active = (state: LearningState) => state.profiles.find(p => p.id === state.activeId)!;
 const save = async (state: LearningState, input: RecordInput) => (await saveEvent(state, active(state).id, input)).state;
 const rewards = (state: LearningState) => celebrationsFor(active(state));
+
+describe("#119 AC-02: current practice streak", () => {
+  it("counts child dates once, through yesterday, ignoring future entries and parent-only days", () => {
+    let state = explorer();
+    expect(currentStreakFor(active(state), start)).toBe(0);
+    state = play(state, "knight-01", returning, { outcome: "illegal-move" });
+    state = play(state, "knight-01", returning, { assistance: "hinted" });
+    state = play(state, "piece-04", visit, { outcome: "wrong-answer" });
+    state = play(state, "parent-vision-a4", { ...visit, today: "2028-03-01" }, { visionMode: "parent" });
+    state = play(state, "piece-01", { ...visit, today: "2028-03-04" });
+    const profile = active(state);
+    expect(currentStreakFor(profile, "2028-02-27")).toBe(0);
+    expect(currentStreakFor(profile, start)).toBe(1);
+    expect(currentStreakFor(profile, returning.today)).toBe(2);
+    expect(currentStreakFor(profile, "2028-03-01")).toBe(2);
+    expect(currentStreakFor(profile, "2028-03-02")).toBe(0);
+    expect(currentStreakFor(profile, "2028-03-04")).toBe(1);
+    expect(rewards(state).bestStreak).toBe(2);
+    expect(rewards(state).dailyPrizes.map(p => p.localDate)).toEqual([returning.today, "2028-03-04"]);
+  });
+
+  it.each([
+    ["2028-03-11", "2028-03-12", 480, 420],
+    ["2028-11-04", "2028-11-05", 420, 480],
+  ] as const)("uses recorded calendar dates across DST starting %s", (first, second, before, after) => {
+    const profile = active(play(play(explorer(), "piece-01"), "piece-02"));
+    profile.history = profile.history.map((event, index) => {
+      const localDate = index ? second : first, timezoneOffset = index ? after : before;
+      const timestamp = new Date(Date.parse(`${localDate}T23:30:00Z`) + timezoneOffset * 60_000).toISOString();
+      return { ...event, localDate, timezoneOffset, timestamp };
+    });
+    expect(currentStreakFor(profile, second)).toBe(2);
+  });
+});
 
 describe("SQ-15 AC-01: daily prizes and personal best", () => {
   beforeEach(async () => {

@@ -8,12 +8,12 @@ import { openingCardFor } from "../openingAcademy";
 import { mastersStart } from "../masters";
 import {
   adventurePlanFor, beginPractice, beginVision, continueJourney, createProfile, emptyState, ensureAdventure, ensureDailyPuzzles, finishJourneyOuting, loadLearning, localDate, puzzleHelp, recordEvent, replayJourney, retainHelp, saveEvent, saveLearning, savePrizeViewed, setNotationStage, setVisionCoordinates, setVisionOrientation,
-  type Assistance, type Learner, type LearningState, type RecordInput,
+  updateProfile, type Assistance, type Learner, type LearningState, type RecordInput,
 } from "../learning";
 import { isVisionJourneyStop, stopsFor, journeyWorld, type JourneyStop } from "../journey";
 import { acceptedLessonAwards } from "../rewardProgress";
 import { Avatar, Hero, Icon, ProfilePicker, SidePractice, Today, displayName } from "../components/FieldGuide";
-import { Castle, Daily, Journal, JourneyMap, Puzzles, Vision, Worlds } from "../components/ExplorerPages";
+import { Daily, ExplorerRewards, Journal, JourneyMap, PracticeStreak, Puzzles, Vision, Worlds } from "../components/ExplorerPages";
 import { savedPuzzleSetFor, type DailyPuzzleSet, type PuzzleProvenance } from "../dailyPuzzles";
 import GrownUps from "../components/GrownUps";
 import MissionPlayer, { type AttemptEvent, type RecordAcceptance } from "../components/MissionPlayer";
@@ -32,7 +32,7 @@ import type { JourneyDeparture } from "../components/journey-map/JourneyMap";
 import { WorldTrail } from "../components/journey-map/WorldTrail";
 import { worldTrailFollowUp, worldTrailFor, type TrailWorldId, type WorldTrailActivity } from "../worldTrails";
 
-type Screen = "profiles" | "today" | "journey" | "practice" | "league" | "daily" | "puzzles" | "worlds" | "vision" | "vision-lab" | "notation" | "castle" | "journal" | "grownups" | "lesson";
+type Screen = "profiles" | "profile" | "today" | "journey" | "practice" | "league" | "daily" | "puzzles" | "worlds" | "vision" | "vision-lab" | "notation" | "castle" | "journal" | "grownups" | "lesson";
 type Source = "practice" | "playground" | "journey" | "worlds" | "daily" | "puzzles" | "trail" | "vision" | "parentVision" | "notation" | "vision-lab";
 type PuzzlePlay = PuzzleProvenance & { replay: boolean; resetId?: string };
 type Outing = {
@@ -501,14 +501,19 @@ export default function Home() {
   const nextJourneyMarker = lesson?.source === "journey" && lesson.visionCursor !== undefined &&
     lesson.visionCursor < visionRoundSize - 1 ? `Marker ${lesson.visionCursor + 2} of ${visionRoundSize}` : undefined;
   return <><a className="skip" href="#main">Skip to adventure</a>
-    <header className="mast"><div className="frame mast-inner"><div className="wordmark"><span className="brand-mark" aria-hidden="true" />Squarelark</div>
+    <header className="mast"><div className="frame mast-inner" data-lesson={screen === "lesson" || undefined}><div className="wordmark"><span className="brand-mark" aria-hidden="true" />Squarelark</div>
+      {active && screen !== "profiles" && <div className="mast-profile">
+        {screen !== "lesson" && screen !== "league" && <button className="text-action" disabled={saving}
+          aria-current={screen === "profile" ? "page" : undefined} onClick={() => depart(() => show("profile"))}>Profile</button>}
+        <PracticeStreak profile={active} />
+      </div>}
       <div className="mast-actions">{active && screen !== "profiles" && <button className="switcher" disabled={saving} onClick={() => depart(() => show("profiles"))} aria-label={`Switch profile: ${displayName(active)}`}>
         <Avatar animal={active.avatar} /><span>{displayName(active)}</span><svg width="12" height="9" viewBox="0 0 12 9" aria-hidden="true"><path d="m2 2 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="2" /></svg>
       </button>}
       {screen !== "lesson" && <button className="text-action" disabled={!state || saving} onClick={() => depart(() => show("grownups"))}
         aria-current={screen === "grownups" ? "page" : undefined}><Icon name="device" size={16} /> Grown-ups</button>}</div>
     </div></header>
-    <main className="frame main" id="main">
+    <main className="frame main" id="main" data-board-theme={active?.boardTheme ?? "meadow"}>
       {savingSticker && <p className="play-note" role="status">Saving your sticker…{saving || savingOuting ? " Your next action is waiting for it to finish." : ""}</p>}
       {savingOuting && !savingSticker && <p className="play-note" role="status">Saving your place in Adventure…</p>}
       {temporary && <p className="storage-warning" role="status"><strong>Temporary play — not saved.</strong> We couldn’t read this device’s explorers. Any play here will disappear on reload. Existing saved explorers are not being changed.</p>}
@@ -684,7 +689,9 @@ export default function Home() {
             : screen === "puzzles" ? <Puzzles set={viewedPuzzle} paused={active.settings.paused}
               onStart={replay => { if (viewedPuzzle) startPuzzle(viewedPuzzle, replay); }}
               onToday={() => void openDestination("puzzles")} onBack={() => show("practice")} />
-            : screen === "castle" ? <Castle key={active.id} profile={active} temporary={temporary} stickerWritePending={savingSticker || savingOuting}
+            : screen === "profile" || screen === "castle" ? <ExplorerRewards key={`${screen}-${active.id}`} screen={screen}
+              profile={active} temporary={temporary} stickerWritePending={savingSticker || savingOuting}
+              onTheme={boardTheme => void persist(s => updateProfile(s, active.id, p => ({ ...p, boardTheme })))}
               onJournal={() => void openDestination("journal")}
               onPrizeViewed={id => acknowledgePrize(active.id, id, active.journey.resetId)}
               onEvidence={id => { setEvidence(id); show("journal"); }} />

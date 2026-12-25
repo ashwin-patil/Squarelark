@@ -688,6 +688,20 @@ describe("saved explorer compatibility", () => {
     expect(learner(again).journey).toMatchObject({ run: 0, cursor: 0 });
   });
 
+  it("#119 AC-03: round-trips a per-explorer board theme as a play setting, not learning progress", async () => {
+    await seedProgress(saves.v4);
+    const original = await loadLearning();
+    const [fern, moss] = original.profiles;
+    expect(fern.boardTheme).toBeUndefined();
+    const saved = await saveLearning({ ...original, profiles: [{ ...fern, boardTheme: "orchard" }, moss] });
+    const restored = importBackup(exportBackup(await loadLearning()), saved.revision);
+    expect(restored.profiles).toEqual([{ ...fern, boardTheme: "orchard" }, moss]);
+    const reset = await saveLearning(resetProfile(restored, fern.id));
+    expect(learner(reset)).toMatchObject({ history: [], boardTheme: "orchard" });
+    expect(reset.profiles[1]).toEqual(moss);
+    expect(() => validateState({ ...saved, profiles: [{ ...fern, boardTheme: "unknown" }, moss] })).toThrow();
+  });
+
   it("keeps pause and reset local to the selected legacy explorer", async () => {
     await seedProgress(saves.v3);
     const state = await loadLearning();
