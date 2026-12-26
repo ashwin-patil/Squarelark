@@ -37,6 +37,15 @@ export default function CaregiverGate<T>({ settings: Settings, settingsProps, on
   const proof = useRef<HTMLInputElement>(null);
   const pin = useRef<HTMLInputElement>(null);
   const confirm = useRef<HTMLInputElement>(null);
+  const pendingFocus = useRef<"heading" | "field" | null>(null);
+
+  // A later animation frame can steal the first edit or Enter from the new form.
+  useLayoutEffect(() => {
+    if (busy || !pendingFocus.current) return;
+    const target = pendingFocus.current === "heading" ? heading.current : proof.current ?? pin.current;
+    pendingFocus.current = null;
+    target?.focus();
+  });
 
   function lock(message = "") {
     session.current.abort();
@@ -45,7 +54,7 @@ export default function CaregiverGate<T>({ settings: Settings, settingsProps, on
     setGate(next.gate); setStep(next.step); setError(next.message || message);
     setAccess(undefined); setPending(undefined); setBusy(false); setSaved(false);
     setVersion(v => v + 1);
-    requestAnimationFrame(() => heading.current?.focus());
+    pendingFocus.current = "heading";
   }
 
   useLayoutEffect(() => {
@@ -68,7 +77,7 @@ export default function CaregiverGate<T>({ settings: Settings, settingsProps, on
 
   function advance(next: Step) {
     setError(""); setStep(next);
-    requestAnimationFrame(() => heading.current?.focus());
+    pendingFocus.current = "heading";
   }
 
   async function downloadCard(event: MouseEvent<HTMLAnchorElement>) {
@@ -112,7 +121,7 @@ export default function CaregiverGate<T>({ settings: Settings, settingsProps, on
     } catch (error) {
       if (!signal.aborted) {
         setError(gateMessage(error));
-        requestAnimationFrame(() => (proof.current ?? pin.current)?.focus());
+        pendingFocus.current = "field";
       }
     } finally { if (!signal.aborted) setBusy(false); }
   }

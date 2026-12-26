@@ -69,7 +69,7 @@ test("AC-01: setup before play requires confirmation; leaving, cancel, reload an
   });
   await locked(page);
   await unlock(page, pin);
-  await expect(button(page, "Lock settings")).toBeVisible();
+  await expectGateVisible(button(page, "Lock settings"));
   await expect(button(page, "Confirm reset")).toHaveCount(0);
   await button(page, "Change PIN").click();
   await button(page, "Cancel").click();
@@ -79,10 +79,32 @@ test("AC-01: setup before play requires confirmation; leaving, cancel, reload an
   await enter(page);
   await locked(page);
   await unlock(page, pin);
-  await expect(button(page, "Lock settings")).toBeVisible();
+  await expectGateVisible(button(page, "Lock settings"));
   await page.reload();
   await enter(page);
   await locked(page);
+});
+
+test("AC-01/03: canceling recovery keeps the first PIN field focus through paint", async ({ page }) => {
+  await page.goto("/");
+  await grownups(page);
+  await button(page, "Lock settings").click();
+  await button(page, "Forgot PIN?").click();
+  await page.evaluate(() => {
+    const observer = new MutationObserver(() => {
+      const field = document.querySelector<HTMLInputElement>("#current-pin");
+      if (!field) return;
+      observer.disconnect();
+      field.focus();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  });
+  await button(page, "Cancel").click();
+  expect(await page.evaluate(() => new Promise<boolean>(resolve => {
+    requestAnimationFrame(() => resolve(document.activeElement?.id === "current-pin"));
+  }))).toBe(true);
+  await page.keyboard.press("Enter");
+  await expectGateVisible(gateAlert(page, "six PIN digits"));
 });
 
 test("AC-01/02: unlock does not steal the first nickname edit in another tab", async ({ page, context }) => {
@@ -181,7 +203,7 @@ test("AC-01/02/03: offline change and one-time recovery preserve both explorers 
   await expect.poll(() => code(page).count()).toBe(0);
   await button(page, "Cancel").click();
   await unlock(page, third);
-  await expect(button(page, "Download backup")).toBeVisible();
+  await expectGateVisible(button(page, "Download backup"));
   expect((await page.evaluate(readProgress)).profiles).toEqual(state.profiles);
 });
 
@@ -198,7 +220,7 @@ test("AC-02: another tab completing setup invalidates a draft and changing the P
   await confirmSaved(other);
   await locked(page);
   await unlock(page, next);
-  await expect(button(page, "Download backup")).toBeVisible();
+  await expectGateVisible(button(page, "Download backup"));
   await button(other, "Change PIN").click();
   await enterSecret(other, "Current PIN", next);
   await newPin(other, first);

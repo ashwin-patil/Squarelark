@@ -41,4 +41,8 @@ Use only blank assets for diagnostics. Keep traces and failure snapshots off
 for [forms that handle credentials](../../tests/fixtures/grownups.ts). A
 failed Playwright locator matcher can include page text in its own ARIA
 context even with the fallback page snapshot disabled. Poll a boolean or
-count instead and probe failures with a non-secret placeholder.
+count instead and probe failures with a non-secret placeholder. This applies
+to the first assertion **after** pressing Enter too: focus may have moved
+before submission, leaving a populated password field on the page. Check
+[first-field focus through the next paint](../../tests/e2e/caregiver-gate.spec.ts)
+and move focus when the new form commits, not in a later animation frame.
