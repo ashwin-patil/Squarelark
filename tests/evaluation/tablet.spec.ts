@@ -1,4 +1,5 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { gateTest, grownups } from "../fixtures/grownups";
 import { writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { catalog, initialPosition, actions, solution, targetSquares, worldFor, type Mission } from "../../src/engine";
@@ -16,11 +17,6 @@ async function startExplorer(page: Page, name?: string) {
   if (name) await page.getByRole("textbox").fill(name);
   await page.getByTestId("create-profile").tap();
   await expect(heading(page, "The Knight Trail")).toBeVisible();
-}
-async function grownups(page: Page) {
-  await button(page, "Grown-ups").tap();
-  await page.getByLabel("What is 3 plus 4?").fill("7");
-  await button(page, "Open grown-up settings").tap();
 }
 async function openMission(page: Page, mission: Mission) {
   await button(page, "Explore worlds").tap();
@@ -67,7 +63,7 @@ async function readState(page: Page) {
   });
 }
 
-test("EVAL-02: S01-S12 tablet walkthrough (synthetic adult-operated learner)", async ({ page }, info) => {
+gateTest("EVAL-02: S01-S12 tablet walkthrough (synthetic adult-operated learner)", async ({ page }, info) => {
   const scenarios: string[] = [];
   const started = Date.now();
   const observations: Record<string, unknown> = {

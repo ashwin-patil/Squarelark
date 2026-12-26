@@ -551,16 +551,21 @@ fieldset, legend { margin: 0; padding: 0; border: 0; min-width: 0; }
 .history-stamp { flex: 0 0 6rem; padding-top: .2rem; }
 .history-list p { color: var(--muted); font-size: .83rem; }
 .history-list small { margin-top: .2rem; }
-.gate { display: grid; gap: .6rem; justify-items: start; }
-.gate .eyebrow { margin: 0; }
-.gate input { max-width: 7rem; }
+.gate { display: grid; grid-template-columns: minmax(0, 1fr); gap: .8rem; justify-items: start; max-width: 38rem; }
+.gate p { margin: 0; line-height: 1.5; }
+.gate .save-code { display: flex; align-items: center; gap: .65rem; min-height: 44px; font-weight: 680; }
+.gate .save-code input { width: 1.25rem; height: 1.25rem; flex: none; accent-color: var(--teal); }
+.recovery-code { font-size: 1.15rem; padding: .75rem; background: #edf4e5; color: var(--forest); overflow-wrap: anywhere; user-select: all; }
+@media print {
+  .gate { display: none; }
+}
 .form-label, .settings-form label:not(.avatar-choice), .settings-form legend { display: block; font-size: .89rem; font-weight: 680; }
 .field-note .form-label { margin-top: .8rem; }
 .settings-form { display: grid; gap: .55rem; margin-top: .8rem; }
 .settings-form .secondary { justify-self: start; }
 .settings-form legend { margin-bottom: .45rem; }
 .settings-form fieldset { margin-block: .3rem .6rem; }
-.gate input, .settings-form input:not([type=radio]), select { min-height: 44px; max-width: 100%; min-width: 0; padding: .55rem .7rem; border: 1px solid #aebaa5; border-radius: .5rem; font: inherit; background: #fffef9; color: var(--ink); }
+.gate input[type=password], .settings-form input:not([type=radio]), select { min-height: 44px; max-width: 100%; min-width: 0; padding: .55rem .7rem; border: 1px solid #aebaa5; border-radius: .5rem; font: inherit; background: #fffef9; color: var(--ink); }
 .settings-spread select { margin-block: .35rem .5rem; }
 .settings-spread .field-note > button { margin-top: .6rem; }
 .skip-topics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: .3rem; margin: .8rem 0; }

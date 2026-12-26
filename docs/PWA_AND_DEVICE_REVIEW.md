@@ -47,6 +47,7 @@ did not eliminate the original server's intermittent connection failures.
 `tests/test_preview_server.py` exercises a 24-connection burst before the accept
 loop resumes. Playwright retains failed-test traces, including console and network
 events, in `test-results/` and the hosted `squarelark-browser-evidence` artifact.
+Use [`gateTest` and `grownups(page)`](../tests/fixtures/grownups.ts) for cases that enter credentials. The fixture disables traces and fallback failure snapshots. Locator assertions can still attach their own accessibility snapshots: while a PIN or code may be present, use `expectGateVisible` or poll only non-sensitive state. This includes the first settings assertion after Enter: the form may still contain a masked PIN if submission failed. Probe that failure with a non-secret placeholder in a password field and check that the missing settings button produces no form snapshot or value. Keep any manual captures outside the credential flow.
 No retries, skipped cases, longer timeouts or relaxed assertions are used.
 
 At original revision `6cb70b0ca7f759b378157a92a9abf524affde8f6`, a full
@@ -88,6 +89,8 @@ Media impact: the [guide illustrations](images/) describe settings and optional 
 
 ## Needs-human-review checklist
 
+- [ ] [#124 AC-01/04](https://github.com/ashwin-patil/Squarelark/issues/124) (pending): on a shared phone and tablet with disposable explorers, check first setup before and after creating an explorer, masked input, text zoom, keyboard and screen-reader labels/focus. Check that a caregiver understands who can set the first PIN, the three-try delay, private-session limitations and why this is not encryption. Verify relock on background/return, cancel and profile switch; play and pause rules must still hold. Offline, change the PIN, recover once, verify the old code fails and progress remains. Ask where to keep the replacement and what happens if both are lost. Record only device, browser, revision and outcomes; no codes, PINs, form images, recordings or real child data.
+- [ ] [#124 AC-03/04](https://github.com/ashwin-patil/Squarelark/issues/124) (pending): offline, download the blank card before starting setup or replacement. Print just the card, check legibility and room for all eight handwritten groups, and confirm that the adult knows to keep the PIN off the card and destroy the old card only after finishing. Never photograph or attach a filled card.
 - [ ] SQ-38 AC-04 (pending): on physical phone Chrome and tablet Safari, record installation availability, first Ready, disconnected relaunch and saved-lesson continuation. Reconnect, leave an old lesson open during an update, verify it still works, then close all app windows and check the new version and saved progress offline. Record both revisions, device, OS, browser version, date, reviewer and outcomes separately; independent review is still required.
 - [ ] Representative physical phone: browser/OS/version, touch accuracy, rotation and short landscape.
 - [ ] Representative physical tablet: same checks, reachability and legible board at text zoom.

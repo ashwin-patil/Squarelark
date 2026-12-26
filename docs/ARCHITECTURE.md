@@ -8,9 +8,9 @@
 
 ![System map: a static host delivers the UI and production service worker; browser-local components handle game rules and learning, with separate IndexedDB records and cached app files. Backups are explicit user-managed JSON files. Credit: GitHub @ashwin-patil.](images/system-map.svg)
 
-**Local storage:** cached files enable offline delivery; IndexedDB retains explorers. A normal app-cache update does not delete learning records. Browser data cleanup can remove both. The backup file leaves browser storage only through a user-requested download; no backup-upload service exists.
+**Local storage:** cached files enable offline delivery; IndexedDB retains explorers. Separate `localStorage` entries hold caregiver verification data and the Listen preference. A normal app-cache update does not delete learning records or settings. Browser data cleanup can remove them all. Explorer backups exclude both device settings and leave the browser only through a user-requested download; no backup-upload service exists.
 
-The [Listen preference](../src/voices.ts) is separate: one selected voice identifier in `localStorage`, never a voice inventory or an explorer field. [Grown-ups](../src/components/VoiceSettings.tsx) refreshes the list on `voiceschanged`. Preview and lessons resolve the choice against the current local English list on each request; they never submit an utterance without an explicit matching voice.
+The [Listen preference](../src/voices.ts) stores one selected voice identifier at `squarelark.listen.voice`, never a voice inventory or an explorer field. After unlock, [Grown-ups](../src/components/VoiceSettings.tsx) refreshes the list on `voiceschanged`. Preview and lessons resolve the choice against the current local English list on each request; they never submit an utterance without an explicit matching voice.
 
 ## 2. Component map
 
@@ -23,12 +23,27 @@ The [Listen preference](../src/voices.ts) is separate: one selected voice identi
 | Mission player | Board-led lesson stage, activity feedback, all-piece trace and move mistake cues, hints/demonstrations and attempt delivery. | [`MissionPlayer.tsx`](../src/components/MissionPlayer.tsx) |
 | Notation learning | Four-stage lobby, finite board/record tasks, promotion choices and explanations, reusing the shared board and save boundary. | [`NotationPlayer.tsx`](../src/components/NotationPlayer.tsx), [`notation.ts`](../src/notation.ts) |
 | Explorer pages | Daily outings, playable readiness worlds, app-chosen/parent Vision, unscored free board, treasure room and journal. | [`ExplorerPages.tsx`](../src/components/ExplorerPages.tsx) |
-| Grown-up area | Profile settings, pause, backup/restore and confirmed reset/deletion. | [`GrownUps.tsx`](../src/components/GrownUps.tsx) |
+| Grown-up area | Device PIN, profile settings, pause, backup/restore and confirmed reset/deletion. | [`CaregiverGate.tsx`](../src/components/CaregiverGate.tsx), [`GrownUps.tsx`](../src/components/GrownUps.tsx) |
 | Content + rules | Original first trail/full catalog, schemas, move geometry, objectives and bounded solving. | [`content/`](../content/), [`game.ts`](../src/game.ts), [`engine.ts`](../src/engine.ts) |
 | Learning + storage | Foundation recommendations, per-explorer journey cursor/outing count, event validation, assistance, round and adventure continuation, badges/calendar, migration and revision-checked transactions. | [`curriculum.ts`](../src/curriculum.ts), [`journey.ts`](../src/journey.ts), [`learning.ts`](../src/learning.ts) |
 | Offline delivery | Cache readiness, update messaging, content-hashed precache and static preview. | [`pwa.tsx`](../src/pwa.tsx), [`build.mjs`](../scripts/build.mjs), [`service-worker.js`](../scripts/service-worker.js) |
 
 The static host is a delivery dependency, not a learning-record API. Shared-browser profiles separate records but are **not an authorization boundary**.
+
+### Caregiver access ([#124](https://github.com/ashwin-patil/Squarelark/issues/124))
+
+[`caregiverGate.ts`](../src/caregiverGate.ts) keeps one versioned record per origin at `squarelark.caregiver`, outside the explorer schema, IndexedDB, export and restore. Each secret has a separate random salt and a Web Crypto PBKDF2-SHA-256 (600,000 iterations) derived, non-extractable HMAC key for signing/verifying a fixed purpose. Only salts, verification tags and retry state persist. The 128-bit random recovery code is shown during confirmation only. Web Locks serialize attempts and replacements; a stale setup or recovery cannot overwrite a newer pair. Storage events revoke open settings in other tabs. Missing capabilities, malformed records and access failures do not grant access. If only IndexedDB fails, temporary-play rescue still requires the gate. This is a casual deterrent, not protection against a device owner, storage removal, clock changes or offline guessing.
+
+| Criterion | Source and review evidence |
+|---|---|
+| AC-01 | [Gate UI](../src/components/CaregiverGate.tsx), [form, lifecycle and explorer scenarios](../tests/e2e/caregiver-gate.spec.ts), [blank card and retry tests](../tests/app/caregiver-gate.test.ts). Human usability review pending. |
+| AC-02 | [Gate storage and verification](../src/caregiverGate.ts), [capability, contention and offline scenarios](../tests/e2e/caregiver-gate.spec.ts), [temporary backup and stale tabs](../tests/e2e/learning.spec.ts). |
+| AC-03 | [Real setup and unlock fixture](../tests/fixtures/grownups.ts), [rotation, failure and backup isolation](../tests/app/caregiver-gate.test.ts), [offline recovery with Stars](../tests/e2e/caregiver-gate.spec.ts), [independent confirmations](../tests/e2e/learning.spec.ts). |
+| AC-04 | [Family guidance](FAMILY_GUIDE.md), [recovery steps](PLAY_GUIDE.md#-keep-progress-safe), [adult device checklist](PWA_AND_DEVICE_REVIEW.md#needs-human-review-checklist). Requires independent human review. |
+
+The [printable chess card](../public/recovery-card.svg) is a static asset in the [offline build](../scripts/build.mjs), not a generated export. Setup, change and recovery offer it before revealing a code. WebKit can bypass the service worker for direct downloads, so the gate fetches the cached asset and downloads those bytes as a Blob. The [offline scenario](../tests/e2e/caregiver-gate.spec.ts) compares the file with the blank original and checks all eight groups and text fit in print media. Never include credentials or a completed card in evidence.
+
+Record exact commands, results and revision with the change. The [backup illustration](images/backup-flow.svg) now names the PIN. The remaining guide diagrams and [First Trip sequence](media/first-trip.md) do not describe the old prompt. No walkthrough or poster edit is needed for that sequence; full film inspection belongs to [#120](https://github.com/ashwin-patil/Squarelark/issues/120). Historical evaluation captures stay unchanged.
 
 ## 3. From an attempt to saved progress
 

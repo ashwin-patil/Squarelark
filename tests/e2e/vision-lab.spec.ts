@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { gateTest, grownups } from "../fixtures/grownups";
 import { openPractice } from "../fixtures/navigation";
 import { readProgress } from "../fixtures/progress";
 
@@ -195,7 +196,7 @@ test("SQ-18 AC-02: interruption forgets placements but retains help for only the
   expect(profiles.find(profile => profile.name === "Rook scout")?.completed[rookId]).toBe("independent");
 });
 
-test("SQ-18 AC-02: play is blocked while paused and a changed board works offline after resuming", async ({ page, context }) => {
+gateTest("SQ-18 AC-02: play is blocked while paused and a changed board works offline after resuming", async ({ page, context }) => {
   await page.goto("/");
   await createExplorer(page, "Offline scout");
   await expect(page.getByTestId("offline-status")).toContainText("Ready for offline", { timeout: 30_000 });
@@ -203,9 +204,7 @@ test("SQ-18 AC-02: play is blocked while paused and a changed board works offlin
     if (navigator.serviceWorker.controller) resolve();
     else navigator.serviceWorker.addEventListener("controllerchange", () => resolve(), { once: true });
   }));
-  await button(page, "Grown-ups").click();
-  await page.getByLabel("What is 3 plus 4?").fill("7");
-  await button(page, "Open grown-up settings").click();
+  await grownups(page);
   const topics = page.getByRole("group", { name: "Familiar topics" });
   await expect(topics.getByRole("checkbox", { name: "Read the Move" })).toBeVisible();
   await expect(topics.getByRole("checkbox", { name: "Chess Vision Lab" })).toHaveCount(0);
@@ -213,9 +212,7 @@ test("SQ-18 AC-02: play is blocked while paused and a changed board works offlin
   await expect(page.getByText("Play paused.", { exact: true })).toBeVisible();
   await openLab(page);
   await expect(labCard(page, rookCard)).toBeDisabled();
-  await button(page, "Grown-ups").click();
-  await page.getByLabel("What is 3 plus 4?").fill("7");
-  await button(page, "Open grown-up settings").click();
+  await grownups(page);
   await button(page, "Resume play").click();
   await expect(page.getByText("Play resumed.", { exact: true })).toBeVisible();
   await context.setOffline(true);

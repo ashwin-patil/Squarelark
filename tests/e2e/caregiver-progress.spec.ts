@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { gateTest as test, grownups } from "../fixtures/grownups";
 import { curriculum } from "../../src/curriculumMap";
 import { missionById } from "../../src/engine";
 import { beginPractice, createProfile, exportBackup } from "../../src/learning";
@@ -8,12 +9,6 @@ import { explorer, play } from "../fixtures/recall";
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const past = { today: "2025-02-28", sessionId: "earlier-visit" };
 const missed = "move-knight-02";
-
-async function grownups(page: Page) {
-  await button(page, "Grown-ups").click();
-  await page.getByLabel("What is 3 plus 4?").fill("7");
-  await button(page, "Open grown-up settings").click();
-}
 
 async function setup(page: Page, offline = false) {
   await page.goto("/");

@@ -40,6 +40,22 @@ async function drag(page: Page, corners: string[]) {
   }
   await page.mouse.up();
 }
+async function drawKnightRibbon(page: Page, browserName: string) {
+  if (browserName !== "chromium") return drag(page, ["d4", "f4", "f5"]);
+  const touch = await page.context().newCDPSession(page);
+  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...await center(page, "d4"), id: 1 }] });
+  for (const s of ["f4", "f5"]) await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...await center(page, s), id: 1 }] });
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await touch.detach();
+}
+async function expectGuidedKnightCompletion(page: Page) {
+  await expect(heading(page, "Nicely explored!")).toBeVisible();
+  const profile = (await page.evaluate(readProgress)).profiles[0];
+  expect(profile.history).toEqual([expect.objectContaining({
+    activityId: "move-knight-01", outcome: "completed", diagnostic: "solved", assistance: "demonstrated",
+  })]);
+  expect(profile.completed["move-knight-01"]).toBe("demonstrated");
+}
 const lessons = [
   { piece: "Pawn", arrows: 1, paths: [["d2", "d3", "d4"], ["c4", "c5"], ["f3", "f4"], ["b7", "b8"]] },
   { piece: "Rook", arrows: 4, paths: [["d4", "d5", "d6", "d7"], ["f6", "e6", "d6", "c6", "b6"], ["c7", "g3"], ["g7", "g6", "g5", "g4", "g3", "g2"]] },
@@ -341,15 +357,65 @@ for (const [width, height] of [[768, 1024], [1024, 768], [820, 1180], [1180, 820
     const path = testInfo.outputPath(`movement-${width}x${height}.png`);
     await page.screenshot({ path, animations: "disabled" });
     await testInfo.attach("movement arrows", { path, contentType: "image/png" });
-    if (browserName === "chromium") {
-      const touch = await page.context().newCDPSession(page);
-      await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...await center(page, "d4"), id: 1 }] });
-      for (const s of ["f4", "f5"]) await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...await center(page, s), id: 1 }] });
-      await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-      await touch.detach();
-    } else await drag(page, ["d4", "f4", "f5"]);
+    await drawKnightRibbon(page, browserName);
     await expect(page.getByTestId("drawn-path")).toBeVisible();
     await button(page, "Check path").tap();
-    await expect(heading(page, "Nicely explored!")).toBeVisible();
+    await expectGuidedKnightCompletion(page);
   });
 }
+
+for (const [width, height] of [[768, 1024], [1180, 820]]) {
+  test(`one rapid Check path tap saves without a compatibility click at ${width}x${height}`, async ({ page, browserName }, testInfo) => {
+    await page.setViewportSize({ width, height });
+    await create(page);
+    await parade(page);
+    await open(page, "Knight ribbon trail");
+    const check = button(page, "Check path");
+    const log = await check.evaluateHandle(control => {
+      const seen: { type: string; time: number }[] = [];
+      document.querySelector(".board")!.addEventListener("pointerup", e => {
+        seen.push({ type: "board release", time: e.timeStamp });
+      });
+      for (const type of ["touchstart", "touchend", "click"]) {
+        control.addEventListener(type, e => seen.push({ type, time: e.timeStamp }));
+      }
+      // Reproduce the missing compatibility click without replacing the real tap.
+      window.addEventListener("touchend", event => {
+        if (event.target === control) event.preventDefault();
+      }, { passive: false });
+      return seen;
+    });
+    await drawKnightRibbon(page, browserName);
+    await check.tap();
+    const events = await log.jsonValue();
+    await testInfo.attach("ribbon input", { body: JSON.stringify(events), contentType: "application/json" });
+    expect(events.map(event => event.type)).toEqual(["board release", "touchstart", "touchend"]);
+    await expectGuidedKnightCompletion(page);
+  });
+}
+
+test("a stray square click, sliding off Check path and clearing do not submit a ribbon", async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await create(page);
+  await parade(page);
+  await open(page, "Knight ribbon trail");
+  await drawKnightRibbon(page, browserName);
+  await square(page, "d4").dispatchEvent("click", { detail: 1 });
+  const ribbon = page.getByText("Ribbon: d4 → e4 → f4 → f5", { exact: true });
+  await expect(ribbon).toBeVisible();
+  const check = button(page, "Check path");
+  if (browserName === "chromium") {
+    const box = await check.boundingBox();
+    if (!box) throw new Error("Missing Check path");
+    const touch = await page.context().newCDPSession(page);
+    const y = box.y + box.height / 2;
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: box.x + box.width / 2, y }] });
+    await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: box.x - 20, y }] });
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await touch.detach();
+    await expect(ribbon).toBeVisible();
+  }
+  await button(page, "Clear path").tap();
+  await expect(check).toBeDisabled();
+  expect((await page.evaluate(readProgress)).profiles[0].history).toEqual([]);
+});

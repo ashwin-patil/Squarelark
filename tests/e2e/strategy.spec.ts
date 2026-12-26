@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { gateTest, grownups } from "../fixtures/grownups";
 import { openPractice } from "../fixtures/navigation";
 import { readProgress } from "../fixtures/progress";
 import type { LearningState } from "../../src/learning";
@@ -12,12 +13,6 @@ const success = (page: Page) => page.getByRole("heading", { name: "Plan explored
 async function world(page: Page, name: string) {
   await openPractice(page, "Explore worlds", "tap");
   await page.getByRole("group", { name: "Worlds" }).getByRole("button", { name: new RegExp(name) }).tap();
-}
-
-async function settings(page: Page) {
-  await button(page, "Grown-ups").tap();
-  await page.getByLabel("What is 3 plus 4?").fill("7");
-  await button(page, "Open grown-up settings").tap();
 }
 
 test.beforeEach(async ({ page }) => {
@@ -70,13 +65,13 @@ test("SQ-23 AC-02: compare both plans, reveal one reply at a time, then choose o
   ]);
 });
 
-test("SQ-23 AC-02: pause blocks atlas entry; recall offers a new layout and a preview stays assisted after reopening", async ({ page }) => {
-  await settings(page);
+gateTest("SQ-23 AC-02: pause blocks atlas entry; recall offers a new layout and a preview stays assisted after reopening", async ({ page }) => {
+  await grownups(page);
   await button(page, "Pause play").tap();
   await expect(page.getByText("Play paused.", { exact: true })).toBeVisible();
   await world(page, "Strategy Kingdom");
   await expect(button(page, "Open the window Explore")).toBeDisabled();
-  await settings(page);
+  await grownups(page);
   await button(page, "Resume play").tap();
   await world(page, "Strategy Kingdom");
   await button(page, "Open the window Explore").tap();

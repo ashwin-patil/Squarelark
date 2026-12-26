@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { gateTest, grownups } from "../fixtures/grownups";
 import { createProfile, emptyState, exportBackup, starsFor, type LearningState } from "../../src/learning";
 import { openPractice } from "../fixtures/navigation";
 import { readProgress, seedProgress } from "../fixtures/progress";
@@ -193,7 +194,7 @@ test("SQ-13 AC-02 / SQ-34 AC-02: keyboard focus follows rollover without replaci
   expect(updated.profiles[0].puzzles?.["2028-02-29"]?.cursor).toBe(0);
 });
 
-for (const help of ["hinted", "demonstrated", "unrelated"] as const) test(`SQ-34 AC-04: reading latest reconciles ${help} changes before a conflicting Daily solve`, async ({ page, context }) => {
+for (const help of ["hinted", "demonstrated", "unrelated"] as const) (help === "unrelated" ? gateTest : test)(`SQ-34 AC-04: reading latest reconciles ${help} changes before a conflicting Daily solve`, async ({ page, context }) => {
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const day = "2028-02-28";
   await page.clock.setFixedTime(new Date(`${day}T12:00:00Z`));
@@ -214,9 +215,7 @@ for (const help of ["hinted", "demonstrated", "unrelated"] as const) test(`SQ-34
   await other.clock.setFixedTime(new Date(`${day}T12:00:00Z`));
   await other.goto("/");
   if (help === "unrelated") {
-    await otherButton("Grown-ups").click();
-    await other.getByLabel("What is 3 plus 4?").fill("7");
-    await otherButton("Open grown-up settings").click();
+    await grownups(other);
     await other.getByLabel("Nickname", { exact: true }).fill("Later Robin");
     await otherButton("Save explorer details").click();
     await expect(other.getByRole("heading", { name: "Settings for Later Robin" })).toBeVisible();
@@ -325,7 +324,7 @@ test("SQ-34 AC-04: a conflicted Daily Vision Lab board shows the saved example b
   expect(updated.puzzles?.[day]?.solvedEventIds).toEqual(updated.history.map(event => event.id));
 });
 
-for (const replacement of ["reset", "restore"] as const) test(`SQ-13 AC-02 / SQ-34 AC-04: reading latest discards a pending puzzle solve after another tab performs a ${replacement}`, async ({ page, context }) => {
+for (const replacement of ["reset", "restore"] as const) gateTest(`SQ-13 AC-02 / SQ-34 AC-04: reading latest discards a pending puzzle solve after another tab performs a ${replacement}`, async ({ page, context }) => {
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await page.goto("/");
   await page.getByRole("textbox").fill("Kestrel");
@@ -338,9 +337,7 @@ for (const replacement of ["reset", "restore"] as const) test(`SQ-13 AC-02 / SQ-
   const other = await context.newPage();
   const otherButton = (name: string) => other.getByRole("button", { name, exact: true });
   await other.goto("/");
-  await otherButton("Grown-ups").click();
-  await other.getByLabel("What is 3 plus 4?").fill("7");
-  await otherButton("Open grown-up settings").click();
+  await grownups(other);
   if (replacement === "reset") {
     await otherButton("Reset learning progress").click();
     await otherButton("Confirm reset").click();

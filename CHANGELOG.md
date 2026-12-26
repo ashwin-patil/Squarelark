@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Extend the [offline Practice generator](docs/PRACTICE_VARIANTS.md) to 260 more exercises and separate Mini Chess League starts for stages 1–7. Live selection, saved progress and authored examples are unchanged.
+- Replace the Grown-ups arithmetic question with a [local caregiver PIN](docs/PLAY_GUIDE.md#-keep-progress-safe) shared across explorers. Print a [blank chess card](public/recovery-card.svg) and confirm you saved the one-time code separately. Changing or recovering the PIN offline replaces the code without changing progress or backups. Canceling recovery keeps the PIN field ready for keyboard input once focused.
+- Make [Check path](docs/CHILD_LESSON_UI.md#checking-a-drawn-ribbon) submit on the first tap after drawing, even when Chromium sends no follow-up click.
 - Keep the focused square and **Check path** visible when [tracing with a keyboard on short landscape screens](docs/CHILD_LESSON_UI.md#short-landscape-keyboard-focus).
 - Add a [reproducible Practice baseline and offline question generator](docs/PRACTICE_VARIANTS.md) for 21 independent coordinate and movement exercises. Live selections and saved progress are unchanged.
 - Show dots for empty destinations and rings around capturable pieces in [guided Mini Chess League play](docs/MINI_CHESS_LEAGUE.md#dots-and-rings) after the explorer has solved movement for that piece independently. Stage 10 and assessed activities stay free of these cues.
