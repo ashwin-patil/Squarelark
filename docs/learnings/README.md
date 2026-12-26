@@ -6,7 +6,7 @@ This index contains durable lessons that can guide future contributors. Add an e
 - [Distinguish page control, cache readiness and worker startup before changing storage](diagnose-readiness-before-storage.md)
 - [Cancel obsolete speech before the next cue becomes interactive](speech-cleanup.md)
 - [Preserve assisted credit, distinguish guided reinforcement from later recall, and reconcile saved help after conflicts](visible-solutions-are-assisted.md)
-- [Keep pointer paths in board space](pointer-paths-use-board-space.md)
+- [Keep pointer paths in board space and distinguish touch release from click delivery](pointer-paths-use-board-space.md)
 - [Measure keyboard visibility when focus arrives](keyboard-focus-visibility.md)
 - [Keep historical saves independent of current writers, earned-badge invariants and route versions](historical-save-fixtures.md)
 - [Distinguish attacked squares, legal replies, repetition rights and reachability from forced play; prove exact mate in two](legal-replies.md)

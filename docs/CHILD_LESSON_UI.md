@@ -80,6 +80,16 @@ After a saved success, focus moves to the result heading and the browser brings 
 | AC-03 | The specs measure the first board, frame, pawn and **Check path** at six CSS viewport sizes in Chromium and WebKit. Review regressions check the Practice Back and Listen bounds at 673×500 and playable trace cells of at least 32 CSS pixels at 667×375 and 568×320. At both short sizes, they complete the trace from the focused heading using Tab and arrows, or by scrolling and tapping, under both motion preferences. Compare the viewport captures with the [pre-fix screenshots](https://github.com/ashwin-patil/Squarelark/issues/46#issuecomment-7860696809). Emulation does not establish physical-device or pinch-zoom behavior. |
 | AC-04 | Pending caregiver review. On a physical phone in portrait and landscape, have an explorer enter, play, continue and stop without prompting. Check legibility and zoom, and record the reviewer role, tested revision and decision. |
 
+### Checking a drawn ribbon
+
+Lift your finger after drawing the knight's L from d4 through f4 to f5, then tap **Check path** once. The ribbon represents one guided jump, not four moves. A stationary tap that starts and ends on the enabled button submits on touch release and cancels the browser's follow-up click. Mouse, keyboard and assistive clicks still use the native button. The board's capture and stray-click handling are unchanged.
+
+| [#142](https://github.com/ashwin-patil/Squarelark/issues/142) | Evidence and review |
+|---|---|
+| AC-01 | [CheckPathButton](../src/components/MissionPlayer.tsx) and the [movement tests](../tests/e2e/movement.spec.ts): at 768×1024 and 1180×820 compare the normal single tap with one where the browser's compatibility click is suppressed. See `ribbon input` for release and tap timestamps. Both must show **Nicely explored!** and save exactly one solved, demonstrated `move-knight-01` attempt. |
+| AC-02 | The same tests cover tablet controls, square taps, drawing, stray clicks, clearing and invalid ribbons. Chromium uses a touch stroke and also tests sliding off the button. WebKit uses mouse drawing then a touch tap. The [short trace cases](../tests/e2e/responsive-lessons.spec.ts) cover touch and keyboard with both motion preferences. |
+| AC-03 | Independent physical-device review pending. Repeat the knight stroke and immediate single tap in portrait and landscape. Check that sliding off does not submit and that the journal records one guided completion. Record device, browser/OS, orientation, input, revision, limitations and reviewer decision on the PR. |
+
 ### Short landscape keyboard focus
 
 On a stacked trace, Tab from **Listen** to the pawn. Press Enter on d2, then Arrow Up and Enter on d3 and again on d4. Tab to **Check path** and press Enter. The lesson scrolls just enough to reveal keyboard focus, leaving room for the outline. Touch players can still scroll the page beside the board.
