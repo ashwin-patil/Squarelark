@@ -80,6 +80,16 @@ After a saved success, focus moves to the result heading and the browser brings 
 | AC-03 | The specs measure the first board, frame, pawn and **Check path** at six CSS viewport sizes in Chromium and WebKit. Review regressions check the Practice Back and Listen bounds at 673×500 and playable trace cells of at least 32 CSS pixels at 667×375 and 568×320. At both short sizes, they complete the trace from the focused heading using Tab and arrows, or by scrolling and tapping, under both motion preferences. Compare the viewport captures with the [pre-fix screenshots](https://github.com/ashwin-patil/Squarelark/issues/46#issuecomment-7860696809). Emulation does not establish physical-device or pinch-zoom behavior. |
 | AC-04 | Pending caregiver review. On a physical phone in portrait and landscape, have an explorer enter, play, continue and stop without prompting. Check legibility and zoom, and record the reviewer role, tested revision and decision. |
 
+### Short landscape keyboard focus
+
+On a stacked trace, Tab from **Listen** to the pawn. Press Enter on d2, then Arrow Up and Enter on d3 and again on d4. Tab to **Check path** and press Enter. The lesson scrolls just enough to reveal keyboard focus, leaving room for the outline. Touch players can still scroll the page beside the board.
+
+| [#134](https://github.com/ashwin-patil/Squarelark/issues/134) | Evidence and review |
+|---|---|
+| AC-01 | [MissionPlayer](../src/components/MissionPlayer.tsx) reveals focused trace controls immediately, with [scroll margins](../src/app/globals.css). The [short trace cases](../tests/e2e/responsive-lessons.spec.ts) record `keyboard focus bounds` at `focusin` and independently check full visual viewport containment after each key. Compare 568×320 and 667×375 in WebKit and Chromium with both motion preferences. |
+| AC-02 | The same cases check the 32 CSS pixel minimum, touch and keyboard submission, focused result heading, **Next** and **Done for now**. |
+| AC-03 | Independent review pending. Repeat both motion settings in landscape. Check the focus outline, scrolling comfort, touch targets and result actions. Record revision, device, browser, input, limitations and reviewer decision on the PR. Emulation does not replace device review. |
+
 ## Tablet boards and Practice controls
 
 In **Practice**, the destinations sit above the Playground. The pickers have labels above them. Quick Play and Big Adventure keep their own activity counts when the buttons stack. In **Grown-ups → Skill progress**, expand a Puzzle Masters row to see its evidence or an explanation of why there isn't any yet. **Ready to revisit** is a separate section.

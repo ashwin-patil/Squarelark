@@ -661,7 +661,12 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
       </div>
       <Listen text={listenText} interruptKey={companionPiece ? speechVersion : undefined} />
     </div>
-    <div className="board-stage">
+    <div className="board-stage" onFocus={({ target }) => {
+      // WebKit can focus a trace control before its native scroll catches up.
+      if (tracing && target.matches(".square:focus-visible, .selection-bar .primary:focus-visible")) {
+        target.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+      }
+    }}>
       <div className="play play-stage">
         <Board
           mission={m}
