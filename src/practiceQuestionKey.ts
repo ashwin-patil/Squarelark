@@ -50,7 +50,7 @@ function boardAndTask(m: Mission) {
     case "endgame": return [position(m.fen), m.goal, m.reply];
     case "mixed": return [position(m.fen), m.goal];
     case "opening": {
-      const card = openingCardFor(m.id);
+      const card = openingCardFor(m.id, m.history);
       if (card.kind === "setup") return [card.task, card.task === "first" ? null : card.squares.toSorted()];
       return [position(academyGame(card.history).fen()), card.introReply,
         card.turns.map(turn => [turn.choices.map(c => c.move).sort(), turn.reply])];

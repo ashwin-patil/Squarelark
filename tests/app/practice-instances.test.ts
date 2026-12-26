@@ -139,9 +139,13 @@ describe("#136 AC-02: independent routes and help", () => {
     expect(eventMission(state.profiles[0].history.at(-1)!)).toEqual(first.mission);
     state = beginVision(state, id, supply);
     const round = state.profiles[0].vision.round!;
-    state = play(state, "vision-a4", returning, { visionRoundId: round.id });
+    const marker = resolvePracticeQuestion(ref("vision-a4"));
+    expect(questionFor(round, "vision-a4")).toEqual(marker.ref);
+    expect(() => play(state, "vision-a4", returning, { visionRoundId: round.id })).toThrow(/saved question/);
+    state = play(state, "vision-a4", returning, { visionRoundId: round.id, question: marker.ref });
     state = beginVision(restore(state), id, unused);
     expect(state.profiles[0].vision.round).toEqual({ ...round, cursor: 1 });
+    expect(eventMission(state.profiles[0].history.at(-1)!)).toEqual(marker.mission);
     expect(unused).not.toHaveBeenCalled();
     state.profiles[0].vision.round!.questions = [first.ref];
     expect(() => validateState(state)).toThrow(/Unexpected saved question/);

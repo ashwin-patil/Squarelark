@@ -579,7 +579,7 @@ export default function Home() {
             } : undefined}
             onDoneForNow={() => void doneForNow(lesson)} onReplayJourney={() => void replayTheJourney()} onExplore={() => show("worlds")} />
             : lesson.mission.kind === "opening" ? <OpeningAcademyPlayer key={lesson.key} mission={lesson.mission}
-              card={openingCardFor(lesson.mission.id)} trail={lesson.title} replayAllowed={!lesson.practice}
+              card={openingCardFor(lesson.mission.id, lesson.mission.history)} trail={lesson.title} replayAllowed={!lesson.practice}
               initialHelp={initialHelp} onHelp={mode => help(lesson, mode)}
               onPrizeViewed={(id, resetId) => acknowledgePrize(lesson.profileId, id, resetId)}
               onBack={() => leaveLesson(lesson, lesson.practice ? "practice" : "worlds")}
