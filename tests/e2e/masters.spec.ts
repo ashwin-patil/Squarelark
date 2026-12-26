@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { gateTest, grownups } from "../fixtures/grownups";
 import { openPractice } from "../fixtures/navigation";
 import { readProgress, seedProgress } from "../fixtures/progress";
 import { explorer, play, returning, visit } from "../fixtures/recall";
@@ -10,11 +11,6 @@ const square = (page: Page, id: string) => page.getByTestId(`square-${id}`);
 async function open(page: Page) {
   await openPractice(page, "Explore worlds", "tap");
   await page.getByRole("group", { name: "Worlds" }).getByRole("button", { name: /Puzzle Masters/ }).tap();
-}
-async function settings(page: Page) {
-  await button(page, "Grown-ups").tap();
-  await page.getByLabel("What is 3 plus 4?").fill("7");
-  await button(page, "Open grown-up settings").tap();
 }
 
 test("SQ-25 AC-03: opt in, pause a line, resume offline with help, earn once and return", async ({ page, context }) => {
@@ -76,7 +72,7 @@ test("SQ-25 AC-03: opt in, pause a line, resume offline with help, earn once and
   expect(profile.journey.cursor).toBe(0);
 });
 
-test("SQ-25 AC-01/03: caregiver can inspect a recommendation, decline it or pause play for one explorer", async ({ page }) => {
+gateTest("SQ-25 AC-01/03: caregiver can inspect a recommendation, decline it or pause play for one explorer", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2028-02-29T12:00:00Z"));
   await page.goto("/");
   await expect(page.getByTestId("create-profile")).toBeVisible();
@@ -87,7 +83,7 @@ test("SQ-25 AC-01/03: caregiver can inspect a recommendation, decline it or paus
   }), explorer());
   await page.evaluate(seedProgress, state);
   await page.reload();
-  await settings(page);
+  await grownups(page);
   const reason = page.locator("summary").filter({ hasText: "Saving a piece: Try a stretch puzzle" });
   await expect(reason).toContainText("4 of 5 independent, 2 days");
   await reason.press("Enter");
@@ -103,7 +99,7 @@ test("SQ-25 AC-01/03: caregiver can inspect a recommendation, decline it or paus
   await button(page, "See guided patterns").press("Enter");
   await expect(page.getByRole("region", { name: "Activities in Pattern Academy" })
     .getByRole("heading", { name: "Pattern Academy" })).toBeFocused();
-  await settings(page);
+  await grownups(page);
   await button(page, "Pause play").tap();
   await expect(page.getByText("Play paused.", { exact: true })).toBeVisible();
   await open(page);
@@ -125,7 +121,8 @@ test("SQ-25 AC-01/03: caregiver can inspect a recommendation, decline it or paus
 });
 
 for (const change of ["nickname", "help", "finish"] as const) {
-  test(`AC-03: read latest after a second tab changes ${change} during a line`, async ({ page, context }) => {
+  const scenario = change === "nickname" ? gateTest : test;
+  scenario(`AC-03: read latest after a second tab changes ${change} during a line`, async ({ page, context }) => {
     await page.goto("/");
     await page.getByRole("textbox").fill("Fern");
     await page.getByTestId("create-profile").tap();
@@ -138,7 +135,7 @@ for (const change of ["nickname", "help", "finish"] as const) {
     const other = await context.newPage();
     await other.goto("/");
     if (change === "nickname") {
-      await settings(other);
+      await grownups(other);
       await other.getByLabel("Nickname", { exact: true }).fill("Moss");
       await button(other, "Save explorer details").tap();
       await expect(button(other, "Switch profile: Moss")).toBeVisible();

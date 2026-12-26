@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { gateTest, grownups } from "../fixtures/grownups";
 import { openPractice } from "../fixtures/navigation";
 import { readProgress } from "../fixtures/progress";
 
@@ -197,7 +198,7 @@ test("SQ-24 AC-02: an accidental stalemate shows the draw, then a retry can give
   await expect(square(page, "h8")).toHaveAccessibleName(/black king/);
 });
 
-test("SQ-24 AC-02: help survives interruption only for this explorer; pause blocks play and offline ladders still work", async ({ page, context }) => {
+gateTest("SQ-24 AC-02: help survives interruption only for this explorer; pause blocks play and offline ladders still work", async ({ page, context }) => {
   await expect(page.getByTestId("offline-status")).toContainText("Ready for offline", { timeout: 30_000 });
   await page.evaluate(() => new Promise<void>(resolve => {
     if (navigator.serviceWorker.controller) resolve();
@@ -215,17 +216,12 @@ test("SQ-24 AC-02: help survives interruption only for this explorer; pause bloc
   await expect(page.getByTestId("answer-arrow")).toHaveCount(1);
   await button(page, "Switch profile: Valley scout").tap();
   await create(page, "Tower scout");
-  async function settings() {
-    await button(page, "Grown-ups").tap();
-    await page.getByLabel("What is 3 plus 4?").fill("7");
-    await button(page, "Open grown-up settings").tap();
-  }
-  await settings();
+  await grownups(page);
   await button(page, "Pause play").tap();
   await expect(page.getByText("Play paused.", { exact: true })).toBeVisible();
   await valley(page);
   await expect(card(page, "A sideways ladder")).toBeDisabled();
-  await settings();
+  await grownups(page);
   await button(page, "Resume play").tap();
   await valley(page);
   await card(page, "A sideways ladder").tap();
