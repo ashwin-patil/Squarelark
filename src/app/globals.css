@@ -641,6 +641,8 @@ aside[aria-label="Offline and installation"] { color: var(--muted); font-size: .
 }
 .play-stage { padding: 0; min-width: 0; }
 .trace-activity .board { max-width: none; }
+.trace-activity .square:focus-visible,
+.trace-activity .selection-bar .primary:focus-visible { scroll-margin-block: .5rem; }
 .coach-panel {
   display: flex;
   flex-direction: column;
