@@ -267,8 +267,26 @@ for (const viewport of [{ width: 667, height: 375 }, { width: 568, height: 320 }
         expect(Math.min(size.width, size.height), `starting cell: ${JSON.stringify(size)}`).toBeGreaterThanOrEqual(32);
         const check = button(page, "Check path");
         if (input === "keyboard") {
+          // WebKit can reveal the target after focusin but before a later locator measurement.
+          const focusLog = await page.evaluateHandle(() => {
+            const entries: { name: string; top: number; bottom: number; y: number; vh: number; scrollY: number }[] = [];
+            document.addEventListener("focusin", ({ target }) => {
+              if (!(target instanceof HTMLButtonElement)) return;
+              const { top, bottom } = target.getBoundingClientRect();
+              const y = window.visualViewport?.offsetTop ?? 0;
+              const vh = window.visualViewport?.height ?? window.innerHeight;
+              entries.push({ name: target.dataset.square ?? target.innerText.trim(), top, bottom, y, vh, scrollY });
+            });
+            return entries;
+          });
           await tracePawnWithKeyboard(page);
           await inViewport(check, "Tab brings Check path into view");
+          const entries = await focusLog.jsonValue();
+          await test.info().attach("keyboard focus bounds", { body: JSON.stringify(entries), contentType: "application/json" });
+          expect(entries.map(entry => entry.name)).toEqual(["Listen", "d2", "d3", "d4", "Check path"]);
+          for (const entry of entries) {
+            expect.soft(entry.top >= entry.y && entry.bottom <= entry.y + entry.vh, `at focusin: ${JSON.stringify(entry)}`).toBe(true);
+          }
           await expect(check).toBeEnabled();
           await page.keyboard.press("Enter");
         } else {
@@ -285,6 +303,8 @@ for (const viewport of [{ width: 667, height: 375 }, { width: 568, height: 320 }
           await check.tap();
         }
         await expect(page.locator(".success").getByRole("heading")).toBeFocused();
+        await inViewport(button(page, "Next: One step to the picnic"), "short trace continuation");
+        await inViewport(button(page, "Done for now"), "short trace stop");
       });
     }
   }
