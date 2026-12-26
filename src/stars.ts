@@ -2,6 +2,7 @@ import { z } from "zod";
 import { curriculum } from "./curriculumMap";
 import { puzzleProvenanceSchema } from "./dailyPuzzles";
 import type { Learner, LearningEvent } from "./learning";
+import { practiceQuestionRefSchema } from "./practiceVariants";
 
 const points = { completion: 5, independent: 5, recall: 10, "daily-set": 15, challenge: 25, badge: 30 } as const;
 const ranks = [
@@ -39,6 +40,8 @@ export const starsSchema = z.strictObject({
     after: z.number().int().nonnegative(), activityId: z.string().min(1), contentVersion: z.literal(1),
     localDate: z.iso.date(), assistance: z.enum(["hinted", "demonstrated"]),
     puzzle: puzzleProvenanceSchema.optional(),
+    question: practiceQuestionRefSchema.optional(),
+    questionSetId: z.string().min(1).optional(),
   })).optional(),
 });
 export const emptyStars = (start = 0): z.infer<typeof starsSchema> => ({ start, awards: [] });
