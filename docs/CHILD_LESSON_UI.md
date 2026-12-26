@@ -80,6 +80,16 @@ After a saved success, focus moves to the result heading and the browser brings 
 | AC-03 | The specs measure the first board, frame, pawn and **Check path** at six CSS viewport sizes in Chromium and WebKit. Review regressions check the Practice Back and Listen bounds at 673×500 and playable trace cells of at least 32 CSS pixels at 667×375 and 568×320. At both short sizes, they complete the trace from the focused heading using Tab and arrows, or by scrolling and tapping, under both motion preferences. Compare the viewport captures with the [pre-fix screenshots](https://github.com/ashwin-patil/Squarelark/issues/46#issuecomment-7860696809). Emulation does not establish physical-device or pinch-zoom behavior. |
 | AC-04 | Pending caregiver review. On a physical phone in portrait and landscape, have an explorer enter, play, continue and stop without prompting. Check legibility and zoom, and record the reviewer role, tested revision and decision. |
 
+### Vision practice keyboard entry
+
+Starting a round normally focuses the lesson heading. If you have already moved into the new lesson, [page entry](../src/app/page.tsx) leaves focus and scroll alone. On a White-facing board, pressing Right once from a8 moves to b8; Left returns to a8.
+
+| [#145](https://github.com/ashwin-patil/Squarelark/issues/145) | Evidence and review |
+|---|---|
+| AC-01 | The [first Vision arrow test](../tests/e2e/rewards.spec.ts) enters a8 once when the board appears. The `Vision entry` attachment records focus and keydown targets and whether b8 stayed active across paint, before Left. Compare the baseline and fixed sequences on the PR. |
+| AC-02 | [Foundation tests](../tests/e2e/foundations.spec.ts) check ordinary heading focus, touch and flipped keyboard input. The [Profile theme tests](../tests/e2e/rewards.spec.ts) check visible focus, contrast, coordinates and hints in Meadow, Lake and Orchard with both board orientations. |
+| AC-03 | Independent review pending. Start a round with a keyboard and listen for the heading with assistive technology. Enter the board immediately, move right and left, and check that the focus outline and announced square agree without an unexpected return to the heading. Record revision, device, OS, browser, assistive technology, input, limitations and decision on the PR separately from emulation. |
+
 ### Checking a drawn ribbon
 
 Lift your finger after drawing the knight's L from d4 through f4 to f5, then tap **Check path** once. The ribbon represents one guided jump, not four moves. A stationary tap that starts and ends on the enabled button submits on touch release and cancels the browser's follow-up click. Mouse, keyboard and assistive clicks still use the native button. The board's capture and stray-click handling are unchanged.

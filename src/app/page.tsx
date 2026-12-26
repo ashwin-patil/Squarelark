@@ -126,11 +126,14 @@ export default function Home() {
   useEffect(() => {
     if (!focusMain.current) return;
     const heading = document.getElementById("page-title");
-    if (heading && (screen === "journey" || heading.closest(".mission-activity"))) {
+    const mission = heading?.closest(".mission-activity");
+    // A saved Vision round can expose the board before this entry effect runs.
+    if (outing?.visionCursor !== undefined && mission?.contains(document.activeElement)) return;
+    if (heading && (screen === "journey" || mission)) {
       window.scrollTo(0, 0);
       heading.focus({ preventScroll: true });
     } else heading?.focus();
-  }, [screen, outing?.key, puzzleDay, evidence, journalEventId, refreshKey]);
+  }, [screen, outing?.key, outing?.visionCursor, puzzleDay, evidence, journalEventId, refreshKey]);
   useEffect(() => {
     if (saving || !savedFocus.current) return;
     const node = savedFocus.current;
