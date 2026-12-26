@@ -9,7 +9,7 @@ import defense from "../content/defense.json";
 import mixed from "../content/mixed-tactics.json";
 import { mixedSchema, validateMixedPack, type MixedMission } from "./mixedTactics";
 import { defenseConcept, defenseSchema, validateDefensePack } from "./defense";
-import { openingAcademy, openingCardFor, openingTopic, openingTopicNames, validateOpeningAcademy } from "./openingAcademy";
+import { openingAcademy, openingCardFor, openingTopic, openingTopicNames, validateOpeningAcademy, type MoveKey } from "./openingAcademy";
 import endgame from "../content/endgame.json";
 import { endgameConcept, endgameSchema, validateEndgames } from "./endgame";
 import strategy from "../content/strategy.json";
@@ -38,6 +38,7 @@ const fluencyMovement = fluencyDrillSchema.omit({ objective: true, pieces: true 
 const visionLabMissionSchema = z.strictObject({ ...common, kind: z.literal("vision-lab"), card: visionCardSchema });
 const openingMissionSchema = z.strictObject({ ...common, kind: z.literal("opening"),
   id: common.id.refine(id => openingAcademy.some(card => card.id === id), "Unknown opening activity."),
+  history: z.array(z.custom<MoveKey>(code => typeof code === "string" && /^[a-h][1-8][a-h][1-8]$/.test(code))).max(20).optional(),
 });
 export const missionSchema = z.discriminatedUnion("kind", [
   mastersSchema,
@@ -589,7 +590,8 @@ export function validateCatalog(input: unknown): Mission[] {
   validateMixedPack(missions.filter(m => m.kind === "mixed"));
   validateEndgames(missions.filter(m => m.kind === "endgame"));
   validateMasters(missions.filter(m => m.kind === "masters"));
-  validateOpeningAcademy(missions.flatMap(m => m.kind === "opening" ? [openingCardFor(m.id)] : []));
+  const openings = missions.flatMap(m => m.kind === "opening" ? [openingCardFor(m.id, m.history)] : []);
+  validateOpeningAcademy(openings);
   const plans = missions.filter(m => m.kind === "strategy");
   if (plans.length) validateStrategyPack(plans);
   const exchanges = missions.filter(m => m.kind === "treasure");
@@ -607,7 +609,7 @@ export function validateCatalog(input: unknown): Mission[] {
     if (m.kind === "vision-lab" && m.id !== m.card.id) throw new Error(`Vision Lab ID mismatch: ${m.id}`);
     if (m.kind === "notation") validateNotation(m);
     if (m.kind === "opening") {
-      const card = openingCardFor(m.id);
+      const card = openings.find(entry => entry.id === m.id)!;
       if (m.title !== card.title || m.instruction !== card.prompt || m.hint !== card.hint) throw new Error(`Opening activity copy mismatch: ${m.id}`);
     }
     if (m.kind === "coordinate" && !validBoardObjective(m)) throw new Error(`Invalid board objective: ${m.id}`);

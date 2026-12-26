@@ -1,12 +1,17 @@
 import { z } from "zod";
 import { curriculum } from "./curriculumMap";
 import {
-  isFluency, isGuided, isParentVision, missionById, missionSchema, movementActivities, validBoardObjective,
+  isFluency, isGuided, isParentVision, isVision, missionById, missionSchema, movementActivities, validateCatalog, validBoardObjective,
   type Mission, type MovementMission,
 } from "./engine";
 import { squares } from "./game";
 import { xy } from "./movementGeometry";
+import { notationTopic } from "./notation";
+import { openingCardFor, openingHistories } from "./openingAcademy";
+import { notationBoards, puzzleBoards, treasureBoards } from "./practiceChess";
+import { boardDrills, fluencyBoards, labBoards, patches } from "./practiceDrills";
 import { practiceQuestionKey } from "./practiceQuestionKey";
+import { validateStrategyBoard } from "./strategy";
 
 export const practiceQuestionRefSchema = z.strictObject({
   activityId: z.string().min(1), contentVersion: z.literal(1), generatorVersion: z.literal(1), seed: z.uint32(),
@@ -21,7 +26,8 @@ type PracticeQuestion = Question & (
 
 function placements(m: Extract<Mission, { kind: "coordinate" }>) {
   return m.region.filter(square => square !== m.value).map(value => ({
-    ...m, value, instruction: `Find ${value} ${m.region.length === 64 ? "on the full board" : "in the patch"}, then check.`,
+    ...m, value, ...(isVision(m.id) ? { title: `Vision practice: ${value}`, instruction: `Place your marker on ${value}.` }
+      : { instruction: `Find ${value} ${m.region.length === 64 ? "on the full board" : "in the patch"}, then check.` }),
     hint: `Follow file ${value[0]} until you reach rank ${value[1]}.`,
   }));
 }
@@ -76,20 +82,58 @@ function hasBoardObjective(m: Mission): m is Extract<Mission, { kind: "coordinat
   return m.kind === "coordinate" || m.kind === "movement" && !isFluency(m);
 }
 
+function extended(m: Mission): Iterable<Mission> | undefined {
+  if ("pieces" in m) return boardDrills(m);
+  if (isFluency(m)) return fluencyBoards(m);
+  switch (m.kind) {
+    case "coordinate": return m.objective === "square" ? placements(m) : patches(m);
+    case "vision-lab": return Array.from(labBoards(m.card), card => ({ ...m, card }));
+    case "notation":
+      if (notationTopic(m).stage !== "records" && m.topic !== "castling" && !m.san.endsWith("#")) return notationBoards(m);
+      return;
+    case "treasure": return m.example.kind === "match" ? undefined : treasureBoards(m);
+    case "opening": return openingHistories(openingCardFor(m.id))?.map(history => ({ ...m, history }));
+    case "masters": case "mixed": case "defense": case "endgame": case "strategy": return puzzleBoards(m);
+  }
+}
+
 const pools = new Map<string, Question[]>();
 function variants(m: Mission, transfer: boolean) {
   const cached = pools.get(m.id);
   if (cached) return cached;
-  let candidates: Mission[];
-  if (m.kind === "coordinate" && m.objective === "square" && ["place-01", "place-02", "square-05"].includes(m.id)) {
-    candidates = placements(m);
-  } else if (m.kind === "movement" && !isFluency(m) && /^move-[a-z]+-0[234]$/.test(m.id)) {
+  let candidates: Iterable<Mission> | undefined;
+  if (m.kind === "movement" && !isFluency(m) && /^move-[a-z]+-0[234]$/.test(m.id)) {
     candidates = movements(m, transfer);
-  } else return;
-  const pool = candidates.map(mission => ({ mission, key: practiceQuestionKey(mission) }));
+  } else candidates = extended(m);
+  if (!candidates) return;
+  const pool: Question[] = [];
+  const seen = new Set([practiceQuestionKey(m)]);
+  for (const mission of candidates) {
+    const key = practiceQuestionKey(mission);
+    if (seen.has(key)) continue;
+    pool.push({ mission, key });
+    seen.add(key);
+    if (!hasBoardObjective(m) && pool.length === 16) break;
+  }
   pools.set(m.id, pool);
   return pool;
 }
+
+function validCandidate(m: Mission) {
+  if (hasBoardObjective(m)) return validBoardObjective(m);
+  try {
+    if (m.kind === "strategy") validateStrategyBoard(m);
+    else validateCatalog([m]);
+  } catch (error) {
+    // The content validators reject bad boards with plain Error or ZodError, not runtime errors.
+    if (error instanceof z.ZodError || error instanceof Error && error.constructor === Error && error.message.includes(m.id)) return false;
+    throw error;
+  }
+  return true;
+}
+
+// Only cache validation of private pool members. The caller always receives its own copy.
+const validated = new WeakSet<Mission>();
 
 /** Only for a fresh, already eligible Practice pick. Save the returned ref, not the requested seed. */
 export function generatePracticeQuestion(request: PracticeQuestionRef, excludedKeys?: ReadonlySet<string>): PracticeQuestion {
@@ -97,7 +141,7 @@ export function generatePracticeQuestion(request: PracticeQuestionRef, excludedK
   const exercise = curriculum.lookup(ref);
   const base = missionById(ref.activityId);
   function authored(reason: Fallback): PracticeQuestion {
-    if (hasBoardObjective(base) && !validBoardObjective(base)) {
+    if (!validCandidate(base)) {
       throw new Error(`Invalid authored Practice objective: ${base.id}`);
     }
     return { kind: "authored", reason, mission: structuredClone(base), key: practiceQuestionKey(base) };
@@ -112,10 +156,11 @@ export function generatePracticeQuestion(request: PracticeQuestionRef, excludedK
     const { mission: candidate, key } = pool[index];
     if (excludedKeys?.has(key)) continue;
     const parsed = missionSchema.safeParse(candidate);
-    if (!parsed.success || !hasBoardObjective(parsed.data) || !validBoardObjective(parsed.data)) {
+    if (!parsed.success || !validated.has(candidate) && !validCandidate(candidate)) {
       reason = "no-safe-variant";
       continue;
     }
+    if (!hasBoardObjective(candidate)) validated.add(candidate);
     return { kind: "generated", ref: offset ? { ...ref, seed: index } : ref, mission: parsed.data, key };
   }
   return authored(reason);

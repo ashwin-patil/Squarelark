@@ -161,9 +161,37 @@ export const openingAcademy: readonly OpeningCard[] = [
   },
 ];
 
-export function openingCardFor(id: string) {
+// V1 only varies one preparation or reply, never the lesson's offered plans.
+const preparations: Partial<Record<OpeningCard["id"], [number, MoveKey[]]>> = {
+  "opening-knight": [1, ["c7c5", "e7e6", "c7c6", "d7d6", "d7d5", "g7g6", "g8f6"]],
+  "opening-bishop": [2, ["b1c3", "g1h3"]],
+  "opening-white-castle": [4, ["f1b5", "f1d3", "f1e2"]],
+  "opening-black-castle": [7, ["f8b4", "f8d6", "f8e7"]],
+  "opening-rooks": [12, ["c1g5", "c1f4"]],
+  "opening-fresh-piece": [4, ["f1c4", "b1c3", "d2d4"]],
+  "opening-queen-wait": [1, ["g8f6", "d7d6", "e7e6", "c7c6", "c7c5", "g7g6", "f7f5"]],
+  "opening-different-reply": [1, ["e7e6", "c7c6", "d7d6", "d7d5", "g7g6", "b7b6", "a7a6"]],
+  "opening-scholar": [3, ["b8a6", "a7a6"]],
+};
+
+export function openingHistories(card: OpeningCard) {
+  const change = preparations[card.id];
+  if (card.kind !== "plan" || !change) return;
+  const [index, alternatives] = change;
+  const history = card.introReply ? [...card.history, card.introReply] : card.history;
+  return alternatives.map(move => history.with(index, move));
+}
+
+export function openingCardFor(id: string, history?: readonly MoveKey[]) {
   const card = openingAcademy.find(entry => entry.id === id);
   if (!card) throw new Error(`Unknown opening activity: ${id}`);
+  if (history) {
+    const moves = openingHistories(card)?.find(line => line.length === history.length && line.every((move, i) => move === history[i]));
+    if (card.kind !== "plan" || !moves) throw new Error(`Unsupported opening history: ${id}`);
+    const variant = card.introReply ? { ...card, history: moves.slice(0, -1), introReply: moves.at(-1) } : { ...card, history: moves };
+    validateOpeningAcademy([variant]);
+    return variant;
+  }
   return card;
 }
 

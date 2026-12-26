@@ -100,6 +100,13 @@ export function fixedExample(m: Mission) {
     m.kind === "opening" && openingCardFor(m.id).kind === "setup";
 }
 
+// Additional exact tasks identified while reviewing the #135 candidates for #137.
+export function fixedPracticeTask(m: Mission) {
+  return fixedExample(m) || m.kind === "treasure" && m.example.kind === "match" ||
+    m.kind === "notation" && (m.topic === "castling" || m.san.endsWith("#")) ||
+    ["opening-white-center", "opening-open-line", "opening-black-center"].includes(m.id);
+}
+
 export function summarize(picks: Pick[]) {
   const missions = picks.map(pick => missionById(pick.activityId));
   const unique = new Set(missions.map(practiceQuestionKey)).size;

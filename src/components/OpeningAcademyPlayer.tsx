@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Mission } from "../engine";
+import type { Assistance } from "../learning";
 import { boardAnswer, type BoardAnswer } from "../moveFeedback";
 import { notationPosition } from "../notation";
 import { academyGame, evaluateOpeningMove, type MoveKey, type OpeningCard } from "../openingAcademy";
@@ -26,6 +27,15 @@ const begin = (card: OpeningCard): Round => ({
   phase: card.kind !== "setup" && card.introReply ? "intro" : "turn", purpose: "",
 });
 const route = (move: MoveKey) => [move.slice(0, 2), move.slice(2)];
+
+export function openingHelp(card: OpeningCard, step: number, phase: Round["phase"], help: Assistance, turnOpen: boolean) {
+  const answerMove = turnOpen && help === "demonstrated" && card.kind !== "setup" ? card.turns[step]?.choices[0].move : undefined;
+  const hint = phase === "turn" && help !== "independent" && card.kind !== "copy" ? card.hint : "";
+  const instruction = phase === "intro" ? "Watch which pawn Black chooses."
+    : phase === "reply" ? "See what the other team does." : card.prompt;
+  const arrow = answerMove && `Follow the arrow from ${route(answerMove).join(" to ")}.`;
+  return { answerMove, hint, instruction, arrow };
+}
 
 export default function OpeningAcademyPlayer({ card, mission, trail, backLabel, initialHelp = "independent",
   onHelp, onRecord, onNext, onBack, onPrizeViewed, replayAllowed = true, nextLabel = "Continue", onDoneForNow }: Props) {
@@ -55,7 +65,7 @@ export default function OpeningAcademyPlayer({ card, mission, trail, backLabel, 
   const done = phase === "complete";
   const turnOpen = phase === "turn" && !saving && !pending;
   const step = card.kind === "setup" ? undefined : card.turns[round.step];
-  const answerMove = turnOpen && help === "demonstrated" ? step?.choices[0].move : undefined;
+  const { answerMove, hint, instruction, arrow } = openingHelp(card, round.step, phase, help, turnOpen);
   const setupAnswer = card.kind === "setup" && card.task !== "first" && help === "demonstrated" && turnOpen ? card.answer : undefined;
   const opponentMove = phase === "intro" && card.kind !== "setup" ? card.introReply : phase === "reply" ? step?.reply : undefined;
   const previous = round.history.at(-1);
@@ -65,13 +75,10 @@ export default function OpeningAcademyPlayer({ card, mission, trail, backLabel, 
   const threatPaths = threat ? game.attackers(threat, facing === "black" ? "w" : "b").map(from => [from, threat]) : [];
   const marked = phase !== "turn" || card.kind === "setup" ? []
     : answerMove ? [route(answerMove)[1]] : (card.marks ?? []).filter(square => square !== threat);
-  const hint = phase === "turn" && help !== "independent" && card.kind !== "copy" ? card.hint : "";
   const headline = phase === "intro" || phase === "reply" ? `${titleCase(position.turn)} replies`
     : card.kind === "setup" ? "Set up the army" : card.kind === "copy" ? "Copy the example" : `${titleCase(facing)} to move`;
-  const instruction = phase === "intro" ? "Watch which pawn Black chooses."
-    : phase === "reply" ? "See what the other team does." : card.prompt;
   const listen = done ? `${round.purpose} ${card.takeaway}`
-    : [headline, instruction, round.purpose, feedback, hint, answerMove && `Follow the arrow from ${route(answerMove).join(" to ")}.`].filter(Boolean).join(" ");
+    : [headline, instruction, round.purpose, feedback, hint, arrow].filter(Boolean).join(" ");
   const sideChoice = card.kind === "setup" && card.task === "first";
 
   useEffect(() => { if (done) success.current?.focus(); }, [done]);

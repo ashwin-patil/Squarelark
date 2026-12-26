@@ -5,12 +5,12 @@ import { leagueStages, leagueTurn } from "../../src/miniChessLeague";
 import { practiceQuestionKey } from "../../src/practiceQuestionKey";
 import { generatePracticeQuestion } from "../../src/practiceVariants";
 import { originalWorlds } from "../fixtures/curriculum";
-import { authoredSelections, cohorts, fixedExample, summarize } from "../fixtures/practiceBaseline";
+import { authoredSelections, cohorts, fixedPracticeTask, summarize } from "../fixtures/practiceBaseline";
 
 const report = process.env.npm_lifecycle_event === "baseline:practice";
 
 describe("#135 AC-01: authored board/task inventory", () => {
-  it("classifies all registered exercises without changing the live catalog", () => {
+  it("classifies all registered exercises without changing the live catalog", { timeout: 30_000 }, () => {
     const counts = new Map<string, number>();
     const original = new Set(originalWorlds.map(m => m.id));
     for (const m of registeredMissions) {
@@ -19,16 +19,22 @@ describe("#135 AC-01: authored board/task inventory", () => {
       const question = generatePracticeQuestion(ref);
       const starter = original.has(m.id) && !isGuided(m) &&
         (m.kind === "movement" || m.kind === "coordinate" && m.objective === "square");
-      expect(question.kind, m.id).toBe(starter ? "generated" : "authored");
-      if (!starter) expect(question.key).toBe(practiceQuestionKey(m));
-      const policy = fixedExample(m) ? "fixed" : starter ? "starter" : "later";
+      const fixed = fixedPracticeTask(m);
+      expect(question.kind, m.id).toBe(fixed ? "authored" : "generated");
+      if (fixed) expect(question.key).toBe(practiceQuestionKey(m));
+      else expect(question.key).not.toBe(practiceQuestionKey(m));
+      const policy = fixed ? "fixed" : starter ? "starter" : "extended";
       const group = exercise.mode === "world" ? exercise.worldId : exercise.mode;
       const key = `${group}:${policy}`;
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
     const rows = [...worldDefinitions.map(w => w.id), "round", "parent", "lab"].map(group =>
-      [group, ...["starter", "later", "fixed"].map(policy => counts.get(`${group}:${policy}`) ?? 0)].join(" "));
-    if (report) console.info("Entry / v1 / later / fixed\n" + rows.join("\n"));
+      [group, ...["starter", "extended", "fixed"].map(policy => counts.get(`${group}:${policy}`) ?? 0)].join(" "));
+    if (report) console.info("Entry / starter / extended / fixed\n" + rows.join("\n"));
+    expect(rows).toEqual(["playground 6 18 7", "lines 6 18 6", "jumps 3 11 3", "royals 6 6 6", "vision 0 17 27",
+      "treasure 0 17 10", "guardian 0 11 1", "rescue 0 16 2", "patterns 0 20 8", "tactics 0 33 0",
+      "thinking 0 3 3", "endgame 0 9 9", "opening 0 9 9", "strategy 0 6 6", "puzzles 0 30 0",
+      "round 0 12 0", "parent 0 0 64", "lab 0 24 0"]);
     expect([...counts].filter(([key]) => key.endsWith(":starter")).sort()).toEqual([
       ["jumps:starter", 3], ["lines:starter", 6], ["playground:starter", 6], ["royals:starter", 6],
     ]);

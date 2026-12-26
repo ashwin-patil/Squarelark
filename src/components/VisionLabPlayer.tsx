@@ -122,6 +122,20 @@ const copyFor = (card: VisionCard, phase: LabView["phase"]) => {
   return ["Your turn", card.instruction];
 };
 
+export function visionLabCues(card: VisionCard, state: VisionLabState, view: LabView) {
+  const [label, instruction] = copyFor(card, state.phase);
+  const orientation = `${titleCase(card.orientation)}-facing board. ${titleCase(card.orientation)} pieces start at the bottom.`;
+  const focus = card.kind === "defender" ? `Place a ${card.missing.color} ${card.missing.type} to guard the piece on ${card.target}.`
+    : card.kind === "ghost" || card.kind === "safe" ? `Move the piece on ${card.actor}.` : "";
+  const hint = state.phase === "answer" && state.help === "hinted" ? card.hint : "";
+  const shown = state.phase !== "show" ? ""
+    : card.kind === "rebuild" ? placements(view.board)
+      : card.kind === "pattern" ? `Twin: Pattern ${view.shownPatterns.join(", ").toUpperCase()}.`
+        : `Try ${view.shownSquares.join(" or ")}.`;
+  const narration = [instruction, orientation, focus, hint && `Hint: ${hint}`, shown].filter(Boolean).join(" ");
+  return { label, instruction, orientation, focus, hint, shown, narration };
+}
+
 type PlayerProps = PlayerCallbacks & {
   card: VisionCard; boardMission: Mission; attemptKey: string; paused: boolean;
   showCoordinates?: boolean; backLabel?: string; nextLabel?: string; replayAllowed?: boolean; restoreSavedExample?: boolean;
@@ -153,20 +167,12 @@ function VisionLabRound({ card, boardMission, initialHelp = "independent", onHel
   const busy = useRef(false), heading = useRef<HTMLHeadingElement>(null);
   const player = useRef<HTMLElement>(null);
   const view = visionLabView(card, state);
-  const [label, instruction] = copyFor(card, state.phase);
-  const orientation = `${titleCase(card.orientation)}-facing board. ${titleCase(card.orientation)} pieces start at the bottom.`;
-  const focus = card.kind === "defender" ? `Place a ${card.missing.color} ${card.missing.type} to guard the piece on ${card.target}.`
-    : card.kind === "ghost" || card.kind === "safe" ? `Move the piece on ${card.actor}.` : "";
+  const { label, instruction, orientation, focus, hint, shown, narration } = visionLabCues(card, state, view);
   const open = state.phase === "answer" && !saving && !pending;
-  const hint = state.phase === "answer" && state.help === "hinted" ? card.hint : "";
-  const shown = state.phase !== "show" ? ""
-    : card.kind === "rebuild" ? placements(view.board)
-      : card.kind === "pattern" ? `Twin: Pattern ${view.shownPatterns.join(", ").toUpperCase()}.`
-        : `Try ${view.shownSquares.join(" or ")}.`;
   const awardLabels = lessonAwardLabels(awards);
   const listenText = state.phase === "complete"
     ? narrateMoveResult({ text: `${label} ${instruction}` }, awards)
-    : [instruction, orientation, focus, hint && `Hint: ${hint}`, shown].filter(Boolean).join(" ");
+    : narration;
 
   useEffect(() => { heading.current?.focus(); }, [state.phase]);
 

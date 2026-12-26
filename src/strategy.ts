@@ -108,17 +108,19 @@ export function strategyResult(board: StrategyMission, choice: StrategyChoice) {
   } as const;
 }
 
+export function validateStrategyBoard(board: StrategyMission) {
+  const [a, b] = board.plans;
+  if (a.move === b.move || a.label === b.label) throw new Error(`${board.id}: expected two different plans`);
+  const [left, right] = strategyLines(board);
+  if (objectiveFor(board) !== "explore" && left.observed === right.observed) {
+    throw new Error(`${board.id}: plans must contrast the stated goal`);
+  }
+}
+
 export function validateStrategyPack(input: unknown) {
   const pack = z.array(strategySchema).parse(input);
   if (new Set(pack.map(board => board.id)).size !== pack.length) throw new Error("Duplicate strategy board ID");
-  for (const board of pack) {
-    const [a, b] = board.plans;
-    if (a.move === b.move || a.label === b.label) throw new Error(`${board.id}: expected two different plans`);
-    const [left, right] = strategyLines(board);
-    if (objectiveFor(board) !== "explore" && left.observed === right.observed) {
-      throw new Error(`${board.id}: plans must contrast the stated goal`);
-    }
-  }
+  pack.forEach(validateStrategyBoard);
   for (const idea of strategyIdeas) {
     const boards = pack.filter(board => board.idea === idea);
     if (boards.length !== 2 || boards[0].role !== "compare" || boards[1].role !== "apply") {

@@ -184,7 +184,7 @@ describe("#135 AC-02/03: version 1 Practice instances", () => {
       expect(() => resolvePracticeQuestion({ ...valid, ...change })).toThrow();
     }
     for (const [id, reason] of [["parent-vision-a1", "caregiver-target"], ["move-knight-01", "guided"],
-      ["square-01", "guided"], ["vision-a4", "unsupported"], ["file-02", "unsupported"], ["knight-01", "unsupported"]]) {
+      ["square-01", "guided"], ["piece-01", "unsupported"], ["notation-results-02", "unsupported"], ["opening-first", "unsupported"]]) {
       expect(generatePracticeQuestion(ref(id))).toMatchObject({ kind: "authored", reason, mission: missionById(id) });
       expect(() => resolvePracticeQuestion(ref(id))).toThrow("Unavailable saved Practice question");
     }

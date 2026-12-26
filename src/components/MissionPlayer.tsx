@@ -5,7 +5,7 @@ import {
 } from "../engine";
 import { type Orientation } from "../game";
 import type { Assistance, RecordInput } from "../learning";
-import { fluencyAnswers, matchesFluencyAnswer, relocateFluencyPiece } from "../movementFluency";
+import { fluencyAnswers, matchesFluencyAnswer, relocateFluencyPiece, type FluencyDrill } from "../movementFluency";
 import {
   boardAnswer, describeMove, describeTargets, describeTrace, recognitionRetry,
   type BoardAnswer, type MoveResult,
@@ -76,6 +76,26 @@ const fluencyHeadings = {
   open: "Open the door", paint: "Paint the reachable squares", route: "Find a two-move route",
 };
 
+export function fluencyDemoText({ objective, hint }: FluencyDrill, answer: string[]) {
+  switch (objective.kind) {
+    case "legal": return `${titleCase(objective.answer)}. ${hint}`;
+    case "identify": return `Choose ${answer.join(" and ")}.`;
+    case "blocker": return `The first piece is on ${answer[0]}.`;
+    case "paint": return `Mark ${answer.join(", ")}.`;
+    default: return `Follow ${answer.join(" to ")}.`;
+  }
+}
+
+export function fluencyFeedback({ objective, hint, piece }: FluencyDrill, answer: string[]): MoveResult {
+  if (objective.kind === "route") return { art: "ribbon", text: `You reached ${answer.at(-1)} in two moves.` };
+  if (objective.kind === "open") return { art: "ribbon", text: `The line to ${objective.to} is open.` };
+  const text = objective.kind === "identify" ? `You found ${answer.join(" and ")}.`
+    : objective.kind === "blocker" ? `The piece on ${answer[0]} stops the line first.`
+      : objective.kind === "legal" ? `That's right. ${hint}`
+        : `Your ${piece} can reach ${answer.join(", ")}.`;
+  return { art: "lantern", text };
+}
+
 export default function MissionPlayer({ mission: m, trail, back, nextLabel, introduced, initialHelp, onHelp, onRecord, onPrizeViewed, onNext, onBack, vision,
   journey, onDoneForNow, onReplayJourney, onExplore }: Props) {
   const [position, setPosition] = useState(() => initialPosition(m));
@@ -136,12 +156,7 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
   const introduction = legacyMovement?.guided ? movementRules[legacyMovement.piece] : m.kind === "piece" ? `${m.introduction} ${pieceClues[m.answer]}`
     : m.kind === "coordinate" && m.guided && m.objective === "square" ? `Find the letter ${m.value[0]} along the bottom, then the number ${m.value[1]} up the side. The star shows where they meet.`
     : m.introduction;
-  const demonstration = task ? task.kind === "legal"
-    ? `${titleCase(task.answer)}. ${m.hint}`
-    : task.kind === "identify" ? `Choose ${shownAnswer.join(" and ")}.`
-    : task.kind === "blocker" ? `The first piece is on ${shownAnswer[0]}.`
-    : task.kind === "paint" ? `Mark ${shownAnswer.join(", ")}.`
-    : `Follow ${shownAnswer.join(" to ")}.`
+  const demonstration = fluency ? fluencyDemoText(fluency, shownAnswer)
     : legacyMovement ? movementDemoText(legacyMovement, targets)
     : m.kind === "piece" ? `Both outlined shapes are the ${m.answer}. Choose either one.`
     : m.kind === "coordinate" || m.kind === "danger" ? targetDemoText(targets, multi)
@@ -266,16 +281,12 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
     if (fluency && task) {
       const won = matchesFluencyAnswer(fluency, answers);
       const outcome = won ? "completed" : "wrong-answer";
-      const detail = task.kind === "identify" ? `You found ${answers.join(" and ")}.`
-        : task.kind === "blocker" ? `The piece on ${answers[0]} stops the line first.`
-          : task.kind === "legal" ? `That's right. ${m.hint}`
-            : `Your ${fluency.piece} can reach ${answers.join(", ")}.`;
       record(outcome, () => {
         if (!choosesOffBoard) setAnswer(boardAnswer(outcome, multi ? answers : answers[0]));
         if (task.kind === "blocker") setSelected(answers);
         setInvalidStreak(n => won ? 0 : n + 1);
         setMessage(won ? "" : "Have another look. You can revise your answer and try again.");
-      }, { art: "lantern", text: detail });
+      }, fluencyFeedback(fluency, answers));
       return;
     }
     const won = exactTargets(m, answers);
@@ -394,7 +405,7 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
         setInvalidStreak(n => won ? 0 : n + 1);
         setMessage(won ? "" : task.kind === "route" ? "Both moves are legal. That route missed the goal. The piece is back at its start."
           : "That move is legal, but it does not open the path yet. Try another move.");
-      }, { art: "ribbon", text: task.kind === "route" ? `You reached ${to} in two moves.` : `The line to ${"to" in task ? task.to : to} is open.` });
+      }, fluencyFeedback(fluency, attempt));
       return;
     }
     const action = options.find((a): a is Move => "from" in a && a.from === from && a.to === to);
