@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import {
   actions, challengeTopics, correctMovementTrace, exactTargets, fluencyDrill, initialPosition, isFluency, isGuided, legalMoves, lessons, movementDemonstration, movementPaths, movementRules, opponent, pieceNames, safeMoves, solution, step, targetSquares,
-  type Action, type Mission, type Piece,
+  movementDemoText, targetDemoText, type Action, type Mission, type Piece,
 } from "../engine";
 import { type Orientation } from "../game";
 import type { Assistance, RecordInput } from "../learning";
 import { fluencyAnswers, matchesFluencyAnswer, relocateFluencyPiece } from "../movementFluency";
-import { boardAnswer, describeMove, recognitionRetry, type BoardAnswer, type MoveResult } from "../moveFeedback";
+import {
+  boardAnswer, describeMove, describeTargets, describeTrace, recognitionRetry,
+  type BoardAnswer, type MoveResult,
+} from "../moveFeedback";
 import type { LessonRewards } from "../rewardProgress";
 import { ChessCompanion, companionCue } from "./ChessCompanion";
 import { CoordinateLabelsToggle, Icon, Listen, MeadowScene, OrientationPicker, PieceArt, pieceClues, titleCase } from "./FieldGuide";
@@ -139,11 +142,9 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
     : task.kind === "blocker" ? `The first piece is on ${shownAnswer[0]}.`
     : task.kind === "paint" ? `Mark ${shownAnswer.join(", ")}.`
     : `Follow ${shownAnswer.join(" to ")}.`
-    : legacyMovement ? legacyMovement.objective === "trace"
-    ? `Follow ${movementPaths(legacyMovement, legacyMovement.choices[0])[0].join(", ")}. Then check your path.`
-    : `The movement arrows lead to ${targets.join(", ")}. Mark these stars, then check.`
+    : legacyMovement ? movementDemoText(legacyMovement, targets)
     : m.kind === "piece" ? `Both outlined shapes are the ${m.answer}. Choose either one.`
-    : m.kind === "coordinate" || m.kind === "danger" ? `Look for ${targets.join(", ")}.${multi ? " Select those squares, then check." : " Tap the star."}`
+    : m.kind === "coordinate" || m.kind === "danger" ? targetDemoText(targets, multi)
     : demo ? "pass" in demo ? "There is no legal move. Choose Pass turn." : `Select the ${position.pieces.find(p => p.square === demo.from)?.type} on ${demo.from}, then the marked square ${demo.to}.`
     : demonstrationPlan.error || "There is no winning route from here. Restart the board and we’ll look together.";
   const challengeName = m.kind === "interaction" || m.kind === "tactic"
@@ -279,12 +280,7 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
     }
     const won = exactTargets(m, answers);
     const outcome = won ? "completed" : "wrong-answer";
-    const squares = answers.join(", ");
-    const result: MoveResult = m.kind === "movement"
-      ? { art: "ribbon", text: `Your ${m.piece} can reach ${squares} in one move.` }
-      : m.kind === "danger"
-        ? { art: "lantern", text: `You spotted the pieces under attack on ${squares}.` }
-        : { art: "lantern", text: answers.length === 1 ? `You lit the lantern on ${squares}.` : `You lit the lanterns on ${squares}.` };
+    const result = describeTargets(m, answers);
     const retry = vision ? `That was ${answers[0]}. Try again: the file and rank meet at one square.`
       : m.kind === "movement" ? `${pieceRuleCues[m.piece]}. Try marking the stars it can reach in one move.`
         : m.kind === "danger" ? "Follow each black piece’s attack. Mark the white pieces it can reach."
@@ -519,7 +515,7 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
         setTraceError({ path: [...selected], badSquare: mistake.badSquare, ruleCue: mistake.ruleCue });
         setMessage(mistake.message);
       }
-    }, { art: "ribbon", text: `Your ${m.piece} followed the path to ${to}.` });
+    }, describeTrace(m.piece, to));
   }
   async function askForHelp() {
     if (!open || busy.current || help === 2) return;

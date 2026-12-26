@@ -82,6 +82,17 @@ export function matchesFluencyAnswer(m: FluencyDrill, input: readonly string[]):
   });
 }
 
+export function fluencyPositionKey(m: FluencyDrill) {
+  const o = m.objective;
+  const task = o.kind === "identify" ? { ...o, reaches: o.reaches.toSorted(), misses: o.misses.toSorted() } : o;
+  const pawnDirectionMatters = m.piece === "pawn" || o.kind === "identify" ||
+    o.kind === "open" && m.pieces.some(p => p.type === "pawn" && p.color === m.side);
+  return JSON.stringify([
+    o.kind === "identify" ? null : m.piece, m.from, pawnDirectionMatters ? m.side : null,
+    m.pieces.map(p => [p.square, p.type, p.color === m.side]).sort(), task,
+  ]);
+}
+
 export function validateFluencyPack(input: unknown): FluencyDrill[] {
   const missions = z.array(fluencyDrillSchema).parse(input);
   const ids = new Set<string>(), positions = new Set<string>();
@@ -107,13 +118,7 @@ export function validateFluencyPack(input: unknown): FluencyDrill[] {
       throw new Error(`Wrong verdict or target: ${m.id}`);
     }
     if (!solutions.length) throw new Error(o.kind === "route" ? `Route must take exactly two moves: ${m.id}` : `Unsolvable fluency drill: ${m.id}`);
-    const task = o.kind === "identify" ? { ...o, reaches: o.reaches.toSorted(), misses: o.misses.toSorted() } : o;
-    const pawnDirectionMatters = m.piece === "pawn" || o.kind === "identify" ||
-      o.kind === "open" && m.pieces.some(p => p.type === "pawn" && p.color === m.side);
-    const position = JSON.stringify([
-      o.kind === "identify" ? null : m.piece, m.from, pawnDirectionMatters ? m.side : null,
-      m.pieces.map(p => [p.square, p.type, p.color === m.side]).sort(), task,
-    ]);
+    const position = fluencyPositionKey(m);
     if (positions.has(position)) throw new Error(`Duplicate fluency position: ${m.id}`);
     positions.add(position);
   }
