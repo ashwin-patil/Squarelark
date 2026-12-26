@@ -172,6 +172,7 @@ test("vision keeps canonical placements, assistance, orientation and round progr
   await createExplorer(page, "Marker scout");
   await openPractice(page, "Vision practice");
   await button(page, "Start round").tap();
+  await expect(page.locator(".vision-activity #page-title")).toBeFocused();
   const board = (view: string) => page.getByRole("group", { name: `Chessboard, ${view}-facing` }).getByRole("button");
   await expect(board("White").first()).toHaveAttribute("data-testid", "square-a8");
   await expect(board("White").last()).toHaveAttribute("data-testid", "square-h1");

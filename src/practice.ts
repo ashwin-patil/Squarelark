@@ -2,6 +2,7 @@ import { z } from "zod";
 import { curriculum, curriculumPlan } from "./curriculumMap";
 import { isFluency, missionById, skillName, worldDefinitions, type Piece } from "./engine";
 import type { Learner } from "./learning";
+import { questionsSchema } from "./practiceInstances";
 import { familiarDefender, movementPiece, recallWithEvidence } from "./recall";
 
 export type PracticeSize = "quick" | "big";
@@ -31,21 +32,25 @@ export const practiceCheckpoint = z.strictObject({
   id: z.uuid(),
   activityIds: z.array(z.string().refine(id => byId.has(id), "Unavailable Practice activity.")).min(1).max(sizes.big),
   completedEventIds: z.array(z.string().min(1)).max(sizes.big),
+  questions: questionsSchema.optional(),
+  replayCursor: z.number().int().nonnegative().optional(),
 }).refine(set => new Set(set.activityIds).size === set.activityIds.length &&
   new Set(set.completedEventIds).size === set.completedEventIds.length &&
+  (set.replayCursor === undefined || !!set.questions && set.completedEventIds.length === set.activityIds.length &&
+    set.replayCursor < set.activityIds.length) &&
   set.completedEventIds.length <= set.activityIds.length, "Invalid Practice checkpoint.");
 export type PracticeCheckpoint = z.infer<typeof practiceCheckpoint>;
-export type PracticeTurn = { id: string; cursor: number };
+export type PracticeTurn = { id: string; cursor: number; replay?: boolean };
 
 export function currentPracticeTurn(set: PracticeCheckpoint | undefined) {
   if (!set) return undefined;
-  const cursor = set.completedEventIds.length, activityId = currentPracticeActivity(set, cursor);
-  return activityId ? { id: set.id, cursor, activityId } : undefined;
+  const cursor = set.replayCursor ?? set.completedEventIds.length, activityId = currentPracticeActivity(set, cursor);
+  return activityId ? { id: set.id, cursor, activityId, ...(set.replayCursor !== undefined ? { replay: true } : {}) } : undefined;
 }
 
 export function isCurrentPracticeTurn(set: PracticeCheckpoint | undefined, turn: PracticeTurn, activityId: string) {
   const current = currentPracticeTurn(set);
-  return !!current && current.id === turn.id && current.cursor === turn.cursor && current.activityId === activityId;
+  return !!current && current.id === turn.id && current.cursor === turn.cursor && current.activityId === activityId && current.replay === turn.replay;
 }
 
 function inScope(item: Exercise, scope: PracticeScope) {
