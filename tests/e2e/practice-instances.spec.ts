@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { beginPractice, ensureDailyPuzzles } from "../../src/learning";
 import { generatePracticeQuestion } from "../../src/practiceVariants";
+import { gateTest, grownups } from "../fixtures/grownups";
 import { openPractice } from "../fixtures/navigation";
 import { expectOfflineReady, openForOfflinePlay } from "../fixtures/offline";
 import { readProgress, seedProgress } from "../fixtures/progress";
@@ -15,13 +16,7 @@ const question = (activityId: string) => {
   return generatePracticeQuestion(request, new Set([first.key]));
 };
 
-async function backups(page: Page) {
-  await button(page, "Grown-ups").click();
-  await page.getByLabel("What is 3 plus 4?").fill("7");
-  await button(page, "Open grown-up settings").click();
-}
-
-test("#136 AC-01/02/04: an offline puzzle keeps its prompt, answer and help through backup restore and replay",
+gateTest("#136 AC-01/02/04: an offline puzzle keeps its prompt, answer and help through backup restore and replay",
   { tag: "@offline" }, async ({ page, context }, info) => {
     const initial = explorer();
     const state = ensureDailyPuzzles(initial, initial.activeId!, start, visit.sessionId, question);
@@ -46,7 +41,7 @@ test("#136 AC-01/02/04: an offline puzzle keeps its prompt, answer and help thro
     await expect(hint).toContainText("Follow file b until you reach rank 3.");
     await button(page, "Back to Daily Puzzles").click();
     const before = await page.evaluate(readProgress);
-    await backups(page);
+    await grownups(page);
     const download = page.waitForEvent("download");
     await button(page, "Download backup").click();
     const path = info.outputPath("synthetic-practice.json");
@@ -63,7 +58,7 @@ test("#136 AC-01/02/04: an offline puzzle keeps its prompt, answer and help thro
     await check("b3");
     await expect(page.getByText("You lit the lantern on b3.", { exact: true })).toBeVisible();
     await button(page, "Back to Daily Puzzles").click();
-    await backups(page);
+    await grownups(page);
     await page.getByLabel("Select backup to restore").setInputFiles(path);
     await button(page, "Confirm replace all").click();
     await button(page, "Scout").click();

@@ -1,5 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { gateTest, grownups } from "../fixtures/grownups";
 import { beginPractice, createProfile, emptyState, type LearningState } from "../../src/learning";
 import { openPractice } from "../fixtures/navigation";
 import { seedProgress } from "../fixtures/progress";
@@ -87,16 +88,14 @@ for (const [width, height, minEdge] of views) {
       await expect(select).toHaveCSS("outline-style", "solid");
     });
 
-    test("116 AC-02: skill progress groups actions and disclosures", async ({ page }) => {
+    gateTest("116 AC-02: skill progress groups actions and disclosures", async ({ page }) => {
       await page.clock.setFixedTime(new Date("2028-02-29T12:00:00Z"));
       const empty = createProfile(emptyState(), "EvergreenMeadowExplorer", "owl");
       const evidence = play(play(empty, "masters-02", visit, { mastersMove: "d4e5" }),
         "move-knight-02", visit, { outcome: "bad-trace" });
       for (const state of [empty, evidence]) {
         await load(page, state);
-        await button(page, "Grown-ups").tap();
-        await page.getByLabel("What is 3 plus 4?").fill("7");
-        await button(page, "Open grown-up settings").tap();
+        await grownups(page);
         const skills = page.getByRole("region", { name: /Skill progress for/ });
         const summary = skills.locator("summary").filter({ hasText: "Saving a piece:" });
         for (const mode of ["closed", "open"]) {
