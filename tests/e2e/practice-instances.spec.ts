@@ -121,6 +121,8 @@ test("#136 AC-03/04: a generated knight trace and its demonstration survive inte
   const finished = (await page.evaluate(readProgress)).profiles[0];
   expect(finished.history).toMatchObject([{ title: "Trace the knight's path", assistance: "demonstrated", question: { seed: 1 } }]);
   await button(page, "Replay this set").click();
+  await expect(button(page, "Start activity")).toBeVisible();
+  expect((await page.evaluate(readProgress)).profiles[0].practice?.replayCursor).toBe(0);
   await page.reload();
   await enter();
   await solve(["a7", "a8", "b8", "c8"]);

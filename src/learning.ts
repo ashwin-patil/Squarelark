@@ -235,15 +235,20 @@ function validateBadges(profile: Learner) {
     }
   }
 }
-// A solve elsewhere can clear activity-wide help, but not the request on this unfinished instance.
-export function requestedHelp(profile: Learner, activityId: string, question?: PracticeQuestionRef) {
+function eventSetId(event: LearningEvent) {
+  return event.practiceSetId ?? event.puzzle?.day ?? event.vision?.roundId ?? (event.dailyAdventure ? event.sessionId : undefined);
+}
+
+// Even the same seed can be open in two routes. Only the requesting turn can clear its own help.
+export function requestedHelp(profile: Learner, activityId: string, question?: PracticeQuestionRef, setId?: string) {
   const requests = profile.stars.helpRequests ?? [];
   if (!question && !requests.some(h => h.activityId === activityId && h.question)) return profile.pendingHelp[activityId];
   const solved = profile.history.findLastIndex(e => e.activityId === activityId && e.outcome === "completed" &&
-    sameQuestion(e.question, question));
+    sameQuestion(e.question, question) && (!question || eventSetId(e) === setId));
   let mode: Assistance = "independent";
   for (const help of requests) {
-    if (help.activityId === activityId && help.after > solved && sameQuestion(help.question, question)) {
+    if (help.activityId === activityId && help.after > solved && sameQuestion(help.question, question) &&
+        (!question || (help.questionSetId ?? help.puzzle?.day) === setId)) {
       mode = strongestHelp(mode, help.assistance);
     }
   }
@@ -253,9 +258,17 @@ export function requestedHelp(profile: Learner, activityId: string, question?: P
 function validateHelp(profile: Learner) {
   const pending = new Map<string, Assistance>();
   const clearedBySolve = new Map<string, Assistance>();
+  const standalone = new Map<string, PracticeQuestionRef>();
+  function checkStandalone(question: PracticeQuestionRef, completed = false) {
+    const previous = standalone.get(question.activityId);
+    if (previous && !sameQuestion(previous, question)) throw new Error("Standalone question changed before completion.");
+    if (completed) standalone.delete(question.activityId);
+    else standalone.set(question.activityId, question);
+  }
   const requested = new Map<string, Assistance>();
   const assisted = new Map<string, Assistance>(), generated = new Map<string, Assistance>();
-  const instance = (id: string, ref?: PracticeQuestionRef) => `${id}:${ref?.generatorVersion}:${ref?.seed}`;
+  const instance = (id: string, ref?: PracticeQuestionRef, setId?: string) =>
+    ref ? JSON.stringify([id, ref.generatorVersion, ref.seed, setId]) : id;
   const { start, helpRequests = [] } = profile.stars;
   let request = 0;
   // Include the trailing prefix: help can be saved before the next attempt exists.
@@ -268,16 +281,19 @@ function validateHelp(profile: Learner) {
         if (!help.question || help.puzzle || set && !sameQuestion(questionFor(set, help.activityId), help.question)) {
           throw new Error("Help does not match the saved question.");
         }
-      }
-      const key = instance(help.activityId, help.question);
+      } else if (help.question && !help.puzzle) checkStandalone(help.question);
+      const key = instance(help.activityId, help.question, help.questionSetId ?? help.puzzle?.day);
       requested.set(key, strongestHelp(requested.get(key), help.assistance));
       pending.set(help.activityId, strongestHelp(pending.get(help.activityId), help.assistance));
     }
     if (index === profile.history.length) break;
     const event = profile.history[index];
+    if (event.question && !event.practiceSetId && !event.dailyAdventure && !event.puzzle && !event.vision) {
+      checkStandalone(event.question, event.outcome === "completed");
+    }
     // Classified attempts can carry help into v7. A legacy practice twin cannot establish it.
     if (!event.diagnostic && event.outcome === "practice") continue;
-    const key = instance(event.activityId, event.question);
+    const key = instance(event.activityId, event.question, eventSetId(event));
     const day = `${event.activityId}:${event.localDate}`;
     const previous = strongestHelp(pending.get(event.activityId), requested.get(key),
       (event.question ? assisted : generated).get(day));
@@ -295,6 +311,11 @@ function validateHelp(profile: Learner) {
     } else if (!weaker) pending.set(event.activityId, event.assistance);
   }
   if (request !== helpRequests.length) throw new Error("Invalid help request order or history boundary.");
+  for (const [id, question] of standalone) {
+    if (!sameQuestion(question, profile.standaloneQuestions?.find(ref => ref.activityId === id))) {
+      throw new Error("Missing or mismatched unfinished standalone question.");
+    }
+  }
   for (const [id, mode] of pending) {
     const saved = profile.pendingHelp[id] ?? "independent";
     if (strongestHelp(saved, mode) !== saved) throw new Error("Missing pending help.");
@@ -346,13 +367,13 @@ function validateParsedState(state: LearningState): LearningState {
     if (p.adventure) {
       validateQuestions(p.adventure, p.adventure.missionIds);
       if (p.adventure.questions || p.adventure.openedAfter !== undefined) {
-        const { id, localDate, questions, openedAfter } = p.adventure;
+        const { id, localDate, questions, openedAfter, missionIds } = p.adventure;
         if (!questions || openedAfter === undefined || openedAfter > p.history.length ||
             p.history.some((e, i) => e.sessionId === id && (i < openedAfter || !e.dailyAdventure))) {
           throw new Error("Invalid generated adventure opening.");
         }
         for (const ref of questions) {
-          validateDailyTransfer(p, ref.activityId, localDate, id, openedAfter);
+          validateDailyTransfer(p, ref.activityId, localDate, id, openedAfter, ref.activityId === missionIds.at(-1));
         }
       }
       validateQuestionTurns(p.adventure, p.adventure.missionIds, p.adventure.cursor,
@@ -464,7 +485,7 @@ export function puzzleHelp(profile: Learner, activityId: string, puzzle: PuzzleP
   const set = profile.puzzles?.[puzzle.day];
   const question = questionFor(set, activityId);
   if (question || profile.stars.helpRequests?.some(h => h.activityId === activityId && h.question)) {
-    const requested = requestedHelp(profile, activityId, question);
+    const requested = requestedHelp(profile, activityId, question, puzzle.day);
     const pinned = profile.stars.helpRequests?.findLast(h => h.puzzle?.day === puzzle.day && h.puzzle.position === puzzle.position);
     return strongestHelp(requested, pinned?.assistance);
   }
@@ -703,7 +724,8 @@ function attemptAssistance(profile: Learner, mission: Mission, input: RecordInpu
       prior = strongestHelp(prior, event.assistance);
     }
   }
-  return strongestHelp(input.assistance, prior, requestedHelp(profile, mission.id, input.question),
+  const setId = input.practice?.id ?? input.puzzle?.day ?? input.visionRoundId ?? input.adventureId;
+  return strongestHelp(input.assistance, prior, requestedHelp(profile, mission.id, input.question, setId),
     profile.pendingHelp[mission.id], input.puzzle && profile.puzzles?.[input.puzzle.day]?.pendingHelp);
 }
 function applyEvent(state: LearningState, profileId: string, input: RecordInput, time: AttemptTime): LearningState {

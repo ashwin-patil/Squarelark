@@ -86,12 +86,14 @@ No supplier, an omitted choice or an authored fallback means the existing board.
 Learning state v7 adds optional `questions` to each checkpoint (one ref per generated activity), `standaloneQuestions`
 to each explorer (one unfinished instance per activity), and `question` to attempts and explicit help. Set-specific help
 also carries its puzzle position or `questionSetId`. A generated outing records `openedAfter` like Daily Puzzles, so
-later solves cannot qualify an earlier transfer. `eventMission` reconstructs historical boards even after a set is
+later solves cannot qualify an earlier transfer. A transfer used as a familiar daily board must already have been
+played at opening. `eventMission` reconstructs historical boards even after a set is
 replaced. `recentQuestionKeys` derives comparison keys from the explorer's last 32 attempts, not a second saved log.
 No board, answer list, comparison key, transient selection or extra private data is imported as an instruction to play.
 
 The [player](../src/app/page.tsx) resolves the saved turn before rendering, narration, hints, demonstrations and grading.
-Help display follows the requested board; activity-wide pending help and same-day support still prevent a sibling seed
+Help display follows the requesting turn, even when another route uses the same seed. A standalone hint or miss
+requires the same unfinished pin through completion. Activity-wide pending help and same-day support prevent a sibling seed
 earning independent credit. The normal revision-checked transaction records the event and advances the cursor or clears
 the standalone pin. Daily Puzzles replay writes nothing. Replaying a completed Playground set containing generated
 questions saves only a `replayCursor`, not another attempt or award. Authored-only Playground replay still starts a

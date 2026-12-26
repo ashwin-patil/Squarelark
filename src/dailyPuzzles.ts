@@ -198,15 +198,21 @@ export const strongestHelp = (...modes: (Assistance | undefined)[]) =>
   helpRank[Math.max(0, ...modes.map(mode => helpRank.indexOf(mode ?? "independent")))];
 
 // Check the named prerequisite against evidence available when the set was opened, never a later solve.
-export function validateDailyTransfer(profile: Learner, activityId: string, day: string, sessionId: string, openedAfter: number) {
+export function validateDailyTransfer(profile: Learner, activityId: string, day: string, sessionId: string,
+  openedAfter: number, isTransferSlot: boolean) {
   const { variant } = curriculum.lookup({ activityId, contentVersion: 1 });
   if (variant.kind !== "transfer") return;
   const before = profile.history.slice(0, openedAfter);
+  // A previously played transfer can return as familiar practice, not as a new transfer.
+  const seen = before.some(e => e.activityId === activityId);
+  if (!isTransferSlot) {
+    if (!seen) throw new Error("Unseen transfer cannot be a generated daily revisit.");
+    return;
+  }
   const history = before.filter(event => event.localDate <= day);
   const { independentEvents } = recallWithEvidence({ ...profile, history }, { today: day, sessionId });
-  if (before.some(e => e.activityId === activityId) ||
-      !history.some(e => e.activityId === variant.from.activityId && e.contentVersion === variant.from.contentVersion &&
-        independentEvents.has(e.id))) throw new Error("Missing independent source for a generated daily transfer.");
+  if (seen || !history.some(e => e.activityId === variant.from.activityId && e.contentVersion === variant.from.contentVersion &&
+      independentEvents.has(e.id))) throw new Error("Missing independent source for a generated daily transfer.");
 }
 
 export function validateDailyPuzzles(profile: Learner, clearedBySolve: ReadonlyMap<string, Assistance>) {
@@ -235,8 +241,8 @@ export function validateDailyPuzzles(profile: Learner, clearedBySolve: ReadonlyM
       }
       openings.set(set.openedAfter, day);
       for (const step of set.steps) {
-        if (step.purpose === "transfer" && questionFor(set, step.activityId)) {
-          validateDailyTransfer(profile, step.activityId, day, set.id, set.openedAfter);
+        if (questionFor(set, step.activityId)) {
+          validateDailyTransfer(profile, step.activityId, day, set.id, set.openedAfter, step.purpose === "transfer");
         }
       }
     }

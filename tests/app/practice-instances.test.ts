@@ -73,6 +73,24 @@ describe("#136 AC-01: exact saved instances", () => {
       expect(await readProgress()).toEqual(invalid);
     } finally { await seedProgress(old); }
   });
+
+  it("rejects losing or switching a standalone pin after a hint or miss, but allows a fresh board after completion", () => {
+    const initial = explorer(), id = initial.activeId!;
+    const turn = { standalone: true, question: first.ref };
+    const started = beginStandalone(initial, id, activityId, supply);
+    const hinted = retainHelp(started, id, activityId, "hinted", undefined, turn);
+    const missed = play(started, activityId, visit, { ...turn, outcome: "wrong-answer" });
+    for (const state of [hinted, missed]) {
+      const backup = JSON.parse(exportBackup(state));
+      for (const pins of [undefined, [ref(activityId, 1)]]) {
+        backup.state.profiles[0].standaloneQuestions = pins;
+        expect(() => importBackup(JSON.stringify(backup), 1)).toThrow(/standalone question/i);
+      }
+      const solved = play(restore(state), activityId, visit, turn);
+      const next = restore(beginStandalone(solved, id, activityId, () => second));
+      expect(next.profiles[0].standaloneQuestions).toEqual([ref(activityId, 1)]);
+    }
+  });
 });
 
 describe("#136 AC-02: independent routes and help", () => {
@@ -140,6 +158,16 @@ describe("#136 AC-02: independent routes and help", () => {
     expect(() => validateState(state)).toThrow(/independent source/);
   });
 
+  it("only accepts a transfer as a generated warm-up when it was already seen at opening", () => {
+    const known = play(explorer(), "move-knight-04"), id = known.activeId!;
+    const state = restore(ensureDailyPuzzles(known, id, returning.today, returning.sessionId, supply));
+    const set = state.profiles[0].puzzles![returning.today];
+    expect(set.steps[0]).toMatchObject({ activityId: "move-knight-04", purpose: "warm-up" });
+    expect(questionFor(set, "move-knight-04")).toEqual(ref("move-knight-04"));
+    set.openedAfter = 0;
+    expect(() => validateState(state)).toThrow(/Unseen transfer/);
+  });
+
   it("does not show a demo on another board or let a sibling clear its assistance and earn independent credit", () => {
     let state = explorer();
     const id = state.activeId!, standalone = { standalone: true, question: first.ref };
@@ -164,6 +192,20 @@ describe("#136 AC-02: independent routes and help", () => {
     expect(p.stars.awards.map(a => a.reason)).toEqual(["completion"]);
     expect(recallWithEvidence(p, returning).independentEvents.size).toBe(0);
     expect(p.stars.helpRequests![0].question).toEqual(first.ref);
+  });
+
+  it("keeps the unfinished turn's hint when another route solves even the identical seed", () => {
+    let state = explorer();
+    const id = state.activeId!, standalone = { standalone: true, question: first.ref };
+    state = beginStandalone(state, id, activityId, supply);
+    state = retainHelp(state, id, activityId, "hinted", undefined, standalone);
+    state = beginPractice(state, id, [activityId], supply);
+    state = restore(play(state, activityId, visit, { practice: practiceTurn(state), question: first.ref }));
+    expect(requestedHelp(state.profiles[0], activityId, first.ref)).toBe("hinted");
+    const finished = restore(play(state, activityId, returning, standalone));
+    expect(finished.profiles[0].history.at(-1)?.assistance).toBe("hinted");
+    finished.profiles[0].history.at(-1)!.assistance = "independent";
+    expect(() => validateState(finished)).toThrow(/lost recorded help/);
   });
 });
 

@@ -496,7 +496,7 @@ export default function Home() {
   const lesson = active && screen === "lesson" && outing?.profileId === active.id ? outing : null;
   const initialHelp = lesson && active && !lesson.puzzle?.replay && !lesson.practice?.replay
     ? lesson.puzzle ? puzzleHelp(active, lesson.mission.id, lesson.puzzle)
-      : requestedHelp(active, lesson.mission.id, lesson.question)
+      : requestedHelp(active, lesson.mission.id, lesson.question, lesson.practice?.id ?? lesson.visionRoundId ?? lesson.adventureId)
     : undefined;
   const compare = lesson?.source === "worlds" && !lesson.worldTrail && lesson.mission.kind === "strategy" && lesson.mission.role === "compare" ? lesson.mission : undefined;
   const strategyNext = compare && strategyMissions.find(board => board.idea === compare.idea && board.role === "apply");
