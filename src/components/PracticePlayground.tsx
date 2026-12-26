@@ -11,6 +11,7 @@ type Props = {
   clock: Parameters<typeof planPractice>[1];
   initialPick?: { conceptId?: string };
   onChoose: (activityIds: string[]) => Promise<boolean>;
+  onReplay: (setId: string) => Promise<boolean>;
   onResume: () => void;
   onAdventure: () => void;
 };
@@ -20,7 +21,7 @@ const label = (name: string) => name[0].toUpperCase() + name.slice(1);
 const worlds = worldDefinitions.map(({ id, name }) => ({ id, name }));
 const pieces = pieceTeachingOrder.map(id => ({ id, name: label(id) }));
 
-export default function PracticePlayground({ profile, clock, initialPick, onChoose, onResume, onAdventure }: Props) {
+export default function PracticePlayground({ profile, clock, initialPick, onChoose, onReplay, onResume, onAdventure }: Props) {
   const [kind, setKind] = useState<PickKind>(initialPick?.conceptId ? "skill" : "suggested");
   const [choice, setChoice] = useState(initialPick?.conceptId ?? "");
   const [choosing, setChoosing] = useState(!!initialPick);
@@ -40,14 +41,15 @@ export default function PracticePlayground({ profile, clock, initialPick, onChoo
   if (checkpoint && !choosing) return <section className="paper" aria-labelledby="practice-playground">
     <h2 id="practice-playground" tabIndex={-1} ref={heading}>Practice Playground</h2>
     {!turn && <h3>Practice complete</h3>}
-    <p>{checkpoint.completedEventIds.length} of {checkpoint.activityIds.length} {checkpoint.activityIds.length === 1 ? "activity" : "activities"} complete</p>
+    <p>{checkpoint.replayCursor ?? checkpoint.completedEventIds.length} of {checkpoint.activityIds.length} {checkpoint.activityIds.length === 1 ? "activity" : "activities"} complete</p>
+    {turn?.replay && <p>Replay for fun. Your rewards and practice history stay the same.</p>}
     {turn && <p>Keep going or take a break. Your Adventure stop stays the same.</p>}
     <div className="actions-row">
       {turn
         ? <><button className="primary" disabled={paused} onClick={onResume}>
           {turn.cursor ? "Resume practice" : "Start activity"} <Icon name="arrow" size={16} />
         </button><button className="secondary" disabled={paused} onClick={() => setChoosing(true)}>Choose a new set</button></>
-        : <><button className="primary" disabled={paused} onClick={() => void onChoose(checkpoint.activityIds)}>Replay this set</button>
+        : <><button className="primary" disabled={paused} onClick={() => void (checkpoint.questions ? onReplay(checkpoint.id) : onChoose(checkpoint.activityIds))}>Replay this set</button>
           <button className="secondary" disabled={paused} onClick={() => setChoosing(true)}>Choose a new set</button></>}
       <button className="secondary" onClick={onAdventure}>Back to Adventure</button>
     </div>

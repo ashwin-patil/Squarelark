@@ -1,5 +1,5 @@
 import { curriculum } from "./curriculumMap";
-import { missionById } from "./engine";
+import { eventMission } from "./practiceInstances";
 import type { Learner, LearningEvent } from "./learning";
 import { mastersTopic, mastersTopics } from "./masters";
 import { advancedEvidence } from "./recall";
@@ -23,7 +23,7 @@ export function advancedAdvice(profile: Learner, clock: Parameters<typeof advanc
   const layouts = new Set<string>();
   for (const event of profile.history.toReversed()) {
     if (!event.diagnostic || event.diagnostic === "progress" || !recent(event)) continue;
-    const board = missionById(event.activityId);
+    const board = eventMission(event);
     const topic = board.kind === "masters" ? mastersTopic(board) : related.get(board.id);
     if (!topic || !("fen" in board) || !board.fen || curriculum.lookup(event).variant.kind === "guided") continue;
     const layout = board.fen.split(" ")[0];

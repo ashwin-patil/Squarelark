@@ -8,7 +8,7 @@ import { openingCardFor } from "../openingAcademy";
 import { mastersStart } from "../masters";
 import {
   adventurePlanFor, beginPractice, beginVision, continueJourney, createProfile, emptyState, ensureAdventure, ensureDailyPuzzles, finishJourneyOuting, loadLearning, localDate, puzzleHelp, recordEvent, replayJourney, retainHelp, saveEvent, saveLearning, savePrizeViewed, setNotationStage, setVisionCoordinates, setVisionOrientation,
-  updateProfile, type Assistance, type Learner, type LearningState, type RecordInput,
+  replayPractice, requestedHelp, turnQuestion, updateProfile, type Assistance, type Learner, type LearningState, type RecordInput,
 } from "../learning";
 import { isVisionJourneyStop, stopsFor, journeyWorld, type JourneyStop } from "../journey";
 import { acceptedLessonAwards } from "../rewardProgress";
@@ -29,6 +29,7 @@ import MiniChessLeague from "../components/MiniChessLeague";
 import type { ExitGuard } from "../components/FullChess";
 import { VisionLabLobby, VisionLabPlayer } from "../components/VisionLabPlayer";
 import { currentPracticeTurn, isCurrentPracticeTurn, type PracticeTurn } from "../practice";
+import { questionMission, sameQuestion } from "../practiceInstances";
 import type { JourneyDeparture } from "../components/journey-map/JourneyMap";
 import { WorldTrail } from "../components/journey-map/WorldTrail";
 import { worldTrailFollowUp, worldTrailFor, type TrailWorldId, type WorldTrailActivity } from "../worldTrails";
@@ -41,6 +42,7 @@ type Outing = {
   puzzle?: PuzzlePlay;
   restoringPuzzleHelp?: boolean;
   practice?: PracticeTurn;
+  question?: RecordInput["question"]; standalone?: boolean;
   adventureId?: string; visionRoundId?: string; visionCursor?: number; journeyPosition?: number; title: string; introduced: boolean;
   journeyDeparture?: JourneyDeparture;
   worldTrail?: TrailWorldId;
@@ -210,6 +212,9 @@ export default function Home() {
       current.current = saved; setState(saved); setStorageError(""); setTemporary(false);
       const a = ongoing.current;
       if (!learner || previous?.id !== learner.id || (a && (a.profileId !== learner.id || learner.settings.paused ||
+        !sameQuestion(a.question, turnQuestion(learner, a.mission.id, a)) ||
+        a.question && (learner.journey.resetId !== previous.journey.resetId ||
+          !a.puzzle && learner.pendingHelp[a.mission.id] !== previous.pendingHelp[a.mission.id]) ||
         a.mission.kind === "masters" && mastersTurnChanged(previous, learner, a.mission.id) ||
         a.practice && (!isCurrentPracticeTurn(learner.practice, a.practice, a.mission.id) ||
           (learner.pendingHelp[a.mission.id] ?? "independent") !== (previous.pendingHelp[a.mission.id] ?? "independent")) ||
@@ -269,7 +274,8 @@ export default function Home() {
     setPracticePick({ profileId: p.id, conceptId });
     show("practice");
   }
-  function start(m: Mission, source: Source, p: Learner | undefined = activeLearner(current.current), puzzle?: PuzzlePlay, worldTrail?: TrailWorldId) {
+  function start(m: Mission, source: Source, p: Learner | undefined = activeLearner(current.current), puzzle?: PuzzlePlay,
+    worldTrail?: TrailWorldId, exactExample = false) {
     if (!p || !visit || p.settings.paused || busy.current) return;
     if (source !== "puzzles" && (source === "vision-lab") !== (m.kind === "vision-lab")) return;
     const a = source === "daily" ? p.adventure : null;
@@ -283,8 +289,11 @@ export default function Home() {
     const round = source === "vision" || source === "journey" && isVision(m.id) ? p.vision.round : null;
     if ((source === "vision" || source === "journey" && isVision(m.id)) && (!round || visionRoundIds(round.index)[round.cursor] !== m.id)) return;
     if (source === "parentVision" && !isParentVision(m.id)) return;
+    const standalone = !exactExample && (source === "practice" || source === "worlds" || source === "notation" || source === "vision-lab");
+    const question = turnQuestion(p, m.id, { puzzle, practice, adventureId: a?.id, visionRoundId: round?.id, standalone });
     const next = {
-      key: crypto.randomUUID(), profileId: p.id, mission: m, source, sessionId: a?.id ?? visit,
+      key: crypto.randomUUID(), profileId: p.id, mission: question ? questionMission(m.id, question) : m,
+      question, standalone, source, sessionId: a?.id ?? visit,
       puzzle: puzzle && { ...puzzle, resetId: p.journey.resetId }, worldTrail,
       adventureId: a?.id, visionRoundId: round?.id, visionCursor: round?.cursor, journeyPosition, practice,
       journeyDeparture: journeyPosition === undefined ? undefined : {
@@ -343,7 +352,7 @@ export default function Home() {
     if (index === p.journey.cursor) { void startCurrentJourney(); return; }
     if (isVisionJourneyStop(stop)) { show("vision"); return; }
     if (isVision(stop.id)) { show("vision"); return; }
-    start(stop, stop.kind === "notation" ? "notation" : "worlds", p);
+    start(stop, stop.kind === "notation" ? "notation" : "worlds", p, undefined, undefined, true);
   }
   async function doneForNow(a: Outing) {
     const p = activeLearner(current.current);
@@ -409,16 +418,23 @@ export default function Home() {
   }
   function help(a: Outing, mode: Assistance) {
     if (ongoing.current?.key !== a.key || current.current?.activeId !== a.profileId) return Promise.resolve(false);
-    if (a.puzzle?.replay) return Promise.resolve(true);
-    return persist(s => retainHelp(s, a.profileId, a.mission.id, mode, a.puzzle ?? a.practice));
+    if (a.puzzle?.replay || a.practice?.replay) return Promise.resolve(true);
+    return persist(s => retainHelp(s, a.profileId, a.mission.id, mode, a.puzzle ?? a.practice, {
+      question: a.question, standalone: a.standalone, adventureId: a.adventureId, visionRoundId: a.visionRoundId,
+    }));
   }
   async function record(a: Outing, event: AttemptEvent): Promise<RecordAcceptance> {
     const before = activeLearner(current.current);
     if (ongoing.current?.key !== a.key || before?.id !== a.profileId) return false;
     if (a.puzzle?.replay) return { awards: null };
+    const practice = a.practice;
+    if (practice?.replay) {
+      if (event.outcome === "completed" && !await persist(s => replayPractice(s, a.profileId, practice.id, practice.cursor))) return false;
+      return { awards: null };
+    }
     const input: RecordInput = {
       ...event, activityId: a.mission.id, sessionId: a.sessionId, adventureId: a.adventureId, visionRoundId: a.visionRoundId,
-      practice: a.practice,
+      practice, question: a.question, standalone: a.standalone,
       ...(a.puzzle ? { puzzle: { day: a.puzzle.day, position: a.puzzle.position }, puzzleResetId: a.puzzle.resetId } : {}),
       visionMode: a.source === "parentVision" ? "parent" : a.source === "vision" ? "round" : undefined,
       ...(a.source === "journey" && a.journeyPosition !== undefined && event.outcome === "completed" &&
@@ -478,6 +494,10 @@ export default function Home() {
     show(a.source === "trail" ? "today" : a.source);
   }
   const lesson = active && screen === "lesson" && outing?.profileId === active.id ? outing : null;
+  const initialHelp = lesson && active && !lesson.puzzle?.replay && !lesson.practice?.replay
+    ? lesson.puzzle ? puzzleHelp(active, lesson.mission.id, lesson.puzzle)
+      : requestedHelp(active, lesson.mission.id, lesson.question, lesson.practice?.id ?? lesson.visionRoundId ?? lesson.adventureId)
+    : undefined;
   const compare = lesson?.source === "worlds" && !lesson.worldTrail && lesson.mission.kind === "strategy" && lesson.mission.role === "compare" ? lesson.mission : undefined;
   const strategyNext = compare && strategyMissions.find(board => board.idea === compare.idea && board.role === "apply");
   const worldNext = lesson?.worldTrail && active ? nextWorldActivity(lesson, active) : undefined;
@@ -534,8 +554,7 @@ export default function Home() {
             attemptKey={lesson.key} card={lesson.mission.card} boardMission={lesson.mission}
             paused={active.settings.paused} showCoordinates={active.vision.showCoordinates}
             restoreSavedExample={lesson.restoringPuzzleHelp}
-            initialHelp={lesson.puzzle ? lesson.puzzle.replay ? undefined : puzzleHelp(active, lesson.mission.id, lesson.puzzle)
-              : active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
+            initialHelp={initialHelp} onHelp={mode => help(lesson, mode)}
             onRecord={event => record(lesson, event)} onNext={() => continueOuting(lesson)}
             onPrizeViewed={(id, resetId) => acknowledgePrize(lesson.profileId, id, resetId)}
             onBack={() => show(lesson.puzzle ? "puzzles" : "vision-lab")}
@@ -543,7 +562,7 @@ export default function Home() {
             nextLabel={lesson.puzzle ? lesson.puzzle.position === 2 ? "Finish puzzles" : "Next puzzle" : undefined}
             replayAllowed={!lesson.puzzle} />
             : lesson.mission.kind === "notation" ? <NotationPlayer key={lesson.key} mission={lesson.mission}
-            initialHelp={active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
+            initialHelp={initialHelp} onHelp={mode => help(lesson, mode)}
             onBack={() => leaveLesson(lesson, lesson.source === "journey" ? "journey" : lesson.practice ? "practice" : "notation")}
             onRecord={event => record(lesson, event)} onNext={() => continueOuting(lesson)}
             onPrizeViewed={(id, resetId) => acknowledgePrize(lesson.profileId, id, resetId)}
@@ -558,7 +577,7 @@ export default function Home() {
             onDoneForNow={() => void doneForNow(lesson)} onReplayJourney={() => void replayTheJourney()} onExplore={() => show("worlds")} />
             : lesson.mission.kind === "opening" ? <OpeningAcademyPlayer key={lesson.key} mission={lesson.mission}
               card={openingCardFor(lesson.mission.id)} trail={lesson.title} replayAllowed={!lesson.practice}
-              initialHelp={active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
+              initialHelp={initialHelp} onHelp={mode => help(lesson, mode)}
               onPrizeViewed={(id, resetId) => acknowledgePrize(lesson.profileId, id, resetId)}
               onBack={() => leaveLesson(lesson, lesson.practice ? "practice" : "worlds")}
               backLabel={worldBackLabel ?? (lesson.practice ? "Back to Practice Playground" : "Back to worlds")}
@@ -566,7 +585,7 @@ export default function Home() {
               onDoneForNow={stopWorldTrail}
               onRecord={event => record(lesson, event)} onNext={() => continueOuting(lesson)} />
             : lesson.mission.kind === "strategy" ? <StrategyPlayer key={lesson.key} mission={lesson.mission} trail={lesson.title}
-              initialHelp={active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
+              initialHelp={initialHelp} onHelp={mode => help(lesson, mode)}
               onPrizeViewed={(id, resetId) => acknowledgePrize(lesson.profileId, id, resetId)}
               onBack={() => leaveLesson(lesson, lesson.practice ? "practice" : "worlds")}
               backLabel={worldBackLabel ?? (lesson.practice ? "Back to Practice Playground" : "Back to worlds")}
@@ -578,7 +597,7 @@ export default function Home() {
               }} />
             : lesson.mission.kind === "endgame" || lesson.mission.kind === "masters" ? <EndgamePlayer key={lesson.key} mission={lesson.mission} trail={lesson.title}
               resume={lesson.mission.kind === "masters" ? mastersStart(active.history, lesson.mission.id) : undefined}
-              initialHelp={active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
+              initialHelp={initialHelp} onHelp={mode => help(lesson, mode)}
               onPrizeViewed={(id, resetId) => acknowledgePrize(lesson.profileId, id, resetId)}
               onBack={() => leaveLesson(lesson, lesson.practice ? "practice" : "worlds")}
               backLabel={worldBackLabel ?? (lesson.practice ? "Back to Practice Playground" : "Back to worlds")}
@@ -586,8 +605,7 @@ export default function Home() {
               onDoneForNow={stopWorldTrail}
               onRecord={event => record(lesson, event)} onNext={() => continueOuting(lesson)} />
             : lesson.mission.kind === "defense" || lesson.mission.kind === "mixed" ? <PositionPlayer key={lesson.key} mission={lesson.mission} trail={lesson.title}
-              initialHelp={lesson.puzzle ? lesson.puzzle.replay ? undefined : puzzleHelp(active, lesson.mission.id, lesson.puzzle)
-                : active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
+              initialHelp={initialHelp} onHelp={mode => help(lesson, mode)}
               onPrizeViewed={(id, resetId) => acknowledgePrize(lesson.profileId, id, resetId)}
               onBack={() => leaveLesson(lesson, lesson.puzzle ? "puzzles" : lesson.practice ? "practice" : "worlds")}
               backLabel={worldBackLabel ?? (lesson.puzzle ? "Back to Daily Puzzles" : lesson.practice ? "Back to Practice Playground" : "Back to worlds")}
@@ -596,7 +614,7 @@ export default function Home() {
               onDoneForNow={stopWorldTrail}
               onRecord={event => record(lesson, event)} onNext={() => continueOuting(lesson)} />
             : lesson.mission.kind === "treasure" ? <TreasureTradersPlayer key={lesson.key} example={lesson.mission.example}
-              initialHelp={active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
+              initialHelp={initialHelp} onHelp={mode => help(lesson, mode)}
               onPrizeViewed={(id, resetId) => acknowledgePrize(lesson.profileId, id, resetId)}
               onBack={() => leaveLesson(lesson, lesson.practice ? "practice" : "worlds")}
               backLabel={worldBackLabel ?? (lesson.practice ? "Back to Practice Playground" : undefined)}
@@ -604,8 +622,7 @@ export default function Home() {
               onDoneForNow={stopWorldTrail}
               onRecord={event => record(lesson, event)} onNext={() => continueOuting(lesson)} />
             : <MissionPlayer key={lesson.key} mission={lesson.mission} trail={lesson.title} introduced={lesson.introduced}
-            initialHelp={lesson.puzzle ? lesson.puzzle.replay ? undefined : puzzleHelp(active, lesson.mission.id, lesson.puzzle)
-              : active.pendingHelp[lesson.mission.id]} onHelp={mode => help(lesson, mode)}
+            initialHelp={initialHelp} onHelp={mode => help(lesson, mode)}
             nextLabel={worldNextLabel ?? (lesson.puzzle ? lesson.puzzle.position === 2 ? "Finish puzzles" : "Next puzzle" : undefined)}
             back={worldBackLabel ?? (lesson.puzzle ? "Back to Daily Puzzles" : lesson.source === "journey" ? "Back to journey" : lesson.source === "vision" ? "Leave round" : lesson.source === "parentVision" ? "Back to Vision practice" : lesson.source === "daily" ? "Back to daily adventure" : lesson.source === "worlds" ? "Back to worlds" : lesson.practice ? "Back to Practice Playground" : lesson.source === "practice" ? "Back to practice" : "Back to Adventure")}
             journey={nextJourneyMarker ? {
@@ -651,6 +668,7 @@ export default function Home() {
               {visit && <PracticePlayground key={`${active.id}-${refreshKey}-${initialPracticePick ? initialPracticePick.conceptId ?? "suggested" : ""}`}
                 profile={active} clock={{ sessionId: visit, today: localDate() }} initialPick={initialPracticePick}
                 onChoose={ids => persist(s => beginPractice(s, active.id, ids))}
+                onReplay={setId => persist(s => replayPractice(s, active.id, setId))}
                 onResume={() => {
                   const p = activeLearner(current.current), turn = currentPracticeTurn(p?.practice);
                   if (p && turn) start(missionById(turn.activityId), "playground", p);
