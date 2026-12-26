@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Keep the first arrow-key move on the board when [entering a Vision practice round](docs/CHILD_LESSON_UI.md#vision-practice-keyboard-entry). The lesson heading still receives focus if you haven't moved into the lesson yet.
 - Restore [pinned Practice questions](docs/PRACTICE_VARIANTS.md#saved-questions-136) with their prompts, answers and help across offline resume, replay and compatible backups. New selections still use authored boards.
 - Replace the Grown-ups arithmetic question with a [local caregiver PIN](docs/PLAY_GUIDE.md#-keep-progress-safe) shared across explorers. Print a [blank chess card](public/recovery-card.svg) and confirm you saved the one-time code separately. Changing or recovering the PIN offline replaces the code without changing progress or backups. Canceling recovery keeps the PIN field ready for keyboard input once focused.
 - Make [Check path](docs/CHILD_LESSON_UI.md#checking-a-drawn-ribbon) submit on the first tap after drawing, even when Chromium sends no follow-up click.

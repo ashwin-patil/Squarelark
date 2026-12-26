@@ -171,6 +171,41 @@ test("#119 AC-01/03: offline board choices survive reload and switching without 
   expect(second.vision.round?.cursor).toBe(0);
 });
 
+test("#145 AC-01: the first Vision arrow key stays on the board through lesson entry", async ({ page }, info) => {
+  await open(page);
+  await button(page, "Profile").click();
+  await button(page, "Lake").press("Enter");
+  await expect(button(page, "Lake")).toHaveAttribute("aria-pressed", "true");
+  await openPractice(page, "Vision practice");
+  const events = await page.evaluateHandle(() => {
+    const log: string[] = [];
+    // Enter once at insertion. Locator.press would refocus a8 and hide a late focus change.
+    const observer = new MutationObserver(() => {
+      const first = document.querySelector<HTMLButtonElement>('[data-square="a8"]');
+      if (!first) return;
+      observer.disconnect();
+      const label = (node: EventTarget | null) => node instanceof HTMLElement ? node.dataset.square ?? node.id : "";
+      document.addEventListener("focusin", e => log.push(`focus ${label(e.target)}`), true);
+      document.addEventListener("keydown", e => log.push(`${e.key} ${label(e.target)}`), true);
+      first.focus();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    return log;
+  });
+  await button(page, "Start round").click();
+  await square(page, "a8").waitFor({ state: "attached" });
+  await page.keyboard.press("ArrowRight");
+  const focused = await square(page, "b8").evaluate(node => new Promise<boolean>(resolve => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve(node === document.activeElement)));
+  }));
+  await page.keyboard.press("ArrowLeft");
+  const log = await events.jsonValue();
+  await info.attach("Vision entry", { body: JSON.stringify({ log, focused }), contentType: "application/json" });
+  expect(log).toEqual(["focus a8", "ArrowRight a8", "focus b8", "ArrowLeft b8", "focus a8"]);
+  expect(focused).toBe(true);
+  await expect(square(page, "a8")).toBeFocused();
+});
+
 for (const theme of ["Meadow", "Lake", "Orchard"]) {
   test(`#119 AC-03: ${theme} preview, coordinates, keyboard focus and hints on both sides`, async ({ page }, info) => {
     await open(page);
@@ -199,6 +234,8 @@ for (const theme of ["Meadow", "Lake", "Orchard"]) {
       await first.press("ArrowRight");
       for (const square of [board.getByRole("button").nth(1), first]) {
         await expect(square).toBeFocused();
+        await expect(square).toHaveCSS("outline-style", "solid");
+        await expect(square).toBeInViewport({ ratio: 1 });
         const colors = await square.evaluate(node => [getComputedStyle(node).outlineColor, getComputedStyle(node).backgroundColor]);
         expect(contrastRatio(colors[0], colors[1])).toBeGreaterThanOrEqual(3);
         await square.press("ArrowLeft");
