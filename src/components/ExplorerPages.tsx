@@ -3,7 +3,8 @@ import { endgameConcept } from "../endgame";
 import { advancedAdvice } from "../advanced";
 import { mastersStart, mastersTopic } from "../masters";
 import { strategyIdeas, strategyIdeaNames } from "../strategy";
-import { badgeCriteria, challengeTopics, isFluency, missionById, skillName, skills, towerTrails, visionRoundSize, worldDefinitions, type Kind, type Mission } from "../engine";
+import { badgeCriteria, challengeTopics, isFluency, skillName, skills, towerTrails, visionRoundSize, worldDefinitions, type Kind, type Mission } from "../engine";
+import { questionFor, questionMission } from "../practiceInstances";
 import { foundationTopics, pieceTopics } from "../curriculum";
 import { boardSquares, isDark, squares, type Orientation } from "../game";
 import { boardThemes, localDate, milestoneRules, practice, starsFor, type AdventurePlan, type BoardTheme, type Learner, type LearningEvent, type OutingRole } from "../learning";
@@ -264,18 +265,19 @@ export function Daily({ profile, saved, plan, refreshed, onStart, onWorlds, onBa
   const a = saved ?? plan;
   const cursor = saved?.cursor ?? 0;
   const complete = !!a && cursor === a.missionIds.length;
+  const title = (id: string) => questionMission(id, questionFor(saved, id)).title;
   return <><PageTitle eyebrow="A little of each" title="Daily adventure">An optional short outing for {profile.name}. Try one stop, or a few, at your own pace.</PageTitle>
     {refreshed && <p role="status">A new day started. Here are today’s stops. Start when you’re ready.</p>}
     {!a ? <div className="paper"><h2>No outing started yet</h2><p className="lede">Resume play in grown-up settings to open this explorer’s adventure.</p></div> :
       <div className="spread"><section className="paper"><p className="eyebrow"><Icon name={complete ? "flag" : "trail"} size={16} /> {complete ? "At the trailhead" : "Your route"}</p>
-        <h2>{complete ? "Adventure complete!" : missionById(a.missionIds[cursor]).title}</h2>
+        <h2>{complete ? "Adventure complete!" : title(a.missionIds[cursor])}</h2>
         <p className="lede">{complete ? "That’s the last stop. Your adventure is tucked into your journal. Rest here, or explore a favorite world for fun." : `Stop ${cursor + 1} of ${a.missionIds.length}. No timer. Leave anytime and your next stop will be waiting.`}</p>
         <div className="milestones" aria-hidden="true">{a.missionIds.map((id, i) => <span key={`${id}-${i}`} className={cursor > i ? "filled" : ""} />)}</div>
         <p className="progress-label">{cursor} of {a.missionIds.length} stops explored{saved && ` · Started ${saved.localDate}`}</p>
         {complete ? <button className="primary" onClick={onWorlds}>Explore for fun <Icon name="arrow" size={16} /></button> :
           <button className="primary" disabled={profile.settings.paused} onClick={onStart}>{cursor ? "Resume daily adventure" : "Start daily adventure"} <Icon name="arrow" size={16} /></button>}
       </section><aside className="field-note"><p className="eyebrow"><Icon name="book" size={16} /> Outing map</p><h2>Your stops</h2>
-        <ol className="trail-overview">{a.missionIds.map((id, i) => <li key={`${id}-${i}`} aria-current={i === cursor ? "step" : undefined}><span>{i < cursor ? <Icon name="check" size={16} /> : i + 1}</span><div><strong>{missionById(id).title}</strong>
+        <ol className="trail-overview">{a.missionIds.map((id, i) => <li key={`${id}-${i}`} aria-current={i === cursor ? "step" : undefined}><span>{i < cursor ? <Icon name="check" size={16} /> : i + 1}</span><div><strong>{title(id)}</strong>
           <small>{a.roles && `${outingLabels[a.roles[i]]} · `}{i < cursor ? "Explored" : i === cursor ? "Up next" : "Ahead"}</small></div></li>)}</ol>
       </aside></div>}
     <button className="back-action section-gap" onClick={onBack}>{complete ? "Back to Adventure" : "Not now"}</button></>;
@@ -325,7 +327,7 @@ export function Puzzles({ set, paused, onStart, onToday, onBack }: {
     <aside className="field-note"><h2>Three boards</h2><ol className="trail-overview" role="list">
       {set.steps.map(({ activityId, purpose }, i) => <li key={activityId} aria-current={i === set.cursor ? "step" : undefined}>
         <span>{i < set.cursor ? <Icon name="check" size={16} /> : i + 1}</span>
-        <div><strong>{labels[purpose]}</strong><small>{missionById(activityId).title}</small>
+        <div><strong>{labels[purpose]}</strong><small>{questionMission(activityId, questionFor(set, activityId)).title}</small>
           <small>{i < set.cursor ? "Solved" : i === set.cursor ? "Up next" : "Ahead"}</small></div>
       </li>)}
     </ol></aside>

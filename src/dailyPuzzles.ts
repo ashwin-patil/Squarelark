@@ -2,6 +2,7 @@ import { z } from "zod";
 import { curriculum, isLabRevisit } from "./curriculumMap";
 import { missionById } from "./engine";
 import type { Assistance, Learner } from "./learning";
+import { eventMission, questionFor, questionsSchema, sameQuestion, validateQuestions } from "./practiceInstances";
 import { familiarDefender, movementPiece, recallWithEvidence } from "./recall";
 
 type Exercise = ReturnType<typeof curriculum.lookup>;
@@ -20,6 +21,7 @@ const dailyPuzzleSetSchema = z.strictObject({
   cursor: z.union([puzzlePosition, z.literal(3)]), solvedEventIds: z.array(z.string().min(1)).max(3),
   pendingHelp: z.enum(["hinted", "demonstrated"]).optional(),
   openedAfter: z.number().int().nonnegative().optional(),
+  questions: questionsSchema.optional(),
 });
 export const dailyPuzzlesSchema = z.record(daySchema, dailyPuzzleSetSchema);
 export type DailyPuzzleSet = z.infer<typeof dailyPuzzleSetSchema>;
@@ -114,7 +116,7 @@ export function adaptiveDailyBoards(profile: Learner, today: string, id: string)
   const independent = recent.filter(event => independentEvents.has(event.id));
   const knownMovement = new Set(independent.map(event => movementPiece(event.activityId)).filter(piece => piece !== undefined));
   const knownAttackers = new Set(independent.flatMap(event => {
-    const mission = missionById(event.activityId);
+    const mission = eventMission(event);
     // White pawn movement does not teach a black pawn's diagonal attacks.
     const piece = movementPiece(event.activityId);
     if (piece && piece !== "pawn") return [piece];
@@ -152,7 +154,7 @@ export function adaptiveDailyBoards(profile: Learner, today: string, id: string)
       if (due?.reason.kind !== "retry" && due?.reason.kind !== "assisted") continue;
       const equivalents = curriculum.forConcept(source.conceptId)
         .filter(exercise => exercise.format === source.format && exercise.variant.kind !== "transfer");
-      const familiarAttackers = dangerAttackers(missionById(source.activityId));
+      const familiarAttackers = dangerAttackers(eventMission(event));
       const familiarRepeats = familiarAttackers.length ? equivalents.filter(exercise => seen.has(exercise.activityId)) : [];
       const revisit = [curriculum.lookup(due), ...equivalents.filter(exercise => !seen.has(exercise.activityId)), source, ...familiarRepeats]
         .find(exercise => exercise.activityId !== excludedId && available(exercise) &&
@@ -195,6 +197,18 @@ const helpRank: Assistance[] = ["independent", "hinted", "demonstrated"];
 export const strongestHelp = (...modes: (Assistance | undefined)[]) =>
   helpRank[Math.max(0, ...modes.map(mode => helpRank.indexOf(mode ?? "independent")))];
 
+// Check the named prerequisite against evidence available when the set was opened, never a later solve.
+export function validateDailyTransfer(profile: Learner, activityId: string, day: string, sessionId: string, openedAfter: number) {
+  const { variant } = curriculum.lookup({ activityId, contentVersion: 1 });
+  if (variant.kind !== "transfer") return;
+  const before = profile.history.slice(0, openedAfter);
+  const history = before.filter(event => event.localDate <= day);
+  const { independentEvents } = recallWithEvidence({ ...profile, history }, { today: day, sessionId });
+  if (before.some(e => e.activityId === activityId) ||
+      !history.some(e => e.activityId === variant.from.activityId && e.contentVersion === variant.from.contentVersion &&
+        independentEvents.has(e.id))) throw new Error("Missing independent source for a generated daily transfer.");
+}
+
 export function validateDailyPuzzles(profile: Learner, clearedBySolve: ReadonlyMap<string, Assistance>) {
   const sets = profile.puzzles ?? {};
   const cursors = new Map<string, number>();
@@ -202,6 +216,8 @@ export function validateDailyPuzzles(profile: Learner, clearedBySolve: ReadonlyM
   const openings = new Map<number, string>();
   let activeDay: string | undefined;
   for (const [day, set] of Object.entries(sets)) {
+    validateQuestions(set, set.steps.map(step => step.activityId));
+    if (set.questions && set.openedAfter === undefined) throw new Error("Missing generated puzzle opening.");
     if (set.id !== puzzleId(profile.id, day) || set.localDate !== day || set.cursor !== set.solvedEventIds.length ||
       (set.cursor === 3 && set.pendingHelp !== undefined) ||
       new Set(set.steps.map(step => step.activityId)).size !== 3 ||
@@ -218,6 +234,11 @@ export function validateDailyPuzzles(profile: Learner, clearedBySolve: ReadonlyM
         throw new Error("Invalid Daily Puzzles opening.");
       }
       openings.set(set.openedAfter, day);
+      for (const step of set.steps) {
+        if (step.purpose === "transfer" && questionFor(set, step.activityId)) {
+          validateDailyTransfer(profile, step.activityId, day, set.id, set.openedAfter);
+        }
+      }
     }
   }
   if (Object.values(sets).filter(set => set.cursor < 3).length > 1) throw new Error("Multiple unfinished Daily Puzzles sets.");
@@ -236,7 +257,8 @@ export function validateDailyPuzzles(profile: Learner, clearedBySolve: ReadonlyM
       const help = helpRequests[request++];
       if (!help.puzzle) continue;
       const { day, position } = help.puzzle;
-      if (sets[day]?.steps[position].activityId !== help.activityId || (cursors.get(day) ?? 0) !== position ||
+      if (sets[day]?.steps[position].activityId !== help.activityId ||
+          !sameQuestion(questionFor(sets[day], help.activityId), help.question) || (cursors.get(day) ?? 0) !== position ||
           (sets[day].openedAfter !== undefined && sets[day].openedAfter > index) ||
           (activeDay !== undefined && activeDay !== day)) throw new Error("Invalid Daily Puzzles help request.");
       activeDay = day;
@@ -261,6 +283,7 @@ export function validateDailyPuzzles(profile: Learner, clearedBySolve: ReadonlyM
     if (!step || closed.has(day) || (activeDay !== undefined && activeDay !== day) || position !== cursor ||
       (set.openedAfter !== undefined && set.openedAfter > index) ||
       step.activityId !== event.activityId || step.contentVersion !== event.contentVersion ||
+      !sameQuestion(questionFor(set, event.activityId), event.question) ||
       event.vision || event.journeyPosition !== undefined || event.journeyRun !== undefined ||
       !event.diagnostic) throw new Error("Invalid Daily Puzzles attempt.");
     activeDay = day;

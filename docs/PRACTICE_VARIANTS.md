@@ -1,10 +1,9 @@
 # Practice questions: authored baseline and generator v1
 
 [Task #135](https://github.com/ashwin-patil/Squarelark/issues/135) is the first part of
-[the Practice request](https://github.com/ashwin-patil/Squarelark/issues/130). **The app still selects and plays authored boards.**
-The local generator is not a new selector. Persistence, wider coverage and live integration belong to
-[#136](https://github.com/ashwin-patil/Squarelark/issues/136), [#137](https://github.com/ashwin-patil/Squarelark/issues/137)
-and [#138](https://github.com/ashwin-patil/Squarelark/issues/138), respectively.
+[the Practice request](https://github.com/ashwin-patil/Squarelark/issues/130). **Live selection still chooses authored boards.**
+The player can now [resume pinned questions](#saved-questions-136). Wider coverage and live integration belong to
+[#137](https://github.com/ashwin-patil/Squarelark/issues/137) and [#138](https://github.com/ashwin-patil/Squarelark/issues/138), respectively.
 
 ## Entry inventory (AC-01)
 
@@ -67,7 +66,7 @@ Each synthetic explorer uses the same tie-break ID. **New** starts empty. **Prog
 
 1. Keep `{ activityId, contentVersion: 1 }` authoritative for [curriculum](../src/curriculumMap.ts), prerequisites, assistance, recall and rewards. The caller decides eligibility first. Never invoke generation to unlock a sibling, replace a fixed lesson or replay a saved turn.
 2. For a fresh eligible pick, call [`generatePracticeQuestion`](../src/practiceVariants.ts) with `{ activityId, contentVersion: 1, generatorVersion: 1, seed }` (unsigned 32-bit integer) and an optional set of excluded comparison keys. The result contains `mission` and `key`. For `kind: "generated"`, pin **the returned `ref`**: exclusions or validation can advance the seed. For `kind: "authored"`, keep the original activity without a generated ref. Reasons are `guided`, `caregiver-target`, `unsupported`, `pool-exhausted` and `no-safe-variant`. Exclusions are preferences, not permission to change difficulty. Even an exhausted pool returns the original validated exercise.
-3. `resolvePracticeQuestion(ref)` takes no history. Malformed fields, unexpected solutions, unknown versions, missing activities and invalid saved candidates fail rather than silently choosing another board. Keep v1 inputs, geometry, candidate ordering, copy and rules stable; dispatch incompatible changes under a new version and retain the old resolver. No save format changes here.
+3. `resolvePracticeQuestion(ref)` takes no history. Malformed fields, unexpected solutions, unknown versions, missing activities and invalid saved candidates fail rather than silently choosing another board. Keep v1 inputs, geometry, candidate ordering, copy and rules stable; dispatch incompatible changes under a new version and retain the old resolver.
 4. Use [`practiceQuestionKey`](../src/practiceQuestionKey.ts) on the actual mission, not the ref. Compare starting layout and task including region, actor, goals, offered choices and relevant side/rights or reply. Ignore IDs, prose, enumeration order, view, theme and cosmetic recoloring. Pawn direction, friendly versus enemy occupancy and legal turn are rules, not decoration. Full-board `place-02` and `vision-g7` match; so do the white and black rook traces from f6 to b6. Keys are derived comparison data, not evidence of mastery.
 
 `place-01` and `square-05` vary the target within their nine-square patches; `place-02` uses the full board. The authored answer is omitted. For each of six pieces, `move-<piece>-02/03/04` relocate a trace, four stars including distractors, or transfer trace. At most 64 origins times four reflections are examined. Preserve displacement lengths, trace axes, bishop slopes, pawn direction, starting and final ranks. V1 reserves distinct non-pawn start ranks (odd for practice, even for transfer), separates pawn starts by lesson and excludes conflicting authored starts. For **linked transfers**, integration must retrieve the actual independently solved `-02` instance from the qualifying event (authored if legacy), exclude its key, and compare the piece and `from` square as well: changing the target alone must not reuse the source layout. An ID-only history cannot make that check.
@@ -75,3 +74,38 @@ Each synthetic explorer uses the same tie-break ID. **New** starts empty. **Prog
 The [seed tests](../tests/app/practice-variants.test.ts) exercise 100 seeds per activity, edge squares, exclusions, exhaustion and validation rejection. They use [mission validation, exact sets, legal moves and both knight paths](../src/engine.ts) and the same demonstration and [feedback](../src/moveFeedback.ts) helpers used by [MissionPlayer](../src/components/MissionPlayer.tsx). Run `npm run validate:content` for the curriculum checks and `python scripts/verify.py` for repository verification.
 
 **AC-04 — independent review pending.** Review v1 `place-01` seed 0 (a3 in the patch), `move-knight-02` seeds 0 and 1 (a7 to c6 or c8; either L order), `move-pawn-03` seed 0 (a2 to a3/a4, not b3/a1) and `move-pawn-04` seed 0 (a7 to a8). Check age, clarity, difficulty, classification and hint timing. Automated counts cannot establish enjoyment, readiness or transfer. Caregiver-led observation belongs to the integrated feature.
+
+## Saved questions (#136)
+
+The optional last argument to [`beginPractice`, `ensureDailyPuzzles`, `ensureAdventure` and `beginVision`](../src/learning.ts)
+supplies a generator **result** for an already selected activity and index. `beginStandalone` takes one activity and supplier.
+Save the resulting state before opening the player. Do not supply anything on preview, resume or replay.
+The [pinning helper](../src/practiceInstances.ts) verifies the returned key and activity and keeps only the returned ref.
+No supplier, an omitted choice or an authored fallback means the existing board. Nothing selects fresh seeds in the UI yet.
+
+Learning state v7 adds optional `questions` to each checkpoint (one ref per generated activity), `standaloneQuestions`
+to each explorer (one unfinished instance per activity), and `question` to attempts and explicit help. Set-specific help
+also carries its puzzle position or `questionSetId`. A generated outing records `openedAfter` like Daily Puzzles, so
+later solves cannot qualify an earlier transfer. `eventMission` reconstructs historical boards even after a set is
+replaced. `recentQuestionKeys` derives comparison keys from the explorer's last 32 attempts, not a second saved log.
+No board, answer list, comparison key, transient selection or extra private data is imported as an instruction to play.
+
+The [player](../src/app/page.tsx) resolves the saved turn before rendering, narration, hints, demonstrations and grading.
+Help display follows the requested board; activity-wide pending help and same-day support still prevent a sibling seed
+earning independent credit. The normal revision-checked transaction records the event and advances the cursor or clears
+the standalone pin. Daily Puzzles replay writes nothing. Replaying a completed Playground set containing generated
+questions saves only a `replayCursor`, not another attempt or award. Authored-only Playground replay still starts a
+deliberate new set. Journey examples, adult-called squares and League games do not use standalone pins.
+
+**Compatibility and recovery.** The IndexedDB and backup envelope versions remain 1. Missing refs in existing saves
+mean authored questions, including during migration. Older strict readers may reject extended v7 saves. Use the same
+or a compatible newer build; keep the original backup and device data. Unknown generator/content versions, mismatched
+pins or injected answers reject the whole import before replacement. An unreadable local save stays intact while the
+app offers separate temporary play. Never remove refs, substitute the current generator or clear storage to recover.
+
+| [#136](https://github.com/ashwin-patil/Squarelark/issues/136) | Evidence and remaining limits |
+|---|---|
+| AC-01 | [Instance tests](../tests/app/practice-instances.test.ts): returned seed, fixed v5 fixture, exact prompt/answers/help, invalid versions, untouched unreadable IndexedDB and backup round trips. |
+| AC-02 | Same suite: midnight, preview, partial Adventure and Vision, linked source, pinned help and sibling credit. The starter resolver cannot generate Vision markers; positive generated-marker and later-family integration is due in #138. |
+| AC-03 | Same suite: failed write, stale revision, duplicate action, explorer separation, bounded history, replay, reset and replacement. |
+| AC-04 | [Player tests](../tests/e2e/practice-instances.spec.ts) target phone Chromium and tablet WebKit **emulation**, not devices. Independently review the restored b3 patch, hint, goal and feedback, and both a7–c8 knight paths. Human and physical-device review remain pending. |
