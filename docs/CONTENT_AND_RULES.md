@@ -1,5 +1,7 @@
 # Squarelark content and mini-game rules
 
+See [Practice questions](PRACTICE_VARIANTS.md) for the authored repetition baseline, fixed examples and offline variant contract. Live play still uses the authored activities.
+
 The curriculum has **342 world activities**, 12 app-chosen Vision targets and 64 possible grown-up-selected Vision targets. The PDFs informed the learning sequence but none of their cards, text or artwork is republished. Existing activity IDs retain their original setups; `content/worlds.json`, `content/foundations.json`, `content/movement.json`, `content/movement-fluency.json`, `content/deferred.json`, `content/notation.json`, `content/treasure-traders.json`, `content/defense.json`, `content/endgame.json`, `content/mixed-tactics.json`, `content/strategy.json` and `content/masters.json` hold authored activities beyond the first trail, with [Opening Academy](OPENING_ACADEMY.md) in `src/openingAcademy.ts`. Activity content version is 1. Asset/cache and storage versions are independent.
 
 | Source mechanic | Digital kind | IDs / count | Success rule |
