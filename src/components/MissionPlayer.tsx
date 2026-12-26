@@ -52,6 +52,27 @@ export type AttemptEvent = Pick<RecordInput, "id" | "assistance" | "outcome" | "
 export type RecordAcceptance = false | { awards: LessonRewards | null };
 type Move = Extract<Action, { from: string }>;
 
+function CheckPathButton({ disabled, onCheck }: { disabled: boolean; onCheck: () => void }) {
+  const tap = useRef<number | null>(null);
+  function cancelTap() { tap.current = null; }
+
+  return <button className="primary" disabled={disabled} onClick={onCheck}
+    onTouchStart={e => {
+      tap.current = !disabled && e.touches.length === 1 ? e.touches[0].identifier : null;
+    }}
+    onTouchMove={cancelTap} onTouchCancel={cancelTap} onContextMenu={cancelTap}
+    onTouchEnd={e => {
+      const id = tap.current;
+      cancelTap();
+      const end = e.changedTouches[0];
+      if (disabled || !e.cancelable || e.defaultPrevented || e.touches.length || end?.identifier !== id ||
+        !e.currentTarget.contains(document.elementFromPoint(end.clientX, end.clientY))) return;
+      // Chromium can omit the click after drawing. Handle the tap here and prevent a duplicate click.
+      e.preventDefault();
+      onCheck();
+    }}>Check path</button>;
+}
+
 function PieceChoices({ mission, demonstrated, locked, onPick }: {
   mission: Extract<Mission, { kind: "piece" }>; demonstrated: boolean; locked: boolean; onPick: (piece: Piece["type"]) => void;
 }) {
@@ -741,7 +762,7 @@ export default function MissionPlayer({ mission: m, trail, back, nextLabel, intr
         </>}
         {tracing && !done && <div className="selection-bar">
           <span className="ribbon-readout" aria-live="polite">{selected.length ? `Ribbon: ${selected.join(" → ")}` : "Start at the piece"}</span>
-          <button className="primary" disabled={!open || selected.length < 2} onClick={checkPath}>Check path</button>
+          <CheckPathButton disabled={!open || selected.length < 2} onCheck={checkPath} />
           <button className="text-action" disabled={!open} onClick={() => {
             interruptGuide(); setCompanionRetry(false); setTraceError(null); setSelected([]); setMessage("Path cleared. Try another ribbon.");
           }}>Clear path</button>
