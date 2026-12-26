@@ -35,8 +35,9 @@ describe("#136 AC-01: exact saved instances", () => {
     const question = turnQuestion(p, activityId, { practice: practiceTurn(state) });
     const mission = questionMission(activityId, question);
     expect(mission).toEqual(second.mission);
-    expect(mission.instruction).toBe("Find b3 in the patch, then check.");
-    expect(mission.hint).toBe("Follow file b until you reach rank 3.");
+    expect(mission).toMatchObject({
+      kind: "coordinate", instruction: "Find b3 in the patch, then check.", hint: "Follow file b until you reach rank 3.",
+    });
     expect(targetDemoText(targetSquares(mission), true)).toContain("Look for b3.");
     expect(exactTargets(mission, ["b3"])).toBe(true);
     for (const wrong of ["a3", "b4"]) expect(exactTargets(mission, [wrong])).toBe(false);

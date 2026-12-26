@@ -3,7 +3,7 @@ import { endgameConcept } from "../endgame";
 import { advancedAdvice } from "../advanced";
 import { mastersStart, mastersTopic } from "../masters";
 import { strategyIdeas, strategyIdeaNames } from "../strategy";
-import { badgeCriteria, challengeTopics, isFluency, skillName, skills, towerTrails, visionRoundSize, worldDefinitions, type Kind, type Mission } from "../engine";
+import { badgeCriteria, challengeTopics, isFluency, missionById, skillName, skills, towerTrails, visionRoundSize, worldDefinitions, type Kind, type Mission } from "../engine";
 import { questionFor, questionMission } from "../practiceInstances";
 import { foundationTopics, pieceTopics } from "../curriculum";
 import { boardSquares, isDark, squares, type Orientation } from "../game";
