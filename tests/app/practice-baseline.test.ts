@@ -1,13 +1,28 @@
 import { describe, expect, it } from "vitest";
 import { curriculum } from "../../src/curriculumMap";
-import { fluencyCatalog, isGuided, missionById, movementActivities, registeredMissions, visionLabCatalog, worldDefinitions } from "../../src/engine";
+import { fluencyCatalog, isGuided, isVision, missionById, movementActivities, registeredMissions, visionLabCatalog, visionRoundIds, worldDefinitions } from "../../src/engine";
+import { freshQuestions } from "../../src/freshPractice";
+import { beginStandalone, beginVision, turnQuestion } from "../../src/learning";
+import { mastersTurn } from "../../src/masters";
 import { leagueStages, leagueTurn } from "../../src/miniChessLeague";
+import { eventMission, questionMission } from "../../src/practiceInstances";
+import { leaguePicker } from "../../src/practiceLeague";
 import { practiceQuestionKey } from "../../src/practiceQuestionKey";
 import { generatePracticeQuestion } from "../../src/practiceVariants";
 import { originalWorlds } from "../fixtures/curriculum";
-import { authoredSelections, cohorts, fixedPracticeTask, summarize } from "../fixtures/practiceBaseline";
+import { cohorts, fixedPracticeTask, practiceSelections, summarize } from "../fixtures/practiceBaseline";
+import { explorer, play, visit } from "../fixtures/recall";
 
 const report = process.env.npm_lifecycle_event === "baseline:practice";
+
+function reportSelections(label: string, picks: ReturnType<typeof practiceSelections>) {
+  if (!report) return;
+  console.info(label, "Fresh selections only; intentional retries: 0");
+  for (const groups of [Map.groupBy(picks, p => p.mode), Map.groupBy(picks, ({ mode, activityId }) =>
+    `${mode}: ${curriculum.lookup({ activityId, contentVersion: 1 }).conceptId}`)]) {
+    console.table(Object.fromEntries([...groups].map(([name, items]) => [name, summarize(items)])));
+  }
+}
 
 describe("#135 AC-01: authored board/task inventory", () => {
   it("classifies all registered exercises without changing the live catalog", { timeout: 30_000 }, () => {
@@ -89,7 +104,7 @@ describe("#135 AC-01: seven days and consecutive voluntary rounds", () => {
     trail: ["7/0/2/0", "7/0/2/0", "7/0/1/0"],
   };
   it.each(cohorts)("reproduces the %s explorer's authored selections", cohort => {
-    const picks = authoredSelections(cohort);
+    const picks = practiceSelections(cohort);
     const groups = Map.groupBy(picks, pick => pick.mode);
     expect([...groups.keys()]).toEqual(Object.keys(expected));
     for (const [mode, results] of Object.entries(expected)) {
@@ -108,12 +123,100 @@ describe("#135 AC-01: seven days and consecutive voluntary rounds", () => {
       practiceQuestionKey(missionById(p.activityId)) === practiceQuestionKey(missionById(daily[i - 1].activityId)));
     expect(immediateRepeats).toHaveLength(3);
     expect(summarize(daily).unique).toBe({ new: 30, progressing: 33, returning: 31 }[cohort]);
-    if (report) {
-      console.info("Both daily modes", summarize(daily), "immediate cross-mode repeats", immediateRepeats.length);
-      console.table(Object.fromEntries([...groups].map(([name, items]) => [name, summarize(items)])));
-      const concepts = Map.groupBy(picks, ({ mode, activityId }) =>
-        `${mode}: ${curriculum.lookup({ activityId, contentVersion: 1 }).conceptId}`);
-      console.table(Object.fromEntries([...concepts].map(([name, items]) => [name, summarize(items)])));
+    if (report) console.info("Both daily modes", summarize(daily), "immediate cross-mode repeats", immediateRepeats.length);
+    reportSelections(`Authored ${cohort}`, picks);
+  });
+});
+
+describe("#138 AC-01: fresh boards on the same routes", () => {
+  it.each(cohorts)("compares the %s explorer's saved tasks with the authored baseline", { timeout: 30_000 }, cohort => {
+    const before = practiceSelections(cohort);
+    const picks = practiceSelections(cohort, true);
+    const route = ({ mode, round, role, activityId }: typeof picks[number]) => [mode, round, role, activityId];
+    expect(picks.map(route)).toEqual(before.map(route));
+    const daily = picks.filter(p => p.mode === "puzzles" || p.mode === "adventure");
+    const key = (p: typeof picks[number]) => practiceQuestionKey(p.mission);
+    const boundaries = daily.filter((p, i) => i && p.mode !== daily[i - 1].mode && key(p) === key(daily[i - 1]));
+    const groups = Map.groupBy(picks, p => p.mode);
+    if (report) console.info("Fresh", cohort, summarize(daily), "immediate cross-mode repeats", boundaries.length);
+    reportSelections(`Live ${cohort}`, picks);
+    expect(boundaries.map(p => p.activityId)).toEqual([]);
+    for (const [mode, items] of groups) {
+      for (const round of Map.groupBy(items, p => p.round).values()) expect(summarize(round).repeats, mode).toBe(0);
+      expect(summarize(items).unique, mode).toBeGreaterThanOrEqual(summarize(before.filter(p => p.mode === mode)).unique);
+    }
+    expect(summarize(groups.get("vision")!).unique).toBe(28);
+    expect(summarize(daily).unique).toBe({ new: 43, progressing: 44, returning: 43 }[cohort]);
+    expect(summarize(picks).unsafe).toBe(0);
+  });
+
+  it("cycles the actual League positions without repeating before exhaustion", () => {
+    const pick = leaguePicker();
+    const counts = leagueStages.map((_, i) => {
+      const starts = Array.from({ length: 7 }, () => pick(i + 1));
+      const keys = starts.map(({ stage }) => {
+        const { position, targets } = leagueTurn(stage, []);
+        return JSON.stringify([stage.kind, position.turn, position.pieces, targets, stage.limit]);
+      });
+      expect(keys.some((key, index) => key === keys[index - 1])).toBe(false);
+      return new Set(keys).size;
+    });
+    expect(counts).toEqual([7, 7, 7, 7, 4, 7, 2]);
+    if (report) console.info("Fresh League starts by stage", counts);
+  });
+
+  const families = Map.groupBy(registeredMissions.filter(m => !fixedPracticeTask(m) && !isVision(m.id)), m => m.kind);
+  it.each([...families])("uses every available relationship up to seven per %s activity", { timeout: 60_000 }, (kind, missions) => {
+    const sizes = [];
+    for (const base of missions) {
+      let state = explorer();
+      const keys: string[] = [];
+      const available = new Set([practiceQuestionKey(base)]);
+      for (let seed = 0; seed < 7; seed++) {
+        available.add(generatePracticeQuestion({ activityId: base.id, contentVersion: 1, generatorVersion: 1, seed }).key);
+        state = beginStandalone(state, state.activeId!, base.id, freshQuestions(state.profiles[0], visit, "standalone"));
+        const question = turnQuestion(state.profiles[0], base.id, { standalone: true });
+        const turn = { standalone: true, question };
+        const mission = questionMission(base.id, question);
+        let mastersMove;
+        if (mission.kind === "masters") {
+          mastersMove = mastersTurn(mission).answers[0].lan;
+          if (mission.replies) {
+            state = play(state, base.id, visit, { ...turn, mastersMove, outcome: "progress" });
+            mastersMove = mastersTurn(mission, mastersMove).answers[0].lan;
+          }
+        }
+        state = play(state, base.id, visit, { ...turn, mastersMove });
+        const played = eventMission(state.profiles[0].history.at(-1)!);
+        expect(played.id).toBe(base.id);
+        keys.push(practiceQuestionKey(played));
+      }
+      const unique = new Set(keys).size;
+      expect(unique, base.id).toBe(Math.min(7, available.size));
+      expect(keys.some((k, i) => k === keys[i - 1]), base.id).toBe(false);
+      sizes.push(unique);
+    }
+    if (report) console.info(kind, {
+      activities: sizes.length, seven: sizes.filter(n => n === 7).length, constrained: sizes.filter(n => n < 7).length,
+      unique: sizes.reduce((a, b) => a + b, 0), exhaustedRepeats: sizes.reduce((a, b) => a + 7 - b, 0),
+    });
+  });
+
+  it("rotates each of the twelve marker slots through seven different actual targets", () => {
+    let state = explorer();
+    for (let i = 0; i < 21; i++) {
+      state = beginVision(state, state.activeId!, freshQuestions(state.profiles[0], visit));
+      const round = state.profiles[0].vision.round!;
+      const turn = { visionRoundId: round.id };
+      for (const id of visionRoundIds(round.index)) {
+        state = play(state, id, visit, { ...turn, question: turnQuestion(state.profiles[0], id, turn) });
+      }
+    }
+    const events = state.profiles[0].history;
+    const slots = Map.groupBy(events, event => event.activityId);
+    expect(slots.size).toBe(12);
+    for (const attempts of slots.values()) {
+      expect(new Set(attempts.map(e => practiceQuestionKey(eventMission(e)))).size).toBe(7);
     }
   });
 });

@@ -2,9 +2,10 @@
 
 ## Unreleased
 
-- Extend the [offline Practice generator](docs/PRACTICE_VARIANTS.md) to 260 more exercises and separate Mini Chess League starts for stages 1–7. Live selection, saved progress and authored examples are unchanged.
+- Give returning explorers [fresh offline boards](docs/PRACTICE_VARIANTS.md#live-selection-138) in daily and voluntary Practice without changing which skill is due. Keep the same question for help, retries, saved sets and replay. Mini Chess League stages 1–7 can vary on a new entry, not during play or restart.
+- Extend the [offline Practice generator](docs/PRACTICE_VARIANTS.md) to 260 more exercises and separate Mini Chess League starts for stages 1–7.
 - Keep the first arrow-key move on the board when [entering a Vision practice round](docs/CHILD_LESSON_UI.md#vision-practice-keyboard-entry). The lesson heading still receives focus if you haven't moved into the lesson yet.
-- Restore [pinned Practice questions](docs/PRACTICE_VARIANTS.md#saved-questions-136) with their prompts, answers and help across offline resume, replay and compatible backups. New selections still use authored boards.
+- Restore [pinned Practice questions](docs/PRACTICE_VARIANTS.md#saved-questions-136) with their prompts, answers and help across offline resume, replay and compatible backups.
 - Replace the Grown-ups arithmetic question with a [local caregiver PIN](docs/PLAY_GUIDE.md#-keep-progress-safe) shared across explorers. Print a [blank chess card](public/recovery-card.svg) and confirm you saved the one-time code separately. Changing or recovering the PIN offline replaces the code without changing progress or backups. Canceling recovery keeps the PIN field ready for keyboard input once focused.
 - Make [Check path](docs/CHILD_LESSON_UI.md#checking-a-drawn-ribbon) submit on the first tap after drawing, even when Chromium sends no follow-up click.
 - Keep the focused square and **Check path** visible when [tracing with a keyboard on short landscape screens](docs/CHILD_LESSON_UI.md#short-landscape-keyboard-focus).

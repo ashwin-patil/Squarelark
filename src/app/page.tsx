@@ -8,7 +8,7 @@ import { openingCardFor } from "../openingAcademy";
 import { mastersStart } from "../masters";
 import {
   adventurePlanFor, beginPractice, beginVision, continueJourney, createProfile, emptyState, ensureAdventure, ensureDailyPuzzles, finishJourneyOuting, loadLearning, localDate, puzzleHelp, recordEvent, replayJourney, retainHelp, saveEvent, saveLearning, savePrizeViewed, setNotationStage, setVisionCoordinates, setVisionOrientation,
-  replayPractice, requestedHelp, turnQuestion, updateProfile, type Assistance, type Learner, type LearningState, type RecordInput,
+  beginStandalone, replayPractice, requestedHelp, turnQuestion, updateProfile, type Assistance, type Learner, type LearningState, type RecordInput,
 } from "../learning";
 import { isVisionJourneyStop, stopsFor, journeyWorld, type JourneyStop } from "../journey";
 import { acceptedLessonAwards } from "../rewardProgress";
@@ -30,6 +30,9 @@ import type { ExitGuard } from "../components/FullChess";
 import { VisionLabLobby, VisionLabPlayer } from "../components/VisionLabPlayer";
 import { currentPracticeTurn, isCurrentPracticeTurn, type PracticeTurn } from "../practice";
 import { questionMission, sameQuestion } from "../practiceInstances";
+import { freshQuestions } from "../freshPractice";
+import { resolvePracticeQuestion } from "../practiceVariants";
+import { leaguePicker } from "../practiceLeague";
 import type { JourneyDeparture } from "../components/journey-map/JourneyMap";
 import { WorldTrail } from "../components/journey-map/WorldTrail";
 import { worldTrailFollowUp, worldTrailFor, type TrailWorldId, type WorldTrailActivity } from "../worldTrails";
@@ -98,6 +101,7 @@ export default function Home() {
   const focusMain = useRef(false);
   const navigation = useRef(0);
   const gameExit = useRef<ExitGuard>(null);
+  const leaguePicks = useRef(new Map<string, ReturnType<typeof leaguePicker>>());
   function depart(next: () => void) {
     if (gameExit.current) gameExit.current(next);
     else next();
@@ -257,7 +261,8 @@ export default function Home() {
     if (next === "puzzles" && p) {
       const today = localDate();
       const existing = savedPuzzleSetFor(p.puzzles, today);
-      if (!existing && !p.settings.paused && !await persist(s => ensureDailyPuzzles(s, p.id, today, visit))) return;
+      if (!existing && !p.settings.paused && visit && !await persist(s =>
+        ensureDailyPuzzles(s, p.id, today, visit, freshQuestions(p, { today, sessionId: visit })))) return;
       setPuzzleDay(existing?.localDate ?? today);
     }
     if (next === "journal") { setEvidence(null); setJournalEntry(undefined); }
@@ -277,8 +282,8 @@ export default function Home() {
     setPracticePick({ profileId: p.id, conceptId });
     show("practice");
   }
-  function start(m: Mission, source: Source, p: Learner | undefined = activeLearner(current.current), puzzle?: PuzzlePlay,
-    worldTrail?: TrailWorldId, exactExample = false) {
+  async function start(m: Mission, source: Source, p: Learner | undefined = activeLearner(current.current), puzzle?: PuzzlePlay,
+    worldTrail?: TrailWorldId, selection: "standalone" | "example" | "replay" = "standalone") {
     if (!p || !visit || p.settings.paused || busy.current) return;
     if (source !== "puzzles" && (source === "vision-lab") !== (m.kind === "vision-lab")) return;
     const a = source === "daily" ? p.adventure : null;
@@ -292,7 +297,19 @@ export default function Home() {
     const round = source === "vision" || source === "journey" && isVision(m.id) ? p.vision.round : null;
     if ((source === "vision" || source === "journey" && isVision(m.id)) && (!round || visionRoundIds(round.index)[round.cursor] !== m.id)) return;
     if (source === "parentVision" && !isParentVision(m.id)) return;
-    const standalone = !exactExample && (source === "practice" || source === "worlds" || source === "notation" || source === "vision-lab");
+    const standalone = selection !== "example" && (source === "practice" || source === "worlds" || source === "notation" || source === "vision-lab");
+    if (standalone && !turnQuestion(p, m.id, { standalone })) {
+      const ticket = navigation.current, profileId = p.id;
+      const saved = await commit(async s => {
+        const profile = activeLearner(s);
+        if (profile?.id !== profileId) throw new Error("This explorer has changed. Reopen the activity.");
+        const next = beginStandalone(s, profileId, m.id, freshQuestions(profile, { today: localDate(), sessionId: visit }, selection));
+        return { state: activeLearner(next) === profile ? s : await saveLearning(next, { temporary }) };
+      });
+      if (!saved || ticket !== navigation.current) return;
+      p = activeLearner(saved.state);
+      if (!p) return;
+    }
     const question = turnQuestion(p, m.id, { puzzle, practice, adventureId: a?.id, visionRoundId: round?.id, standalone });
     const next = {
       key: crypto.randomUUID(), profileId: p.id, mission: question ? questionMission(m.id, question) : m,
@@ -355,7 +372,7 @@ export default function Home() {
     if (index === p.journey.cursor) { void startCurrentJourney(); return; }
     if (isVisionJourneyStop(stop)) { show("vision"); return; }
     if (isVision(stop.id)) { show("vision"); return; }
-    start(stop, stop.kind === "notation" ? "notation" : "worlds", p, undefined, undefined, true);
+    start(stop, stop.kind === "notation" ? "notation" : "worlds", p, undefined, undefined, "example");
   }
   async function doneForNow(a: Outing) {
     const p = activeLearner(current.current);
@@ -377,7 +394,8 @@ export default function Home() {
     const p = activeLearner(current.current);
     if (!p || p.settings.paused || busy.current) return;
     const ticket = navigation.current;
-    if ((!p.vision.round || p.vision.round.cursor === visionRoundSize) && !await persist(s => beginVision(s, p.id))) return;
+    if (!visit || (!p.vision.round || p.vision.round.cursor === visionRoundSize) && !await persist(s =>
+      beginVision(s, p.id, freshQuestions(p, { today: localDate(), sessionId: visit })))) return;
     const latest = activeLearner(current.current);
     if (navigation.current === ticket && latest?.id === p.id) resumeVision(latest, worldTrail);
   }
@@ -391,9 +409,9 @@ export default function Home() {
     setWorldLobby(true);
     show(which);
   }
-  function startWorldActivity(id: TrailWorldId, activity: WorldTrailActivity, p = activeLearner(current.current)) {
+  function startWorldActivity(id: TrailWorldId, activity: WorldTrailActivity, p = activeLearner(current.current), replay = false) {
     if (activity.kind === "vision-round") void startVision(id);
-    else start(activity.mission, "worlds", p, undefined, id);
+    else start(activity.mission, "worlds", p, undefined, id, replay ? "replay" : "standalone");
   }
   function nextWorldActivity(a: Outing, p: Learner) {
     if (!a.worldTrail) return;
@@ -497,6 +515,9 @@ export default function Home() {
     show(a.source === "trail" ? "today" : a.source);
   }
   const lesson = active && screen === "lesson" && outing?.profileId === active.id ? outing : null;
+  const replayRef = lesson?.standalone && lesson.question;
+  const replayBoard = replayRef ? () => persist(s =>
+    beginStandalone(s, lesson.profileId, replayRef.activityId, () => resolvePracticeQuestion(replayRef))) : undefined;
   const initialHelp = lesson && active && !lesson.puzzle?.replay && !lesson.practice?.replay
     ? lesson.puzzle ? puzzleHelp(active, lesson.mission.id, lesson.puzzle)
       : requestedHelp(active, lesson.mission.id, lesson.question, lesson.practice?.id ?? lesson.visionRoundId ?? lesson.adventureId)
@@ -563,7 +584,7 @@ export default function Home() {
             onBack={() => show(lesson.puzzle ? "puzzles" : "vision-lab")}
             backLabel={lesson.puzzle ? "Back to Daily Puzzles" : undefined}
             nextLabel={lesson.puzzle ? lesson.puzzle.position === 2 ? "Finish puzzles" : "Next puzzle" : undefined}
-            replayAllowed={!lesson.puzzle} />
+            replayAllowed={!lesson.puzzle} onReplay={replayBoard} />
             : lesson.mission.kind === "notation" ? <NotationPlayer key={lesson.key} mission={lesson.mission}
             initialHelp={initialHelp} onHelp={mode => help(lesson, mode)}
             onBack={() => leaveLesson(lesson, lesson.source === "journey" ? "journey" : lesson.practice ? "practice" : "notation")}
@@ -579,7 +600,7 @@ export default function Home() {
             } : undefined}
             onDoneForNow={() => void doneForNow(lesson)} onReplayJourney={() => void replayTheJourney()} onExplore={() => show("worlds")} />
             : lesson.mission.kind === "opening" ? <OpeningAcademyPlayer key={lesson.key} mission={lesson.mission}
-              card={openingCardFor(lesson.mission.id, lesson.mission.history)} trail={lesson.title} replayAllowed={!lesson.practice}
+              card={openingCardFor(lesson.mission.id, lesson.mission.history)} trail={lesson.title} replayAllowed={!lesson.practice} onReplay={replayBoard}
               initialHelp={initialHelp} onHelp={mode => help(lesson, mode)}
               onPrizeViewed={(id, resetId) => acknowledgePrize(lesson.profileId, id, resetId)}
               onBack={() => leaveLesson(lesson, lesson.practice ? "practice" : "worlds")}
@@ -599,7 +620,7 @@ export default function Home() {
                 else continueOuting(lesson);
               }} />
             : lesson.mission.kind === "endgame" || lesson.mission.kind === "masters" ? <EndgamePlayer key={lesson.key} mission={lesson.mission} trail={lesson.title}
-              resume={lesson.mission.kind === "masters" ? mastersStart(active.history, lesson.mission.id) : undefined}
+              resume={lesson.mission.kind === "masters" && !lesson.practice?.replay ? mastersStart(active.history, lesson.mission.id) : undefined}
               initialHelp={initialHelp} onHelp={mode => help(lesson, mode)}
               onPrizeViewed={(id, resetId) => acknowledgePrize(lesson.profileId, id, resetId)}
               onBack={() => leaveLesson(lesson, lesson.practice ? "practice" : "worlds")}
@@ -659,6 +680,12 @@ export default function Home() {
               onJourney={() => void startCurrentJourney()} onJourneyMap={() => show("journey")}
               onDoneForNow={() => void stopJourneyForNow()} onDaily={() => show("daily")} />
             : screen === "league" ? <MiniChessLeague key={`${active.id}-${refreshKey}`} paused={active.settings.paused} exitGuard={gameExit}
+              pick={number => {
+                const key = `${active.id}:${active.journey.resetId ?? ""}`;
+                const pick = leaguePicks.current.get(key) ?? leaguePicker();
+                leaguePicks.current.set(key, pick);
+                return pick(number);
+              }}
               knownMovement={visit ? recallWithEvidence(active, { sessionId: visit, today: localDate() }).knownMovement : new Set()}
               onBack={() => show("practice")} />
             : screen === "practice" ? <><div className="lesson-top page-heading"><h1 id="page-title" tabIndex={-1}>Practice</h1>
@@ -670,7 +697,8 @@ export default function Home() {
               </div>
               {visit && <PracticePlayground key={`${active.id}-${refreshKey}-${initialPracticePick ? initialPracticePick.conceptId ?? "suggested" : ""}`}
                 profile={active} clock={{ sessionId: visit, today: localDate() }} initialPick={initialPracticePick}
-                onChoose={ids => persist(s => beginPractice(s, active.id, ids))}
+                onChoose={(ids, exact) => persist(s => beginPractice(s, active.id, ids,
+                  exact ? undefined : freshQuestions(active, { today: localDate(), sessionId: visit })))}
                 onReplay={setId => persist(s => replayPractice(s, active.id, setId))}
                 onResume={() => {
                   const p = activeLearner(current.current), turn = currentPracticeTurn(p?.practice);
@@ -685,7 +713,7 @@ export default function Home() {
               if (!selected) throw new Error(`Unknown world: ${name}`);
               selectWorld(selected.id);
             }} onStart={m => start(m, "worlds")}
-              trail={<WorldTrail profile={active} worldId={world.id} onWorld={selectWorld} onStart={activity => startWorldActivity(world.id, activity)}
+              trail={<WorldTrail profile={active} worldId={world.id} onWorld={selectWorld} onStart={(activity, replay) => startWorldActivity(world.id, activity, active, replay)}
                 onBeginnerJourney={() => show("journey")} onVision={() => openWorldLobby("vision")} onNotation={() => openWorldLobby("notation")} />}
               sessionId={visit} onAdventure={() => show("today")} onVision={() => openWorldLobby("vision")} onNotation={() => openWorldLobby("notation")} />
             : screen === "notation" ? <>{backToWorldLobby}<NotationLobby profile={active} onStage={stage => void notationStage(stage)} onStart={m => start(m, "notation")} /></>
@@ -704,7 +732,8 @@ export default function Home() {
                     setAdventurePreview({ day, refreshed: true });
                     return;
                   }
-                  if (!await persist(s => ensureAdventure(s, active.id, day))) return;
+                  if (!await persist(s => ensureAdventure(s, active.id, day,
+                    freshQuestions(active, { today: day, sessionId: `outing:${day}:${active.id}` })))) return;
                 }
                 const p = activeLearner(current.current), a = p?.adventure;
                 if (a && a.cursor < a.missionIds.length) start(missionById(a.missionIds[a.cursor]), "daily", p);

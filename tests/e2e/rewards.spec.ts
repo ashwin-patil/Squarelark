@@ -411,20 +411,21 @@ test("SQ-15 AC-02: a verified revisit pays exactly one persisted recall bonus", 
   await openPractice(page, "Explore worlds");
   await page.getByRole("group", { name: "Worlds" }).getByRole("button", { name: /Straight & Diagonal Kingdom/ }).press("Enter");
   const mission = page.getByRole("region", { name: "Activities in Straight & Diagonal Kingdom" }).getByRole("button", { name: /A different diagonal/ });
-  const solve = async () => {
+  const solve = async (path: string[]) => {
     await mission.press("Enter");
-    for (const name of ["b6", "c5", "d4", "e3", "f2"]) await square(page, name).press("Enter");
+    for (const name of path) await square(page, name).press("Enter");
     await button(page, "Check path").press("Enter");
   };
-  await solve();
+  await solve(["b6", "c5", "d4", "e3", "f2"]);
   await expect(updates(page)).toContainText("Includes 10 recall bonus stars");
   await screenshot(page, info, "accepted-recall-bonus");
   await button(page, "Done for now").press("Enter");
-  await solve();
+  await solve(["a6", "b5", "c4", "d3", "e2"]);
   await expect(page.getByRole("heading", { name: "Nicely explored!" })).toBeVisible();
   await expect(updates(page)).toHaveCount(0);
   const profile = (await page.evaluate(readProgress)).profiles[0];
   const bonus = profile.stars.awards.filter(a => a.reason === "recall");
+  expect(profile.history.at(-1)?.question).toMatchObject({ activityId: "move-bishop-04", seed: 4 });
   expect(bonus).toHaveLength(1);
   expect(profile.history.find(e => e.id === bonus[0].eventId)?.starEvidence).toEqual({ recallOf: "miss" });
   expect(profile.history.at(-1)?.starEvidence).toBeUndefined();

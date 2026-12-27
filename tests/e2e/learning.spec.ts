@@ -111,11 +111,14 @@ test.describe("SQ-35 adaptive outing", () => {
 
     await openPractice(page, "Daily adventure");
     await button(page, "Start daily adventure").click();
-    await square(page, "b4").click();
+    await expect(page.locator(".instruction")).toHaveText("Find c3 in the patch, then check.");
+    await square(page, "c3").click();
     await button(page, "Check selection").click();
     await button(page, "Done for now").click();
     await expect(page.getByText(/^1 of 4 stops explored/)).toBeVisible();
     const paused = (await page.evaluate(readProgress)).profiles[0];
+    expect(paused.adventure?.questions).toContainEqual(paused.history.at(-1)?.question);
+    expect(paused.history.at(-1)?.question).toMatchObject({ activityId: "place-01", seed: 2 });
     await expectOfflineReady(page);
     await context.setOffline(true);
     await page.clock.setFixedTime(new Date("2028-03-01T12:00:00Z"));

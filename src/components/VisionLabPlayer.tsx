@@ -139,6 +139,7 @@ export function visionLabCues(card: VisionCard, state: VisionLabState, view: Lab
 type PlayerProps = PlayerCallbacks & {
   card: VisionCard; boardMission: Mission; attemptKey: string; paused: boolean;
   showCoordinates?: boolean; backLabel?: string; nextLabel?: string; replayAllowed?: boolean; restoreSavedExample?: boolean;
+  onReplay?: () => Promise<boolean>;
 };
 type PieceChoice = Omit<Piece, "square"> | "erase";
 
@@ -151,7 +152,7 @@ export function VisionLabPlayer(props: PlayerProps) {
 }
 
 function VisionLabRound({ card, boardMission, initialHelp = "independent", onHelp, onRecord, onPrizeViewed, onNext, onBack,
-  showCoordinates, backLabel = "Back to Vision Lab", nextLabel = "Continue", replayAllowed = true, restoreSavedExample }: PlayerProps) {
+  showCoordinates, backLabel = "Back to Vision Lab", nextLabel = "Continue", replayAllowed = true, onReplay, restoreSavedExample }: PlayerProps) {
   const [state, setState] = useState<VisionLabState>(() => {
     const initial = beginVisionLab(card, initialHelp);
     return restoreSavedExample && initialHelp === "demonstrated" ? { ...initial, phase: "show" } : initial;
@@ -275,7 +276,8 @@ function VisionLabRound({ card, boardMission, initialHelp = "independent", onHel
       {state.phase === "show" && <button className="primary" type="button" onClick={() => apply({ type: "return-to-answer" })}>Try the board</button>}
       {state.phase === "complete" && <>
         <button className="primary" type="button" onClick={onNext}>{nextLabel}</button>
-        {replayAllowed && <button className="secondary" type="button" onClick={() => {
+        {replayAllowed && <button className="secondary" type="button" onClick={async () => {
+          if (onReplay && !await onReplay()) return;
           setPiece(undefined); setAwards(null); apply({ type: "replay" });
         }}>Replay board</button>}
       </>}

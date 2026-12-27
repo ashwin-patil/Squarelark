@@ -38,6 +38,23 @@ function startKey(stage: LeagueStage) {
 
 const pools = new Map<number, { stage: LeagueStage; key: string }[]>();
 
+// Only fresh entries advance this cycle. Replay and Restart keep the chosen stage.
+export function leaguePicker() {
+  const seen = new Map<number, Set<string>>();
+  return (number: number) => {
+    const previous = seen.get(number);
+    if (!previous) {
+      const stage = leagueStages[number - 1];
+      seen.set(number, new Set());
+      return { kind: "original", stage, key: startKey(stage) } as const;
+    }
+    const choice = generateLeagueStart(number, previous.size, previous);
+    if (choice.kind === "authored") previous.clear();
+    else previous.add(choice.key);
+    return choice;
+  };
+}
+
 /** One-based pass-and-play stages only. Keep the returned start for every turn and restart. */
 export function generateLeagueStart(stageNumber: number, seed: number, excludedKeys?: ReadonlySet<string>) {
   const number = z.int().min(1).max(7).parse(stageNumber);

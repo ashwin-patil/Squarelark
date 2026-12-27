@@ -1,10 +1,10 @@
 # Practice questions: authored baseline and generator v1
 
 [Task #135](https://github.com/ashwin-patil/Squarelark/issues/135) is the first part of
-[the Practice request](https://github.com/ashwin-patil/Squarelark/issues/130). **Live selection still chooses authored boards.**
+[the Practice request](https://github.com/ashwin-patil/Squarelark/issues/130).
 The player can [resume pinned questions](#saved-questions-136).
 [#137](https://github.com/ashwin-patil/Squarelark/issues/137) extends the local generator;
-live selection belongs to [#138](https://github.com/ashwin-patil/Squarelark/issues/138).
+[#138](https://github.com/ashwin-patil/Squarelark/issues/138) connects it to [fresh selections](#live-selection-138).
 
 ## Entry inventory (AC-01)
 
@@ -14,7 +14,7 @@ live selection belongs to [#138](https://github.com/ashwin-patil/Squarelark/issu
 | [Daily Adventure](../src/learning.ts) | Four or five stops. Introduction order, exposure, mistakes, explorer/date tie-breaks, short reviews and transfers. | Vary eligible stops, not roles, length, preview semantics or saved route. A new date is not permission to reroll unfinished work. |
 | [Practice Playground](../src/practice.ts) | Suggested Quick Play / Big Adventure (5/9 activities, about 5/10 minutes), or world, piece and skill picks. Due work, evidence, help and difficulty affect order. Small pools shorten sets. | Keep the selected scope, opt-ins, fluency exposure, mystery restrictions, named sources and easier finish. Vary independent questions, not the curriculum mix. |
 | [Side practice](../src/curriculum.ts) and [world trails](../src/worldTrails.ts) | Foundation, review, piece or Vision suggestion; current trail stop, linked follow-up or manual card. A duplicate Journey suggestion can be hidden. | Vary fresh independent practice within the chosen exercise. Keep a requested exact example, paired demonstration, in-progress line, Journey and original Knight Trail fixed. |
-| [Vision practice](../src/components/ExplorerPages.tsx) | Four markers per round, cycling through 12 squares. Orientation and labels are presentation. | Vary app-chosen targets only. Never change a grown-up's spoken square. Free board is unscored and out of scope. |
+| [Vision practice](../src/components/ExplorerPages.tsx) | Four markers per round, cycling through 12 activity slots. Orientation and labels are presentation. | Vary app-chosen targets only. Never change a grown-up's spoken square. Free board is unscored and out of scope. |
 | [Vision Lab](../src/visionLab.ts) | Choose a card or use Try next / Revisit. Authored rebuild, change, pattern, ghost, defender and safety boards. | Vary layouts and choices within the same relation, piece knowledge, stage and answer count. Preserve the observed board through recall. |
 | [Read the Move](../src/components/NotationPlayer.tsx) | Four open stages; Continue selects the first unfinished example or the learner chooses one. | Vary independent basic, capture/check and complete-notation positions with canonical legal SAN, including setup history. Keep guided moves, record-reading examples, annotations, results and named/historical games exact. |
 | [Mini Chess League](../src/miniChessLeague.ts) | Players choose stages with authored starts and variable play. | Equivalent starts for drills 1–4 and short legal positions 5–7 only with matching goals, sides, limits and proven playability. Never change a chosen game mid-line or restart it for novelty. [Stages 8–10](../src/components/FullChess.tsx) are full games, not question pools: keep the initial setup, opening tips, optional help, free play and opponent unchanged. |
@@ -44,7 +44,7 @@ Counts below are **starter / extended / fixed** for *fresh Practice* only: **21 
 
 ## Reproduce the authored baseline
 
-Run `npm run baseline:practice` with locked dependencies. It prints the inventory and per-mode and per-concept counts and checks the fixed expectations. The [fixture](../tests/fixtures/practiceBaseline.ts) uses the actual selectors, checkpoints, completion events and state validator. The selection code is unchanged from `bcd8b894af5a157048898e4bfdc40038d375ada9`.
+Run `npm run baseline:practice` with locked dependencies. It prints the inventory and per-mode and per-concept counts and checks the fixed expectations. The [fixture](../tests/fixtures/practiceBaseline.ts) uses the actual selectors, checkpoints, completion events and state validator. Omitting the supplier reproduces the authored baseline captured at `bcd8b894af5a157048898e4bfdc40038d375ada9`.
 
 Each synthetic explorer uses the same tie-break ID. **New** starts empty. **Progressing** solved a patch and knight trace, then missed a full-board placement the previous day. **Returning** has older movement, route, Lab and copy experience plus a demonstrated rook star choice a week before the window. Play Daily Puzzles then four-stop Adventure each local day, February 28–March 5, 2028, inclusive. Each voluntary row starts separately from that cohort's initial history and plays seven consecutive rounds in one visit. All measured attempts finish successfully; guides stay assisted. No manual retries, same-day replays or pre-window attempts enter the denominator.
 
@@ -62,6 +62,33 @@ Each synthetic explorer uses the same tie-break ID. **New** starts empty. **Prog
 | Lab recommendations, Basic notation Continue, Jumping Island trail Next (7 each) | 7 / 0 each | 7 / 0 each | 7 / 0 each |
 
 **Constraints and gaps.** Each cohort had three immediate repeats at daily mode boundaries and none inside individual sets. Daily Puzzles used 15/12/12 starter slots. The coordinates skill has only four authored activities, so all seven Big sets shortened to four. All 35 new-explorer Quick choices were fixed (30 guided plus five recognition); varying independent positions alone cannot improve this case. Seven starts per pass-and-play stage gave seven distinct starts and 42 repeats, separate from the journal. The report's fixed, guided, starter and revisit counts overlap. Revisit counts use explicit detective, try-again and revisit roles, not a claim that every repeat was avoidable. There was no generation fallback in authored play. Other manual choices, side suggestions, five-stop outings, free games, mistakes during the window and learner reactions were not simulated.
+
+## Live selection (#138)
+
+The [supplier](../src/freshPractice.ts) runs **after** the scheduler or player chooses the activities. It keeps the authored board when fresh, otherwise tries the same activity's validated alternatives. It reserves earlier picks and later authored tasks in the set, and checks the actual independent source of a linked transfer (including its starting layout). It considers the explorer's last 32 attempts across modes and last 32 for that activity. On exhaustion it relaxes recency oldest first, never the curriculum. Missing refs still mean authored examples. Explicit retries, suspended lines, pending help, guides and saved checkpoints take precedence over variety. Only the returned ref is pinned; there is no new save format or random roll on load.
+
+**AC-01 / parent AC-01–03.** The [comparison](../tests/app/practice-baseline.test.ts) repeats the authored scenarios above with live selection. It checks unchanged activities, roles and order, then counts the resolved event's board and task, not its seed or winning move. For example, `b1c3` can still be correct after a different Black reply. Entries below are **unique / repeats / fixed slots**; fixed slots overlap both other counts.
+
+| Mode | New | Progressing | Returning |
+|---|---:|---:|---:|
+| Daily Puzzles | 15 / 6 / 7 | 16 / 5 / 6 | 15 / 6 / 8 |
+| Daily Adventure | 28 / 0 / 6 | 28 / 0 / 5 | 28 / 0 / 4 |
+| Both daily modes | 43 / 6 / 13 | 44 / 5 / 11 | 43 / 6 / 12 |
+| Suggested Quick | 6 / 29 / 35 | 10 / 25 / 31 | 17 / 18 / 29 |
+| Suggested Big | 27 / 36 / 42 | 28 / 35 / 41 | 28 / 35 / 47 |
+| Jumping Island Big | 51 / 12 / 14 | 51 / 12 / 14 | 45 / 18 / 21 |
+| Knight Quick | 23 / 12 / 14 | 23 / 12 / 14 | 19 / 16 / 19 |
+| Coordinates Big | 22 / 6 / 7 | 22 / 6 / 7 | 22 / 6 / 7 |
+| Vision markers | 28 / 0 / 0 | 28 / 0 / 0 | 28 / 0 / 0 |
+| Lab recommendations | 7 / 0 / 0 | 7 / 0 / 0 | 7 / 0 / 0 |
+| Basic notation Continue | 7 / 0 / 2 | 7 / 0 / 2 | 7 / 0 / 2 |
+| Jumping Island trail Next | 7 / 0 / 3 | 7 / 0 / 3 | 7 / 0 / 2 |
+
+No within-set duplicates or immediate daily mode-boundary repeats in these runs. There were no deliberate retries, unsafe fallbacks or exhausted-pool returns in this route sample. Suggested Quick for a new explorer still consists entirely of fixed lessons. The separate first-seven check visits all 269 variable non-marker activities through saved standalone turns: 167 reached seven distinct tasks; 102 smaller pools accounted for 470 repeated selections. Each of the 12 Vision slots reached seven different targets. Across seven entries per stage, [League](../src/practiceLeague.ts) yielded 7, 7, 7, 7, 4, 7 and 2 distinct starts (41 distinct, 8 repeats). Stages 5 and 7 cycle after exhaustion. That history is per explorer in memory only; a reload forgets it.
+
+**AC-02–03 / parent AC-03–05.** [Instance tests](../tests/app/practice-instances.test.ts) cover deliberate retries separately, guided priority, misses, named sources, least-recent reuse, restore and credit. [Browser scenarios](../tests/e2e/practice-instances.spec.ts) exercise generated play, help, offline midnight, replay and backup. See also [opening playback](../tests/e2e/opening-academy.spec.ts) and [League restart](../tests/e2e/mini-chess-league.spec.ts). Run `npm run validate:content` for the v1 matrix including forced fallbacks, then `python scripts/verify.py` for configured checks and both emulated browser projects.
+
+**AC-04 / parent AC-02–03 — needs human review.** Compare the sample positions below with their authored versions. Check chess accuracy, difficulty, accessible prompts and help. During separate voluntary caregiver-led visits, note anonymously whether a familiar skill required looking again, where cues were confusing and which boards felt too easy or difficult. No child observations or physical-device results are implied by these counts.
 
 ## Versioned contract (AC-02 and AC-03)
 
@@ -90,7 +117,7 @@ The optional last argument to [`beginPractice`, `ensureDailyPuzzles`, `ensureAdv
 supplies a generator **result** for an already selected activity and index. `beginStandalone` takes one activity and supplier.
 Save the resulting state before opening the player. Do not supply anything on preview, resume or replay.
 The [pinning helper](../src/practiceInstances.ts) verifies the returned key and activity and keeps only the returned ref.
-No supplier, an omitted choice or an authored fallback means the existing board. Nothing selects fresh seeds in the UI yet.
+No supplier, an omitted choice or an authored fallback means the existing board.
 
 Learning state v7 adds optional `questions` to each checkpoint (one ref per generated activity), `standaloneQuestions`
 to each explorer (one unfinished instance per activity), and `question` to attempts and explicit help. Set-specific help
@@ -117,6 +144,6 @@ app offers separate temporary play. Never remove refs, substitute the current ge
 | [#136](https://github.com/ashwin-patil/Squarelark/issues/136) | Evidence and remaining limits |
 |---|---|
 | AC-01 | [Instance tests](../tests/app/practice-instances.test.ts): returned seed, fixed v5 fixture, exact prompt/answers/help, invalid versions, untouched unreadable IndexedDB and backup round trips. |
-| AC-02 | Same suite: midnight, preview, partial Adventure and Vision, linked source, pinned help and sibling credit. With #137 the supplied Vision marker must match its pin and survive restore. Live selection remains in #138. |
+| AC-02 | Same suite: midnight, preview, partial Adventure and Vision, linked source, pinned help and sibling credit. The supplied Vision marker must match its pin and survive restore. |
 | AC-03 | Same suite: failed write, stale revision, duplicate action, explorer separation, bounded history, replay, reset and replacement. |
 | AC-04 | [Player tests](../tests/e2e/practice-instances.spec.ts) target phone Chromium and tablet WebKit **emulation**, not devices. Independently review the restored b3 patch, hint, goal and feedback, and both a7–c8 knight paths. Human and physical-device review remain pending. |
