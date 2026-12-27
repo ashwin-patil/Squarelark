@@ -299,16 +299,15 @@ export default function Home() {
     if (source === "parentVision" && !isParentVision(m.id)) return;
     const standalone = selection !== "example" && (source === "practice" || source === "worlds" || source === "notation" || source === "vision-lab");
     if (standalone && !turnQuestion(p, m.id, { standalone })) {
-      const ticket = navigation.current, profileId = p.id;
-      const saved = await commit(async s => {
-        const profile = activeLearner(s);
-        if (profile?.id !== profileId) throw new Error("This explorer has changed. Reopen the activity.");
-        const next = beginStandalone(s, profileId, m.id, freshQuestions(profile, { today: localDate(), sessionId: visit }, selection));
-        return { state: activeLearner(next) === profile ? s : await saveLearning(next, { temporary }) };
-      });
-      if (!saved || ticket !== navigation.current) return;
-      p = activeLearner(saved.state);
-      if (!p) return;
+      const choose = freshQuestions(p, { today: localDate(), sessionId: visit }, selection);
+      const choice = choose(m.id, 0, [m.id]);
+      // Authored examples need no write and must not wait for a pending sticker receipt.
+      if (choice?.kind === "generated") {
+        const ticket = navigation.current, profileId = p.id;
+        if (!await persist(s => beginStandalone(s, profileId, m.id, () => choice)) || ticket !== navigation.current) return;
+        p = activeLearner(current.current);
+        if (p?.id !== profileId) return;
+      }
     }
     const question = turnQuestion(p, m.id, { puzzle, practice, adventureId: a?.id, visionRoundId: round?.id, standalone });
     const next = {
