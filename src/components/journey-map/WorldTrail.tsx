@@ -12,7 +12,7 @@ type Props = {
   profile: Learner;
   worldId: TrailWorldId;
   onWorld: (id: TrailWorldId) => void;
-  onStart: (activity: WorldTrailActivity) => void;
+  onStart: (activity: WorldTrailActivity, replay?: boolean) => void;
   onBeginnerJourney: () => void;
   onVision: () => void;
   onNotation: () => void;
@@ -45,7 +45,7 @@ export function WorldTrail({ profile, worldId, onWorld, onStart, onBeginnerJourn
     </>;
     return <li key={stop.id}>
       {nearby && stop.status === "current" ? <span className={styles.stop} aria-current="step">{description}</span>
-        : <button type="button" className={styles.stop} disabled={paused} onClick={() => onStart(stop)}>
+        : <button type="button" className={styles.stop} disabled={paused} onClick={() => onStart(stop, stop.status === "completed")}>
           {description}
         </button>}
     </li>;

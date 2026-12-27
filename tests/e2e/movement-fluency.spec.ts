@@ -214,12 +214,12 @@ test("SQ-30 AC-01: the straight track stays neutral on entry and reopening", asy
     if (revisit) await expect(card(page, mystery)).toContainText("Revisit");
     await card(page, mystery).tap();
     await expect(title(page, mystery)).toBeVisible();
-    await expect(square(page, "a1")).not.toHaveAccessibleName(/rook/i);
+    await expect(square(page, revisit ? "a3" : "a1")).not.toHaveAccessibleName(/rook/i);
     await expect(page.getByTestId("chess-companion")).toHaveCount(0);
     expect((await page.locator("main").ariaSnapshot()).match(/\brook\b/gi)).toEqual(["Rook"]);
     await page.locator("html").evaluate(element => element.removeAttribute("data-spoken"));
     await button(page, "Listen").press("Enter");
-    await expect(page.locator("html")).toHaveAttribute("data-spoken", /hidden piece can reach a4/);
+    await expect(page.locator("html")).toHaveAttribute("data-spoken", revisit ? /hidden piece can reach a6 from a3/ : /hidden piece can reach a4/);
     await expect(page.locator("html")).not.toHaveAttribute("data-spoken", /rook/i);
     await button(page, "Rook").tap();
     await expect(title(page, "Nicely explored!")).toBeVisible();

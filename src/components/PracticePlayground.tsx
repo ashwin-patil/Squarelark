@@ -10,7 +10,7 @@ type Props = {
   profile: Learner;
   clock: Parameters<typeof planPractice>[1];
   initialPick?: { conceptId?: string };
-  onChoose: (activityIds: string[]) => Promise<boolean>;
+  onChoose: (activityIds: string[], exact?: boolean) => Promise<boolean>;
   onReplay: (setId: string) => Promise<boolean>;
   onResume: () => void;
   onAdventure: () => void;
@@ -49,7 +49,7 @@ export default function PracticePlayground({ profile, clock, initialPick, onChoo
         ? <><button className="primary" disabled={paused} onClick={onResume}>
           {turn.cursor ? "Resume practice" : "Start activity"} <Icon name="arrow" size={16} />
         </button><button className="secondary" disabled={paused} onClick={() => setChoosing(true)}>Choose a new set</button></>
-        : <><button className="primary" disabled={paused} onClick={() => void (checkpoint.questions ? onReplay(checkpoint.id) : onChoose(checkpoint.activityIds))}>Replay this set</button>
+        : <><button className="primary" disabled={paused} onClick={() => void (checkpoint.questions ? onReplay(checkpoint.id) : onChoose(checkpoint.activityIds, true))}>Replay this set</button>
           <button className="secondary" disabled={paused} onClick={() => setChoosing(true)}>Choose a new set</button></>}
       <button className="secondary" onClick={onAdventure}>Back to Adventure</button>
     </div>

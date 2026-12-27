@@ -109,6 +109,18 @@ test("SQ-22 AC-02: an unexpected reply calls for a new independent decision", as
   expect((await page.evaluate(readProgress)).profiles[0].history.at(-1)).toMatchObject({
     activityId: "opening-different-reply", assistance: "independent", diagnostic: "solved",
   });
+  await button(page, "Continue").tap();
+  await activities(page).getByRole("button", { name: "Black picks a different pawn Revisit" }).tap();
+  for (const replay of [false, true]) {
+    if (replay) await button(page, "Replay board").tap();
+    await expect(square(page, "c7")).toHaveAccessibleName(/black pawn/);
+    await button(page, "Watch Black reply").tap();
+    await expect(square(page, "c6")).toHaveAccessibleName(/black pawn/);
+    await expect(square(page, "c5")).not.toHaveAccessibleName(/black pawn/);
+    await move(page, "b1", "c3");
+    await expect(success(page)).toBeFocused();
+  }
+  expect((await page.evaluate(readProgress)).profiles[0].history.map(e => e.question?.seed)).toEqual([undefined, 1, 1]);
 });
 
 test("SQ-22 AC-02: Black sees the mate threat, gets saved help, and defends", async ({ page }) => {

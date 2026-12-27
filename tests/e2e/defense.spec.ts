@@ -175,9 +175,12 @@ test("SQ-20 AC-03: offline replay accepts a different escape without duplicating
   const [before] = (await page.evaluate(readProgress)).profiles;
   await button(page, "Continue").tap();
   await button(page, "Rescue at the crossroads Revisit").tap();
-  await move(page, "e1", "d1");
+  await expect(square(page, "d1")).toHaveAccessibleName(/white king/);
+  await expect(square(page, "d8")).toHaveAccessibleName(/black rook/);
+  await move(page, "d1", "e1");
   await expect(success(page)).toBeVisible();
   const [after] = (await page.evaluate(readProgress)).profiles;
+  expect(after.history.at(-1)?.question).toMatchObject({ activityId: "defense-crossroads", seed: 1 });
   expect(after.history.map(e => e.assistance)).toEqual(["independent", "independent"]);
   expect(after.stars.awards).toEqual(before.stars.awards);
   expect(after.stars.awards.filter(a => a.subject === "defense-crossroads@1").map(a => a.reason)).toEqual(["completion", "independent"]);

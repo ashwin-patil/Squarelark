@@ -3,6 +3,7 @@ import type { Stage } from "../fullChess";
 import { guidedMoveCues, type KnownMovement } from "../guidedMoveCues";
 import FullChess, { fullStages, type ExitGuard } from "./FullChess";
 import { leagueStages, leagueTurn, type LeagueResult, type LeagueStage } from "../miniChessLeague";
+import type { leaguePicker } from "../practiceLeague";
 import { notationPieceNames } from "../moveFeedback";
 import { Board } from "./board/Board";
 import { Icon, Listen, PieceArt, titleCase } from "./FieldGuide";
@@ -27,17 +28,21 @@ function finish(result: LeagueResult) {
   }
 }
 
-export default function MiniChessLeague({ onBack, paused, exitGuard, knownMovement }: {
+export default function MiniChessLeague({ onBack, paused, exitGuard, knownMovement, pick }: {
+  pick: ReturnType<typeof leaguePicker>;
   onBack: () => void; paused: boolean; exitGuard: Ref<ExitGuard>; knownMovement: KnownMovement;
 }) {
-  const [index, setIndex] = useState<number>();
+  const [game, setGame] = useState<{ index: number; start: ReturnType<typeof pick> }>();
+  function enter(index: number) {
+    setGame({ index, start: pick(index + 1) });
+  }
   const [full, setFull] = useState<Stage>();
   const [run, setRun] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { heading.current?.focus(); }, [index, full]);
+  useEffect(() => { heading.current?.focus(); }, [game, full]);
   if (full && !paused) return <FullChess stage={full} knownMovement={knownMovement} exitGuard={exitGuard} onLeave={() => setFull(undefined)} />;
-  if (index !== undefined && !paused) return <LeagueBoard key={`${index}-${run}`} index={index} knownMovement={knownMovement}
-    onLeave={() => setIndex(undefined)} onRestart={() => setRun(n => n + 1)} onNext={() => setIndex(index + 1)} />;
+  if (game && !paused) return <LeagueBoard key={`${game.index}-${run}`} index={game.index} stage={game.start.stage} knownMovement={knownMovement}
+    onLeave={() => setGame(undefined)} onRestart={() => setRun(n => n + 1)} onNext={() => enter(game.index + 1)} />;
 
   return <section>
     <div className="lesson-top page-heading">
@@ -46,7 +51,7 @@ export default function MiniChessLeague({ onBack, paused, exitGuard, knownMoveme
       <p className="lede">No points or awards. Leaving or reloading starts the board over. Your Adventure stays put.</p>
     </div>
     <div className="mission-grid" role="group" aria-label="League stages">
-      {leagueStages.map((stage, i) => <button key={stage.title} className="mission-link" disabled={paused} onClick={() => setIndex(i)}>
+      {leagueStages.map((stage, i) => <button key={stage.title} className="mission-link" disabled={paused} onClick={() => enter(i)}>
         <div><span>{label(stage)} · {stage.limit} turns</span><br />
           <strong>{i + 1}. {stage.title}</strong><p className="play-note">{stage.goal}</p></div>
         <Icon name="arrow" size={18} />
@@ -63,10 +68,9 @@ export default function MiniChessLeague({ onBack, paused, exitGuard, knownMoveme
   </section>;
 }
 
-type BoardProps = { index: number; knownMovement: KnownMovement; onLeave: () => void; onRestart: () => void; onNext: () => void };
+type BoardProps = { index: number; stage: LeagueStage; knownMovement: KnownMovement; onLeave: () => void; onRestart: () => void; onNext: () => void };
 
-function LeagueBoard({ index, knownMovement, onLeave, onRestart, onNext }: BoardProps) {
-  const stage = leagueStages[index];
+function LeagueBoard({ index, stage, knownMovement, onLeave, onRestart, onNext }: BoardProps) {
   const [line, setLine] = useState<string[]>([]);
   const turn = useMemo(() => leagueTurn(stage, line), [stage, line]);
   const [selected, setSelected] = useState<string>();

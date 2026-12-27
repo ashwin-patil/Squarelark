@@ -10,7 +10,7 @@ export const questionsSchema = z.array(practiceQuestionRefSchema).min(1).refine(
   refs => new Set(refs.map(ref => ref.activityId)).size === refs.length, "Duplicate saved Practice question.",
 );
 type Checkpoint = { questions?: PracticeQuestionRef[] };
-export type SupplyQuestion = (activityId: string, index: number) => ReturnType<typeof generatePracticeQuestion> | undefined;
+export type SupplyQuestion = (activityId: string, index: number, ids: readonly string[]) => ReturnType<typeof generatePracticeQuestion> | undefined;
 
 export function sameQuestion(a?: PracticeQuestionRef, b?: PracticeQuestionRef) {
   return a?.activityId === b?.activityId && a?.contentVersion === b?.contentVersion &&
@@ -38,7 +38,7 @@ export function validateQuestions(set: Checkpoint, ids?: readonly string[]) {
 export function pinQuestions(ids: readonly string[], supply?: SupplyQuestion): Checkpoint {
   if (!supply) return {};
   const questions = ids.flatMap((id, index) => {
-    const result = supply(id, index);
+    const result = supply(id, index, ids);
     if (result?.kind !== "generated") return [];
     const { ref, key } = resolvePracticeQuestion(result.ref);
     if (ref.activityId !== id || key !== result.key) throw new Error("Generated question does not match the selected activity.");
@@ -51,6 +51,13 @@ export function eventMission(event: LearningEvent) {
   return questionMission(event.activityId, event.question);
 }
 
-export function recentQuestionKeys(profile: Learner) {
-  return new Set(profile.history.slice(-32).map(event => practiceQuestionKey(eventMission(event))));
+export function recentQuestionKeys(profile: Pick<Learner, "history">) {
+  const keys = new Set<string>();
+  for (const event of profile.history.slice(-32)) {
+    if (event.question && event.question.activityId !== event.activityId) throw new Error("Saved question does not match its activity.");
+    const key = event.question ? resolvePracticeQuestion(event.question).key : practiceQuestionKey(missionById(event.activityId));
+    keys.delete(key);
+    keys.add(key);
+  }
+  return keys;
 }

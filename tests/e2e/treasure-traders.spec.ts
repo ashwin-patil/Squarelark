@@ -268,7 +268,8 @@ test("SQ-19 AC-02: either free capture works offline and replay does not add Sta
   await button(page, "Continue").tap();
   await expect(card(page, title)).toContainText("Revisit");
   await card(page, title).tap();
-  await button(page, /Predict capture: White knight on f3 takes the pawn on e5/).tap();
+  await expect(button(page, /Predict capture: White rook on h2 takes the pawn on h5/)).toBeVisible();
+  await button(page, /Predict capture: White knight on c3 takes the pawn on d5/).tap();
   await button(page, "See what happens").tap();
   await button(page, "Finish exchange").tap();
   await expect(heading(page, "Treasure explored!")).toBeFocused();

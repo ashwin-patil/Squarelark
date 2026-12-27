@@ -2,13 +2,17 @@ import "fake-indexeddb/auto";
 import { describe, expect, it, vi } from "vitest";
 import { celebrationsFor } from "../../src/celebrations";
 import { exactTargets, missionById, targetDemoText, targetSquares } from "../../src/engine";
+import { freshQuestions } from "../../src/freshPractice";
 import {
   adventurePlanFor, beginPractice, beginStandalone, beginVision, createProfile, ensureAdventure, ensureDailyPuzzles,
   exportBackup, importBackup, loadLearning, migrate, puzzleHelp, recordEvent, replayPractice, requestedHelp,
   resetProfile, retainHelp, saveEvent, saveLearning, turnQuestion, validateState, type LearningState, type RecordInput,
 } from "../../src/learning";
-import { currentPracticeTurn } from "../../src/practice";
+import { mastersTurn } from "../../src/masters";
+import { academyGame, evaluateOpeningMove, openingCardFor } from "../../src/openingAcademy";
+import { currentPracticeTurn, planPractice } from "../../src/practice";
 import { eventMission, questionFor, questionMission, recentQuestionKeys } from "../../src/practiceInstances";
+import { practiceQuestionKey } from "../../src/practiceQuestionKey";
 import { generatePracticeQuestion, resolvePracticeQuestion } from "../../src/practiceVariants";
 import { recallWithEvidence } from "../../src/recall";
 import { readProgress, saves, seedProgress } from "../fixtures/progress";
@@ -21,6 +25,122 @@ const activityId = "place-01";
 const first = resolvePracticeQuestion(ref(activityId));
 const second = generatePracticeQuestion(ref(activityId), new Set([first.key]));
 const practiceTurn = (s: LearningState) => currentPracticeTurn(s.profiles[0].practice)!;
+
+describe("#138 AC-01/02: novelty follows the selected work", () => {
+  const daily = (s: LearningState) => restore(ensureDailyPuzzles(s, s.activeId!, returning.today, returning.sessionId,
+    freshQuestions(s.profiles[0], returning))).profiles[0].puzzles![returning.today];
+
+  it("retains guided priority, the named prerequisite and the familiar defender after a miss", () => {
+    const familiar = play(explorer(), activityId);
+    const rook = "move-rook-02";
+    const guided = play(familiar, rook, visit, { assistance: "demonstrated" });
+    const hint = play(familiar, rook, visit, { assistance: "hinted" });
+    const set = daily(guided);
+    expect(set.steps[0]).toMatchObject({ activityId: "move-rook-01", purpose: "reinforcement" });
+    expect(questionFor(set, "move-rook-01")).toBeUndefined();
+    expect(daily(hint).steps[1]).toMatchObject({ activityId: rook, purpose: "detective" });
+    expect(questionFor(daily(hint), rook)).toBeDefined();
+    for (const s of [guided, hint]) expect(daily(s).steps[2].purpose).not.toBe("transfer");
+    const learned = play(familiar, rook);
+    const transfer = daily(learned);
+    expect(transfer.steps[2]).toMatchObject({ activityId: "move-rook-04", purpose: "transfer" });
+    expect(questionFor(transfer, rook)).toBeDefined();
+    const miss = play(explorer(), "interaction-defend-01", visit, { outcome: "unsolved" });
+    expect(daily(miss).steps[1]).toMatchObject({ activityId: "interaction-defend-01", purpose: "detective" });
+    expect(questionFor(daily(miss), "interaction-defend-01")).toBeDefined();
+  });
+
+  it("pins the advanced seed across modes, keeps exact retries and does not share another explorer's exclusions", () => {
+    const initial = play(explorer(), activityId), id = initial.activeId!;
+    const seen = play(beginStandalone(initial, id, activityId, () => resolvePracticeQuestion(ref(activityId, 2))),
+      activityId, visit, { standalone: true, question: ref(activityId, 2) });
+    const set = daily(seen);
+    expect(questionFor(set, activityId)).toEqual(ref(activityId, 3));
+    const startAgain = (state: LearningState) => beginStandalone(state, id, activityId, freshQuestions(state.profiles[0], returning, "standalone"));
+    const started = startAgain(seen);
+    const question = ref(activityId, 3);
+    const turn = { standalone: true, question };
+    const missed = play(started, activityId, returning, { ...turn, outcome: "wrong-answer" });
+    const helped = retainHelp(missed, id, activityId, "hinted", undefined, turn);
+    expect(startAgain(restore(helped)).profiles[0].standaloneQuestions).toEqual([question]);
+    expect(questionFor(daily(helped), activityId)).toEqual(question);
+    const done = play(helped, activityId, returning, turn);
+    const replay = beginStandalone(done, id, activityId, freshQuestions(done.profiles[0], returning, "replay"));
+    expect(replay.profiles[0].standaloneQuestions).toEqual([question]);
+    expect(startAgain(done).profiles[0].standaloneQuestions).not.toEqual([question]);
+    const two = createProfile(done, "Fern", "frog");
+    expect(beginStandalone(two, two.activeId!, activityId, freshQuestions(two.profiles[1], returning, "standalone"))
+      .profiles[1].standaloneQuestions).toBeUndefined();
+  });
+
+  it("keeps the actual independent source start out of subsequent transfer boards", () => {
+    const source = "move-knight-02", target = "move-knight-04";
+    const initial = explorer(), id = initial.activeId!;
+    let state = play(beginStandalone(initial, id, source, supply), source, visit, { standalone: true, question: ref(source) });
+    const learned = eventMission(state.profiles[0].history[0]);
+    if (learned.kind !== "movement") throw new Error("Expected a knight trace.");
+    expect(daily(state).steps[2]).toMatchObject({ activityId: target, purpose: "transfer" });
+    for (let i = 0; i < 7; i++) {
+      state = beginStandalone(state, id, target, freshQuestions(state.profiles[0], returning, "standalone"));
+      const question = turnQuestion(state.profiles[0], target, { standalone: true });
+      const board = questionMission(target, question);
+      if (board.kind !== "movement") throw new Error("Expected a transfer trace.");
+      expect(board.piece).toBe(learned.piece);
+      expect(board.from).not.toBe(learned.from);
+      state = play(state, target, returning, { standalone: true, question });
+    }
+  });
+
+  it("refreshes recency on repeated keys and excludes the same full-board task across Vision and Practice", () => {
+    let state = play(play(play(explorer(), "place-02"), activityId), "place-02");
+    expect([...recentQuestionKeys(state.profiles[0])]).toEqual([activityId, "place-02"].map(id => practiceQuestionKey(missionById(id))));
+    state = play(state, "parent-vision-a4", visit, { visionMode: "parent" });
+    const id = state.activeId!;
+    state = beginVision(state, id, freshQuestions(state.profiles[0], visit));
+    const profile = state.profiles[0];
+    expect(questionFor(profile.vision.round, "vision-a4")).toBeDefined();
+    const ids = planPractice(profile, visit, "big", { kind: "skill", id: "board.coordinates" }).activityIds;
+    const set = beginPractice(state, id, ids, freshQuestions(profile, visit)).profiles[0].practice!;
+    const keys = ids.map(a => practiceQuestionKey(questionMission(a, questionFor(set, a))));
+    expect(new Set(keys).size).toBe(ids.length);
+    for (const key of recentQuestionKeys(profile)) expect(keys).not.toContain(key);
+  });
+
+  it("keeps a changed opening even when the same developing move still works, then reuses the oldest board", () => {
+    const board = "opening-different-reply";
+    let state = explorer();
+    const keys = [];
+    for (let i = 0; i < 9; i++) {
+      state = beginStandalone(state, state.activeId!, board, freshQuestions(state.profiles[0], visit, "standalone"));
+      const question = turnQuestion(state.profiles[0], board, { standalone: true });
+      state = play(state, board, visit, { standalone: true, question });
+      const mission = eventMission(state.profiles[0].history.at(-1)!);
+      if (mission.kind !== "opening") throw new Error("Expected an opening.");
+      const card = openingCardFor(mission.id, mission.history);
+      if (card.kind !== "plan" || !card.introReply) throw new Error("Expected Black's reply.");
+      const position = academyGame([...card.history, card.introReply]);
+      expect(evaluateOpeningMove(card, 0, position, "b1c3").outcome).toBe("accepted");
+      keys.push(practiceQuestionKey(mission));
+    }
+    expect(new Set(keys.slice(0, 8)).size).toBe(8);
+    expect(keys[8]).toBe(keys[0]);
+  });
+
+  it("continues a generated Puzzle Masters reply in a new Playground set", () => {
+    const board = "masters-21", initial = explorer(), id = initial.activeId!;
+    const { mission, ref: question } = resolvePracticeQuestion(ref(board));
+    if (mission.kind !== "masters" || !mission.replies) throw new Error("Expected a reply line.");
+    const mastersMove = mastersTurn(mission).answers[0].lan;
+    const partial = play(beginStandalone(initial, id, board, supply), board, visit,
+      { standalone: true, question, outcome: "progress", mastersMove });
+    const resumed = restore(beginPractice(partial, id, [board], freshQuestions(partial.profiles[0], returning)));
+    expect(questionFor(resumed.profiles[0].practice, board)).toEqual(question);
+    const done = play(resumed, board, returning, {
+      practice: practiceTurn(resumed), question, mastersMove: mastersTurn(mission, mastersMove).answers[0].lan,
+    });
+    expect(restore(done).profiles[0].history.map(e => e.diagnostic)).toEqual(["progress", "solved"]);
+  });
+});
 
 describe("#136 AC-01: exact saved instances", () => {
   it("pins the returned seed after exclusion, not the request, and reconstructs the full exercise after upgrade", () => {

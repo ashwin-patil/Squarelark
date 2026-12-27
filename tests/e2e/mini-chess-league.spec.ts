@@ -108,7 +108,12 @@ test("SQ-26 AC-02: keyboard promotion, cancel, restart and deliberate exit", asy
   await button(page, "Leave without saving").press("Enter");
   await expect(page.getByRole("heading", { name: "Mini Chess League" })).toBeFocused();
   await page.getByRole("button", { name: /Royal escorts/ }).tap();
-  await expect(square(page, "h3")).toHaveAccessibleName(/black pawn/);
+  await expect(square(page, "h3")).not.toHaveAccessibleName(/black pawn/);
+  await expect(square(page, "g3")).toHaveAccessibleName(/black pawn/);
+  await move(page, "g3", "g2");
+  await expect(square(page, "g2")).toHaveAccessibleName(/black pawn/);
+  await button(page, "Restart").press("Enter");
+  await expect(square(page, "g3")).toHaveAccessibleName(/black pawn/);
 });
 
 test("SQ-26 AC-02: repeated jumps stop at the limit, not a chess draw", async ({ page }) => {
@@ -140,8 +145,10 @@ test("SQ-26 AC-02: a profile switch clears play and a paused explorer cannot sta
   await page.getByRole("button", { name: /Sky/ }).tap();
   await openLeague(page);
   await page.getByRole("button", { name: /Pawn crossing/ }).tap();
-  await expect(square(page, "c5")).toHaveAccessibleName(/white pawn/);
-  await expect(square(page, "b6")).toHaveAccessibleName(/black pawn/);
+  await expect(status(page)).toContainText("White to move");
+  await expect(square(page, "b5")).toHaveAccessibleName(/white pawn/);
+  await expect(square(page, "a6")).toHaveAccessibleName(/black pawn/);
+  await expect(square(page, "b6")).not.toHaveAccessibleName(/white pawn/);
 });
 
 test("SQ-26 AC-02: offline reload restarts; chess distinguishes mate from stalemate", { tag: "@offline" }, async ({ page, context }) => {

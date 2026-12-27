@@ -15,7 +15,7 @@ import { lessonAwardLabels, MoveFeedback, RewardUpdates } from "./MoveFeedback";
 
 type Props = PlayerCallbacks & {
   card: OpeningCard; mission: Mission; trail: string; backLabel: string; replayAllowed?: boolean;
-  nextLabel?: string; onDoneForNow?: () => void;
+  nextLabel?: string; onDoneForNow?: () => void; onReplay?: () => Promise<boolean>;
 };
 type Round = { history: readonly MoveKey[]; step: number; phase: "intro" | "turn" | "reply" | "complete"; purpose: string };
 type Submission = {
@@ -38,7 +38,7 @@ export function openingHelp(card: OpeningCard, step: number, phase: Round["phase
 }
 
 export default function OpeningAcademyPlayer({ card, mission, trail, backLabel, initialHelp = "independent",
-  onHelp, onRecord, onNext, onBack, onPrizeViewed, replayAllowed = true, nextLabel = "Continue", onDoneForNow }: Props) {
+  onHelp, onRecord, onNext, onBack, onPrizeViewed, replayAllowed = true, onReplay, nextLabel = "Continue", onDoneForNow }: Props) {
   const [round, setRound] = useState(() => begin(card));
   const [selected, setSelected] = useState<string>();
   const [feedback, setFeedback] = useState("");
@@ -218,7 +218,8 @@ export default function OpeningAcademyPlayer({ card, mission, trail, backLabel, 
           <MoveFeedback result={{ art: "lantern", text: [round.purpose, card.takeaway].filter(Boolean).join(" ") }} awards={labels} />
           <LessonAction onClick={onNext}>{nextLabel}</LessonAction>
           {onDoneForNow && <button type="button" className="text-action" onClick={onDoneForNow}>Done for now</button>}
-          {replayAllowed && <button type="button" className="secondary" onClick={() => {
+          {replayAllowed && <button type="button" className="secondary" onClick={async () => {
+            if (onReplay && !await onReplay()) return;
             setRound(begin(card)); setVerdict(undefined); setAwards(null); heading.current?.focus();
           }}>Replay board</button>}
           <RewardUpdates awards={awards} onPrizeViewed={onPrizeViewed} />
